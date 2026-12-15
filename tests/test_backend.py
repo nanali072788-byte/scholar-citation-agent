@@ -44,6 +44,8 @@ class AcquisitionTests(unittest.TestCase):
         kept, removed = resolve_suffixes(pages, seed, hits)
         self.assertTrue(kept[0]["marker"].endswith("2016a"))
         self.assertEqual(removed[0]["marker"], "Sun et al., 2016b")
+        bracketed = ["(2016a). " + seed["title"] + ". Journal."]
+        self.assertEqual(resolve_suffixes(bracketed, seed, hits), (kept, removed))
         self.assertEqual(resolve_suffixes(pages[:1], seed, hits), (hits, []))
 
     def test_pdf_cache_and_sources(self):

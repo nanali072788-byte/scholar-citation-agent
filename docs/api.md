@@ -4,6 +4,8 @@
 
 ## 两种读取方式
 
+[第二版共享数据](shared.md) 沿用下方接口。作品列表编号为 shared，正文数据编号为对应的 OpenAlex 作品 ID。
+
 无需服务即可读 UTF-8 JSON。候选作品见 [candidates.json](../examples/candidates.json)，引用数据见 [input.json](../examples/input.json)。在线采集时，实际交接的引用文件叫 bundle.json。注意 outputs 下的 input.json 只记录命令参数。
 
 也可在项目根目录运行 `python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000`，访问 [交互文档](http://127.0.0.1:8000/docs)。仅开放本机只读查询。跨端口调用时，启动前设置 PowerShell 环境变量 `$env:LOCAL_UI_ORIGIN='http://localhost:5173'`，按实际页面地址替换。采集命令另行执行。

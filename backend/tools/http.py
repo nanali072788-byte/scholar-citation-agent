@@ -13,13 +13,13 @@ class Client:
         self.session = requests.Session()
         self.last = 0
 
-    def get(self, url, params=None, *, pdf=False):
+    def get(self, url, params=None, *, pdf=False, headers=None):
         for attempt in range(3):
             time.sleep(max(0, 1 - (time.monotonic() - self.last)))
             self.last = time.monotonic()
             delay = 2 ** attempt
             try:
-                with self.session.get(url, params=params, stream=True,
+                with self.session.get(url, params=params, stream=True, headers=headers,
                                       allow_redirects=False, timeout=(10, 30)) as response:
                     if response.status_code == 200:
                         if not pdf:

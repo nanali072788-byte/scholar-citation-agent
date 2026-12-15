@@ -6,6 +6,10 @@
 
 ## 直接取样例
 
+**第二版联调入口** · [共享数据和 Python 调用方法](docs/shared.md) · [50 条候选作品](data/shared/candidates.json) · [两组引用数据](data/shared/)
+
+以下旧样例仍可用于最小复现。
+
 无需安装依赖即可打开 [20 条候选作品](examples/candidates.json) 与 [一条可回查的引用样例](examples/input.json)。按 `contexts[].citing_id` 查找 `citing[].id`，用论文的 `checked_url` 和片段的 `page` 回到 PDF。
 
 | 目录 | 用途 |
@@ -31,7 +35,7 @@ python -m venv .venv
 
 ## 从作品列表到引用正文
 
-可先用匿名请求。若有 [OpenAlex 密钥](https://help.openalex.org/api/authentication/)，在本地复制 .env.example 为 .env 并填写 OPENALEX_API_KEY。不要把密钥放进组内共享文件。当前不需要 S2 或 LLM 密钥。
+可先用匿名请求。若有 [OpenAlex 密钥](https://help.openalex.org/api/authentication/)，在本地复制 .env.example 为 .env 并填写 OPENALEX_API_KEY。增加 --s2 参数时使用 S2_API_KEY 交叉核对。不要把密钥放进组内共享文件。
 
 ```powershell
 # 查询候选作者名下的作品，生成 candidates.json

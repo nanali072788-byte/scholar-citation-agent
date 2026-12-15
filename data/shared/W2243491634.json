@@ -1,0 +1,523 @@
+{
+  "schema_version": 1,
+  "retrieved_at": "2026-12-15T03:25:55.609535+00:00",
+  "scholar": {
+    "name": "俞凯",
+    "english_name": "Kai Yu",
+    "affiliation": "Shanghai Jiao Tong University",
+    "profile": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+    "seed_doi": "10.5087/dad.2016.303",
+    "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
+    "candidate_author_id": "A5043098653",
+    "identity_status": "seed_only"
+  },
+  "seed": {
+    "id": "W2243491634",
+    "doi": "https://doi.org/10.5087/dad.2016.303",
+    "title": "Recurrent Polynomial Network for Dialogue State Tracking",
+    "year": 2016,
+    "authors": [
+      "Kai Sun",
+      "Qizhe Xie",
+      "Kai Yu"
+    ],
+    "cited_by_count": 34,
+    "pdf_url": "https://journals.uic.edu/ojs/index.php/dad/article/download/10732/9500",
+    "source": "https://openalex.org/W2243491634",
+    "identity": {
+      "author_id_match": true,
+      "affiliations": [
+        "Key Laboratory of Shanghai Education Commission for Intelligent Interaction and Cognitive Engineering",
+        "Shanghai Jiao Tong University"
+      ],
+      "affiliation_match": true
+    }
+  },
+  "citing": [
+    {
+      "id": "W2432549722",
+      "doi": "https://doi.org/10.18653/v1/p17-1163",
+      "title": "Neural Belief Tracker: Data-Driven Dialogue State Tracking",
+      "year": 2017,
+      "authors": [
+        "Nikola Mrkšić",
+        "Diarmuid Ó Séaghdha",
+        "Tsung-Hsien Wen",
+        "Blaise Thomson",
+        "S.J. Young"
+      ],
+      "cited_by_count": 595,
+      "pdf_url": "https://www.aclweb.org/anthology/P17-1163.pdf",
+      "source": "https://openalex.org/W2432549722",
+      "attempted_url": "https://aclanthology.org/P17-1163.pdf",
+      "checked_url": "https://aclanthology.org/P17-1163.pdf",
+      "sha256": "57e5cc2fbb9d58a4c22423c299b6bd08846b9aec770216869dfa95718daf6012",
+      "status": "matched"
+    },
+    {
+      "id": "W4210972068",
+      "doi": "https://doi.org/10.1017/9781139061773",
+      "title": "Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 372,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4210972068",
+      "status": "no_link"
+    },
+    {
+      "id": "W2963641152",
+      "doi": "https://doi.org/10.18653/v1/d18-1299",
+      "title": "Towards Universal Dialogue State Tracking",
+      "year": 2018,
+      "authors": [
+        "Liliang Ren",
+        "Kaige Xie",
+        "Chen Lü",
+        "Kai Yu"
+      ],
+      "cited_by_count": 170,
+      "pdf_url": "https://www.aclweb.org/anthology/D18-1299.pdf",
+      "source": "https://openalex.org/W2963641152",
+      "attempted_url": "https://aclanthology.org/D18-1299.pdf",
+      "excluded": [
+        {
+          "page": 1,
+          "marker": "Sun et al., 2016b",
+          "id": "W2963641152-p1-2907",
+          "reason": "reference_suffix_conflict",
+          "expected": "2016a"
+        }
+      ],
+      "checked_url": "https://aclanthology.org/D18-1299.pdf",
+      "sha256": "5a57f7b2182173e5d126328b44da58ff6e03dce51e2c2617905d47b0ea83b9fc",
+      "status": "matched"
+    },
+    {
+      "id": "W2804047045",
+      "doi": "https://doi.org/10.18653/v1/w18-5007",
+      "title": "Neural User Simulation for Corpus-based Policy Optimisation of Spoken Dialogue Systems",
+      "year": 2018,
+      "authors": [
+        "Florian Kreyssig",
+        "Iñigo Casanueva",
+        "Paweł Budzianowski",
+        "Milica Gašić"
+      ],
+      "cited_by_count": 124,
+      "pdf_url": "https://www.aclweb.org/anthology/W18-5007.pdf",
+      "source": "https://openalex.org/W2804047045",
+      "attempted_url": "https://aclanthology.org/W18-5007.pdf",
+      "status": "parse_failed",
+      "error": "title_mismatch"
+    },
+    {
+      "id": "W2798902093",
+      "doi": "https://doi.org/10.18653/v1/p18-2018",
+      "title": "Fully Statistical Neural Belief Tracking",
+      "year": 2018,
+      "authors": [
+        "Nikola Mrkšić",
+        "Ivan Vulić"
+      ],
+      "cited_by_count": 33,
+      "pdf_url": "https://www.aclweb.org/anthology/P18-2018.pdf",
+      "source": "https://openalex.org/W2798902093",
+      "attempted_url": "https://aclanthology.org/P18-2018.pdf",
+      "checked_url": "https://aclanthology.org/P18-2018.pdf",
+      "sha256": "fdccbfd0937ac7501752993ab0e0d196f9693191cf908c2add32739cdc2750fb",
+      "status": "matched"
+    },
+    {
+      "id": "W2889178707",
+      "doi": "https://doi.org/10.21437/interspeech.2018-2011",
+      "title": "Multimodal Polynomial Fusion for Detecting Driver Distraction",
+      "year": 2018,
+      "authors": [
+        "Yulun Du",
+        "Alan W. Black",
+        "Louis‐Philippe Morency",
+        "Maxine Eskénazi"
+      ],
+      "cited_by_count": 28,
+      "pdf_url": "https://arxiv.org/pdf/1810.10565",
+      "source": "https://openalex.org/W2889178707",
+      "attempted_url": "https://arxiv.org/pdf/1810.10565",
+      "checked_url": "https://arxiv.org/pdf/1810.10565",
+      "sha256": "df8b4fb6c1b25d3712f880a6cfb3e20de060d81d9639fb5cb2118f5383588dd4",
+      "status": "no_marker"
+    },
+    {
+      "id": "W3197782487",
+      "doi": "https://doi.org/10.1017/9781139061773.020",
+      "title": "Transfer Learning in Natural Language Processing",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 17,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3197782487",
+      "status": "no_link"
+    },
+    {
+      "id": "W2981507717",
+      "doi": "https://doi.org/10.1109/asru46091.2019.9003911",
+      "title": "Scalable Neural Dialogue State Tracking",
+      "year": 2019,
+      "authors": [
+        "Vevake Balaraman",
+        "Bernardo Magnini"
+      ],
+      "cited_by_count": 12,
+      "pdf_url": "https://arxiv.org/pdf/1910.09942",
+      "source": "https://openalex.org/W2981507717",
+      "attempted_url": "https://arxiv.org/pdf/1910.09942",
+      "checked_url": "https://arxiv.org/pdf/1910.09942",
+      "sha256": "c915d1bb8d3fa738f1249166a8a2ccf7d6a1f50d1efcb7fcccd418af2d628558",
+      "status": "no_marker"
+    },
+    {
+      "id": "W2286478544",
+      "doi": "https://doi.org/10.1007/s11704-015-5209-4",
+      "title": "Evolvable dialogue state tracking for statistical dialogue management",
+      "year": 2015,
+      "authors": [
+        "Kai Yu",
+        "Lu Chen",
+        "Kai Sun",
+        "Qizhe Xie",
+        "Su Zhu"
+      ],
+      "cited_by_count": 6,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2286478544",
+      "status": "no_link"
+    },
+    {
+      "id": "W4211227889",
+      "doi": "https://doi.org/10.1017/9781139061773.004",
+      "title": "Instance-Based Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 5,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4211227889",
+      "status": "no_link"
+    },
+    {
+      "id": "W2235691966",
+      "doi": "https://doi.org/10.48550/arxiv.1510.03710",
+      "title": "Hybrid Dialog State Tracker",
+      "year": 2015,
+      "authors": [
+        "Miroslav Vodolán",
+        "Rudolf Kadlec",
+        "Jan Kleindienst"
+      ],
+      "cited_by_count": 5,
+      "pdf_url": "https://arxiv.org/pdf/1510.03710",
+      "source": "https://openalex.org/W2235691966",
+      "attempted_url": "https://arxiv.org/pdf/1510.03710",
+      "checked_url": "https://arxiv.org/pdf/1510.03710",
+      "sha256": "2ca286d9c4c8072c5c143f566647f02a6a4b5acd09a8c10971b058c9f8e9befc",
+      "status": "no_marker"
+    },
+    {
+      "id": "W3213555445",
+      "doi": "https://doi.org/10.1017/9781139061773.015",
+      "title": "Few-Shot Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 4,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3213555445",
+      "status": "no_link"
+    },
+    {
+      "id": "W4211128126",
+      "doi": "https://doi.org/10.1017/9781139061773.003",
+      "title": "Introduction",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 4,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4211128126",
+      "status": "no_link"
+    },
+    {
+      "id": "W3165122006",
+      "doi": "https://doi.org/10.1017/9781139061773.024",
+      "title": "Transfer Learning in Activity Recognition",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 3,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3165122006",
+      "status": "no_link"
+    },
+    {
+      "id": "W3168937714",
+      "doi": "https://doi.org/10.1017/9781139061773.010",
+      "title": "Transfer Learning in Reinforcement Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 3,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3168937714",
+      "status": "no_link"
+    },
+    {
+      "id": "W3180759937",
+      "doi": "https://doi.org/10.1017/9781139061773.006",
+      "title": "Model-Based Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 3,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3180759937",
+      "status": "no_link"
+    },
+    {
+      "id": "W4211158027",
+      "doi": "https://doi.org/10.1017/9781139061773.016",
+      "title": "Lifelong Machine Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 3,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4211158027",
+      "status": "no_link"
+    },
+    {
+      "id": "W3203065943",
+      "doi": "https://doi.org/10.1017/9781139061773.012",
+      "title": "Transfer Learning Theory",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 2,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3203065943",
+      "status": "no_link"
+    },
+    {
+      "id": "W4211036822",
+      "doi": "https://doi.org/10.1017/9781139061773.023",
+      "title": "Transfer Learning in Bioinformatics",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 2,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4211036822",
+      "status": "no_link"
+    },
+    {
+      "id": "W4211090151",
+      "doi": "https://doi.org/10.1017/9781139061773.019",
+      "title": "Transfer Learning in Computer Vision",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 2,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4211090151",
+      "status": "no_link"
+    },
+    {
+      "id": "W4211225450",
+      "doi": "https://doi.org/10.1017/9781139061773.013",
+      "title": "Transitive Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 2,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4211225450",
+      "status": "no_link"
+    },
+    {
+      "id": "W3048707257",
+      "doi": "https://doi.org/10.1017/9781139061773.022",
+      "title": "Transfer Learning in Recommender Systems",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 1,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3048707257",
+      "status": "no_link"
+    },
+    {
+      "id": "W3167703807",
+      "doi": "https://doi.org/10.1017/9781139061773.018",
+      "title": "Privacy-Preserving Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 1,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3167703807",
+      "status": "no_link"
+    },
+    {
+      "id": "W3174281825",
+      "doi": "https://doi.org/10.1017/9781139061773.011",
+      "title": "Multi-task Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 1,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3174281825",
+      "status": "no_link"
+    },
+    {
+      "id": "W3197725131",
+      "doi": "https://doi.org/10.1017/9781139061773.005",
+      "title": "Feature-Based Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 1,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3197725131",
+      "status": "no_link"
+    }
+  ],
+  "coverage": {
+    "index_total": 34,
+    "fetched": 25,
+    "pdf_links": 7,
+    "s2": {
+      "status": "ok",
+      "fetched": 37,
+      "unique_dois": 37,
+      "matched": 24,
+      "has_more": false
+    },
+    "pdf_attempted": 7,
+    "pdf_checked": 6,
+    "papers_with_hits": 3,
+    "marker_hits": 3,
+    "statuses": {
+      "matched": 3,
+      "no_link": 18,
+      "parse_failed": 1,
+      "no_marker": 3
+    }
+  },
+  "contexts": [
+    {
+      "id": "W2432549722-p2-4364",
+      "citing_id": "W2432549722",
+      "page": 2,
+      "marker": "Sun et al., 2016",
+      "title_pages": [
+        11
+      ],
+      "snippet": "Kim, 2016; Perez, 2016; Perez and Liu, 2017; Sun et al., 2016; Jang et al., 2016; Shi et al.,",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2963641152-p1-3121",
+      "citing_id": "W2963641152",
+      "page": 1,
+      "marker": "Sun et al., 2016a",
+      "title_pages": [
+        6
+      ],
+      "snippet": "Sun et al., 2014b; Xie et al., 2015; Sun et al., 2016a; Xie et al., 2018). And the state-of-the-art",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2798902093-p1-2165",
+      "citing_id": "W2798902093",
+      "page": 1,
+      "marker": "Sun et al., 2016",
+      "title_pages": [
+        6
+      ],
+      "snippet": "number of DST models (Wang and Lemon, 2013; Sun et al., 2016; Liu and Perez, 2017; V odol´an et",
+      "excerpt_only": true
+    }
+  ],
+  "evidence": [],
+  "decisions": []
+}

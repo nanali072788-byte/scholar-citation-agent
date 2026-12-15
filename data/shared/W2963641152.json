@@ -1,0 +1,579 @@
+{
+  "schema_version": 1,
+  "retrieved_at": "2026-12-15T03:26:03.666648+00:00",
+  "scholar": {
+    "name": "俞凯",
+    "english_name": "Kai Yu",
+    "affiliation": "Shanghai Jiao Tong University",
+    "profile": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+    "seed_doi": "10.5087/dad.2016.303",
+    "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
+    "candidate_author_id": "A5043098653",
+    "identity_status": "seed_only"
+  },
+  "seed": {
+    "id": "W2963641152",
+    "doi": "https://doi.org/10.18653/v1/d18-1299",
+    "title": "Towards Universal Dialogue State Tracking",
+    "year": 2018,
+    "authors": [
+      "Liliang Ren",
+      "Kaige Xie",
+      "Chen Lü",
+      "Kai Yu"
+    ],
+    "cited_by_count": 170,
+    "pdf_url": "https://www.aclweb.org/anthology/D18-1299.pdf",
+    "source": "https://openalex.org/W2963641152",
+    "identity": {
+      "author_id_match": true,
+      "affiliations": [
+        "Key Lab. of Shanghai Education Commission for Intelligent Interaction and Cognitive Eng. SpeechLab , Department of Computer Science and Engineering Brain Science and Technology Research Center Shanghai Jiao Tong University , Shanghai , China",
+        "Key Lab. of Shanghai Education Commission for Intelligent Interaction and Cognitive Eng. SpeechLab, Department of Computer Science and Engineering Brain Science and Technology Research Center",
+        "Shanghai Jiao Tong University",
+        "Shanghai Jiao Tong University, Shanghai, China"
+      ],
+      "affiliation_match": true
+    }
+  },
+  "citing": [
+    {
+      "id": "W2973004186",
+      "doi": "https://doi.org/10.1609/aaai.v34i05.6394",
+      "title": "Towards Scalable Multi-Domain Conversational Agents: The Schema-Guided Dialogue Dataset",
+      "year": 2020,
+      "authors": [
+        "Abhinav Rastogi",
+        "Xiaoxue Zang",
+        "Srinivas Sunkara",
+        "Raghav Gupta",
+        "Pranav Khaitan"
+      ],
+      "cited_by_count": 764,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2973004186",
+      "status": "no_link"
+    },
+    {
+      "id": "W2945475330",
+      "doi": "https://doi.org/10.18653/v1/p19-1078",
+      "title": "Transferable Multi-Domain State Generator for Task-Oriented Dialogue Systems",
+      "year": 2019,
+      "authors": [
+        "Chien-Sheng Wu",
+        "Andrea Madotto",
+        "Ehsan Hosseini-Asl",
+        "Caiming Xiong",
+        "Richard Socher",
+        "Pascale Fung"
+      ],
+      "cited_by_count": 601,
+      "pdf_url": "https://www.aclweb.org/anthology/P19-1078.pdf",
+      "source": "https://openalex.org/W2945475330",
+      "attempted_url": "https://aclanthology.org/P19-1078.pdf",
+      "checked_url": "https://aclanthology.org/P19-1078.pdf",
+      "sha256": "b3611e91ba81c14412b34017e9387ba7e08a560bc60d98241d6a0c0aecbad0fe",
+      "status": "matched"
+    },
+    {
+      "id": "W4205671217",
+      "doi": "https://doi.org/10.1561/1500000074",
+      "title": "Neural Approaches to Conversational AI",
+      "year": 2019,
+      "authors": [
+        "Jianfeng Gao",
+        "Michel Galley",
+        "Lihong Li"
+      ],
+      "cited_by_count": 490,
+      "pdf_url": "https://arxiv.org/pdf/1809.08267",
+      "source": "https://openalex.org/W4205671217",
+      "attempted_url": "https://arxiv.org/pdf/1809.08267",
+      "excluded": [
+        {
+          "page": 33,
+          "marker": "Ren et al., 2018a",
+          "id": "W4205671217-p33-2672",
+          "reason": "reference_suffix_conflict",
+          "expected": "2018b"
+        },
+        {
+          "page": 66,
+          "marker": "Ren et al., 2018a",
+          "id": "W4205671217-p66-1348",
+          "reason": "reference_suffix_conflict",
+          "expected": "2018b"
+        },
+        {
+          "page": 67,
+          "marker": "Ren et al. (2018a",
+          "id": "W4205671217-p67-171",
+          "reason": "reference_suffix_conflict",
+          "expected": "2018b"
+        }
+      ],
+      "checked_url": "https://arxiv.org/pdf/1809.08267",
+      "sha256": "315dfbb56839d898a958d239f73acde9c7aba38ae3bac915240b2c99c5cccc7d",
+      "status": "matched"
+    },
+    {
+      "id": "W3161207330",
+      "doi": "https://doi.org/10.1007/s10462-022-10248-8",
+      "title": "Recent advances in deep learning based dialogue systems: a systematic survey",
+      "year": 2022,
+      "authors": [
+        "Jinjie Ni",
+        "Tom Young",
+        "Vlad Pandelea",
+        "Fuzhao Xue",
+        "Erik Cambria"
+      ],
+      "cited_by_count": 447,
+      "pdf_url": "https://arxiv.org/pdf/2105.04387",
+      "source": "https://openalex.org/W3161207330",
+      "attempted_url": "https://arxiv.org/pdf/2105.04387",
+      "checked_url": "https://arxiv.org/pdf/2105.04387",
+      "sha256": "fb53d97dd2ba5d69fcac7254f6a5d2c5c4a3bf543d3ebef3183b1bb57c7f0d16",
+      "status": "matched"
+    },
+    {
+      "id": "W3045703328",
+      "doi": "https://doi.org/10.18653/v1/2020.nlp4convai-1.13",
+      "title": "MultiWOZ 2.2 : A Dialogue Dataset with Additional Annotation Corrections and State Tracking Baselines",
+      "year": 2020,
+      "authors": [
+        "Xiaoxue Zang",
+        "Abhinav Rastogi",
+        "Jindong Chen"
+      ],
+      "cited_by_count": 390,
+      "pdf_url": "https://aclanthology.org/2020.nlp4convai-1.13.pdf",
+      "source": "https://openalex.org/W3045703328",
+      "attempted_url": "https://aclanthology.org/2020.nlp4convai-1.13.pdf",
+      "checked_url": "https://aclanthology.org/2020.nlp4convai-1.13.pdf",
+      "sha256": "712b6993832b6f6ad21be62cda5cfd2d9990a87391d401fc8dba961ba96f93bf",
+      "status": "matched"
+    },
+    {
+      "id": "W3088273075",
+      "doi": "https://doi.org/10.1007/s11431-020-1692-3",
+      "title": "Recent advances and challenges in task-oriented dialog systems",
+      "year": 2020,
+      "authors": [
+        "Zheng Zhang",
+        "Ryuichi Takanobu",
+        "Qi Zhu",
+        "Minlie Huang",
+        "Xiaoyan Zhu"
+      ],
+      "cited_by_count": 309,
+      "pdf_url": "https://arxiv.org/pdf/2003.07490",
+      "source": "https://openalex.org/W3088273075",
+      "attempted_url": "https://arxiv.org/pdf/2003.07490",
+      "checked_url": "https://arxiv.org/pdf/2003.07490",
+      "sha256": "8427de6d498b9cdd00dcea0d076a10b84b12a4bf1987f8af239d57f381fbe1aa",
+      "status": "no_marker"
+    },
+    {
+      "id": "W3021096583",
+      "doi": "https://doi.org/10.18653/v1/2020.sigdial-1.4",
+      "title": "TripPy: A Triple Copy Strategy for Value Independent Neural Dialog State Tracking",
+      "year": 2020,
+      "authors": [
+        "Michael C. Heck",
+        "Carel van Niekerk",
+        "Nurul Lubis",
+        "Christian Geishauser",
+        "Hsien-chin Lin",
+        "Marco Moresi",
+        "Milica Gašić"
+      ],
+      "cited_by_count": 239,
+      "pdf_url": "https://aclanthology.org/2020.sigdial-1.4.pdf",
+      "source": "https://openalex.org/W3021096583",
+      "attempted_url": "https://aclanthology.org/2020.sigdial-1.4.pdf",
+      "checked_url": "https://aclanthology.org/2020.sigdial-1.4.pdf",
+      "sha256": "fd86f352832d4c8b3cb2b1e69897f550195b4131bf602c0f71bf87103641315b",
+      "status": "matched"
+    },
+    {
+      "id": "W2962831269",
+      "doi": "https://doi.org/10.18653/v1/p19-1546",
+      "title": "SUMBT: Slot-Utterance Matching for Universal and Scalable Belief Tracking",
+      "year": 2019,
+      "authors": [
+        "Hwaran Lee",
+        "Jinsik Lee",
+        "Tae-Yoon Kim"
+      ],
+      "cited_by_count": 213,
+      "pdf_url": "https://www.aclweb.org/anthology/P19-1546.pdf",
+      "source": "https://openalex.org/W2962831269",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W4294833327",
+      "doi": "https://doi.org/10.1007/s10115-022-01744-y",
+      "title": "Conversational question answering: a survey",
+      "year": 2022,
+      "authors": [
+        "Munazza Zaib",
+        "Wei Emma Zhang",
+        "Quan Z. Sheng",
+        "Adnan Mahmood",
+        "Yang Zhang"
+      ],
+      "cited_by_count": 203,
+      "pdf_url": "https://link.springer.com/content/pdf/10.1007/s10115-022-01744-y.pdf",
+      "source": "https://openalex.org/W4294833327",
+      "status": "unsupported_source"
+    },
+    {
+      "id": "W2997771882",
+      "doi": null,
+      "title": "Towards Scalable Multi-Domain Conversational Agents: The Schema-Guided Dialogue Dataset",
+      "year": 2020,
+      "authors": [
+        "Abhinav Rastogi",
+        "Xiaoxue Zang",
+        "Srinivas Sunkara",
+        "Raghav Gupta",
+        "Pranav Khaitan"
+      ],
+      "cited_by_count": 182,
+      "pdf_url": "https://ojs.aaai.org/index.php/AAAI/article/download/6394/6250",
+      "source": "https://openalex.org/W2997771882",
+      "status": "unsupported_source"
+    },
+    {
+      "id": "W2998228050",
+      "doi": "https://doi.org/10.1609/aaai.v34i05.6250",
+      "title": "Schema-Guided Multi-Domain Dialogue State Tracking with Graph Attention Neural Networks",
+      "year": 2020,
+      "authors": [
+        "Lu Chen",
+        "Boer Lv",
+        "Chi Wang",
+        "Su Zhu",
+        "Bowen Tan",
+        "Kai Yu"
+      ],
+      "cited_by_count": 175,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2998228050",
+      "status": "no_link"
+    },
+    {
+      "id": "W3103611182",
+      "doi": "https://doi.org/10.18653/v1/2020.emnlp-main.564",
+      "title": "Re-examining the Role of Schema Linking in Text-to-SQL",
+      "year": 2020,
+      "authors": [
+        "Wenqiang Lei",
+        "Weixin Wang",
+        "Zhixin Ma",
+        "Tian Gan",
+        "Wei Lu",
+        "Min‐Yen Kan",
+        "Tat‐Seng Chua"
+      ],
+      "cited_by_count": 168,
+      "pdf_url": "https://www.aclweb.org/anthology/2020.emnlp-main.564.pdf",
+      "source": "https://openalex.org/W3103611182",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W4327640211",
+      "doi": "https://doi.org/10.1007/978-3-031-23080-6",
+      "title": "Neural Approaches to Conversational Information Retrieval",
+      "year": 2023,
+      "authors": [
+        "Jianfeng Gao",
+        "Chenyan Xiong",
+        "Paul N. Bennett",
+        "Nick Craswell"
+      ],
+      "cited_by_count": 153,
+      "pdf_url": "https://arxiv.org/pdf/2201.05176",
+      "source": "https://openalex.org/W4327640211",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W2915295540",
+      "doi": "https://doi.org/10.18653/v1/n19-1123",
+      "title": "Rethinking Action Spaces for Reinforcement Learning in End-to-end Dialog Agents with Latent Variable Models",
+      "year": 2019,
+      "authors": [
+        "Tiancheng Zhao",
+        "Kaige Xie",
+        "Maxine Eskénazi"
+      ],
+      "cited_by_count": 138,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2915295540",
+      "status": "no_link"
+    },
+    {
+      "id": "W2972777589",
+      "doi": "https://doi.org/10.21437/interspeech.2019-1355",
+      "title": "BERT-DST: Scalable End-to-End Dialogue State Tracking with Bidirectional Encoder Representations from Transformer",
+      "year": 2019,
+      "authors": [
+        "Guan-Lin Chao",
+        "Ian Richard Lane"
+      ],
+      "cited_by_count": 137,
+      "pdf_url": "https://arxiv.org/pdf/1907.03040",
+      "source": "https://openalex.org/W2972777589",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W3094540663",
+      "doi": "https://doi.org/10.1162/coli_a_00391",
+      "title": "Multi-SimLex: A Large-Scale Evaluation of Multilingual and Crosslingual Lexical Semantic Similarity",
+      "year": 2020,
+      "authors": [
+        "Ivan Vulić",
+        "Simon Baker",
+        "Edoardo Maria Ponti",
+        "Ulla Petti",
+        "Ira Leviant",
+        "Kelly Wing",
+        "Olga Majewska",
+        "Eden Bar",
+        "Matt Malone",
+        "Thierry Poibeau",
+        "Roi Reichart",
+        "Anna Korhonen"
+      ],
+      "cited_by_count": 132,
+      "pdf_url": "https://direct.mit.edu/coli/article-pdf/46/4/847/1888287/coli_a_00391.pdf",
+      "source": "https://openalex.org/W3094540663",
+      "status": "unsupported_source"
+    },
+    {
+      "id": "W3017231514",
+      "doi": "https://doi.org/10.18653/v1/2020.coling-main.118",
+      "title": "Specializing Unsupervised Pretraining Models for Word-Level Semantic Similarity",
+      "year": 2020,
+      "authors": [
+        "Anne Lauscher",
+        "Ivan Vulić",
+        "Edoardo Maria Ponti",
+        "Anna Korhonen",
+        "Goran Glavaš"
+      ],
+      "cited_by_count": 110,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3017231514",
+      "status": "no_link"
+    },
+    {
+      "id": "W2988252747",
+      "doi": "https://doi.org/10.48550/arxiv.1911.06192",
+      "title": "Multi-domain Dialogue State Tracking as Dynamic Knowledge Graph Enhanced Question Answering",
+      "year": 2019,
+      "authors": [
+        "Li Zhou",
+        "Kevin Small"
+      ],
+      "cited_by_count": 104,
+      "pdf_url": "https://arxiv.org/pdf/1911.06192",
+      "source": "https://openalex.org/W2988252747",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W2955711416",
+      "doi": "https://doi.org/10.21437/interspeech.2019-1863",
+      "title": "HyST: A Hybrid Approach for Flexible and Accurate Dialogue State Tracking",
+      "year": 2019,
+      "authors": [
+        "Rahul Goel",
+        "Shachi Paul",
+        "Dilek Zeynep Hakkani-Tür"
+      ],
+      "cited_by_count": 97,
+      "pdf_url": "https://arxiv.org/pdf/1907.00883",
+      "source": "https://openalex.org/W2955711416",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W3174076858",
+      "doi": "https://doi.org/10.18653/v1/2021.acl-long.135",
+      "title": "A Sequence-to-Sequence Approach to Dialogue State Tracking",
+      "year": 2021,
+      "authors": [
+        "Yue Feng",
+        "Yang Wang",
+        "Hang Li"
+      ],
+      "cited_by_count": 94,
+      "pdf_url": "https://aclanthology.org/2021.acl-long.135.pdf",
+      "source": "https://openalex.org/W3174076858",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W3156909481",
+      "doi": "https://doi.org/10.1145/3442381.3449939",
+      "title": "Slot Self-Attentive Dialogue State Tracking",
+      "year": 2021,
+      "authors": [
+        "Fanghua Ye",
+        "Jarana Manotumruksa",
+        "Qiang Zhang",
+        "Shenghui Li",
+        "Emine Yılmaz"
+      ],
+      "cited_by_count": 93,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3156909481",
+      "status": "no_link"
+    },
+    {
+      "id": "W3184055159",
+      "doi": "https://doi.org/10.18653/v1/2021.sigdial-1.25",
+      "title": "Recent Neural Methods on Dialogue State Tracking for Task-Oriented Dialogue Systems: A Survey",
+      "year": 2021,
+      "authors": [
+        "Vevake Balaraman",
+        "Seyedmostafa Sheikhalishahi",
+        "Bernardo Magnini"
+      ],
+      "cited_by_count": 86,
+      "pdf_url": "https://aclanthology.org/2021.sigdial-1.25.pdf",
+      "source": "https://openalex.org/W3184055159",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W4285045211",
+      "doi": "https://doi.org/10.1007/s10796-022-10295-0",
+      "title": "Knowledge Graph and Deep Learning-based Text-to-GraphQL Model for Intelligent Medical Consultation Chatbot",
+      "year": 2022,
+      "authors": [
+        "Pin Ni",
+        "Ramin Okhrati",
+        "Sheng-Uei Guan",
+        "Victor I. C. Chang"
+      ],
+      "cited_by_count": 84,
+      "pdf_url": "https://link.springer.com/content/pdf/10.1007/s10796-022-10295-0.pdf",
+      "source": "https://openalex.org/W4285045211",
+      "status": "unsupported_source"
+    },
+    {
+      "id": "W2970404807",
+      "doi": "https://doi.org/10.18653/v1/d19-1196",
+      "title": "Scalable and Accurate Dialogue State Tracking via Hierarchical Sequence Generation",
+      "year": 2019,
+      "authors": [
+        "Liliang Ren",
+        "Jianmo Ni",
+        "Julian McAuley"
+      ],
+      "cited_by_count": 84,
+      "pdf_url": "https://www.aclweb.org/anthology/D19-1196.pdf",
+      "source": "https://openalex.org/W2970404807",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W3166631396",
+      "doi": "https://doi.org/10.1613/jair.1.13083",
+      "title": "Crossing the Conversational Chasm: A Primer on Natural Language Processing for Multilingual Task-Oriented Dialogue Systems",
+      "year": 2022,
+      "authors": [
+        "Evgeniia Razumovskaia",
+        "Goran Glavaš",
+        "Olga Majewska",
+        "Edoardo Maria Ponti",
+        "Anna Korhonen",
+        "Ivan Vulić"
+      ],
+      "cited_by_count": 82,
+      "pdf_url": "https://www.jair.org/index.php/jair/article/download/13083/26828",
+      "source": "https://openalex.org/W3166631396",
+      "status": "unsupported_source"
+    }
+  ],
+  "coverage": {
+    "index_total": 159,
+    "fetched": 25,
+    "pdf_links": 20,
+    "s2": {
+      "status": "ok",
+      "fetched": 100,
+      "unique_dois": 99,
+      "matched": 14,
+      "has_more": true
+    },
+    "pdf_attempted": 6,
+    "pdf_checked": 6,
+    "papers_with_hits": 5,
+    "marker_hits": 5,
+    "statuses": {
+      "no_link": 5,
+      "matched": 5,
+      "no_marker": 1,
+      "outside_budget": 9,
+      "unsupported_source": 5
+    }
+  },
+  "contexts": [
+    {
+      "id": "W2945475330-p9-1148",
+      "citing_id": "W2945475330",
+      "page": 9,
+      "marker": "Ren et al. (2018",
+      "title_pages": [
+        11
+      ],
+      "snippet": "and the delexicalized response at the same time. Ren et al. (2018) propose StateNet that generates a dialogue history",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4205671217-p43-1668",
+      "citing_id": "W4205671217",
+      "page": 43,
+      "marker": "Ren et al. (2018b",
+      "title_pages": [
+        87
+      ],
+      "snippet": "et al. (2018), and the StateNet tracker of Ren et al. (2018b) that is more scalable with the domain",
+      "excerpt_only": true
+    },
+    {
+      "id": "W3161207330-p35-1193",
+      "citing_id": "W3161207330",
+      "page": 35,
+      "marker": "Ren et al., 2018",
+      "title_pages": [
+        71
+      ],
+      "snippet": "is challenging due to three main reasons (Ren et al., 2018): (1) Slot values in ontologies are different",
+      "excerpt_only": true
+    },
+    {
+      "id": "W3045703328-p1-2769",
+      "citing_id": "W3045703328",
+      "page": 1,
+      "marker": "Ren et al., 2018",
+      "title_pages": [
+        9
+      ],
+      "snippet": "different dialogue systems modules (Wen et al., 2017b; Ren et al., 2018; Zhang et al., 2019; Chao and Lane,",
+      "excerpt_only": true
+    },
+    {
+      "id": "W3021096583-p1-4269",
+      "citing_id": "W3021096583",
+      "page": 1,
+      "marker": "Ren et al., 2018",
+      "title_pages": [
+        10
+      ],
+      "snippet": "more complex datasets however reveals various limitations (Ren et al., 2018; Nouri and HosseiniAsl, 2018). First, it is",
+      "excerpt_only": true
+    }
+  ],
+  "evidence": [],
+  "decisions": []
+}

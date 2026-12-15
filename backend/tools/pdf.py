@@ -76,7 +76,7 @@ def locate(pages, marker, title, citing_id):
 def resolve_suffixes(pages, seed, matches):
     """Only filter when one unambiguous year label directly precedes the full title."""
     year = str(seed["year"])
-    reference = re.compile(r"\b(" + year + r"[a-z])\.\s+" + re.escape(seed["title"])
+    reference = re.compile(r"\b(" + year + r"[a-z])\)?\.\s+" + re.escape(seed["title"])
                            + r"(?=[.,;”\"]|$)", re.IGNORECASE)
     labels = {label.lower() for page in pages for label in reference.findall(normalize(page))}
     kept, excluded = [], []

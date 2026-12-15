@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .schemas import Bundle, CandidateList
+from .share import SHARED
 from .storage import ROOT, RUNS, load, read
 
 app = FastAPI(title="俞凯学术引用调研 · 数据服务", version="1.0")
@@ -19,7 +20,11 @@ RUN_ID = re.compile(r"[0-9]{8}T[0-9]{12}Z")
 
 
 def artifact(run_id, name):
-    if run_id == "example":
+    if run_id == "shared" and name == "candidates.json":
+        path = SHARED / name
+    elif re.fullmatch(r"W[0-9]+", run_id) and name == "bundle.json":
+        path = SHARED / (run_id + ".json")
+    elif run_id == "example":
         name = "input.json" if name == "bundle.json" else name
         path = ROOT / "examples" / name
     elif RUN_ID.fullmatch(run_id):
@@ -39,6 +44,10 @@ def scholar():
 @app.get(PREFIX + "/runs")
 def runs():
     entries = [dict(id="example", artifacts=["bundle", "candidates"])]
+    if (SHARED / "candidates.json").is_file():
+        entries.append(dict(id="shared", artifacts=["candidates"]))
+    entries.extend(dict(id=p.stem, artifacts=["bundle"]) for p in sorted(SHARED.glob("W*.json"))
+                   if re.fullmatch(r"W[0-9]+", p.stem))
     for folder in sorted(RUNS.glob("*"), reverse=True):
         if RUN_ID.fullmatch(folder.name) and folder.is_dir():
             files = [name for name in ("bundle.json", "candidates.json", "trace.jsonl")

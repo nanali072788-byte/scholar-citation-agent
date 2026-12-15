@@ -8,6 +8,7 @@ from .schemas import Bundle
 from .storage import ROOT, event, load, new_run, now, save
 from .tools.http import Client, FetchError
 from .tools.openalex import OpenAlex
+from .tools.semantic_scholar import crosscheck
 from .tools.pdf import download, inspect_pdf, public_url
 
 
@@ -47,15 +48,17 @@ def scan(bundle, folder, client, budget, marker=None):
                               statuses=dict(counts))
 
 
-def collect(folder, scholar, work, limit, budget, marker=None):
+def collect(folder, scholar, work, limit, budget, marker=None, *, s2=False):
     save(folder / "input.json", dict(scholar=scholar, work=work, limit=limit, pdf_limit=budget,
-                                     marker=marker, sort="cited_by_count:desc"))
+                                     marker=marker, s2=s2, sort="cited_by_count:desc"))
     client = Client()
     seed, total, citing = OpenAlex(client, folder).citations(scholar, work, limit)
     data = dict(schema_version=1, retrieved_at=now(), scholar=scholar, seed=seed, citing=citing,
                 coverage=dict(index_total=total, fetched=len(citing),
                               pdf_links=sum(bool(p["pdf_url"]) for p in citing)),
                 contexts=[], evidence=[], decisions=[])
+    if s2:
+        crosscheck(client, folder, data)
     save(folder / "metadata.json", data)
     scan(data, folder, client, budget, marker)
     Bundle.model_validate(data)
@@ -67,6 +70,7 @@ def collect(folder, scholar, work, limit, budget, marker=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--s2", action="store_true", help="用 Semantic Scholar 交叉核对 DOI")
     parser.add_argument("--work", help="OpenAlex 作品 ID，默认使用配置中的示例 DOI")
     parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--pdf-limit", type=int, default=3, help="最多尝试的 PDF 数量，0 表示只抓元数据")
@@ -83,7 +87,7 @@ def main():
     print(folder, flush=True)
     try:
         result = collect(folder, load(ROOT / "config/scholar.json"), args.work,
-                         args.limit, args.pdf_limit, args.marker)
+                         args.limit, args.pdf_limit, args.marker, s2=args.s2)
     except (FetchError, ValueError) as exc:
         event(folder, "failed", error=str(exc))
         raise SystemExit(str(exc)) from None
