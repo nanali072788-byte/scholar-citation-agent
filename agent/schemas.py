@@ -124,6 +124,7 @@ class CitationSamplingConfig(StrictModel):
     max_supplement_pairs_per_work: int = Field(default=3, ge=0, le=20)
     random_seed: int = 20261215
     replace_failed_rows: bool = False
+    dev_contact_identifiers: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check_quotas(self) -> "CitationSamplingConfig":
@@ -715,6 +716,9 @@ class CitationEdge(ExtensibleModel):
         "failed",
     ] = "pending"
     stop_reason: str | None = None
+    dev_contact_disclosed: bool = False
+    blind_test_eligible: bool = True
+    dev_contact_note: str | None = None
 
 
 class EvidenceLocator(ExtensibleModel):

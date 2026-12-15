@@ -451,6 +451,39 @@ class PublicationRetractionTests(unittest.TestCase):
                 url_cache_key=same_digest,
             )
 
+    def test_chronology_order_gate_and_self_citation_notable_exclusion(self) -> None:
+        evidences, claims, attributions, _, edges, versions = (
+            _build_statenet_objects_from_fixture(self.fixture)
+        )
+
+        # 1. Substantive claim on an `invalid_order` edge is rejected by L5 `chronology_order_gate`
+        invalid_chron_edge = edges[0].model_copy(update={"chronology": "invalid_order"})
+        res_chron = evaluate(
+            claims,
+            evidences,
+            PublicationPolicy(forbid_invalid_chronology=True),
+            attributions=attributions,
+            edges=[invalid_chron_edge],
+            versions=versions,
+        )
+        self.assertEqual(res_chron.published_claim_ids, [])
+        self.assertEqual(res_chron.claims[0].status, "abstained")
+        self.assertIn("chronology_invalid_order", res_chron.claims[0].reason or "")
+
+        # 2. `self_citation` edge is excluded from `notable_scholar_positive_citing_work_ids`
+        self_cite_edge = edges[0].model_copy(update={"overlap": "self_citation"})
+        res_self = evaluate(
+            claims,
+            evidences,
+            PublicationPolicy(exclude_self_citations_from_notable_positive=True),
+            attributions=attributions,
+            edges=[self_cite_edge],
+            versions=versions,
+        )
+        self.assertEqual(res_self.published_claim_ids, ["use"])
+        self.assertEqual(res_self.substantive_positive_citing_work_ids, ["W4205671217"])
+        self.assertEqual(res_self.notable_scholar_positive_citing_work_ids, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -880,6 +880,9 @@ class SampledCitationRow(StrictModel):
     selection_rationale: str
     honor_clues: list[str] = Field(default_factory=list)
     contribution_clues: list[str] = Field(default_factory=list)
+    dev_contact_disclosed: bool = False
+    blind_test_eligible: bool = True
+    dev_contact_note: str | None = None
 
 
 class TargetCitationSamplingPlan(StrictModel):
@@ -888,6 +891,7 @@ class TargetCitationSamplingPlan(StrictModel):
     deduplicated_pool_count: int
     random_seed: int
     strata_pool_counts: dict[str, int]
+    strata_fallback_disclosure: str | None = None
     initial_sample: list[SampledCitationRow]
     reserve_honor_leads: list[SampledCitationRow] = Field(default_factory=list)
     reserve_contribution_leads: list[SampledCitationRow] = Field(default_factory=list)
@@ -1053,6 +1057,50 @@ def sample_citations_for_target(
         rem_h = [r for r in rem_h if r.citing_work_id not in picked_ids]
         rem_c = [r for r in rem_c if r.citing_work_id not in picked_ids]
 
+    # Post-selection audit disclosure tagging ONLY (never alters stratification, ranking, or sampling order!)
+    dev_needles = [
+        n.strip().lower()
+        for n in cfg.dev_contact_identifiers
+        if n and n.strip()
+    ]
+
+    def _tag_dev_disclosure(row_item: SampledCitationRow) -> SampledCitationRow:
+        if not dev_needles:
+            return row_item
+        probe = " ".join(
+            [
+                row_item.citing_work_id,
+                row_item.pdf_url or "",
+                row_item.checked_url or "",
+            ]
+        ).lower()
+        matched_dev = [n for n in dev_needles if n in probe]
+        if not matched_dev:
+            return row_item
+        return row_item.model_copy(
+            update={
+                "dev_contact_disclosed": True,
+                "blind_test_eligible": False,
+                "dev_contact_note": (
+                    f"开发期已接触回归样本（命中标识 {matched_dev[0]}，由分层抽样规则自然选中，禁入独立盲测集）。"
+                ),
+            }
+        )
+
+    selected = [_tag_dev_disclosure(r) for r in selected]
+    rem_h = [_tag_dev_disclosure(r) for r in rem_h]
+    rem_c = [_tag_dev_disclosure(r) for r in rem_c]
+    rem_r = [_tag_dev_disclosure(r) for r in rem_r]
+
+    fallback_note: str | None = None
+    if len(picked_c) < q_c:
+        fallback_note = (
+            f"在 pdf_limit=0 元数据冻结阶段，OpenAlex 施引记录仅含论文标题与署名（无摘要或正文片段），"
+            f"去重池中标题直接出现目标专属贡献/别名的记录为 {len(contrib_sorted)} 篇；"
+            f"未满配额的 {q_c - len(picked_c)} 个名额按规则由固定随机种子（seed={cfg.random_seed}）余组确定性补足，"
+            "不放宽为通用领域词以免引入主题抽样偏置。"
+        )
+
     return TargetCitationSamplingPlan(
         target_work_id=target_work.work_id,
         raw_recalled_count=len(raw_citing_rows),
@@ -1063,6 +1111,7 @@ def sample_citations_for_target(
             "contribution_lead": len(contrib_sorted),
             "remainder_random": len(rem_ordered),
         },
+        strata_fallback_disclosure=fallback_note,
         initial_sample=selected,
         reserve_honor_leads=rem_h,
         reserve_contribution_leads=rem_c,

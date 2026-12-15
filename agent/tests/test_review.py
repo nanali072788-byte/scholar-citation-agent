@@ -979,6 +979,38 @@ class StateMachineAndL4Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([a.person_name for a in p_attrs], ["Shrikanth Narayanan"])
         self.assertEqual(p_attrs[0].awarded_at, "2009")
 
+        # Target scholar himself on a self-citing work must NOT be emitted as an external PersonAttribution
+        self_doc = index_raw_pages(
+            [
+                "Audio-visual Speech Synthesis Survey\n"
+                "Ziyang Ma, Xie Chen, Kai Yu, Fellow, IEEE\n"
+                "Shanghai Jiao Tong University\n"
+            ],
+            version_id="arXiv:2502.06490v4",
+            work_id="W4417305271",
+        )
+        _, self_attrs = verify_person_attributions_for_version(
+            edge=CitationEdge(
+                edge_id="edge:W4412945617<-W4417305271",
+                target_work_id="W4412945617",
+                citing_work_id="W4417305271",
+                overlap="self_citation",
+            ),
+            citing_work=Work(
+                work_id="W4417305271",
+                title="Audio-visual Speech Synthesis Survey",
+                authors=["Ziyang Ma", "Xie Chen", "Kai Yu"],
+                year=2025,
+            ),
+            citing_version=WorkVersion(
+                version_id="arXiv:2502.06490v4", work_id="W4417305271"
+            ),
+            doc=self_doc,
+            version_date_evidence_id=None,
+            excluded_scholar_names=["俞凯", "Kai Yu"],
+        )
+        self.assertEqual([a.person_name for a in self_attrs], [])
+
 
 if __name__ == "__main__":
     unittest.main()

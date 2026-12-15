@@ -83,7 +83,15 @@
     },
     "max_supplement_pairs_per_work": 3,
     "random_seed": 20261215,
-    "replace_failed_rows": false
+    "replace_failed_rows": false,
+    "dev_contact_identifiers": [
+      "2506.02863",
+      "ye26b_interspeech",
+      "2026-2284",
+      "ni26_interspeech",
+      "2026-3366",
+      "1809.08267"
+    ]
   },
   "notable_scholar_policy": {
     "recognized_honors": [

@@ -127,7 +127,8 @@ def compute_coverage_summary(
         notable_pos_works = {
             e.citing_work_id
             for e in t_edges
-            if e.edge_id in pos_claims_by_edge
+            if e.overlap != "self_citation"
+            and e.edge_id in pos_claims_by_edge
             and e.edge_id in honored_attrs_by_edge
         }
         global_positive_citing_ids.update(pos_works)
@@ -145,8 +146,13 @@ def compute_coverage_summary(
             if cid in works_map
         )
         honored_edges_cnt = sum(
-            1 for e in t_edges if e.edge_id in honored_attrs_by_edge
+            1
+            for e in t_edges
+            if e.overlap != "self_citation" and e.edge_id in honored_attrs_by_edge
         )
+        dev_disclosed_works = [
+            e.citing_work_id for e in t_edges if e.dev_contact_disclosed
+        ]
 
         per_target.append(
             {
@@ -177,6 +183,10 @@ def compute_coverage_summary(
                 "supplement_decision": (
                     s_plan.supplement_reason if s_plan else "not_applicable"
                 ),
+                "strata_fallback_disclosure": (
+                    s_plan.strata_fallback_disclosure if s_plan else None
+                ),
+                "dev_contact_disclosed_citing_works": dev_disclosed_works,
                 "access_and_failure_breakdown": dict(access_counts),
                 "review_status_breakdown": dict(status_counts),
                 "chronology_breakdown": dict(chronology_counts),
@@ -317,8 +327,12 @@ def assign_snapshot_display_ids(
     return out
 
 
+_BINARY_CTRL_CLEAN_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+")
+
+
 def _esc(val: Any) -> str:
-    return html.escape(str(val or ""), quote=True)
+    cleaned = _BINARY_CTRL_CLEAN_RE.sub(" ", str(val or ""))
+    return html.escape(cleaned, quote=True)
 
 
 def _render_evidence_badges(
@@ -486,7 +500,30 @@ def render_chinese_html_report(
             f"<td>{idv['readable_citing_works_checked_denominator']} / {idv['byline_author_slots_scanned_denominator']} / {idv['edges_with_verified_notable_author']}</td>"
             f"<td class='meta'>{_esc(row['supplement_decision'])}</td></tr>"
         )
-    parts.append("</tbody></table></div>")
+    parts.append("</tbody></table>")
+    fallback_notes = [
+        f"<code>{_esc(r['target_work_id'])}</code>：{_esc(r['strata_fallback_disclosure'])}"
+        for r in coverage["per_representative_work"]
+        if r.get("strata_fallback_disclosure")
+    ]
+    if fallback_notes:
+        parts.append(
+            "<p class='meta'><strong>分层抽样线索与回落说明：</strong>"
+            + " ｜ ".join(fallback_notes)
+            + "</p>"
+        )
+    dev_notes = [
+        f"<code>{_esc(r['target_work_id'])}<-{_esc(cid)}</code>"
+        for r in coverage["per_representative_work"]
+        for cid in (r.get("dev_contact_disclosed_citing_works") or [])
+    ]
+    if dev_notes:
+        parts.append(
+            "<p class='meta'><strong>开发期接触样本单条披露（禁入独立盲测集）：</strong>"
+            + "、".join(dev_notes)
+            + "（由分层规则自然抽中，仅纳入实证覆盖展示，不进入独立盲测评估）。</p>"
+        )
+    parts.append("</div>")
 
     # Section 3: Per-Representative-Work Detailed Findings
     parts.append("<h2>三、代表作逐篇核查结果</h2>")
@@ -535,11 +572,35 @@ def render_chinese_html_report(
             e_claims = claims_by_edge.get(e.edge_id, [])
             e_attrs = attrs_by_edge.get(e.edge_id, [])
 
-            if e_claims:
-                is_notable_pos = bool(e_attrs) and any(
-                    c.action in POSITIVE_SUBSTANTIVE_ACTIONS for c in e_claims
+            overlap_tag = (
+                "<span class='tag tag-warn'>自引:self_citation</span> "
+                if e.overlap == "self_citation"
+                else (
+                    "<span class='tag'>合作者重叠:coauthor_overlap</span> "
+                    if e.overlap == "coauthor_overlap"
+                    else ""
                 )
-                lines: list[str] = [f"<li>{c_label} <span class='tag'>组别:{_esc(e.sample_group)}</span> <span class='tag'>时序:{_esc(e.chronology)}</span><ul>"]
+            )
+            dev_tag = (
+                f"<span class='tag tag-warn' title='{_esc(e.dev_contact_note or '')}'>开发期已接触 · 禁入独立盲测</span> "
+                if e.dev_contact_disclosed
+                else ""
+            )
+
+            if e_claims:
+                is_notable_pos = (
+                    e.overlap != "self_citation"
+                    and bool(e_attrs)
+                    and any(
+                        c.action in POSITIVE_SUBSTANTIVE_ACTIONS
+                        and not (c.action == "evaluate" and c.sentiment != "positive")
+                        for c in e_claims
+                    )
+                )
+                lines: list[str] = [
+                    f"<li>{c_label} <span class='tag'>组别:{_esc(e.sample_group)}</span> "
+                    f"<span class='tag'>时序:{_esc(e.chronology)}</span> {overlap_tag}{dev_tag}<ul>"
+                ]
                 for a in e_attrs:
                     a_badges = _render_evidence_badges(a.evidence_ids, ev_map)
                     lines.append(
@@ -564,7 +625,7 @@ def render_chinese_html_report(
                     a0 = e_attrs[0]
                     attr_note = f"（已核实署名：{_esc(a0.person_name)} {_esc(a0.honor)} {_render_evidence_badges(a0.evidence_ids, ev_map)}，缺正文支持不计入正向引用）"
                 unresolved_html.append(
-                    f"<li>{c_label}：状态 <code>{_esc(e.review_status)}</code>，材料状态 <code>{_esc(e.access)}</code>，"
+                    f"<li>{c_label} {overlap_tag}{dev_tag}：状态 <code>{_esc(e.review_status)}</code>，材料状态 <code>{_esc(e.access)}</code>，"
                     f"停止/未决原因：<code>{_esc(e.stop_reason or 'unresolved')}</code>{attr_note}</li>"
                 )
 
@@ -783,9 +844,17 @@ def validate_snapshot_directory(
                 f"Display ID {ev.display_id} missing from report.html evidence table"
             )
 
-    # 5. Secret / credential hygiene check
+    # 5. Pure UTF-8 text (zero C0/DEL control bytes) & secret / credential hygiene check
     for fname in REQUIRED_SNAPSHOT_FILES:
-        raw_txt = (sdir / fname).read_text(encoding="utf-8")
+        raw_bytes = (sdir / fname).read_bytes()
+        bad_ctrl = sorted(
+            {b for b in raw_bytes if (b < 32 and b not in (9, 10, 13)) or b == 127}
+        )
+        if bad_ctrl:
+            raise SnapshotValidationError(
+                f"Binary/control bytes {[hex(b) for b in bad_ctrl]} detected in {fname}; all artifacts must be pure UTF-8 text."
+            )
+        raw_txt = raw_bytes.decode("utf-8")
         if re.search(r"sk-[A-Za-z0-9_\-]{12,}", raw_txt):
             raise SnapshotValidationError(f"Potential secret token pattern detected in {fname}")
         for sec in forbidden_secrets:

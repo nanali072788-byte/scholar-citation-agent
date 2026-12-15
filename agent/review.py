@@ -219,6 +219,10 @@ STRICT ACADEMIC & DELIVERY-MODE RULES:
 - TARGET ANCHOR GROUNDING & GENERIC MECHANISM DISTINCTION:
   * Every submitted proposal's `sentence_ids` MUST cite the target's bound reference marker (from `reference_binding.matched_ref_numbers` / `matched_author_year_keys`) OR explicitly mention the target's exclusive `name` / `aliases` (or be immediately adjacent within the same paragraph via clear coreference).
   * NEVER treat `generic_mechanisms` (e.g. `DiT`, `Diffusion Transformer`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`, `Transformer`) as proof of adopting/extending the target paper! If a later section uses a generic backbone or cites a different reference (e.g. `[26]`) without citing or naming the target work, do NOT attribute that section to the target!
+- ACTION TAXONOMY BOUNDARIES (`adopt` vs `extend` vs `compare` vs `mention` vs `background`):
+  * PARENTHETICAL EXAMPLES ARE NOT ADOPTION: If a sentence merely lists the target inside parenthetical / illustrative examples of interchangeable tools (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"` or `"such as A or B"`) without confirming actual experimental deployment or empirical results with the target, classify as `mention` (or `background`), NEVER `adopt`!
+  * MODIFIED EXPERIMENTAL BASELINES: When a citing paper adapts the target model with structural modifications inside an experimental `Baselines` setup (e.g. removing audio-prompt masking or replacing conditioning layers with cross-attention to benchmark a new task), classify as `compare` (modified experimental baseline; or `extend` ONLY when the modified architecture is proposed as the citing paper's own primary method contribution, NEVER unmodified `adopt`), and ALWAYS include the sentence(s) describing those architectural modifications in `sentence_ids` or `limiting_sentence_ids`!
+  * Reserve `adopt` strictly for cases where the citing paper genuinely integrates/uses the target model or component in its own implemented pipeline/experiments (not merely citing it as a baseline table row or `e.g.` example).
 - A grouped or range citation (e.g. `[6, 7, 8, 9, 10, 11]`, `[7]–[9]`, `(A, 2017; B, 2018)`) without specific differentiation of the target work supports `background` (or class-level `compare` if explicitly contrasting the cited group), NEVER `adopt` or `extend`.
 - A single citing paper can have MULTIPLE distinct uses (e.g., both `extend` in Method and `compare` as a baseline in Experiments). Submit a separate proposal in `proposals` for each distinct supported role!
 - Whenever `sentiment` is `"positive"`, you MUST provide an explicit non-empty `sentiment_target` naming the exact praised target contribution. Never attribute performance gains of the citing paper's own training data or new modules to the unmodified target model.
@@ -234,7 +238,10 @@ You are given ONLY:
 
 Your job is to attempt to FALSIFY or find ambiguity/over-claiming in the proposition strictly against the raw sentences:
 - Check TARGET IDENTITY first: Do the sentences actually cite `target_in_text_markers` or name `target_exclusive_aliases`? If the sentences merely describe the citing paper's own module using a `non_exclusive_generic_mechanisms` term (e.g., generic `DiT`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`) or cite an unrelated reference number without citing/naming the target, return `CONTRADICTED`!
-- Check the exact operation (`adopt` vs `extend` vs `evaluate` vs `compare` vs `reuse_resource` vs `background` vs `critique`). A pure grouped citation listing many works together without differentiating the target cannot support individual `adopt`, `extend`, or `evaluate` (`CONTRADICTED` or `AMBIGUOUS`).
+- Check the exact operation (`adopt` vs `extend` vs `evaluate` vs `compare` vs `reuse_resource` vs `background` vs `critique` vs `mention`):
+  * A pure grouped citation listing many works together without differentiating the target cannot support individual `adopt`, `extend`, or `evaluate` (`CONTRADICTED` or `AMBIGUOUS`).
+  * A parenthetical example listing interchangeable candidate tools (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"`) does NOT prove actual deployment and CANNOT support `adopt` (return `CONTRADICTED` or `AMBIGUOUS` if claimed as `adopt`!).
+  * If an experimental `Baselines` section structurally modifies the target (e.g. removing masking / replacing conditioning layers) to serve as a task-adapted baseline, claiming unmodified `adopt` without scoping it as a modified baseline comparison (`compare` / `extend`) is over-claiming (`AMBIGUOUS`).
 - Check who/what is actually praised or evaluated (`sentiment_target`), and whether improvements of the citing paper's new system or training data were wrongly credited to the cited method.
 - Check qualifying conditions (`scope`), e.g. modified baselines, specific languages/datasets, or survey descriptions without experimental causal proof.
 - Consider the strongest alternative interpretation of the sentences. It is completely valid to find NO counterexample when the sentences unambiguously support the scoped proposition.
@@ -735,6 +742,7 @@ def verify_person_attributions_for_version(
     version_date_evidence_id: str | None,
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
     extra_Requested_names: Sequence[str] = (),
+    excluded_scholar_names: Sequence[str] = (),
 ) -> tuple[list[Evidence], list[PersonAttribution]]:
     """Independently verify citing author bylines & honors on `doc` (isolated from content review!).
 
@@ -756,11 +764,25 @@ def verify_person_attributions_for_version(
     p1_text = p1.normalized_page_text
     p1_low = _strip_latex_accents_and_diacritics(p1_text).lower()
 
+    excluded_exact = {n.strip() for n in excluded_scholar_names if n and n.strip()}
+    excluded_norm = {
+        _normalize_person_lookup_name(n)
+        for n in excluded_scholar_names
+        if n and _normalize_person_lookup_name(n)
+    }
+
     candidate_names: list[str] = []
     for name in [*citing_work.authors, *extra_Requested_names]:
         cleaned = name.strip()
-        if cleaned and cleaned not in candidate_names:
-            candidate_names.append(cleaned)
+        if not cleaned or cleaned in candidate_names:
+            continue
+        if cleaned in excluded_exact or (
+            _normalize_person_lookup_name(cleaned) in excluded_norm
+        ):
+            # Target scholar himself on a self-citing paper is tracked under `overlap='self_citation'`,
+            # never counted as an external notable-scholar attribution!
+            continue
+        candidate_names.append(cleaned)
 
     version_year: int | None = None
     for d_str in (
@@ -1307,6 +1329,7 @@ async def investigate_edge(
     gateway: OpenAICompatibleGateway,
     store: StudyStore,
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    excluded_scholar_names: Sequence[str] = (),
     soft_rounds: int = 3,
     hard_max_rounds: int = 6,
     short_doc_char_threshold: int = 75000,
@@ -1918,6 +1941,7 @@ async def investigate_edge(
         version_date_evidence_id=ver_date_ev_id,
         honor_registry=honor_registry,
         extra_Requested_names=state.requested_person_checks,
+        excluded_scholar_names=excluded_scholar_names,
     )
     for pev in person_evs:
         state.evidence_pool[pev.evidence_id] = pev

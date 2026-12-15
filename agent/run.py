@@ -34,7 +34,13 @@ from backend.tools.scholar import ScholarTools
 
 from .gateway import OpenAICompatibleGateway
 from .publication import PublicationPolicy, PublicationResult, evaluate
-from .reading import ParsedDocumentIndex, load_pdf_into_snapshot_and_index
+from .reading import (
+    ParsedDocumentIndex,
+    bind_target_references,
+    extract_pdf_version_and_date,
+    extract_preprint_date_range_from_texts,
+    load_pdf_into_snapshot_and_index,
+)
 from .report import (
     DEFAULT_HONOR_REGISTRY,
     HonorAuditRegistry,
@@ -412,6 +418,11 @@ async def _run_study_pipeline(
                     study_id=study_id,
                 )
                 t_doc: ParsedDocumentIndex | None = None
+                _, _, t_pub_range = extract_pdf_version_and_date(
+                    None,
+                    source_url=t_resolved_url or t_raw.get("pdf_url"),
+                    fallback_year=t_work.year,
+                )
                 if t_pdf_path is not None:
                     t_ver_id = _infer_version_id(
                         tid, t_resolved_url, t_work.year
@@ -424,10 +435,19 @@ async def _run_study_pipeline(
                             expected_title=t_work.title.split(":", 1)[0],
                             source_url=t_resolved_url,
                         )
+                        t_ref_vid, t_vlabel, t_pub_range = extract_pdf_version_and_date(
+                            t_doc,
+                            source_url=t_resolved_url,
+                            fallback_year=t_work.year,
+                        )
+                        if t_ref_vid and t_ref_vid != t_ver_id:
+                            t_ver_id = t_ref_vid
+                            t_doc = t_doc.model_copy(update={"version_id": t_ver_id})
                         t_ver = WorkVersion(
                             version_id=t_ver_id,
                             work_id=tid,
-                            date_range=_year_date_range(t_work.year),
+                            version_label=t_vlabel,
+                            date_range=t_pub_range,
                             publication_stage="published",
                             source_url=t_resolved_url,
                         )
@@ -500,10 +520,24 @@ async def _run_study_pipeline(
                     },
                 )
 
+                shared_snippets: dict[str, list[str]] = {}
+                if (shared_dir / f"{tid}.json").is_file():
+                    for r_row in cit_obs.returned_citing:
+                        rcid = str(r_row.get("id") or "")
+                        if rcid.startswith("W") and rcid != tid:
+                            ctx_o = seed_adapter.get_citation_contexts(
+                                rcid, tid, expected_target_work_id=tid
+                            )
+                            if ctx_o.excerpts:
+                                shared_snippets[rcid] = [
+                                    ex.snippet for ex in ctx_o.excerpts
+                                ]
+
                 s_plan = sample_citations_for_target(
                     target_work=t_work,
                     contributions=contribs,
                     raw_citing_rows=cit_obs.returned_citing,
+                    shared_snippets_by_citing=shared_snippets or None,
                     contract=contract,
                     honor_registry=active_honor_registry,
                 )
@@ -557,18 +591,23 @@ async def _run_study_pipeline(
                 else:
                     c_work = works_map[cid]
 
-                t_range = _year_date_range(t_work.year)
-                c_range = _year_date_range(c_work.year)
-                chron = classify_chronology(
-                    target_published_range=t_range,
-                    target_preprint_range=None,
-                    citing_range=c_range,
+                t_vers_for_tid = [
+                    v for v in versions_map.values() if v.work_id == tid
+                ]
+                t_range = (
+                    t_vers_for_tid[0].date_range
+                    if t_vers_for_tid
+                    else _year_date_range(t_work.year)
+                )
+                raw_c_url = raw_c.get("checked_url") or raw_c.get("pdf_url")
+                _, _, c_range = extract_pdf_version_and_date(
+                    None, source_url=raw_c_url, fallback_year=c_work.year
                 )
                 overlap = classify_author_overlap(t_work, c_work, scholar_names)
 
                 pdf_path, access_status, resolved_url = await asyncio.to_thread(
                     fetch_or_locate_authorized_pdf,
-                    raw_c.get("checked_url") or raw_c.get("pdf_url"),
+                    raw_c_url,
                     allow_network=allow_pdf_network,
                     store=store,
                     study_id=study_id,
@@ -577,6 +616,7 @@ async def _run_study_pipeline(
                 reg_docs: dict[str, ParsedDocumentIndex] = {}
                 reg_vers: dict[str, WorkVersion] = {}
                 stop_override: str | None = None
+                bound_ref_texts: list[str] = []
 
                 if pdf_path is not None:
                     ver_id = _infer_version_id(cid, resolved_url, c_work.year)
@@ -606,10 +646,30 @@ async def _run_study_pipeline(
                             access_status = "parse_failed"
                             stop_override = "parse_failed:title_mismatch"
                         else:
+                            ref_vid, v_label, c_range = extract_pdf_version_and_date(
+                                doc_idx,
+                                source_url=resolved_url,
+                                fallback_year=c_work.year,
+                            )
+                            if ref_vid and ref_vid != ver_id:
+                                ver_id = ref_vid
+                                doc_idx = doc_idx.model_copy(
+                                    update={"version_id": ver_id}
+                                )
+                            t_bind_preview = bind_target_references(
+                                doc_idx, target_work=t_work
+                            )
+                            rmap_preview = doc_idx.reference_map()
+                            bound_ref_texts = [
+                                rmap_preview[rid].text
+                                for rid in t_bind_preview.matched_entry_ids
+                                if rid in rmap_preview
+                            ]
                             reg_docs[ver_id] = doc_idx
                             v_obj = WorkVersion(
                                 version_id=ver_id,
                                 work_id=cid,
+                                version_label=v_label,
                                 date_range=c_range,
                                 publication_stage=(
                                     "preprint"
@@ -630,6 +690,20 @@ async def _run_study_pipeline(
                         access_status = "parse_failed"
                         stop_override = f"parse_failed:{type(exc).__name__}"
 
+                t_preprint_range = extract_preprint_date_range_from_texts(
+                    [
+                        *t_work.source_ids.values(),
+                        *(v.source_url or "" for v in t_vers_for_tid),
+                        *bound_ref_texts,
+                    ],
+                    published_range=t_range,
+                )
+                chron = classify_chronology(
+                    target_published_range=t_range,
+                    target_preprint_range=t_preprint_range,
+                    citing_range=c_range,
+                )
+
                 edge = CitationEdge(
                     edge_id=edge_id,
                     target_work_id=tid,
@@ -640,6 +714,9 @@ async def _run_study_pipeline(
                     chronology=chron,
                     overlap=overlap,
                     stop_reason=stop_override,
+                    dev_contact_disclosed=s_row.dev_contact_disclosed,
+                    blind_test_eligible=s_row.blind_test_eligible,
+                    dev_contact_note=s_row.dev_contact_note,
                 )
 
                 outcome = await investigate_edge(
@@ -654,6 +731,7 @@ async def _run_study_pipeline(
                     gateway=gateway,
                     store=store,
                     honor_registry=active_honor_registry,
+                    excluded_scholar_names=scholar_names,
                     soft_rounds=contract.budget.soft_exploration_rounds_per_edge,
                     hard_max_rounds=contract.budget.hard_max_rounds_per_edge,
                 )

@@ -435,6 +435,301 @@ class ReportAndReplayTests(unittest.TestCase):
             self.assertTrue(rep.manifest_valid)
             self.assertTrue(rep.coverage_matches_snapshot)
 
+    def test_dev_contact_disclosure_strata_fallback_and_binary_control_byte_guard(
+        self,
+    ) -> None:
+        import hashlib
+        from agent.selection import sample_citations_for_target
+
+        target_id = self.sel_plan.selected_work_ids[0]
+        target_work = Work(
+            work_id=target_id,
+            title="F5-TTS: Flow Matching Speech Synthesis",
+            authors=["Yushen Chen", "Kai Yu"],
+            year=2025,
+            role="target",
+        )
+        contribs = [
+            Contribution(
+                contribution_id="con:f5",
+                work_id=target_id,
+                name="F5-TTS",
+                aliases=["Sway Sampling"],
+                evidence_ids=["ev:t1"],
+            )
+        ]
+        raw_rows = [
+            {
+                "id": "W7164819714",
+                "title": "CapSpeech: Enabling Downstream Applications in Style-Captioned TTS",
+                "authors": ["Helin Wang", "Shrikanth Narayanan"],
+                "year": 2025,
+                "pdf_url": "https://arxiv.org/pdf/2506.02863",
+                "status": "not_cached",
+            },
+            {
+                "id": "W4417305271",
+                "title": "Self Citing Survey",
+                "authors": ["Ziyang Ma", "Kai Yu"],
+                "year": 2025,
+                "pdf_url": "https://arxiv.org/pdf/2502.06490",
+                "status": "not_cached",
+            },
+        ]
+        s_plan = sample_citations_for_target(
+            target_work=target_work,
+            contributions=contribs,
+            raw_citing_rows=raw_rows,
+            contract=self.contract,
+        )
+        cap_row = next(
+            r for r in s_plan.initial_sample if r.citing_work_id == "W7164819714"
+        )
+        self.assertTrue(cap_row.dev_contact_disclosed)
+        self.assertFalse(cap_row.blind_test_eligible)
+        self.assertTrue(bool(s_plan.strata_fallback_disclosure))
+
+        edges = [
+            CitationEdge(
+                edge_id=f"edge:{target_id}<-W7164819714",
+                target_work_id=target_id,
+                citing_work_id="W7164819714",
+                version_ids=["arXiv:2506.02863v2"],
+                access="ok",
+                chronology="strict_post_publication",
+                overlap="no_overlap_found",
+                dev_contact_disclosed=True,
+                blind_test_eligible=False,
+                dev_contact_note=cap_row.dev_contact_note,
+            ),
+            CitationEdge(
+                edge_id=f"edge:{target_id}<-W4417305271",
+                target_work_id=target_id,
+                citing_work_id="W4417305271",
+                version_ids=["arXiv:2502.06490v4"],
+                access="ok",
+                chronology="strict_post_publication",
+                overlap="self_citation",
+            ),
+        ]
+        versions = [
+            WorkVersion(
+                version_id="arXiv:2506.02863v2",
+                work_id="W7164819714",
+                date_range=DateRange(
+                    date_from="2025-09-26",
+                    date_to="2025-09-26",
+                    date_basis="submission_history",
+                ),
+            ),
+            WorkVersion(
+                version_id="arXiv:2502.06490v4",
+                work_id="W4417305271",
+                date_range=DateRange(
+                    date_from="2025-12-12",
+                    date_to="2025-12-12",
+                    date_basis="submission_history",
+                ),
+            ),
+        ]
+        evidences = [
+            Evidence(
+                evidence_id="ev:t1",
+                kind="work_contribution",
+                work_id=target_id,
+                locator=EvidenceLocator(kind="metadata_record"),
+                quote="F5-TTS",
+            ),
+            Evidence(
+                evidence_id="ev:ref_cap",
+                kind="reference_entry",
+                work_id="W7164819714",
+                version_id="arXiv:2506.02863v2",
+                locator=EvidenceLocator(
+                    kind="pdf_char_range", page=9, char_start=0, char_end=15
+                ),
+                quote="[8] F5-TTS 2025",
+            ),
+            Evidence(
+                evidence_id="ev:body_cap",
+                kind="body",
+                work_id="W7164819714",
+                version_id="arXiv:2506.02863v2",
+                locator=EvidenceLocator(
+                    kind="pdf_char_range", page=7, char_start=0, char_end=35
+                ),
+                quote="We compare against modified F5-TTS.",
+            ),
+            Evidence(
+                evidence_id="ev:byline_self",
+                kind="byline",
+                work_id="W4417305271",
+                version_id="arXiv:2502.06490v4",
+                locator=EvidenceLocator(
+                    kind="pdf_char_range", page=1, char_start=0, char_end=15
+                ),
+                quote="Ziyang Ma, Kai Yu",
+            ),
+            Evidence(
+                evidence_id="ev:honor_self",
+                kind="honor",
+                locator=EvidenceLocator(kind="web_snapshot"),
+                quote="IEEE Fellow 2019",
+                metadata={"awarded_year": 2019},
+            ),
+            Evidence(
+                evidence_id="ev:ref_self",
+                kind="reference_entry",
+                work_id="W4417305271",
+                version_id="arXiv:2502.06490v4",
+                locator=EvidenceLocator(
+                    kind="pdf_char_range", page=12, char_start=0, char_end=15
+                ),
+                quote="[1] F5-TTS 2025",
+            ),
+            Evidence(
+                evidence_id="ev:body_self",
+                kind="body",
+                work_id="W4417305271",
+                version_id="arXiv:2502.06490v4",
+                locator=EvidenceLocator(
+                    kind="pdf_char_range", page=4, char_start=0, char_end=28
+                ),
+                quote="F5-TTS achieves strong synthesis.",
+            ),
+        ]
+        l4_ok = VerificationRecord(
+            target_object_id="c",
+            layer="L4_semantic",
+            check_name="debiased",
+            verdict="SUPPORTED",
+            reason="ok",
+        )
+        claims = [
+            Claim(
+                claim_id="c:cap",
+                edge_id=edges[0].edge_id,
+                subject="CapSpeech",
+                action="compare",
+                object="F5-TTS",
+                scope="modified cross-attention baseline",
+                sentiment="neutral",
+                text="作为改造后的受控 NAR 基线对比 F5-TTS。",
+                support_sets=[["ev:t1", "ev:ref_cap", "ev:body_cap"]],
+                review=[l4_ok],
+            ),
+            Claim(
+                claim_id="c:self",
+                edge_id=edges[1].edge_id,
+                subject="Self Survey",
+                action="adopt",
+                object="F5-TTS",
+                scope="pipeline",
+                sentiment="positive",
+                sentiment_target="F5-TTS",
+                text="正面介绍并采用 F5-TTS。",
+                support_sets=[["ev:t1", "ev:ref_self", "ev:body_self"]],
+                review=[l4_ok],
+            ),
+        ]
+        self_attr = PersonAttribution(
+            attribution_id="attr:self_coauthor",
+            edge_id=edges[1].edge_id,
+            person_id="person:coauthor",
+            person_name="Coauthor Fellow",
+            version_id="arXiv:2502.06490v4",
+            role="coauthor",
+            honor="IEEE Fellow",
+            awarded_at="2019",
+            temporal_relation="prior_or_concurrent",
+            text="共同署名。",
+            support_sets=[["ev:byline_self", "ev:honor_self"]],
+        )
+        pub = evaluate(
+            claims,
+            evidences,
+            PublicationPolicy(require_l4_for_strong_claims=True),
+            attributions=[self_attr],
+            edges=edges,
+            versions=versions,
+        )
+        # Self-citation excluded from notable_scholar_positive_citing_work_ids!
+        self.assertEqual(pub.notable_scholar_positive_citing_work_ids, [])
+
+        works = [
+            target_work,
+            Work(
+                work_id="W7164819714",
+                title="CapSpeech",
+                authors=["Helin Wang", "Shrikanth Narayanan"],
+                year=2025,
+                role="citing",
+            ),
+            Work(
+                work_id="W4417305271",
+                title="Self Citing Survey",
+                authors=["Ziyang Ma", "Kai Yu"],
+                year=2025,
+                role="citing",
+            ),
+        ]
+        with TemporaryDirectory() as out_dir:
+            snap_dir = export_frozen_snapshot(
+                output_root=out_dir,
+                study_id="study_disclosure_test",
+                snapshot_id="snap_disc_001",
+                git_commit="test",
+                upstream_run_ids=["shared"],
+                prompt_sha256="0" * 64,
+                contract=self.contract,
+                selection_plan=self.sel_plan,
+                contributions=contribs,
+                sampling_plans={target_id: s_plan},
+                upstream_index_totals={target_id: 20},
+                works=works,
+                versions=versions,
+                edges=edges,
+                evidences=evidences,
+                publication=pub,
+                events=[],
+                budget_used=BudgetSnapshot(used_requests=1),
+            )
+            cov = json.loads((snap_dir / "coverage.json").read_text(encoding="utf-8"))
+            rep_cov = next(
+                r
+                for r in cov["per_representative_work"]
+                if r["target_work_id"] == target_id
+            )
+            self.assertEqual(
+                rep_cov["dev_contact_disclosed_citing_works"], ["W7164819714"]
+            )
+            self.assertEqual(
+                rep_cov["funnel"]["notable_scholar_positive_citing_works"], 0
+            )
+            html_text = (snap_dir / "report.html").read_text(encoding="utf-8")
+            self.assertIn("开发期接触样本单条披露", html_text)
+            self.assertIn("分层抽样线索与回落说明", html_text)
+            sec1_html = html_text.split("<h4>1. 知名学者参与的实质正向引用</h4>")[1].split(
+                "<h4>2. 其他已核验评价"
+            )[0]
+            self.assertNotIn("Coauthor Fellow", sec1_html)
+
+            # Injecting a raw C0 control byte into report.html must fail snapshot validation
+            raw_html = (snap_dir / "report.html").read_bytes()
+            (snap_dir / "report.html").write_bytes(raw_html + b"\x00")
+            m_obj = json.loads((snap_dir / "manifest.json").read_text(encoding="utf-8"))
+            m_obj["files"]["report.html"]["sha256"] = hashlib.sha256(
+                (snap_dir / "report.html").read_bytes()
+            ).hexdigest()
+            m_obj["files"]["report.html"]["size_bytes"] = len(
+                (snap_dir / "report.html").read_bytes()
+            )
+            (snap_dir / "manifest.json").write_text(
+                json.dumps(m_obj), encoding="utf-8"
+            )
+            with self.assertRaises(SnapshotValidationError):
+                validate_snapshot_directory(snap_dir)
+
 
 if __name__ == "__main__":
     unittest.main()

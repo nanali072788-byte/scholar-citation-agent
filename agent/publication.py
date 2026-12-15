@@ -53,6 +53,8 @@ class PublicationPolicy(StrictModel):
     require_l4_for_strong_claims: bool = False
     forbid_retroactive_honor_projection: bool = True
     forbid_personal_endorsement_from_byline: bool = True
+    forbid_invalid_chronology: bool = True
+    exclude_self_citations_from_notable_positive: bool = True
 
 
 class SupportSetDiagnostic(StrictModel):
@@ -295,6 +297,26 @@ def _evaluate_claim(
     allowed_versions = edge.version_ids if (edge and edge.version_ids) else None
 
     if prior_status == "rejected":
+        return item, None
+
+    # 0. Chronology gate: substantive claims on a genuine `invalid_order` edge cannot be published
+    if (
+        policy.forbid_invalid_chronology
+        and edge is not None
+        and edge.chronology == "invalid_order"
+        and item.action in SUBSTANTIVE_CLAIM_ACTIONS
+    ):
+        item.status = "abstained"
+        item.reason = "chronology_invalid_order"
+        item.review.append(
+            VerificationRecord(
+                target_object_id=item.claim_id,
+                layer="L5_publication",
+                check_name="chronology_order_gate",
+                verdict="ABSTAIN",
+                reason="Citing version date upper bound precedes target publication and preprint bounds.",
+            )
+        )
         return item, None
 
     # 1. Check L4 review records if present
@@ -787,6 +809,12 @@ def evaluate(
     for c_id in substantive_positive_claim_ids:
         c = published_claims_map[c_id]
         edge = edges_map.get(c.edge_id)
+        if (
+            active_policy.exclude_self_citations_from_notable_positive
+            and edge is not None
+            and edge.overlap == "self_citation"
+        ):
+            continue
         citing_wid = edge.citing_work_id if edge else c.edge_id
         win_ver = claim_winning_versions.get(c_id)
         if win_ver is None:

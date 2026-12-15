@@ -2,7 +2,7 @@
 
 Key design rules:
 1. All locators and `[char_start, char_end)` half-open slices are defined on deterministic,
-   versioned `normalized_page_text` (`NORMALIZER_VERSION = "norm-v1"`) with `text_sha256`.
+   versioned `normalized_page_text` (`NORMALIZER_VERSION = "norm-v2"`) with `text_sha256`.
 2. `raw_page` is stored alongside every `PageSnapshot` for human inspection; no brittle reverse
    hyphenation offset mapping is used.
 3. Supports numbered citations (`[18]`), numeric ranges (`[7]–[9]`), grouped citations
@@ -14,6 +14,7 @@ Key design rules:
 """
 from __future__ import annotations
 
+import calendar
 import hashlib
 import re
 from pathlib import Path
@@ -26,6 +27,7 @@ from pydantic import Field
 from .schemas import (
     AccessRecord,
     Contribution,
+    DateRange,
     DocumentIdentityRecord,
     DocumentSnapshot,
     Evidence,
@@ -43,10 +45,17 @@ from .schemas import (
     Work,
 )
 
-NORMALIZER_VERSION = "norm-v1"
+NORMALIZER_VERSION = "norm-v2"
+
+_CONTROL_CHAR_CLEANUP = {
+    code: " "
+    for code in [*range(0x00, 0x20), 0x7F]
+    if code not in (0x09, 0x0A, 0x0D)
+}
 
 _LIGATURES = str.maketrans(
     {
+        **_CONTROL_CHAR_CLEANUP,
         "\ufb00": "ff",
         "\ufb01": "fi",
         "\ufb02": "fl",
@@ -154,10 +163,16 @@ _CAPTION_RE = re.compile(
 _BRACKET_REF_START_RE = re.compile(r"^\[(\d{1,3})\]\s+(.+)$")
 _DOT_REF_START_RE = re.compile(r"^(\d{1,3})\.\s+([A-Z\"“].+)$")
 
+# Springer / Vancouver commaless author-year entry start:
+# e.g. `Young S, Gašić M, ... (2010)` or `Yih Wt, He X, Gao J (2015)` or `Williams JD (2013)`
+_SPRINGER_AUTHOR_YEAR_REF_START_RE = re.compile(
+    r"^([A-Z][A-Za-z'’\-]{1,25})\s+[A-Z]{1,3}[a-z]?(?:,\s+[A-Z]|\s*\((?:19|20)\d{2}[a-z]?\))"
+)
+
 # Author-year reference entry start inside References section:
-# e.g. `G. Ren, W. Ni, ... 2018a.` or `Liliang Ren, Kaige Xie, ... 2018b.` or `Y ushen Chen, ...` (pypdf kerning space)
+# e.g. `G. Ren, W. Ni, ... 2018a.` or `Liliang Ren, Kaige Xie, ... 2018b.` or `Y ushen Chen, ...` or Springer `Young S, ...`
 _AUTHOR_YEAR_REF_START_RE = re.compile(
-    r"^(?:[A-Z]\.\s*[A-Z]\s?[A-Za-z'’\-]+|[A-Z]\s?[A-Za-z'’\-]+,\s+[A-Z]|[A-Z]\s?[a-z]+\s+[A-Z]\s?[A-Za-z'’\-]+,)"
+    r"^(?:[A-Z]\.\s*[A-Z]\s?[A-Za-z'’\-]+|[A-Z]\s?[A-Za-z'’\-]+,\s+[A-Z]|[A-Z]\s?[a-z]+\s+[A-Z]\s?[A-Za-z'’\-]+,|[A-Z][A-Za-z'’\-]{1,25}\s+[A-Z]{1,3}[a-z]?(?:,\s+[A-Z]|\s*\((?:19|20)\d{2}[a-z]?\)))"
 )
 _YEAR_WITH_SUFFIX_RE = re.compile(r"\b((?:19|20)\d{2}[a-z]?)\b")
 
@@ -423,12 +438,15 @@ def _looks_like_new_author_year_ref(line: str, prev_acc: str) -> bool:
     if not prev_acc:
         return True
     # Previous reference entry typically ends with a period, URL, page range, or year
-    # (note: page-top continuations may have their year on the prior page and end with `14:378–398.`).
+    # (Springer entries often omit trailing periods and may end with `arXiv preprint` or volume:pages).
     prev_has_year = bool(_YEAR_WITH_SUFFIX_RE.search(prev_acc))
+    if prev_has_year and _SPRINGER_AUTHOR_YEAR_REF_START_RE.match(line):
+        return True
     prev_has_page_or_url_tail = bool(
         re.search(
-            r"(?:\d+\s*[–\-]\s*\d+|https?://\S+|arXiv:\S+|doi:\S+)\.?$",
+            r"(?:\d+\s*[–\-]\s*\d+|https?://\S+|arXiv:\S+|doi:\S+|arXiv\s+preprint)\.?$",
             prev_acc.rstrip(),
+            re.IGNORECASE,
         )
     )
     prev_ends_entry = prev_acc.rstrip().endswith((".", ")", "/")) or prev_has_page_or_url_tail
@@ -858,7 +876,8 @@ def _parse_reference_entry_metadata(
     year_label = suffixed[0] if suffixed else (years[0].lower() if years else None)
 
     surname: str | None = None
-    # Forms: `Ren, L., ...` or `L. Ren, ...` or `Liliang Ren, ...` or `Y ushen Chen, ...`
+    # Forms: `Ren, L., ...` or `L. Ren, ...` or Springer `Young S, ...` or `Liliang Ren, ...` / `Y ushen Chen, ...`
+    springer_first = _SPRINGER_AUTHOR_YEAR_REF_START_RE.match(body)
     comma_first = re.match(r"^([A-Z]\s?[A-Za-z'’\-]+),", body)
     init_first = re.match(r"^(?:[A-Z]\.\s*)+([A-Z]\s?[A-Za-z'’\-]+)\b", body)
     given_first = re.match(
@@ -866,6 +885,8 @@ def _parse_reference_entry_metadata(
     )
     if init_first:
         surname = re.sub(r"\s+", "", init_first.group(1))
+    elif springer_first:
+        surname = re.sub(r"\s+", "", springer_first.group(1))
     elif comma_first and len(re.sub(r"\s+", "", comma_first.group(1))) > 1:
         # Distinguish `Ren, L.` (surname=Ren) vs `Liliang Ren, Kaige Xie` (given_first matches!)
         after_comma = body[comma_first.end() :].lstrip()
@@ -1178,6 +1199,205 @@ def load_pdf_into_snapshot_and_index(
         excluded_markers=list(excluded_markers),
     )
     return snapshot, doc_index
+
+
+_MONTH_NAME_TO_NUM: dict[str, int] = {
+    "jan": 1,
+    "january": 1,
+    "feb": 2,
+    "february": 2,
+    "mar": 3,
+    "march": 3,
+    "apr": 4,
+    "april": 4,
+    "may": 5,
+    "jun": 6,
+    "june": 6,
+    "jul": 7,
+    "july": 7,
+    "aug": 8,
+    "august": 8,
+    "sep": 9,
+    "sept": 9,
+    "september": 9,
+    "oct": 10,
+    "october": 10,
+    "nov": 11,
+    "november": 11,
+    "dec": 12,
+    "december": 12,
+}
+
+_ARXIV_PAGE1_STAMP_RE = re.compile(
+    r"arXiv:\s*(\d{4}\.\d{4,5}(?:v(\d+))?)\s*\[[^\]]+\]\s*(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(19\d{2}|20\d{2})",
+    re.IGNORECASE,
+)
+
+_PROCEEDINGS_CROSS_MONTH_RE = re.compile(
+    r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})\s*[–—\-]\s*"
+    r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(19\d{2}|20\d{2})\b",
+    re.IGNORECASE,
+)
+
+_PROCEEDINGS_SAME_MONTH_RE = re.compile(
+    r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})\s*[–—\-]\s*(\d{1,2}),?\s+(19\d{2}|20\d{2})\b",
+    re.IGNORECASE,
+)
+
+_ARXIV_ID_YYMM_RE = re.compile(
+    r"(?:arxiv(?:\.org/(?:pdf|abs)/|[:\s]+)|abs/)(\d{2})(\d{2})\.\d{4,5}(?:v\d+)?",
+    re.IGNORECASE,
+)
+
+
+def _arxiv_yymm_to_month_range(yy_str: str, mm_str: str) -> DateRange | None:
+    yy, mm = int(yy_str), int(mm_str)
+    if not (7 <= yy <= 35 and 1 <= mm <= 12):
+        return None
+    year = 2000 + yy
+    last_day = calendar.monthrange(year, mm)[1]
+    return DateRange(
+        date_from=f"{year:04d}-{mm:02d}-01",
+        date_to=f"{year:04d}-{mm:02d}-{last_day:02d}",
+        date_basis="month_bound",
+    )
+
+
+def extract_pdf_version_and_date(
+    doc: ParsedDocumentIndex | None,
+    *,
+    source_url: str | None,
+    fallback_year: int | None,
+) -> tuple[str | None, str | None, DateRange]:
+    """Extract verifiable `(refined_version_id, version_label, DateRange)` from PDF stamp/header/URL.
+
+    Never fabricates unknown months or days; uses exact embedded stamps when present in the PDF,
+    month bounds for `arXiv:YYMM` identifiers, and year bounds when only a publication year is known.
+    """
+    # 1. Check page-1 embedded arXiv submission stamp (`arXiv:2506.02863v2 [eess.AS] 26 Sep 2025`)
+    if doc is not None and doc.pages:
+        p1_raw = doc.pages[0].raw_page or doc.pages[0].normalized_page_text
+        p1_norm = doc.pages[0].normalized_page_text
+        stamp_m = _ARXIV_PAGE1_STAMP_RE.search(p1_raw) or _ARXIV_PAGE1_STAMP_RE.search(p1_norm)
+        if stamp_m:
+            arxiv_full_id = stamp_m.group(1)
+            v_num = stamp_m.group(2)
+            day = int(stamp_m.group(3))
+            mon_num = _MONTH_NAME_TO_NUM.get(stamp_m.group(4).lower().rstrip("."))
+            yr = int(stamp_m.group(5))
+            if mon_num and 1 <= day <= 31:
+                iso_d = f"{yr:04d}-{mon_num:02d}-{day:02d}"
+                return (
+                    f"arXiv:{arxiv_full_id}",
+                    f"v{v_num}" if v_num else None,
+                    DateRange(
+                        date_from=iso_d,
+                        date_to=iso_d,
+                        date_basis="submission_history",
+                    ),
+                )
+
+        # 2. Check page-1 conference proceedings header dates (first 520 chars)
+        header_head = p1_norm[:520]
+        cm = _PROCEEDINGS_CROSS_MONTH_RE.search(header_head)
+        if cm:
+            m1 = _MONTH_NAME_TO_NUM.get(cm.group(1).lower())
+            d1 = int(cm.group(2))
+            m2 = _MONTH_NAME_TO_NUM.get(cm.group(3).lower())
+            d2 = int(cm.group(4))
+            yr = int(cm.group(5))
+            if m1 and m2 and 1 <= d1 <= 31 and 1 <= d2 <= 31:
+                return (
+                    None,
+                    None,
+                    DateRange(
+                        date_from=f"{yr:04d}-{m1:02d}-{d1:02d}",
+                        date_to=f"{yr:04d}-{m2:02d}-{d2:02d}",
+                        date_basis="proceedings_month",
+                    ),
+                )
+
+        sm = _PROCEEDINGS_SAME_MONTH_RE.search(header_head)
+        if sm:
+            m1 = _MONTH_NAME_TO_NUM.get(sm.group(1).lower())
+            d1 = int(sm.group(2))
+            d2 = int(sm.group(3))
+            yr = int(sm.group(4))
+            if m1 and 1 <= d1 <= d2 <= 31:
+                return (
+                    None,
+                    None,
+                    DateRange(
+                        date_from=f"{yr:04d}-{m1:02d}-{d1:02d}",
+                        date_to=f"{yr:04d}-{m1:02d}-{d2:02d}",
+                        date_basis="proceedings_month",
+                    ),
+                )
+
+        iso_lead = re.match(r"^(20\d{2}-\d{2}-\d{2})\b", header_head.strip())
+        if iso_lead:
+            d_str = iso_lead.group(1)
+            return (
+                None,
+                None,
+                DateRange(date_from=d_str, date_to=d_str, date_basis="exact_day"),
+            )
+
+    # 3. URL arXiv YYMM month bound (when fulltext PDF was not parsed or had no stamp)
+    if source_url:
+        ym = _ARXIV_ID_YYMM_RE.search(source_url)
+        if ym:
+            m_range = _arxiv_yymm_to_month_range(ym.group(1), ym.group(2))
+            if m_range is not None:
+                # Without a parsed PDF stamp, later revisions could extend up to fallback_year end
+                if (
+                    isinstance(fallback_year, int)
+                    and m_range.date_to is not None
+                    and f"{fallback_year:04d}-12-31" > m_range.date_to
+                ):
+                    m_range = DateRange(
+                        date_from=m_range.date_from,
+                        date_to=f"{fallback_year:04d}-12-31",
+                        date_basis="month_bound",
+                    )
+                return None, None, m_range
+
+    # 4. Year-only fallback
+    if isinstance(fallback_year, int) and 1800 <= fallback_year <= 2200:
+        return (
+            None,
+            None,
+            DateRange(
+                date_from=f"{fallback_year:04d}-01-01",
+                date_to=f"{fallback_year:04d}-12-31",
+                date_basis="year_bound",
+            ),
+        )
+    return None, None, DateRange()
+
+
+def extract_preprint_date_range_from_texts(
+    texts: Sequence[str],
+    *,
+    published_range: DateRange | None = None,
+) -> DateRange | None:
+    """Extract earliest verifiable `arXiv:YYMM` preprint month bound from metadata/bibliography texts."""
+    candidates: list[DateRange] = []
+    for txt in texts:
+        if not txt:
+            continue
+        for m in _ARXIV_ID_YYMM_RE.finditer(txt):
+            dr = _arxiv_yymm_to_month_range(m.group(1), m.group(2))
+            if dr is not None and dr.date_to is not None:
+                if (
+                    published_range is None
+                    or published_range.date_from is None
+                    or dr.date_to <= published_range.date_from
+                ):
+                    candidates.append(dr)
+    if not candidates:
+        return None
+    return min(candidates, key=lambda r: r.date_from or "9999-99-99")
 
 
 # ---------------------------------------------------------------------------
