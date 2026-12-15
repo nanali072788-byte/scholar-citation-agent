@@ -225,6 +225,15 @@ class OpenAICompatibleGateway:
                 max_retries=0,
             )
 
+    async def aclose(self) -> None:
+        close_fn = getattr(self.client, "close", None) or getattr(
+            self.client, "aclose", None
+        )
+        if callable(close_fn):
+            res = close_fn()
+            if asyncio.iscoroutine(res):
+                await res
+
     def _validate_json_and_model(
         self,
         content_text: str,

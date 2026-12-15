@@ -410,23 +410,26 @@ class B03GatewayAndLedgerTests(unittest.IsolatedAsyncioTestCase):
             self.skipTest("LLM_API_KEY not configured in .env")
 
         gw = OpenAICompatibleGateway(self.contract.model, self.store)
-        res = await gw.invoke_json(
-            study_id=self.study_id,
-            step_id="live_smoke_probe",
-            role="gateway_probe",
-            messages=[
-                {
-                    "role": "system",
-                    "content": "Return ONLY a JSON object with keys `status` ('ok') and `answer` (integer).",
-                },
-                {
-                    "role": "user",
-                    "content": "What is 19 + 23? Reply in JSON.",
-                },
-            ],
-            response_model=_ProbeAnswer,
-            max_tokens=128,
-        )
+        try:
+            res = await gw.invoke_json(
+                study_id=self.study_id,
+                step_id="live_smoke_probe",
+                role="gateway_probe",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "Return ONLY a JSON object with keys `status` ('ok') and `answer` (integer).",
+                    },
+                    {
+                        "role": "user",
+                        "content": "What is 19 + 23? Reply in JSON.",
+                    },
+                ],
+                response_model=_ProbeAnswer,
+                max_tokens=128,
+            )
+        finally:
+            await gw.aclose()
         self.assertTrue(res.ok, f"Live gateway failed: {res.outcome_kind} {res.diagnostic}")
         self.assertEqual(res.parsed.answer, 42)
         self.assertGreater(res.prompt_tokens, 0)
