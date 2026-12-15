@@ -1,0 +1,272 @@
+{
+  "checked_catalogs": [
+    {
+      "catalog": "ACL Fellows (1999–2025 official portal)",
+      "url": "https://www.aclweb.org/portal/acl_fellows",
+      "checked_at": "2026-12-15",
+      "known_gap": "Requires page-1 affiliation corroboration; post-cutoff announcements not extrapolated"
+    },
+    {
+      "catalog": "ISCA Fellows official roster",
+      "url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
+      "checked_at": "2026-12-15",
+      "known_gap": "Requires matching speech-domain institution for common surnames"
+    },
+    {
+      "catalog": "ACM Fellows official award directory",
+      "url": "https://awards.acm.org/fellows",
+      "checked_at": "2026-12-15",
+      "known_gap": "Non-exhaustive domain subset audited for NLP, speech, dialogue, and AI"
+    },
+    {
+      "catalog": "IEEE Fellow official author biography & directory corroboration",
+      "url": "https://www.ieee.org/membership/fellows/index.html",
+      "checked_at": "2026-12-15",
+      "known_gap": "IEEE Fellow directory requires affiliation/bio corroboration when not printed in paper byline"
+    }
+  ],
+  "records": [
+    {
+      "person_id": "person:jianfeng_gao",
+      "canonical_name": "Jianfeng Gao",
+      "name_aliases": [],
+      "affiliation_keywords": ["microsoft", "university of washington"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2024",
+      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2024",
+      "source_locator": "ACL Fellows 2024 official announcement (Jianfeng Gao, Microsoft)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:shrikanth_narayanan",
+      "canonical_name": "Shrikanth Narayanan",
+      "name_aliases": ["Shrikanth S. Narayanan", "Shrikanth Shri Narayanan"],
+      "affiliation_keywords": ["southern california", "usc", "sail"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2009",
+      "source_url": "https://dornsife.usc.edu/profile/shrikanth-narayanan/",
+      "source_locator": "USC official faculty profile & IEEE Fellow biography (2009)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:steve_young",
+      "canonical_name": "Steve Young",
+      "name_aliases": ["S.J. Young", "S. J. Young", "Stephen J. Young"],
+      "affiliation_keywords": ["cambridge"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2004",
+      "source_url": "https://www.eng.cam.ac.uk/profiles/sjy",
+      "source_locator": "University of Cambridge Engineering Department profile (IEEE Fellow / FRS / FREng)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:pascale_fung",
+      "canonical_name": "Pascale Fung",
+      "name_aliases": [],
+      "affiliation_keywords": ["hong kong university of science and technology", "hkust", "meta"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2025",
+      "source_url": "https://www.aclweb.org/portal/acl_fellows",
+      "source_locator": "ACL / IEEE / ISCA Fellow official roster (Pascale Fung, HKUST)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:dan_jurafsky",
+      "canonical_name": "Dan Jurafsky",
+      "name_aliases": ["Daniel Jurafsky"],
+      "affiliation_keywords": ["stanford"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2011",
+      "source_url": "https://www.aclweb.org/portal/acl_fellows",
+      "source_locator": "ACL Fellows inaugural class 2011 (Dan Jurafsky, Stanford)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:dan_roth",
+      "canonical_name": "Dan Roth",
+      "name_aliases": [],
+      "affiliation_keywords": ["pennsylvania", "upenn", "illinois", "uiuc", "oracle"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2011",
+      "source_url": "https://www.aclweb.org/portal/acl_fellows",
+      "source_locator": "ACL Fellows inaugural class 2011 & ACM Fellow 2012 (Dan Roth, University of Pennsylvania)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:dilek_hakkani_tur",
+      "canonical_name": "Dilek Hakkani-Tür",
+      "name_aliases": ["Dilek Zeynep Hakkani-Tür", "Dilek Hakkani-Tur", "Dilek Z. Hakkani-Tür", "Dilek Z. Hakkani-Tur"],
+      "affiliation_keywords": ["microsoft", "illinois", "uiuc", "icsi", "google", "amazon"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2014",
+      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
+      "source_locator": "IEEE Fellow (2014), ISCA Fellow (2014), & ACL Fellow (2022) official roster (Dilek Hakkani-Tür)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:christopher_manning",
+      "canonical_name": "Christopher D. Manning",
+      "name_aliases": ["Christopher Manning", "Chris Manning"],
+      "affiliation_keywords": ["stanford"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2011",
+      "source_url": "https://www.aclweb.org/portal/acl_fellows",
+      "source_locator": "ACL Fellows inaugural class 2011 & ACM/AAAI Fellow (Stanford)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:shinji_watanabe",
+      "canonical_name": "Shinji Watanabe",
+      "name_aliases": [],
+      "affiliation_keywords": ["carnegie mellon", "cmu", "johns hopkins"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2023",
+      "source_url": "https://www.lti.cs.cmu.edu/people/faculty/shinji-watanabe.html",
+      "source_locator": "CMU LTI official faculty biography (IEEE Fellow 2023, ISCA Fellow 2023)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:anna_korhonen",
+      "canonical_name": "Anna Korhonen",
+      "name_aliases": [],
+      "affiliation_keywords": ["cambridge"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2022",
+      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2022",
+      "source_locator": "ACL Fellows 2022 official announcement (Anna Korhonen, University of Cambridge)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:minlie_huang",
+      "canonical_name": "Minlie Huang",
+      "name_aliases": [],
+      "affiliation_keywords": ["tsinghua"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2025",
+      "source_url": "https://www.aclweb.org/portal/acl_fellows",
+      "source_locator": "ACL Fellows roster (Minlie Huang, Tsinghua University)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:haizhou_li",
+      "canonical_name": "Haizhou Li",
+      "name_aliases": [],
+      "affiliation_keywords": ["chinese university of hong kong", "cuhk", "national university of singapore", "nus"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2014",
+      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
+      "source_locator": "IEEE Fellow (2014) & ISCA Fellow official roster (Haizhou Li)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:helen_meng",
+      "canonical_name": "Helen Meng",
+      "name_aliases": [],
+      "affiliation_keywords": ["chinese university of hong kong", "cuhk"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2013",
+      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
+      "source_locator": "IEEE Fellow & ISCA Fellow official roster (Helen Meng, CUHK)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:hermann_ney",
+      "canonical_name": "Hermann Ney",
+      "name_aliases": [],
+      "affiliation_keywords": ["rwth", "aachen"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2005",
+      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
+      "source_locator": "IEEE Fellow & ISCA Fellow official roster (Hermann Ney, RWTH Aachen)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:xiaodong_he",
+      "canonical_name": "Xiaodong He",
+      "name_aliases": ["Xiao-Dong He"],
+      "affiliation_keywords": ["jd", "microsoft", "washington"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2019",
+      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2023",
+      "source_locator": "IEEE Fellow (2019) & ACL Fellow (2023) official announcement (Xiaodong He, JD AI / MSR)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:jian_yun_nie",
+      "canonical_name": "Jian-Yun Nie",
+      "name_aliases": ["Jian‐Yun Nie", "Jian Yun Nie"],
+      "affiliation_keywords": ["montreal", "montréal", "diro"],
+      "honor": "ACM Fellow",
+      "awarded_at": "2022",
+      "source_url": "https://awards.acm.org/fellows",
+      "source_locator": "ACM Fellows 2022 official directory (Jian-Yun Nie, Université de Montréal)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:qiang_yang",
+      "canonical_name": "Qiang Yang",
+      "name_aliases": [],
+      "affiliation_keywords": ["hong kong university of science and technology", "hkust", "webank"],
+      "honor": "ACM Fellow",
+      "awarded_at": "2017",
+      "source_url": "https://awards.acm.org/fellows",
+      "source_locator": "IEEE Fellow (2009) & ACM Fellow (2017) official directory (Qiang Yang, HKUST)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:sinno_jialin_pan",
+      "canonical_name": "Sinno Jialin Pan",
+      "name_aliases": ["Sinno Pan"],
+      "affiliation_keywords": ["chinese university of hong kong", "cuhk", "nanyang", "ntu", "hong kong university of science and technology", "hkust"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2024",
+      "source_url": "https://www.cse.cuhk.edu.hk/people/faculty/sinno-jialin-pan/",
+      "source_locator": "CUHK CSE official faculty biography (IEEE Fellow 2024, Sinno Jialin Pan)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:jiliang_tang",
+      "canonical_name": "Jiliang Tang",
+      "name_aliases": [],
+      "affiliation_keywords": ["michigan state", "msu"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2024",
+      "source_url": "https://www.egr.msu.edu/people/profile/tangjili",
+      "source_locator": "Michigan State University official faculty profile (IEEE Fellow 2024, Jiliang Tang)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:yejin_choi",
+      "canonical_name": "Yejin Choi",
+      "name_aliases": [],
+      "affiliation_keywords": ["washington", "allen institute", "ai2", "stanford", "nvidia"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2022",
+      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2022",
+      "source_locator": "ACL Fellows 2022 official announcement (Yejin Choi, University of Washington / AI2)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:luke_zettlemoyer",
+      "canonical_name": "Luke Zettlemoyer",
+      "name_aliases": [],
+      "affiliation_keywords": ["washington", "meta"],
+      "honor": "ACL Fellow",
+      "awarded_at": "2023",
+      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2023",
+      "source_locator": "ACL Fellows 2023 official announcement (Luke Zettlemoyer, University of Washington)",
+      "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:junichi_yamagishi",
+      "canonical_name": "Junichi Yamagishi",
+      "name_aliases": [],
+      "affiliation_keywords": ["national institute of informatics", "nii", "edinburgh"],
+      "honor": "ISCA Fellow",
+      "awarded_at": "2022",
+      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
+      "source_locator": "ISCA Fellow (2022) & IEEE Fellow official roster (Junichi Yamagishi, NII)",
+      "checked_at": "2026-12-15"
+    }
+  ]
+}

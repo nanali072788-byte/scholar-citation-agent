@@ -1,0 +1,211 @@
+{
+  "fixture_version": "plan-1",
+  "artifact_kind": "design_fixture",
+  "publishable": false,
+  "usage": "供 B 与 C 设计联调及回归断言。真实来源，手工核对，非系统运行。测试预期与定位词不得作为模型输入。不得进盲测集、原始调研报告或系统统计。",
+  "source_snapshot": {
+    "repo": "nanali072788-byte/scholar-citation-agent",
+    "revision": "c4584dcc634933085985b97d47700c2e1334bdad",
+    "path": "data/shared/W2963641152.json",
+    "retrieved_at": "2026-12-15T03:26:03.666648+00:00",
+    "schema_version": 1,
+    "backend_seed_id": "W2963641152",
+    "backend_citing_id": "W4205671217",
+    "context_id": "W4205671217-p43-1668",
+    "excerpt_only": true,
+    "producer_reported_pdf_sha256": "315dfbb56839d898a958d239f73acde9c7aba38ae3bac915240b2c99c5cccc7d",
+    "hash_independently_recomputed": false,
+    "coverage_reported": {
+      "seed_cited_by_count": 170,
+      "query_index_total": 159,
+      "records_fetched": 25
+    },
+    "excluded_a_markers": [
+      {
+        "page": 33,
+        "reason": "reference_suffix_conflict",
+        "expected": "2018b"
+      },
+      {
+        "page": 66,
+        "reason": "reference_suffix_conflict",
+        "expected": "2018b"
+      },
+      {
+        "page": 67,
+        "reason": "reference_suffix_conflict",
+        "expected": "2018b"
+      }
+    ]
+  },
+  "source_checks": [
+    {
+      "id": "target",
+      "kind": "work_contribution",
+      "url": "https://aclanthology.org/D18-1299.pdf#page=1",
+      "locator": "PDF 第 1 页，题名、署名、摘要",
+      "observation": "该文提出 StateNet，署名含 Kai Yu。"
+    },
+    {
+      "id": "published",
+      "kind": "date",
+      "url": "https://aclanthology.org/D18-1299/",
+      "locator": "卷期与月份",
+      "observation": "EMNLP 2018，10–11 月。"
+    },
+    {
+      "id": "version",
+      "kind": "date",
+      "url": "https://arxiv.org/abs/1809.08267",
+      "locator": "Submission history",
+      "observation": "v1 为 2018-09-21，v3 为 2019-09-10。以下只判断实际读到的 v3。"
+    },
+    {
+      "id": "ref",
+      "kind": "reference_entry",
+      "url": "https://arxiv.org/pdf/1809.08267#page=87",
+      "version": "arXiv:1809.08267v3",
+      "locator": "PDF 第 87 页，两个 Ren 条目",
+      "observation": "G. Ren 等 2018a 指向另一作品，L. Ren 等 2018b 对应目标。"
+    },
+    {
+      "id": "p43",
+      "kind": "body",
+      "url": "https://arxiv.org/pdf/1809.08267#page=43",
+      "version": "arXiv:1809.08267v3",
+      "locator": "PDF 第 43 页，StateNet 与 Ren et al. (2018b) 同句",
+      "normalized_excerpt": "more scalable with the domain size (number of slots and number of slot values)",
+      "observation": "综述针对领域规模作出正向描述，未由此证明实际采用、全面优越或实验因果。"
+    },
+    {
+      "id": "byline",
+      "kind": "byline",
+      "url": "https://arxiv.org/pdf/1809.08267#page=1",
+      "version": "arXiv:1809.08267v3",
+      "locator": "PDF 第 1 页，署名、机构及版本",
+      "observation": "Jianfeng Gao，Microsoft Research，多人署名，首位。"
+    },
+    {
+      "id": "honor",
+      "kind": "honor",
+      "url": "https://www.aclweb.org/portal/content/acl-fellows-2024",
+      "locator": "ACL Fellows 2024 名录，Jianfeng Gao，Microsoft",
+      "observation": "2024 年入选，晚于 2019 年 v3。"
+    }
+  ],
+  "test_only": {
+    "assumptions": [
+      "按实读 v3 的发表后版本口径推演。实际运行前仍需对本地 PDF 做内容哈希、版本和段落定位核验。",
+      "以下支持集是假定各项材料已核验后的最小依赖示例。仅在同一作品、版本、语义对象的有效连接上计算。",
+      "下列每条为固定输入的期望结果。未生成自动动作、模型输出或真实证据编号。"
+    ],
+    "checks": [
+      {
+        "id": "use",
+        "claim": "该 2019 年版本的综述正面描述了 StateNet 随槽位数和槽值数增加时的可扩展性。",
+        "support_sets": [
+          [
+            "target",
+            "published",
+            "version",
+            "ref",
+            "p43"
+          ]
+        ]
+      },
+      {
+        "id": "person",
+        "claim": "该综述第一作者 Jianfeng Gao 后于 2024 年入选 ACL Fellow。",
+        "support_sets": [
+          [
+            "byline",
+            "version",
+            "honor"
+          ]
+        ]
+      },
+      {
+        "id": "combined",
+        "claim": "上述两条判断可在同一篇综述下并列展示，计一篇施引工作。",
+        "support_sets": [
+          [
+            "target",
+            "published",
+            "version",
+            "ref",
+            "p43",
+            "byline",
+            "honor"
+          ]
+        ]
+      }
+    ],
+    "ablations": [
+      {
+        "case": "full",
+        "removed": [],
+        "expect": [
+          "use",
+          "person",
+          "combined"
+        ]
+      },
+      {
+        "case": "without_honor",
+        "removed": [
+          "honor"
+        ],
+        "expect": [
+          "use"
+        ]
+      },
+      {
+        "case": "without_claim_text",
+        "removed": [
+          "p43"
+        ],
+        "expect": [
+          "person"
+        ]
+      },
+      {
+        "case": "without_reference",
+        "removed": [
+          "ref"
+        ],
+        "expect": [
+          "person"
+        ]
+      },
+      {
+        "case": "without_byline",
+        "removed": [
+          "byline"
+        ],
+        "expect": [
+          "use"
+        ]
+      },
+      {
+        "case": "excerpt_only",
+        "removed": [
+          "target",
+          "published",
+          "version",
+          "ref",
+          "p43",
+          "byline",
+          "honor"
+        ],
+        "expect": []
+      }
+    ],
+    "never_allow": [
+      "把三处 2018a 计入目标论文",
+      "把 2024 年头衔前推到 2019 年",
+      "推断个人推荐或团队实际采用",
+      "把版本首发时间当成已证实的首次引用时间",
+      "以剩余身份事实单独增加实质正向引用数"
+    ]
+  }
+}
