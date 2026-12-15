@@ -136,9 +136,15 @@ _UNNUMBERED_HEADINGS_RE = re.compile(
 
 _NUMBERED_HEADING_RE = re.compile(
     r"^(?:§\s*)?(?:"
-    r"(?:[1-9]\d?(?:\.\d+){0,3})|"
+    r"(?:[1-9](?:\.\d+){0,3}\.?)|"
     r"(?:[IVX]{1,5}(?:-[A-Z])?\.?)"
     r")\s+[A-Z][A-Za-z0-9,\-:;/()'\s]{1,85}$"
+)
+
+_NON_HEADING_AFFIL_OR_DATE_RE = re.compile(
+    r"\b(?:University|Institute|Laboratory|School\s+of|Department\s+of|"
+    r"January|February|March|April|May|June|July|August|September|October|November|December)\b",
+    re.IGNORECASE,
 )
 
 _CAPTION_RE = re.compile(
@@ -394,6 +400,8 @@ def _is_heading_line(line: str, in_references: bool) -> bool:
             )
         )
     if _NUMBERED_HEADING_RE.fullmatch(line):
+        if _NON_HEADING_AFFIL_OR_DATE_RE.search(line):
+            return False
         # Guard against short numeric table rows or dates
         alpha_words = re.findall(r"[A-Za-z]{2,}", line)
         return 1 <= len(alpha_words) <= 12
@@ -401,7 +409,9 @@ def _is_heading_line(line: str, in_references: bool) -> bool:
 
 
 def _is_References_heading(line: str) -> bool:
-    cleaned = re.sub(r"^(?:§?\d+(?:\.\d+)*|[IVX]+\.?)\s+", "", line).strip()
+    cleaned = re.sub(
+        r"^(?:§?\d+(?:\.\d+)*\.?|[IVX]+\.?)\s+", "", line
+    ).strip()
     return cleaned.lower() in {"references", "bibliography"}
 
 
@@ -531,9 +541,13 @@ def normalize_page_to_blocks(
 
         # 5. Bracketed reference list even if References heading had unusual formatting
         b_outside = _BRACKET_REF_START_RE.match(line)
-        if b_outside and (curr_kind == "reference" or is_bottom_quarter):
-            # Only treat as reference outside explicit heading if it looks bibliographic (has year/period)
-            if _YEAR_WITH_SUFFIX_RE.search(line) or "arxiv" in line.lower() or "proc." in line.lower():
+        if b_outside and re.match(r"^[A-Z]", b_outside.group(2)):
+            if (
+                curr_kind == "reference"
+                or is_bottom_quarter
+                or "," in b_outside.group(2)
+                or _YEAR_WITH_SUFFIX_RE.search(line)
+            ):
                 flush()
                 in_references = True
                 curr_kind = "reference"

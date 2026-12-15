@@ -11,6 +11,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .run import execute, replay, resume
 from .sources import load_study_input
 
 
@@ -29,6 +30,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="调查配置文件路径",
     )
     run_p.add_argument(
+        "--study",
+        default=None,
+        help="可选自定义 study_id（默认按 UTC 时间戳自动生成）",
+    )
+    run_p.add_argument(
+        "--offline",
+        action="store_true",
+        help="仅使用本地已缓存/共享材料，不发起在线检索或下载",
+    )
+    run_p.add_argument(
         "--validate-input-only",
         action="store_true",
         help="仅校验并输出输入契约摘要（B01 离线自检）",
@@ -36,6 +47,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     resume_p = sub.add_parser("resume", help="从已落盘的 SQLite 状态恢复中断运行")
     resume_p.add_argument("--study", required=True, help="Study ID")
+    resume_p.add_argument(
+        "--offline",
+        action="store_true",
+        help="仅使用本地缓存材料恢复运行",
+    )
 
     replay_p = sub.add_parser("replay", help="离线回放归档快照并复算发布结果与统计")
     replay_p.add_argument("--study", required=True, help="Study ID")
@@ -61,17 +77,43 @@ def main(argv: list[str] | None = None) -> int:
                 f"sha256={contract.contract_sha256()}"
             )
             return 0
-        raise NotImplementedError(
-            "Full `agent run` execution pipeline will be wired in B03–B08 after LLM gateway setup."
+        summary = execute(
+            args.config,
+            study_id=args.study,
+            source_mode="offline" if args.offline else "auto",
+            allow_pdf_network=not args.offline,
         )
+        print(
+            f"study_id={summary.study_id} snapshot_id={summary.snapshot_id} "
+            f"path={summary.snapshot_dir} edges={summary.total_edges} "
+            f"published_claims={summary.published_claims} "
+            f"published_attributions={summary.published_attributions}"
+        )
+        return 0
+
     if args.command == "resume":
-        raise NotImplementedError(
-            "SQLite checkpoint `agent resume` will be wired in B03/B08."
+        summary = resume(
+            args.study,
+            source_mode="offline" if args.offline else "auto",
+            allow_pdf_network=not args.offline,
         )
+        print(
+            f"study_id={summary.study_id} snapshot_id={summary.snapshot_id} "
+            f"path={summary.snapshot_dir} edges={summary.total_edges} "
+            f"published_claims={summary.published_claims}"
+        )
+        return 0
+
     if args.command == "replay":
-        raise NotImplementedError(
-            "Snapshot `agent replay --offline` will be wired in B08/B10."
+        res = replay(args.study, args.snapshot, offline=bool(args.offline))
+        print(
+            f"study_id={res.study_id} snapshot_id={res.snapshot_id} "
+            f"offline={res.offline_enforced} manifest_valid={res.manifest_valid} "
+            f"coverage_match={res.coverage_matches_snapshot} "
+            f"published_claims={len(res.published_claim_ids)}"
         )
+        return 0
+
     return 1
 
 

@@ -1095,6 +1095,10 @@ def step_reading_action(
     return f"executed_{call.action}(new={len(new_ids)})", new_ids
 
 
+# Canonical alias matching `架构设计.md` §2 table (`step(state, observation)`)
+step = step_reading_action
+
+
 async def investigate_edge(
     *,
     study_id: str,

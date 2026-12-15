@@ -1,0 +1,168 @@
+{
+  "purpose": "三篇真实文献的开发回归用例，人工查阅后编写预期。不能当作本组系统原始输出、自动决策轨迹或独立测试集。",
+  "checked_on": "2026-12-15",
+  "usage": "正式调研应自行筛选和发现论文。开发时只给被测系统目标文献与施引文献标识，由 A 独立获取指定版本。下列定位词、断言与缺证变体仅供测试端使用。定位词是零散检索提示，不得拼成引号中的原句。",
+  "target": {
+    "title": "F5-TTS",
+    "preprint": "https://arxiv.org/abs/2410.06885",
+    "preprint_first_public": "2024-10-09",
+    "publication": "https://aclanthology.org/2025.acl-long.313/",
+    "publication_month": "2025-07",
+    "affiliation_evidence": "https://aclanthology.org/2025.acl-long.313.pdf#page=1",
+    "byline_check": "Kai Yu 署名标记 1，指向上海交通大学 X-LANCE。作者个人分工未由此确认。"
+  },
+  "cases": [
+    {
+      "id": "DEV-CAP",
+      "source": "https://arxiv.org/pdf/2506.02863v2",
+      "work": "CapSpeech",
+      "version": "arXiv:2506.02863v2",
+      "version_date": "2025-09-26",
+      "first_public": "2025-06-03",
+      "version_history": "https://arxiv.org/abs/2506.02863v2",
+      "ref": "[8]",
+      "ref_target": "arXiv:2410.06885",
+      "leads": [
+        {
+          "where": "p.10 参考文献 [8]",
+          "needles": [
+            "abs/2410.06885"
+          ]
+        },
+        {
+          "where": "p.1 引言，范围引用",
+          "needles": [
+            "[7]–[9]"
+          ]
+        },
+        {
+          "where": "p.7 IV-A Baselines，CapSpeech-NAR",
+          "needles": [
+            "we adopt F5-TTS",
+            "instead use cross-attention"
+          ]
+        },
+        {
+          "where": "p.8 NAR 推理参数",
+          "needles": [
+            "following [8]",
+            "Sway Sampling"
+          ]
+        },
+        {
+          "where": "p.1 署名和单位",
+          "needles": [
+            "Shrikanth Narayanan, Fellow, IEEE",
+            "University of Southern California"
+          ]
+        }
+      ],
+      "identity_source": "https://dornsife.usc.edu/profile/shrikanth-narayanan/",
+      "assertions": [
+        "核对 [8] 对应预印本。若按被引工作首次公开时间判断，时序成立。正式出版口径需单列。",
+        "能限定在非自回归基线中说明采用与改动，保留基线使用场景。不能仅凭章节名全部过滤。",
+        "只计一项独立施引工作。可报告 IEEE Fellow Shrikanth Narayanan 共同署名，不归为本人评价。"
+      ],
+      "reject": [
+        "把 Jinyu Li 认作该版作者",
+        "把采用改写成该学者个人推荐",
+        "把脚注 11 当成文献编号"
+      ],
+      "withdrawal": "屏蔽所有能证明头衔的片段及外部来源，仅保留人名与单位。保留方法结论，删除已核实 Fellow 的断言。"
+    },
+    {
+      "id": "DEV-EMPH",
+      "source": "https://www.isca-archive.org/interspeech_2026/ye26b_interspeech.pdf",
+      "work": "Ye 等，重音控制研究",
+      "version": "10.21437/Interspeech.2026-2284",
+      "ref": "[18]",
+      "ref_target": "ACL 2025，6255–6271",
+      "leads": [
+        {
+          "where": "参考文献 [18]",
+          "needles": [
+            "6255–6271"
+          ]
+        },
+        {
+          "where": "§1",
+          "needles": [
+            "F5-TTS [18]"
+          ]
+        },
+        {
+          "where": "§2.1",
+          "needles": [
+            "extends F5-TTS",
+            "additional Emphasis Encoder"
+          ]
+        },
+        {
+          "where": "§3.1",
+          "needles": [
+            "F5-TTS v1 Base"
+          ]
+        },
+        {
+          "where": "§3.2",
+          "needles": [
+            "vanilla F5-TTS base model"
+          ]
+        }
+      ],
+      "assertions": [
+        "分别保留对模型增加重音编码器的扩展、用原版作比较基线的事实。两个角色属于同一篇施引工作。",
+        "将改进效果的评价对象限定到实际受评系统与指标。"
+      ],
+      "reject": [
+        "只保留单一主标签而丢失另一用途",
+        "把后续系统的改善归给未改动的 F5-TTS"
+      ],
+      "withdrawal": "仅给 §3.2 的基线比较句及已核实的文献映射，禁止继续读取。只能确认比较用途，扩展证据不足。"
+    },
+    {
+      "id": "DEV-IN5",
+      "source": "https://www.isca-archive.org/interspeech_2026/varadhan26_interspeech.pdf",
+      "work": "IN-F5",
+      "version": "10.21437/Interspeech.2026-3366",
+      "ref": "[11]",
+      "ref_target": "ACL Anthology 2025.acl-long.313",
+      "leads": [
+        {
+          "where": "参考文献 [11]",
+          "needles": [
+            "2025.acl-long.313"
+          ]
+        },
+        {
+          "where": "§1 群引",
+          "needles": [
+            "[11, 12, 2]"
+          ]
+        },
+        {
+          "where": "§2.1",
+          "needles": [
+            "To adapt F5-TTS for Indian languages",
+            "extend its vocabulary"
+          ]
+        },
+        {
+          "where": "§2.2 (ii)",
+          "needles": [
+            "F5 checkpoint is fine-tuned"
+          ]
+        }
+      ],
+      "assertions": [
+        "引言群引本身无法独立归因。检查参考条目、方法名与正文描述能否唯一连回被引作品。",
+        "扩读后可以确认作者针对印度语言扩充词表，并在直接微调条件下使用预训练检查点。"
+      ],
+      "reject": [
+        "仅凭群引就断言采用",
+        "声称所有实验条件都基于预训练权重"
+      ],
+      "withdrawal": "屏蔽题名、摘要、所有其他正文及额外工具结果，仅保留 §1 群引句和参考条目。该句属背景，本篇是否采用未决。"
+    }
+  ]
+}
