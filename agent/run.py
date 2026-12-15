@@ -19,6 +19,7 @@ from pathlib import Path
 import re
 import socket
 import subprocess
+import time
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -145,6 +146,8 @@ _AUTHORIZED_OPEN_PDF_HOSTS: frozenset[str] = frozenset(
         "hal.science",
         "openreview.net",
         "proceedings.mlr.press",
+        "raw.githubusercontent.com",
+        "openaccess.thecvf.com",
     }
 )
 
@@ -165,8 +168,11 @@ def resolve_authorized_open_pdf_url(raw_url: str | None) -> str | None:
     host = parts.netloc.lower()
     if host not in _AUTHORIZED_OPEN_PDF_HOSTS:
         return None
+    path_str = parts.path
+    if host == "arxiv.org" and path_str.startswith("/abs/"):
+        path_str = "/pdf/" + path_str[len("/abs/") :]
     normalized_scheme = "https"
-    return f"{normalized_scheme}://{host}{parts.path}" + (
+    return f"{normalized_scheme}://{host}{path_str}" + (
         f"?{parts.query}" if parts.query else ""
     )
 
@@ -202,20 +208,23 @@ def fetch_or_locate_authorized_pdf(
         return None, "outside_budget", norm_url
 
     try:
-        resp = requests.get(
+        t0 = time.monotonic()
+        with requests.get(
             norm_url,
-            timeout=(10, 40),
+            timeout=(8, 20),
             allow_redirects=True,
             stream=True,
             headers={"User-Agent": "SJTU-NLP-ScholarCitationAgent/1.0"},
-        )
-        if resp.status_code != 200:
-            return None, "download_failed", norm_url
-        buf = bytearray()
-        for chunk in resp.iter_content(65536):
-            buf.extend(chunk)
-            if len(buf) > 25 * 1024 * 1024:
+        ) as resp:
+            if resp.status_code != 200:
                 return None, "download_failed", norm_url
+            buf = bytearray()
+            for chunk in resp.iter_content(65536):
+                if time.monotonic() - t0 > 35.0:
+                    return None, "download_failed", norm_url
+                buf.extend(chunk)
+                if len(buf) > 25 * 1024 * 1024:
+                    return None, "download_failed", norm_url
         if not bytes(buf).startswith(b"%PDF-"):
             return None, "download_failed", norm_url
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -530,13 +539,12 @@ async def _run_study_pipeline(
                 )
                 overlap = classify_author_overlap(t_work, c_work, scholar_names)
 
-                pdf_path, access_status, resolved_url = (
-                    fetch_or_locate_authorized_pdf(
-                        raw_c.get("checked_url") or raw_c.get("pdf_url"),
-                        allow_network=allow_pdf_network,
-                        store=store,
-                        study_id=study_id,
-                    )
+                pdf_path, access_status, resolved_url = await asyncio.to_thread(
+                    fetch_or_locate_authorized_pdf,
+                    raw_c.get("checked_url") or raw_c.get("pdf_url"),
+                    allow_network=allow_pdf_network,
+                    store=store,
+                    study_id=study_id,
                 )
 
                 reg_docs: dict[str, ParsedDocumentIndex] = {}
@@ -557,7 +565,8 @@ async def _run_study_pipeline(
                         for it in (raw_c.get("excluded") or [])
                     ]
                     try:
-                        snap, doc_idx = load_pdf_into_snapshot_and_index(
+                        snap, doc_idx = await asyncio.to_thread(
+                            load_pdf_into_snapshot_and_index,
                             pdf_path,
                             work_id=cid,
                             version_id=ver_id,

@@ -1191,6 +1191,18 @@ def bind_target_references(
     # Also handle short main title before colon (e.g. "F5-TTS: A Fairytaler..." -> full title first)
     short_title = target_work.title.split(":", 1)[0].strip()
     short_compact = _alnum_compact(short_title) if len(short_title) >= 10 else ""
+    distinctive_acronym = (
+        _alnum_compact(short_title)
+        if (
+            ":" in target_work.title
+            and 5 <= len(_alnum_compact(short_title)) < 10
+            and (
+                any(c.isdigit() for c in short_title)
+                or sum(c.isupper() for c in short_title) >= 3
+            )
+        )
+        else ""
+    )
 
     id_needles: list[str] = []
     for val in [*target_work.source_ids.values(), *extra_identifiers]:
@@ -1215,8 +1227,25 @@ def bind_target_references(
         title_hit = bool(
             target_title_compact and target_title_compact in ref_compact
         ) or bool(short_compact and short_compact in ref_compact)
+        acronym_author_hit = bool(
+            distinctive_acronym
+            and first_author_surname
+            and distinctive_acronym in ref_compact
+            and first_author_surname in ref_lower
+            and (
+                target_work.year is None
+                or any(
+                    str(y) in ref_lower
+                    for y in (
+                        target_work.year - 1,
+                        target_work.year,
+                        target_work.year + 1,
+                    )
+                )
+            )
+        )
         id_hit = any(needle in ref_lower for needle in id_needles)
-        if title_hit or id_hit:
+        if title_hit or acronym_author_hit or id_hit:
             matched_entries.append(ref)
 
     # Identify conflicting same-surname, same-base-year entries (e.g. Ren 2018a vs Ren 2018b)
@@ -1441,6 +1470,31 @@ def evidence_from_sentence_ids(
         excerpt_only=False,
         verified=True,
     )
+
+
+def evidences_from_sentence_ids(
+    doc: ParsedDocumentIndex,
+    sentence_ids: Sequence[str],
+    *,
+    evidence_id_prefix: str,
+    kind: Literal["body", "caption", "byline", "work_contribution"] = "body",
+) -> list[Evidence]:
+    """Slice each sentence_id into its own exact single-page `[char_start, char_end)` `Evidence`."""
+    if not sentence_ids:
+        raise ValueError("sentence_ids must not be empty")
+    dedup_sids = list(dict.fromkeys(sentence_ids))
+    if len(dedup_sids) == 1:
+        return [
+            evidence_from_sentence_ids(
+                doc, dedup_sids, evidence_id=evidence_id_prefix, kind=kind
+            )
+        ]
+    return [
+        evidence_from_sentence_ids(
+            doc, [sid], evidence_id=f"{evidence_id_prefix}:s{idx + 1}", kind=kind
+        )
+        for idx, sid in enumerate(dedup_sids)
+    ]
 
 
 # ---------------------------------------------------------------------------

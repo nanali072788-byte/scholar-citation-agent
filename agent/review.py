@@ -46,6 +46,7 @@ from .reading import (
     bind_target_references,
     build_context,
     evidence_from_sentence_ids,
+    evidences_from_sentence_ids,
     find_explicit_anchor_sentences,
     locate_exact_quote,
     read,
@@ -279,7 +280,7 @@ Allowed `call` shapes:
        "scope": "<exact conditions, baseline setup, modifications, or metric scope>",
        "sentiment": "positive | neutral | negative | mixed | descriptive",
        "sentiment_target": "<explicit target of evaluation; required if sentiment is 'positive', else null>",
-       "text": "<concise Chinese factual summary strictly within what the selected sentences prove>",
+       "text": "<concise Chinese (中文) factual summary strictly within what the selected sentences prove>",
        "sentence_ids": ["S_p43_011"],
        "reference_entry_ids": ["REF_p87_261"],
        "limiting_sentence_ids": [],
@@ -294,6 +295,7 @@ STRICT ACADEMIC RULES:
 - Do NOT declare the entire paper is `background` until you have checked all explicit anchor previews and method aliases across sections.
 - A single citing paper can have MULTIPLE distinct uses (e.g., both `extend` in Method and `compare` as a baseline in Experiments). Submit a separate proposal in `proposals` for each distinct supported role!
 - Never attribute performance gains of the citing paper's new method to the unmodified target model. Keep `scope` and `sentiment_target` exact.
+- Proposal `text` MUST always be written in Simplified Chinese (简体中文).
 """
 
 L4_DEBIASED_SYSTEM_PROMPT = """You are an independent academic proposition falsifier (L4 review).
@@ -1497,41 +1499,49 @@ async def investigate_edge(
                     }
                 )
 
-            # Slice exact body evidence from `normalized_page_text`
-            body_ev_id = f"ev:body:{edge.edge_id}:{p_idx + 1}"
-            body_ev = evidence_from_sentence_ids(
+            # Slice exact single-page `[char_start, char_end)` body evidence(s) from `normalized_page_text`
+            body_ev_prefix = f"ev:body:{edge.edge_id}:{p_idx + 1}"
+            body_evs = evidences_from_sentence_ids(
                 active_doc,
                 active_prop.sentence_ids,
-                evidence_id=body_ev_id,
+                evidence_id_prefix=body_ev_prefix,
                 kind="body",
             )
             # Flag excluded conflict if sentence ONLY cites conflicting suffix
             conflict_years = set(binding.conflicting_year_labels)
             matched_years = set(binding.matched_year_labels)
             sents_sel = [active_doc.sentence_map()[sid] for sid in active_prop.sentence_ids]
-            if conflict_years and all(
-                bool(s.mentions)
+            is_suffix_conflict = bool(
+                conflict_years
                 and all(
-                    m.year_label in conflict_years and m.year_label not in matched_years
-                    for m in s.mentions
-                    if m.style == "author_year"
+                    bool(s.mentions)
+                    and all(
+                        m.year_label in conflict_years and m.year_label not in matched_years
+                        for m in s.mentions
+                        if m.style == "author_year"
+                    )
+                    for s in sents_sel
                 )
-                for s in sents_sel
-            ):
-                body_ev.excluded_reason = "reference_suffix_conflict"
-            state.evidence_pool[body_ev_id] = body_ev
+            )
+            body_ev_ids: list[str] = []
+            for bev in body_evs:
+                if is_suffix_conflict:
+                    bev.excluded_reason = "reference_suffix_conflict"
+                state.evidence_pool[bev.evidence_id] = bev
+                body_ev_ids.append(bev.evidence_id)
 
             limiting_ev_ids: list[str] = []
             if active_prop.limiting_sentence_ids:
-                lim_ev_id = f"ev:limit:{edge.edge_id}:{p_idx + 1}"
-                lim_ev = evidence_from_sentence_ids(
+                lim_ev_prefix = f"ev:limit:{edge.edge_id}:{p_idx + 1}"
+                lim_evs = evidences_from_sentence_ids(
                     active_doc,
                     active_prop.limiting_sentence_ids,
-                    evidence_id=lim_ev_id,
+                    evidence_id_prefix=lim_ev_prefix,
                     kind="body",
                 )
-                state.evidence_pool[lim_ev_id] = lim_ev
-                limiting_ev_ids.append(lim_ev_id)
+                for lev in lim_evs:
+                    state.evidence_pool[lev.evidence_id] = lev
+                    limiting_ev_ids.append(lev.evidence_id)
 
             # Determine reference entry evidence IDs in this exact citing version
             chosen_ref_entries = [
@@ -1551,7 +1561,7 @@ async def investigate_edge(
             if (
                 active_prop.action in SUBSTANTIVE_CLAIM_ACTIONS
                 or active_prop.sentiment == "positive"
-            ) and body_ev.excluded_reason is None:
+            ) and not is_suffix_conflict:
                 l4_res, l4_rec = await run_l4_falsification(
                     study_id=study_id,
                     edge_id=edge.edge_id,
@@ -1580,7 +1590,7 @@ async def investigate_edge(
                                 check_name="restrict_scope_once",
                                 verdict="RESTRICT_SCOPE",
                                 reason=f"Narrowed scope once after L4 {l4_res.verdict}",
-                                evidence_ids=[body_ev_id],
+                                evidence_ids=list(body_ev_ids),
                             )
                         )
                         active_prop = narrowed
@@ -1603,7 +1613,7 @@ async def investigate_edge(
                 *target_date_ev_ids,
                 *([ver_date_ev_id] if ver_date_ev_id else []),
                 *ref_ev_ids[:1],
-                body_ev_id,
+                *body_ev_ids,
             ]
             # Deduplicate preserving order
             dedup_set = list(dict.fromkeys(support_set))
