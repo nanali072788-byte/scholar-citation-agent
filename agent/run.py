@@ -777,8 +777,12 @@ async def _run_study_pipeline(
                     {"role": "system", "content": SYNTHESIS_SYSTEM_PROMPT},
                     {
                         "role": "user",
-                        "content": json.dumps(
-                            synth_payload, ensure_ascii=False, indent=2
+                        "content": (
+                            "Summarize ONLY the approved claims below in 1-2 concise Chinese sentences "
+                            "and return ONLY JSON {\"summary_zh\": \"...\"}:\n\n"
+                            + json.dumps(
+                                synth_payload, ensure_ascii=False, indent=2
+                            )
                         ),
                     },
                 ],

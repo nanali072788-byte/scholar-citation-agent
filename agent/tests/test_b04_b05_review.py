@@ -14,7 +14,14 @@ from backend.storage import CACHE, ROOT
 
 from agent.gateway import OpenAICompatibleGateway
 from agent.publication import PublicationPolicy, evaluate
-from agent.reading import index_raw_pages, load_pdf_into_snapshot_and_index
+from agent.reading import (
+    ReadingContextBudget,
+    ReadingFindingsState,
+    ReadingTaskSpec,
+    build_context,
+    index_raw_pages,
+    load_pdf_into_snapshot_and_index,
+)
 from agent.review import investigate_edge
 from agent.schemas import (
     CitationEdge,
@@ -542,6 +549,219 @@ class B04B05StateMachineAndL4Tests(unittest.IsolatedAsyncioTestCase):
             if e.edge_id == nbt_edge.edge_id and e.source == "model"
         ]
         self.assertGreaterEqual(len(nbt_events), 1)
+
+    async def test_numeric_citation_never_triggers_vacuous_author_year_suffix_conflict(
+        self,
+    ) -> None:
+        """Regression #1: numeric `[3]` with same-surname same-year `[27]` in bibliography must NOT trigger suffix conflict."""
+        pages = [
+            (
+                "UniAVGen: Unified Audio and Video Generation\n"
+                "1 Method\n"
+                "Following the common practice in text-to-audio (TTS) [3], audios are first sampled at 24,000 Hz.\n"
+            ),
+            (
+                "References\n"
+                "[3] Yushen Chen, Zhikang Niu, Kai Yu, F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching, 2025.\n"
+                "[27] C. Wu, Y. Chen et al., Another Vision Model, 2025.\n"
+                "[28] Yushen Chen, Another Speech System, 2025a.\n"
+            ),
+        ]
+        doc = index_raw_pages(
+            pages,
+            version_id="cvpr:2026-uniavgen",
+            work_id="W4416019625",
+            content_sha256="c" * 64,
+            source_url="https://example.org/uniavgen.pdf",
+        )
+        target = Work(
+            work_id="W4412945617",
+            title="F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+            authors=["Yushen Chen", "Kai Yu"],
+            year=2025,
+            role="target",
+        )
+        citing = Work(
+            work_id="W4416019625",
+            title="UniAVGen: Unified Audio and Video Generation",
+            authors=["Author A"],
+            year=2026,
+            role="citing",
+        )
+        contribs = [
+            Contribution(
+                contribution_id="contrib:f5tts",
+                work_id="W4412945617",
+                name="F5-TTS",
+            )
+        ]
+        target_evs = [
+            Evidence(
+                evidence_id="ev:target:f5",
+                kind="work_contribution",
+                work_id="W4412945617",
+                locator=EvidenceLocator(kind="metadata_record"),
+                quote="F5-TTS",
+            )
+        ]
+        sid = next(s.sentence_id for s in doc.sentences if "[3]" in s.text)
+        # Also test Regression #4 here: omit outer `reason` on `submit`!
+        client, create_mock = _mock_client(
+            _chat_json(
+                f'{{"call":{{"action":"submit","version_id":"cvpr:2026-uniavgen","proposals":['
+                f'{{"contribution_id":"contrib:f5tts","subject":"Audio branch","action":"background",'
+                f'"object":"F5-TTS","scope":"24kHz audio sampling practice","sentiment":"neutral",'
+                f'"text":"音频分支遵循 [3] 等 TTS 常见做法采用 24kHz 采样率。","sentence_ids":["{sid}"],'
+                f'"reference_entry_ids":["REF_3"],"explanation":"numeric [3] cites F5-TTS"}}]'
+                f'}}}}'
+            )
+        )
+        gw = OpenAICompatibleGateway(
+            self.contract.model, self.store, client=client, retry_backoff_seconds=0.0
+        )
+        outcome = await investigate_edge(
+            study_id=self.study_id,
+            edge=CitationEdge(
+                edge_id="edge:W4412945617<-W4416019625",
+                target_work_id="W4412945617",
+                citing_work_id="W4416019625",
+                access="ok",
+            ),
+            target_work=target,
+            citing_work=citing,
+            contributions=contribs,
+            target_evidences=target_evs,
+            registered_docs={"cvpr:2026-uniavgen": doc},
+            registered_versions={
+                "cvpr:2026-uniavgen": WorkVersion(
+                    version_id="cvpr:2026-uniavgen", work_id="W4416019625"
+                )
+            },
+            gateway=gw,
+            store=self.store,
+        )
+        self.assertEqual(len(outcome.publication.published_claim_ids), 1)
+        body_evs = [e for e in outcome.evidence if e.kind == "body"]
+        self.assertIsNone(body_evs[0].excluded_reason)
+        # Zero format_repair turns wasted when outer `reason` omitted on `submit`!
+        self.assertEqual(create_mock.await_count, 1)
+
+    def test_short_doc_threshold_75k_delivers_standard_paper_in_full_and_survey_structured(
+        self,
+    ) -> None:
+        """Regression #2: 45k-char standard conference paper uses full_short_document; 95k survey uses structured_long_document."""
+        target = Work(work_id="W1", title="Target Paper", authors=["Kai Yu"], year=2024, role="target")
+        task = ReadingTaskSpec(edge_id="e1", target_work=target)
+
+        conf_pages = [f"Section {i}\n" + ("Standard conference prose sentence. " * 125) for i in range(1, 11)]
+        conf_doc = index_raw_pages(conf_pages, version_id="v_conf", work_id="W2")
+        conf_chars = sum(len(p.normalized_page_text) for p in conf_doc.pages)
+        self.assertGreater(conf_chars, 40000)
+        self.assertLess(conf_chars, 75000)
+        conf_ctx = build_context(task, conf_doc, ReadingFindingsState(), ReadingContextBudget())
+        self.assertEqual(conf_ctx["delivery_mode"], "full_short_document")
+
+        survey_pages = [f"Chapter {i}\n" + ("Long monograph survey text sentence. " * 135) for i in range(1, 22)]
+        survey_doc = index_raw_pages(survey_pages, version_id="v_survey", work_id="W3")
+        survey_chars = sum(len(p.normalized_page_text) for p in survey_doc.pages)
+        self.assertGreater(survey_chars, 85000)
+        survey_ctx = build_context(task, survey_doc, ReadingFindingsState(), ReadingContextBudget())
+        self.assertEqual(survey_ctx["delivery_mode"], "structured_long_document")
+
+    async def test_calibrated_l3_grouped_citation_escalates_to_l4_when_all_anchors_read(
+        self,
+    ) -> None:
+        """Regression #3: hypernym comparison on sole grouped citation flags L3 NEEDS_REVIEW and lets L4 adjudicate."""
+        pages = [
+            (
+                "Neural Dialogue State Tracker\n"
+                "2 Related Work\n"
+                "Unlike prior POMDP dialogue trackers (Williams, 2007; Young et al., 2010) that require "
+                "hand-crafted state partitions, our neural model learns continuous representations.\n"
+            ),
+            (
+                "References\n"
+                "Williams, J. (2007). Partially observable Markov decision processes. In Spoken Dialogue.\n"
+                "\n"
+                "Young, S., Gasic, M., Thomson, B., and Yu, K. (2010). The Hidden Information State model: "
+                "A practical framework for POMDP-based spoken dialogue management. CSL.\n"
+            ),
+        ]
+        doc = index_raw_pages(
+            pages,
+            version_id="acl:neural-dst",
+            work_id="W7000000001",
+            content_sha256="d" * 64,
+            source_url="https://example.org/ndst.pdf",
+        )
+        target = Work(
+            work_id="W2115101920",
+            title="The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management",
+            authors=["S.J. Young", "Milica Gasic", "Blaise Thomson", "Kai Yu"],
+            year=2010,
+            role="target",
+        )
+        citing = Work(
+            work_id="W7000000001",
+            title="Neural Dialogue State Tracker",
+            authors=["Author B"],
+            year=2018,
+            role="citing",
+        )
+        sid = next(s.sentence_id for s in doc.sentences if "Young et al., 2010" in s.text)
+        rid = doc.references[-1].entry_id
+
+        client, create_mock = _mock_client(
+            _chat_json(
+                f'{{"call":{{"action":"submit","version_id":"acl:neural-dst","proposals":['
+                f'{{"contribution_id":null,"subject":"Related Work contrast","action":"compare",'
+                f'"object":"POMDP dialogue trackers including Young et al. (2010)","scope":"hand-crafted state partitions vs continuous neural representations",'
+                f'"sentiment":"neutral","text":"相关工作将包括 Young et al. (2010) 在内的 POMDP 对话跟踪方法作为依赖人工状态划分的对比基线类。",'
+                f'"sentence_ids":["{sid}"],"reference_entry_ids":["{rid}"]}}]}}}}'
+            ),
+            _chat_json(
+                '{"verdict":"SUPPORTED","counterexample":null,"strongest_alternative_reading":null,'
+                '"reason":"Class-level contrast explicitly applies to the cited POMDP trackers including Young et al. (2010)."}'
+            ),
+        )
+        gw = OpenAICompatibleGateway(
+            self.contract.model, self.store, client=client, retry_backoff_seconds=0.0
+        )
+        outcome = await investigate_edge(
+            study_id=self.study_id,
+            edge=CitationEdge(
+                edge_id="edge:W2115101920<-W7000000001",
+                target_work_id="W2115101920",
+                citing_work_id="W7000000001",
+                access="ok",
+            ),
+            target_work=target,
+            citing_work=citing,
+            contributions=[],
+            target_evidences=[
+                Evidence(
+                    evidence_id="ev:target:his",
+                    kind="work_contribution",
+                    work_id="W2115101920",
+                    locator=EvidenceLocator(kind="metadata_record"),
+                    quote="HIS POMDP model",
+                )
+            ],
+            registered_docs={"acl:neural-dst": doc},
+            registered_versions={
+                "acl:neural-dst": WorkVersion(
+                    version_id="acl:neural-dst", work_id="W7000000001"
+                )
+            },
+            gateway=gw,
+            store=self.store,
+        )
+        # Not hard-blocked by L3: escalated to L4 with L3 risk record and published upon L4 SUPPORTED!
+        self.assertEqual(len(outcome.publication.published_claim_ids), 1)
+        layers = [(r.layer, r.verdict) for r in outcome.claims[0].review]
+        self.assertIn(("L3_attribution", "NEEDS_REVIEW"), layers)
+        self.assertIn(("L4_semantic", "SUPPORTED"), layers)
+        self.assertEqual(create_mock.await_count, 2)
 
 
 if __name__ == "__main__":

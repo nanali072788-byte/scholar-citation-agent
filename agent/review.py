@@ -429,6 +429,53 @@ def _build_action_id_validator(
     return _validate
 
 
+def _sentences_have_only_author_year_suffix_conflict(
+    sents: Sequence[Any],
+    binding: TargetReferenceBinding,
+    alias_lowers: Sequence[str],
+) -> bool:
+    """Return True ONLY when sentences contain explicit author-year mentions exclusively hitting a conflicting suffix.
+
+    Avoids vacuous `all([]) == True` false positives on numeric citations (e.g. `[3]`) when a
+    numbered bibliography happens to contain another paper with the same first-author surname & year.
+    """
+    conflict_years = set(binding.conflicting_year_labels)
+    if not conflict_years:
+        return False
+    matched_years = set(binding.matched_year_labels)
+    matched_nums = set(binding.matched_ref_numbers)
+
+    ay_mentions = []
+    for s in sents:
+        if any(al in s.text.lower() for al in alias_lowers):
+            return False
+        for m in s.mentions:
+            if m.style == "numeric":
+                if not matched_nums or (set(m.ref_keys) & matched_nums):
+                    return False
+            elif m.style == "author_year" and m.year_label:
+                ay_mentions.append(m)
+
+    if not ay_mentions:
+        return False
+    return all(
+        m.year_label in conflict_years and m.year_label not in matched_years
+        for m in ay_mentions
+    )
+
+
+def _is_pure_grouped_without_literal_alias(
+    sents: Sequence[Any],
+    alias_lowers: Sequence[str],
+) -> bool:
+    all_mentions = [m for s in sents for m in s.mentions]
+    all_grouped = bool(all_mentions) and all(m.is_grouped for m in all_mentions)
+    names_target = any(
+        any(al in s.text.lower() for al in alias_lowers) for s in sents
+    )
+    return all_grouped and not names_target
+
+
 def _check_l2_and_l3_proposals(
     proposals: Sequence[CandidateClaimProposal],
     doc: ParsedDocumentIndex,
@@ -436,7 +483,7 @@ def _check_l2_and_l3_proposals(
     read_sentence_ids: set[str],
     target_aliases: Sequence[str],
 ) -> tuple[bool, list[str], list[VerificationRecord]]:
-    """Run deterministic L2 source and L3 attribution risk checks on submitted proposals."""
+    """Run deterministic L2 source checks and calibrated L3 attribution risk checks."""
     smap = doc.sentence_map()
     rmap = doc.reference_map()
     gaps: list[str] = []
@@ -450,6 +497,12 @@ def _check_l2_and_l3_proposals(
     alias_lowers = [a.strip().lower() for a in target_aliases if len(a.strip()) >= 3]
     conflict_years = set(binding.conflicting_year_labels)
     matched_years = set(binding.matched_year_labels)
+
+    specific_anchor_sids = [
+        a.sentence_id
+        for a in anchors
+        if not _is_pure_grouped_without_literal_alias([a], alias_lowers)
+    ]
 
     for idx, prop in enumerate(proposals):
         pid_tag = f"proposal_{idx}"
@@ -479,21 +532,10 @@ def _check_l2_and_l3_proposals(
                 )
                 continue
 
-        # L2: Block sentences that ONLY cite a conflicting same-year suffix (e.g. 2018a vs 2018b)
-        only_conflict = True
-        saw_any_mention = False
-        for s in sents:
-            for m in s.mentions:
-                if m.style == "author_year" and m.year_label:
-                    saw_any_mention = True
-                    if m.year_label in matched_years or m.year_label not in conflict_years:
-                        only_conflict = False
-                elif m.style == "numeric":
-                    saw_any_mention = True
-                    only_conflict = False
-            if any(al in s.text.lower() for al in alias_lowers):
-                only_conflict = False
-        if saw_any_mention and only_conflict and conflict_years:
+        # L2: Block sentences that ONLY cite a conflicting same-year author-year suffix (e.g. 2018a vs 2018b)
+        if _sentences_have_only_author_year_suffix_conflict(
+            sents, binding, alias_lowers
+        ):
             msg = (
                 f"{pid_tag}: Selected sentence(s) {prop.sentence_ids} cite conflicting year suffix "
                 f"{sorted(conflict_years)} rather than target {sorted(matched_years)}."
@@ -510,20 +552,23 @@ def _check_l2_and_l3_proposals(
             )
             continue
 
-        # L3: Grouped citation alone cannot establish substantive adoption/extension/evaluation
-        if prop.action in POSITIVE_SUBSTANTIVE_ACTIONS or prop.action == "compare":
-            all_grouped = all(
-                (bool(s.mentions) and all(m.is_grouped for m in s.mentions))
-                for s in sents
-            )
-            names_target_explicitly = any(
-                any(al in s.text.lower() for al in alias_lowers) for s in sents
-            )
-            if all_grouped and not names_target_explicitly:
+        # L3: Calibrated grouped-citation rule ("程序标风险，模型解释，不能一律判负")
+        # Bounce with NEEDS_EVIDENCE only when unread anchors or unselected specific anchors exist;
+        # otherwise flag L3 NEEDS_REVIEW risk and escalate to L4 debiased semantic falsification!
+        if (
+            prop.action in POSITIVE_SUBSTANTIVE_ACTIONS or prop.action == "compare"
+        ) and _is_pure_grouped_without_literal_alias(sents, alias_lowers):
+            unselected_specific = [
+                sid
+                for sid in specific_anchor_sids
+                if sid not in set(prop.sentence_ids)
+            ]
+            if unread_anchors or unselected_specific:
+                hint_sids = (unread_anchors or unselected_specific)[:6]
                 msg = (
                     f"{pid_tag}: Sentence(s) {prop.sentence_ids} contain only a grouped/range citation "
-                    "without naming the target method/contribution. Grouped citations cannot uniquely "
-                    "attribute substantive usage; inspect later method/baseline sections first."
+                    f"without naming the target method, while other anchor/specific passages {hint_sids} "
+                    "exist in the document. Inspect or include specific method/baseline passages first."
                 )
                 gaps.append(msg)
                 records.append(
@@ -536,6 +581,20 @@ def _check_l2_and_l3_proposals(
                     )
                 )
                 continue
+
+            records.append(
+                VerificationRecord(
+                    target_object_id=pid_tag,
+                    layer="L3_attribution",
+                    check_name="grouped_citation_risk_flagged",
+                    verdict="NEEDS_REVIEW",
+                    reason=(
+                        "Grouped citation without literal alias after full anchor scan; "
+                        "escalated to L4 debiased semantic falsification."
+                    ),
+                )
+            )
+            continue
 
         # L3: Positive sentiment requires explicit sentiment_target
         if prop.sentiment == "positive" and not (
@@ -882,6 +941,7 @@ async def run_l4_falsification(
     doc: ParsedDocumentIndex,
     gateway: OpenAICompatibleGateway,
     store: StudyStore,
+    l3_risk_flags: Sequence[str] = (),
 ) -> tuple[L4FalsificationResult | None, VerificationRecord]:
     """Run independent debiased L4 falsification on a single structured proposition."""
     smap = doc.sentence_map()
@@ -933,11 +993,18 @@ async def run_l4_falsification(
         role="l4_falsifier",
     )
 
+    if l3_risk_flags:
+        l4_payload["l3_attribution_risks_to_verify"] = list(l3_risk_flags)
+
     messages = [
         {"role": "system", "content": L4_DEBIASED_SYSTEM_PROMPT},
         {
             "role": "user",
-            "content": json.dumps(l4_payload, ensure_ascii=False, indent=2),
+            "content": (
+                "Evaluate the neutral proposition strictly against the raw numbered sentences below "
+                "and return ONLY one valid L4FalsificationResult JSON object:\n\n"
+                + json.dumps(l4_payload, ensure_ascii=False, indent=2)
+            ),
         },
     ]
 
@@ -1116,6 +1183,7 @@ async def investigate_edge(
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
     soft_rounds: int = 3,
     hard_max_rounds: int = 6,
+    short_doc_char_threshold: int = 75000,
 ) -> EdgeInvestigationOutcome:
     """Run the full bounded investigation state machine for one `(target_work, citing_work)` edge."""
     state = EdgeReviewState(
@@ -1240,7 +1308,7 @@ async def investigate_edge(
         state.active_version_id
     )
     total_chars = sum(len(p.normalized_page_text) for p in active_doc.pages)
-    if total_chars <= 16000:
+    if total_chars <= short_doc_char_threshold:
         # In full_short_document mode, all sentences are already visible in initial context
         state.findings.read_sentence_ids = [s.sentence_id for s in active_doc.sentences]
     else:
@@ -1276,6 +1344,7 @@ async def investigate_edge(
             ReadingContextBudget(
                 remaining_rounds=max(0, current_max_rounds - state.round_index + 1),
                 remaining_llm_requests=rem_reqs,
+                short_doc_char_threshold=short_doc_char_threshold,
             ),
             role="explorer",
         )
@@ -1284,7 +1353,11 @@ async def investigate_edge(
             {"role": "system", "content": EXPLORER_SYSTEM_PROMPT},
             {
                 "role": "user",
-                "content": json.dumps(ctx_payload, ensure_ascii=False, indent=2),
+                "content": (
+                    "Review the academic citation context below and output ONLY one valid "
+                    "ActionSelection JSON object (with required key \"call\"):\n\n"
+                    + json.dumps(ctx_payload, ensure_ascii=False, separators=(",", ":"))
+                ),
             },
         ]
 
@@ -1298,7 +1371,7 @@ async def investigate_edge(
             role="explorer",
             messages=messages,
             response_model=ActionSelection,
-            max_tokens=1400,
+            max_tokens=2400,
             semantic_id_validator=id_validator,
             isolation_meta={
                 "doc_text_sha256": active_doc.text_sha256,
@@ -1507,21 +1580,11 @@ async def investigate_edge(
                 evidence_id_prefix=body_ev_prefix,
                 kind="body",
             )
-            # Flag excluded conflict if sentence ONLY cites conflicting suffix
-            conflict_years = set(binding.conflicting_year_labels)
-            matched_years = set(binding.matched_year_labels)
+            # Flag excluded conflict ONLY when sentence explicitly cites a conflicting author-year suffix
+            alias_lowers = [a.strip().lower() for a in target_aliases if len(a.strip()) >= 3]
             sents_sel = [active_doc.sentence_map()[sid] for sid in active_prop.sentence_ids]
-            is_suffix_conflict = bool(
-                conflict_years
-                and all(
-                    bool(s.mentions)
-                    and all(
-                        m.year_label in conflict_years and m.year_label not in matched_years
-                        for m in s.mentions
-                        if m.style == "author_year"
-                    )
-                    for s in sents_sel
-                )
+            is_suffix_conflict = _sentences_have_only_author_year_suffix_conflict(
+                sents_sel, binding, alias_lowers
             )
             body_ev_ids: list[str] = []
             for bev in body_evs:
@@ -1557,6 +1620,29 @@ async def investigate_edge(
             ]
 
             review_records: list[VerificationRecord] = []
+            l3_risks: list[str] = []
+            if (
+                active_prop.action in (POSITIVE_SUBSTANTIVE_ACTIONS | {"compare"})
+                and _is_pure_grouped_without_literal_alias(sents_sel, alias_lowers)
+            ):
+                risk_msg = (
+                    "grouped_citation_without_literal_alias: verify whether adjacent/cross-sentence "
+                    "coreference or class-level comparison genuinely supports attributing this specific "
+                    "action to the cited target reference; if ambiguous across co-cited works, return "
+                    "AMBIGUOUS or INSUFFICIENT_CONTEXT."
+                )
+                l3_risks.append(risk_msg)
+                review_records.append(
+                    VerificationRecord(
+                        target_object_id=claim_id,
+                        layer="L3_attribution",
+                        check_name="grouped_citation_risk_flagged",
+                        verdict="NEEDS_REVIEW",
+                        reason=risk_msg,
+                        evidence_ids=list(body_ev_ids),
+                    )
+                )
+
             # Run independent L4 debiased falsification on substantive / positive claims
             if (
                 active_prop.action in SUBSTANTIVE_CLAIM_ACTIONS
@@ -1571,6 +1657,7 @@ async def investigate_edge(
                     doc=active_doc,
                     gateway=gateway,
                     store=store,
+                    l3_risk_flags=l3_risks,
                 )
                 review_records.append(l4_rec)
 

@@ -492,7 +492,7 @@ class CandidateClaimProposal(StrictModel):
     subject: str = Field(min_length=1)
     action: ClaimActionKind
     object: str = Field(min_length=1)
-    scope: str = Field(min_length=1)
+    scope: str = "cited_context"
     sentiment: SentimentKind
     sentiment_target: str | None = None
     text: str = Field(min_length=1)
@@ -500,6 +500,16 @@ class CandidateClaimProposal(StrictModel):
     reference_entry_ids: list[str] = Field(default_factory=list)
     limiting_sentence_ids: list[str] = Field(default_factory=list)
     explanation: str | None = None
+
+    @model_validator(mode="after")
+    def _normalize_proposal_defaults(self) -> "CandidateClaimProposal":
+        if not self.scope or not self.scope.strip():
+            self.scope = "cited_context"
+        if self.sentiment == "positive" and not (
+            self.sentiment_target and self.sentiment_target.strip()
+        ):
+            self.sentiment_target = self.object
+        return self
 
 
 class SubmitAction(StrictModel):
@@ -532,7 +542,36 @@ class ActionSelection(StrictModel):
     call: AgentAction
     observed_ids: list[str] = Field(default_factory=list)
     gap: str = ""
-    reason: str = Field(min_length=1)
+    reason: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_flat_action_payload(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "call" not in data and "action" in data:
+            outer_keys = {"observed_ids", "gap", "reason"}
+            call_dict = {k: v for k, v in data.items() if k not in outer_keys}
+            wrapped: dict[str, Any] = {"call": call_dict}
+            for k in outer_keys:
+                if k in data:
+                    wrapped[k] = data[k]
+            return wrapped
+        return data
+
+    @model_validator(mode="after")
+    def _backfill_reason_when_redundant(self) -> "ActionSelection":
+        if self.reason and self.reason.strip():
+            return self
+        if isinstance(self.call, SubmitAction) and self.call.proposals:
+            p0 = self.call.proposals[0]
+            self.reason = (
+                (p0.explanation or "").strip()
+                or f"Submit {len(self.call.proposals)} proposal(s): {p0.text[:80]}"
+            )
+        elif isinstance(self.call, AbstainAction):
+            self.reason = self.call.unresolved_gap
+        else:
+            self.reason = self.gap.strip() or f"Execute {self.call.action}"
+        return self
 
 
 L4Verdict = Literal[

@@ -1248,12 +1248,18 @@ def bind_target_references(
         if title_hit or acronym_author_hit or id_hit:
             matched_entries.append(ref)
 
-    # Identify conflicting same-surname, same-base-year entries (e.g. Ren 2018a vs Ren 2018b)
+    # Identify conflicting same-surname, same-base-year entries for author-year ambiguity
+    # (e.g. Ren 2018a vs Ren 2018b). Numbered bibliography entries (`[3]` vs `[27]`) are disambiguated
+    # by their bracket number unless the bibliography lacks numbers or carries explicit a/b year suffixes.
     conflicting_entries: list[ReferenceEntry] = []
     if first_author_surname and target_year_str:
         matched_ids = {r.entry_id for r in matched_entries}
+        matched_are_unnumbered = any(r.ref_number is None for r in matched_entries)
         for ref in doc.references:
             if ref.entry_id in matched_ids:
+                continue
+            has_letter_suffix = bool(ref.year_label and ref.year_label[-1].isalpha())
+            if not matched_are_unnumbered and ref.ref_number is not None and not has_letter_suffix:
                 continue
             if ref.year_label and ref.year_label.startswith(target_year_str):
                 if any(k.startswith(f"{first_author_surname}_") for k in ref.author_year_keys):
@@ -1812,7 +1818,9 @@ class ReadingFindingsState(StrictModel):
 class ReadingContextBudget(StrictModel):
     remaining_rounds: int = 3
     remaining_llm_requests: int = 20
-    short_doc_char_threshold: int = 16000
+    # 75,000 normalized chars (~18k-22k tokens) covers standard 6-18 page conference/journal papers
+    # in full on 512k-context models, reserving structured outline+anchor mode for 30-100+ page surveys.
+    short_doc_char_threshold: int = 75000
     max_anchor_previews: int = 25
     counterexample_batch_index: int = 0
     counterexample_batch_size: int = 12
@@ -2023,18 +2031,47 @@ def build_context(
     }
 
     if is_short_doc:
+        base_ctx["explicit_anchor_sentence_ids"] = [a.sentence_id for a in anchors]
+        base_ctx["matched_references"] = [
+            {
+                "entry_id": r.entry_id,
+                "ref_number": r.ref_number,
+                "year_label": r.year_label,
+                "page": r.page,
+                "text": r.text,
+            }
+            for r in document.references
+            if r.entry_id in set(binding.matched_entry_ids)
+            or r.entry_id in set(binding.conflicting_entry_ids)
+        ]
         base_ctx["full_sentences"] = [
             {
                 "sentence_id": s.sentence_id,
-                "paragraph_id": s.paragraph_id,
                 "page": s.page,
                 "section": s.section,
                 "text": s.text,
             }
             for s in document.sentences
         ]
-        base_ctx["captions"] = [c.model_dump() for c in document.captions]
-        base_ctx["references"] = [r.model_dump() for r in document.references]
+        base_ctx["captions"] = [
+            {
+                "caption_id": c.caption_id,
+                "page": c.page,
+                "section": c.section,
+                "text": c.text,
+            }
+            for c in document.captions
+        ]
+        base_ctx["references"] = [
+            {
+                "entry_id": r.entry_id,
+                "ref_number": r.ref_number,
+                "year_label": r.year_label,
+                "page": r.page,
+                "text": r.text,
+            }
+            for r in document.references
+        ]
     else:
         base_ctx["outline"] = [s.model_dump() for s in document.sections]
         base_ctx["captions"] = [
