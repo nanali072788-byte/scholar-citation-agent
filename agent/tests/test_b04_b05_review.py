@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -762,6 +763,221 @@ class B04B05StateMachineAndL4Tests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(("L3_attribution", "NEEDS_REVIEW"), layers)
         self.assertIn(("L4_semantic", "SUPPORTED"), layers)
         self.assertEqual(create_mock.await_count, 2)
+
+    async def test_ungrounded_generic_mechanism_penetration_bounced_and_blocked(
+        self,
+    ) -> None:
+        """Step-Audio-EditX regression: generic `DiT` / `Flow Matching` sentences without target `[10]` or `F5-TTS` must never pass L3/L5."""
+        from agent.selection import extract_work_contributions
+        from agent.reading import text_mentions_any_alias
+
+        # 1. Verify contribution extraction separates exclusive aliases from generic mechanisms & skips HAL/affiliations
+        hal_target_pages = [
+            "HAL Id: hal-00598186 https://hal.science/hal-00598186v1\n"
+            "L'archive ouverte pluridisciplinaire HAL est destinee au depot.\n",
+            "Accepted Manuscript\nThe Hidden Information State Model\n",
+            "Abstract\n"
+            "This paper explains how Partially Observable Markov Decision Processes (POMDPs) model uncertainty.\n"
+            "It describes the Hidden Information State model and evaluates a prototype HIS system against an MDP baseline.\n",
+        ]
+        hal_doc = index_raw_pages(hal_target_pages, version_id="hal:his", work_id="W2115101920")
+        his_work = Work(
+            work_id="W2115101920",
+            title="The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management",
+            authors=["Steve Young", "Kai Yu"],
+            year=2009,
+            role="target",
+        )
+        his_cs, his_evs = extract_work_contributions(his_work, doc=hal_doc)
+        self.assertEqual(his_evs[0].locator.page, 3)
+        self.assertNotIn("HAL", his_evs[0].quote)
+        self.assertIn("POMDPs", his_cs[0].generic_mechanisms)
+        self.assertFalse(text_mentions_any_alias("This model improves his baseline.", ["HIS", "DiT"]))
+        self.assertFalse(text_mentions_any_alias("Under noisy conditions, audio editing works.", ["DiT"]))
+        self.assertTrue(text_mentions_any_alias("We evaluate a prototype HIS system and F5TTS.", ["HIS", "F5-TTS"]))
+
+        f5_target_pages = [
+            "Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics\n"
+            "Yushen Chen, Kai Yu — Geely Automobile Research Institute (Ningbo)\n"
+            "Abstract\n"
+            "This paper introduces F5-TTS, a non-autoregressive system based on flow matching with Diffusion Transformer (DiT).\n"
+            "We model input with ConvNeXt and propose an inference-time Sway Sampling strategy.\n"
+        ]
+        f5_doc = index_raw_pages(f5_target_pages, version_id="acl:f5", work_id="W4412945617")
+        f5_work = Work(
+            work_id="W4412945617",
+            title="F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+            authors=["Yushen Chen", "Kai Yu"],
+            year=2025,
+            role="target",
+        )
+        f5_cs, f5_evs = extract_work_contributions(f5_work, doc=f5_doc)
+        self.assertNotIn("Ningbo", f5_cs[0].aliases)
+        self.assertNotIn("DiT", f5_cs[0].aliases)
+        self.assertNotIn("ConvNeXt", f5_cs[0].aliases)
+        self.assertIn("Sway Sampling", f5_cs[0].aliases)
+        self.assertTrue(any("DiT" in gm for gm in f5_cs[0].generic_mechanisms))
+
+        # 2. Citing paper: `[10]` only in p.1 grouped intro; p.2 decoder uses generic DiT + `[26]` BigVGANv2
+        citing_pages = [
+            "Step-Audio-EditX\n1 Introduction\n"
+            "Zero-shot TTS systems employ diffusion or flow matching models [6, 7, 8, 9, 10, 11].\n",
+            "2 Audio Decoder\n"
+            "The audio decoder consists of a Flow Matching module and a BigVGANv2 [26] vocoder.\n"
+            "Given speaker conditions, we adopt the diffusion transformer (DiT) as the backbone and train on 200,000 hours.\n",
+            "References\n"
+            "[10] Yushen Chen et al. F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching. 2024.\n"
+            "[26] Sang-gil Lee et al. BigVGAN-v2. 2024.\n",
+        ]
+        c_doc = index_raw_pages(
+            citing_pages,
+            version_id="arXiv:2511.03601",
+            work_id="W4416020101",
+            content_sha256="e" * 64,
+            source_url="https://arxiv.org/pdf/2511.03601",
+        )
+        ungrounded_sids = [s.sentence_id for s in c_doc.sentences if s.page == 2]
+
+        # Round 1: Model wrongly submits ungrounded p.2 DiT sentences as `adopt` -> L3 bounces `NEEDS_EVIDENCE`!
+        # Round 2: Model stubbornly resubmits the same ungrounded p.2 sentences -> L3/L5 hard-blocks publication!
+        bad_submit = (
+            f'{{"call":{{"action":"submit","version_id":"arXiv:2511.03601","proposals":['
+            f'{{"contribution_id":"{f5_cs[0].contribution_id}","subject":"Audio Decoder","action":"adopt",'
+            f'"object":"F5-TTS DiT","scope":"200k hours","sentiment":"positive","sentiment_target":"F5-TTS",'
+            f'"text":"采用 F5-TTS 的 DiT 流匹配架构。","sentence_ids":{json.dumps(ungrounded_sids)},'
+            f'"reference_entry_ids":["REF_10"]}}]}}}}'
+        )
+        client, create_mock = _mock_client(_chat_json(bad_submit), _chat_json(bad_submit))
+        gw = OpenAICompatibleGateway(
+            self.contract.model, self.store, client=client, retry_backoff_seconds=0.0
+        )
+        outcome = await investigate_edge(
+            study_id=self.study_id,
+            edge=CitationEdge(
+                edge_id="edge:W4412945617<-W4416020101",
+                target_work_id="W4412945617",
+                citing_work_id="W4416020101",
+                access="ok",
+            ),
+            target_work=f5_work,
+            citing_work=Work(work_id="W4416020101", title="Step-Audio-EditX", authors=["Author X"], year=2025),
+            contributions=f5_cs,
+            target_evidences=f5_evs,
+            registered_docs={"arXiv:2511.03601": c_doc},
+            registered_versions={"arXiv:2511.03601": WorkVersion(version_id="arXiv:2511.03601", work_id="W4416020101")},
+            gateway=gw,
+            store=self.store,
+        )
+        self.assertEqual(outcome.publication.published_claim_ids, [])
+        self.assertEqual(outcome.claims[0].status, "abstained")
+        self.assertEqual(create_mock.await_count, 2)
+
+    def test_author_year_anchor_surname_match_excluded_markers_and_l5_idempotency(
+        self,
+    ) -> None:
+        """UniRPG regression (`Cao et al., 2021` vs `Zhu et al., 2021`), kerning ref split, missing `sentiment_target`, and idempotent `evaluate()`."""
+        from agent.reading import bind_target_references, find_explicit_anchor_sentences
+        from agent.schemas import CandidateClaimProposal, Claim
+
+        pages = [
+            "UniRPG\n1 Introduction\n"
+            "Program generation translates questions into queries (Gan et al., 2021; Cao et al., 2021; Hui et al., 2022).\n"
+            "Excluded conflict marker sentence (Cao et al., 2021a).\n",
+            "5 Related Work\n"
+            "Many promising approaches (Chen et al., 2020b; Zhu et al., 2021; Wang et al., 2022) were recently proposed.\n",
+            "References\n"
+            "Benchmarking voice assistants. TACL, 14:378–398.\n"
+            "R uisheng Cao, Lu Chen, Su Zhu, and Kai Yu. 2021. LGESQL: Line graph enhanced text-to-SQL model. In ACL.\n"
+            "Fengbin Zhu, Wenqiang Lei. 2021. TAT-QA: Question answering benchmark. In ACL.\n",
+        ]
+        doc = index_raw_pages(
+            pages,
+            version_id="acl:2022.emnlp-main.508",
+            work_id="W4385574242",
+            excluded_markers=[
+                ExcludedMarker(page=1, marker="Cao et al., 2021a", reason="suffix_conflict")
+            ],
+        )
+        lge = Work(
+            work_id="W3175488485",
+            title="LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations",
+            authors=["Ruisheng Cao", "Kai Yu"],
+            year=2021,
+            role="target",
+        )
+        bind = bind_target_references(doc, target_work=lge)
+        self.assertIn("cao_2021", bind.matched_author_year_keys)
+        self.assertNotIn("zhu_2021", bind.matched_author_year_keys)
+
+        anchors = find_explicit_anchor_sentences(doc, binding=bind, aliases=["LGESQL"])
+        self.assertEqual(len(anchors), 1)
+        self.assertIn("Cao et al., 2021;", anchors[0].text)
+        self.assertNotIn("Zhu et al., 2021", anchors[0].text)
+
+        # Positive sentiment_target must NOT be silently auto-filled from `object`
+        prop = CandidateClaimProposal(
+            subject="Paper X",
+            action="evaluate",
+            object="LGESQL",
+            sentiment="positive",
+            sentiment_target=None,
+            text="好评。",
+            sentence_ids=[anchors[0].sentence_id],
+        )
+        self.assertIsNone(prop.sentiment_target)
+
+        # L5 `evaluate()` must not append duplicate L5_publication PASS records when called repeatedly
+        ev1 = Evidence(
+            evidence_id="ev:1",
+            kind="body",
+            work_id="W4385574242",
+            version_id="v1",
+            locator=EvidenceLocator(kind="pdf_page_note", page=1),
+            quote="Cao et al., 2021",
+        )
+        c0 = Claim(
+            claim_id="claim:1",
+            edge_id="e:1",
+            subject="S",
+            action="background",
+            object="LGESQL",
+            scope="intro",
+            sentiment="neutral",
+            text="背景引用。",
+            support_sets=[["ev:1"]],
+        )
+        r1 = evaluate([c0], [ev1])
+        r2 = evaluate(r1.claims, [ev1])
+        l5_recs = [r for r in r2.claims[0].review if r.layer == "L5_publication"]
+        self.assertEqual(len(l5_recs), 1)
+
+        # IEEE Fellow byline designation must ONLY attach to the immediately preceding author,
+        # NEVER bleeding left across comma-separated co-authors (`Jesús Villalba, Zengyi Qin, Shrikanth Narayanan, Fellow, IEEE`)
+        from agent.review import verify_person_attributions_for_version
+
+        byline_doc = index_raw_pages(
+            [
+                "CapSpeech: Enabling Downstream Applications in Style-Captioned TTS\n"
+                "Helin Wang, Jesús Villalba, Zengyi Qin, Shrikanth Narayanan, Fellow, IEEE\n"
+                "University of Southern California and Johns Hopkins University\n"
+            ],
+            version_id="arXiv:2506.02863v2",
+            work_id="W7164819714",
+        )
+        _, p_attrs = verify_person_attributions_for_version(
+            edge=CitationEdge(edge_id="edge:f5<-cap", target_work_id="W4412945617", citing_work_id="W7164819714"),
+            citing_work=Work(
+                work_id="W7164819714",
+                title="CapSpeech",
+                authors=["Helin Wang", "Jesús Villalba", "Zengyi Qin", "Shrikanth Shri Narayanan"],
+                year=2025,
+            ),
+            citing_version=WorkVersion(version_id="arXiv:2506.02863v2", work_id="W7164819714"),
+            doc=byline_doc,
+            version_date_evidence_id=None,
+        )
+        self.assertEqual([a.person_name for a in p_attrs], ["Shrikanth Narayanan"])
+        self.assertEqual(p_attrs[0].awarded_at, "2009")
 
 
 if __name__ == "__main__":

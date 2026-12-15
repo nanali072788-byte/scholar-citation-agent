@@ -20,7 +20,11 @@ from typing import Any, Literal, Sequence
 
 from pydantic import Field
 
-from .reading import ParsedDocumentIndex, evidence_from_sentence_ids
+from .reading import (
+    ParsedDocumentIndex,
+    evidence_from_sentence_ids,
+    text_mentions_any_alias,
+)
 from .review import DEFAULT_HONOR_REGISTRY, HonorAuditRegistry
 from .schemas import (
     CitationEdge,
@@ -107,7 +111,7 @@ def _match_configured_institution(
 
 
 # General research-problem keyword groups for the 3 SJTU homepage directions
-# (strictly domain problem concepts — ZERO paper titles, model names, or benchmark acronyms!)
+# (strictly domain problem concepts — ZERO paper titles, model names, or single-paper phrases!)
 _DIRECTION_PROBLEM_TERMS: dict[str, list[tuple[str, int]]] = {
     "spoken_dialogue_systems": [
         ("spoken dialogue", 6),
@@ -123,23 +127,21 @@ _DIRECTION_PROBLEM_TERMS: dict[str, list[tuple[str, int]]] = {
         ("pomdp", 4),
     ],
     "nlu_and_evaluation": [
-        ("text-to-sql", 6),
-        ("sql parser", 5),
-        ("reading comprehension", 6),
         ("spoken language understanding", 6),
-        ("evaluation benchmark", 6),
-        ("challenging benchmark", 6),
-        ("comprehensive evaluation", 6),
-        ("paper reviewing", 5),
-        ("semantic parsing", 5),
-        ("semi-parametric reinforcement learning", 4),
-        ("reliability alignment", 5),
-        ("tool hallucination", 5),
-        ("refuse unknown questions", 5),
-        ("foundation model for chemistry", 4),
-        ("automating data science", 5),
-        ("script generation", 4),
-        ("depression detection", 3),
+        ("natural language understanding", 6),
+        ("semantic parsing", 6),
+        ("text-to-sql", 6),
+        ("sql", 5),
+        ("reading comprehension", 6),
+        ("question answering", 5),
+        ("evaluation", 5),
+        ("benchmark", 5),
+        ("paper reviewing", 4),
+        ("large language model", 4),
+        ("large language models", 4),
+        ("llms", 4),
+        ("multimodal agents", 4),
+        ("text-based", 3),
     ],
     "speech_processing": [
         ("text-to-speech", 6),
@@ -157,7 +159,6 @@ _DIRECTION_PROBLEM_TERMS: dict[str, list[tuple[str, int]]] = {
         ("speech large language models", 4),
         ("acoustic feature", 4),
         ("f0 modeling", 5),
-        ("flow matching", 3),
         ("audio caption", 4),
         ("audio embedding", 4),
         ("waveform", 4),
@@ -535,16 +536,111 @@ def select_representative_works(
     )
 
 
+# Domain-wide generic architectures, backbones, tasks, and metrics that must NEVER be treated as
+# target-exclusive method aliases (`架构设计.md`: "区分专属方法别名与通用机制")
+_GENERIC_MECHANISM_CANONICAL: dict[str, str] = {
+    "dit": "Diffusion Transformer (DiT)",
+    "diffusiontransformer": "Diffusion Transformer",
+    "flowmatching": "Flow Matching",
+    "convnext": "ConvNeXt",
+    "transformer": "Transformer",
+    "pomdp": "POMDP",
+    "pomdps": "POMDPs",
+    "partiallyobservablemarkovdecisionprocesses": "Partially Observable Markov Decision Processes (POMDPs)",
+    "partiallyobservablemarkovdecisionprocess": "Partially Observable Markov Decision Process (POMDP)",
+    "mdp": "MDP",
+    "gnn": "Graph Neural Network (GNN)",
+    "rgcn": "Relational Graph Convolutional Network (RGCN)",
+    "electra": "ELECTRA",
+    "glove": "GloVe",
+    "bert": "BERT",
+    "roberta": "RoBERTa",
+    "lstm": "LSTM",
+    "bilstm": "BiLSTM",
+    "cnn": "CNN",
+    "rnn": "RNN",
+    "llm": "Large Language Model (LLM)",
+    "llms": "Large Language Models (LLMs)",
+    "tts": "Text-to-Speech (TTS)",
+    "asr": "Automatic Speech Recognition (ASR)",
+    "dst": "Dialogue State Tracking (DST)",
+    "sds": "Spoken Dialogue System (SDS)",
+    "slu": "Spoken Language Understanding (SLU)",
+    "texttosql": "Text-to-SQL",
+    "nl2sql": "NL2SQL",
+    "nlidb": "NLIDB",
+    "classifierfreeguidance": "Classifier-Free Guidance",
+    "cfg": "Classifier-Free Guidance (CFG)",
+    "autoregressive": "Autoregressive (AR)",
+    "ar": "Autoregressive (AR)",
+    "nar": "Non-Autoregressive (NAR)",
+    "rtf": "Real-Time Factor (RTF)",
+    "wer": "WER",
+    "cer": "CER",
+}
+
+_AFFILIATION_OR_COVER_NOISE_RE = re.compile(
+    r"\b(?:University|Institute|Laboratory|College|School|Department|Corporation|Company|"
+    r"Automobile|Geely|Ningbo|Shanghai|Cambridge|Beijing|Shenzhen|Proceedings\s+of\s+the|"
+    r"Association\s+for\s+Computational\s+Linguistics|HAL\s+Id:|archive\s+ouverte\s+pluridisciplinaire|"
+    r"Accepted\s+Manuscript|copyediting|typesetting|All\s+rights\s+reserved)\b",
+    re.IGNORECASE,
+)
+
+
+def _select_abstract_or_opening_sentences(
+    doc: ParsedDocumentIndex,
+) -> list[Any]:
+    """Select clean single-page Abstract sentences, skipping repository cover sheets & headers."""
+    abstract_sents = [
+        s
+        for s in doc.sentences
+        if s.section.strip().lower() == "abstract"
+        and not _AFFILIATION_OR_COVER_NOISE_RE.search(s.text)
+    ]
+    if abstract_sents:
+        anchor_page = abstract_sents[0].page
+        return [s for s in abstract_sents if s.page == anchor_page]
+
+    # Fallback when PDF lacks an explicit 'Abstract' heading: skip repository cover sheets / headers
+    body_candidates = [
+        s
+        for s in doc.sentences
+        if s.page <= min(4, len(doc.pages))
+        and s.section.strip().lower() != "references"
+        and not _AFFILIATION_OR_COVER_NOISE_RE.search(s.text)
+        and len(s.text) >= 40
+    ]
+    if body_candidates:
+        anchor_page = body_candidates[0].page
+        return [s for s in body_candidates if s.page == anchor_page][:8]
+
+    p1_sents = [s for s in doc.sentences if s.page == 1][:4]
+    return p1_sents or [doc.sentences[0]]
+
+
 def extract_work_contributions(
     work: Work,
     *,
     doc: ParsedDocumentIndex | None = None,
     metadata_source_url: str | None = None,
 ) -> tuple[list[Contribution], list[Evidence]]:
-    """Extract verifiable `Contribution` and `work_contribution` `Evidence` from target paper."""
-    # Derive primary acronym / method name before colon if present, else concise noun phrase
-    if ":" in work.title:
+    """Extract verifiable `Contribution` and `work_contribution` `Evidence` from target paper.
+
+    Strictly separates target-exclusive method names/aliases from domain-generic mechanisms
+    (e.g. `DiT`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`) and skips repository cover pages
+    (e.g. HAL French cover sheet on `W2115101920`) and front-matter affiliation lines (`Ningbo`).
+    """
+    his_match = re.match(
+        r"^The\s+([A-Za-z\s]{6,40}?)\s+model\b", work.title, re.IGNORECASE
+    )
+    if ":" in work.title and his_match:
+        core_name = his_match.group(1).strip()
+        lead = f"The {core_name} model"
+    elif ":" in work.title:
         lead = work.title.split(":", 1)[0].strip()
+    elif his_match:
+        lead = f"The {his_match.group(1).strip()} model"
     else:
         m_model = re.search(
             r"\b([A-Z][A-Za-z0-9\-]{2,}(?:\s+Model|\s+Network|\s+Tracker)?)\b",
@@ -555,26 +651,58 @@ def extract_work_contributions(
             if len(work.title) <= 48
             else (
                 m_model.group(1)
-                if m_model and m_model.group(1).lower() not in {"the", "towards", "very", "recent"}
+                if m_model
+                and m_model.group(1).lower()
+                not in {"the", "towards", "very", "recent"}
                 else work.title[:52].strip()
             )
         )
-        # Check known title patterns like `The Hidden Information State model`
-        his_match = re.match(r"^The\s+([A-Za-z\s]{6,40}?)\s+model\b", work.title, re.IGNORECASE)
-        if his_match:
-            lead = his_match.group(1).strip() + " (HIS) model"
 
+    lead_compact = _compact_alnum(lead)
     aliases: list[str] = []
-    if lead != work.title and len(lead) >= 3:
-        aliases.append(lead)
-    # Extract capitalized acronyms/terms from fulltext page 1 abstract if available
     generic_mechs: list[str] = []
     evidences: list[Evidence] = []
 
+    def _add_alias(candidate: str) -> None:
+        cand = candidate.strip(" ,.;:()[]")
+        c_key = _compact_alnum(cand)
+        if (
+            not cand
+            or len(c_key) < 3
+            or c_key == lead_compact
+            or c_key in _GENERIC_MECHANISM_CANONICAL
+            or _AFFILIATION_OR_COVER_NOISE_RE.search(cand)
+            or cand.lower() in {"e2 tts", "e2tts", "spider", "emilia", "librispeech"}
+        ):
+            return
+        if cand not in aliases:
+            aliases.append(cand)
+
+    def _add_generic(candidate: str) -> None:
+        cand = candidate.strip(" ,.;:()[]")
+        c_key = _compact_alnum(cand)
+        if not cand or _AFFILIATION_OR_COVER_NOISE_RE.search(cand):
+            return
+        canon = _GENERIC_MECHANISM_CANONICAL.get(c_key, cand)
+        if canon not in generic_mechs and _compact_alnum(canon) != lead_compact:
+            generic_mechs.append(canon)
+
+    # Compact hyphenless variant of hyphenated model acronym (e.g. `F5-TTS` -> `F5TTS`)
+    if "-" in lead and len(lead) <= 16 and any(ch.isupper() for ch in lead):
+        _add_alias(lead.replace("-", ""))
+    if his_match:
+        core_phrase = his_match.group(1).strip()
+        _add_alias(core_phrase)
+        initials = "".join(w[0].upper() for w in core_phrase.split() if w and w[0].isalpha())
+        if len(initials) >= 3:
+            _add_alias(f"{initials} model")
+            _add_alias(f"{initials} system")
+
     if doc is not None and doc.sentences:
-        p1_sents = [s for s in doc.sentences if s.page == 1][:8]
-        chosen_sids = [s.sentence_id for s in p1_sents[:3]] or [doc.sentences[0].sentence_id]
-        ev_id = f"ev:contrib:{work.work_id}:p1"
+        abs_sents = _select_abstract_or_opening_sentences(doc)
+        chosen_sids = [s.sentence_id for s in abs_sents[:5]]
+        abs_page = abs_sents[0].page
+        ev_id = f"ev:contrib:{work.work_id}:p{abs_page}"
         ev = evidence_from_sentence_ids(
             doc,
             chosen_sids,
@@ -583,21 +711,52 @@ def extract_work_contributions(
         )
         evidences.append(ev)
 
-        p1_text = doc.pages[0].normalized_page_text
-        # Find parenthetical acronyms `Full Name (ACRONYM)` on page 1
-        for m in re.finditer(r"([A-Z][A-Za-z\-]+(?:\s+[A-Z][A-Za-z\-]+){1,4})\s*\(([A-Z][A-Za-z0-9\-]{2,12})\)", p1_text):
-            full_phrase, acro = m.group(1).strip(), m.group(2).strip()
-            if acro not in aliases and acro != lead:
-                aliases.append(acro)
-            if full_phrase not in generic_mechs and len(generic_mechs) < 5:
-                generic_mechs.append(full_phrase)
+        abs_text = " ".join(s.text for s in abs_sents)
 
-        # Also harvest distinctive CamelCase / hyphenated method terms introduced with `propose` / `introduce`
-        for s in p1_sents:
-            if any(w in s.text.lower() for w in ("propose", "introduce", "present", "develop", "sampling")):
-                for tok in re.findall(r"\b[A-Z][A-Za-z0-9]*(?:-[A-Z0-9][A-Za-z0-9]*|[A-Z][a-z]+)\b", s.text):
-                    if tok not in aliases and tok != lead and len(aliases) < 6:
-                        aliases.append(tok)
+        # 1. Scan parenthetical acronyms `Full Phrase (ACRONYM)` strictly within clean Abstract text
+        for m in re.finditer(
+            r"([A-Z][A-Za-z\-]+(?:\s+(?:of|for|to|and|in|[A-Z][A-Za-z\-]+)){1,5})\s*\(([A-Z][A-Za-z0-9\-]{1,12})\)",
+            abs_text,
+        ):
+            full_phrase, acro = m.group(1).strip(), m.group(2).strip()
+            acro_key = _compact_alnum(acro)
+            full_key = _compact_alnum(full_phrase)
+            if (
+                acro_key in _GENERIC_MECHANISM_CANONICAL
+                or full_key in _GENERIC_MECHANISM_CANONICAL
+            ):
+                _add_generic(acro if acro_key in _GENERIC_MECHANISM_CANONICAL else full_phrase)
+            elif acro_key == lead_compact or full_key == lead_compact:
+                _add_alias(full_phrase if acro_key == lead_compact else acro)
+            else:
+                _add_alias(acro)
+
+        # 2. Detect recognized generic mechanisms mentioned in the Abstract
+        for s in abs_sents:
+            for tok in re.findall(
+                r"\b(?:Flow\s+Matching|Diffusion\s+Transformer|ConvNeXt|POMDPs?|MDP|GNN|RGCN|ELECTRA|Transformer)\b",
+                s.text,
+                flags=re.IGNORECASE,
+            ):
+                _add_generic(tok)
+
+        # 3. Harvest explicitly coined named strategies/components introduced by the authors
+        #    (e.g. "propose an inference-time Sway Sampling strategy")
+        for s in abs_sents:
+            if any(
+                w in s.text.lower()
+                for w in ("propose", "introduce", "present", "design", "called", "named")
+            ):
+                for named_m in re.finditer(
+                    r"\b([A-Z][a-z]+(?:\s+[A-Z][A-Za-z0-9\-]+)+)\s+(?:strategy|mechanism|module|algorithm|framework|architecture)\b",
+                    s.text,
+                ):
+                    _add_alias(named_m.group(1))
+                for tok in re.findall(
+                    r"\b[A-Z][A-Za-z0-9]*(?:-[A-Z0-9][A-Za-z0-9]*|[A-Z][a-z]+)\b",
+                    s.text,
+                ):
+                    _add_alias(tok)
     else:
         # Metadata-only fallback (explicitly marked as metadata_record, never fabricating PDF slices)
         ev_id = f"ev:contrib_meta:{work.work_id}"
@@ -629,8 +788,8 @@ def extract_work_contributions(
         work_id=work.work_id,
         name=lead,
         kind=kind,
-        aliases=[a for a in aliases if a != lead][:6],
-        generic_mechanisms=generic_mechs[:5],
+        aliases=aliases[:6],
+        generic_mechanisms=generic_mechs[:6],
         evidence_ids=[ev.evidence_id for ev in evidences],
     )
     return [contrib], evidences
@@ -776,11 +935,11 @@ def sample_citations_for_target(
 
     contrib_terms: list[str] = []
     for c in contributions:
-        if len(c.name) >= 3:
-            contrib_terms.append(c.name.lower())
+        if len(c.name.strip()) >= 3 and c.name.strip() not in contrib_terms:
+            contrib_terms.append(c.name.strip())
         for al in c.aliases:
-            if len(al) >= 3:
-                contrib_terms.append(al.lower())
+            if len(al.strip()) >= 3 and al.strip() not in contrib_terms:
+                contrib_terms.append(al.strip())
 
     honor_bucket: list[tuple[tuple[int, int, str], SampledCitationRow]] = []
     contrib_bucket: list[tuple[tuple[int, int, str], SampledCitationRow]] = []
@@ -798,10 +957,10 @@ def sample_citations_for_target(
                 h_clues.append(f"{a} ({h_rec.honor})")
 
         c_clues: list[str] = []
-        haystack = (title + " " + " ".join(snippets_map.get(cid, []))).lower()
+        haystack_raw = title + " " + " ".join(snippets_map.get(cid, []))
         for term in contrib_terms:
-            if term in haystack and term not in c_clues:
-                c_clues.append(term)
+            if text_mentions_any_alias(haystack_raw, [term]) and term.lower() not in c_clues:
+                c_clues.append(term.lower())
         if row.get("status") == "matched" and not c_clues:
             c_clues.append("verified_marker_hit")
 

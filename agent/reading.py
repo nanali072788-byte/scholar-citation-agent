@@ -155,9 +155,9 @@ _BRACKET_REF_START_RE = re.compile(r"^\[(\d{1,3})\]\s+(.+)$")
 _DOT_REF_START_RE = re.compile(r"^(\d{1,3})\.\s+([A-Z\"“].+)$")
 
 # Author-year reference entry start inside References section:
-# e.g. `G. Ren, W. Ni, ... 2018a.` or `Liliang Ren, Kaige Xie, ... 2018b.` or `Ren, L., ... (2018b)`
+# e.g. `G. Ren, W. Ni, ... 2018a.` or `Liliang Ren, Kaige Xie, ... 2018b.` or `Y ushen Chen, ...` (pypdf kerning space)
 _AUTHOR_YEAR_REF_START_RE = re.compile(
-    r"^(?:[A-Z]\.\s*[A-Z][A-Za-z'’\-]+|[A-Z][A-Za-z'’\-]+,\s+[A-Z]|[A-Z][a-z]+\s+[A-Z][A-Za-z'’\-]+,)"
+    r"^(?:[A-Z]\.\s*[A-Z]\s?[A-Za-z'’\-]+|[A-Z]\s?[A-Za-z'’\-]+,\s+[A-Z]|[A-Z]\s?[a-z]+\s+[A-Z]\s?[A-Za-z'’\-]+,)"
 )
 _YEAR_WITH_SUFFIX_RE = re.compile(r"\b((?:19|20)\d{2}[a-z]?)\b")
 
@@ -316,8 +316,10 @@ class TargetReferenceBinding(StrictModel):
     matched_entry_ids: list[str] = Field(default_factory=list)
     matched_ref_numbers: list[str] = Field(default_factory=list)
     matched_year_labels: list[str] = Field(default_factory=list)
+    matched_author_year_keys: list[str] = Field(default_factory=list)
     conflicting_entry_ids: list[str] = Field(default_factory=list)
     conflicting_year_labels: list[str] = Field(default_factory=list)
+    conflicting_author_year_keys: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -420,12 +422,17 @@ def _looks_like_new_author_year_ref(line: str, prev_acc: str) -> bool:
         return False
     if not prev_acc:
         return True
-    # Previous reference entry typically ends with a period, URL, page number, or year.
+    # Previous reference entry typically ends with a period, URL, page range, or year
+    # (note: page-top continuations may have their year on the prior page and end with `14:378–398.`).
     prev_has_year = bool(_YEAR_WITH_SUFFIX_RE.search(prev_acc))
-    prev_ends_entry = prev_acc.rstrip().endswith((".", ")", "/")) or bool(
-        re.search(r"(?:\d+\s*[–\-]\s*\d+|https?://\S+|arXiv:\S+)\.?$", prev_acc.rstrip())
+    prev_has_page_or_url_tail = bool(
+        re.search(
+            r"(?:\d+\s*[–\-]\s*\d+|https?://\S+|arXiv:\S+|doi:\S+)\.?$",
+            prev_acc.rstrip(),
+        )
     )
-    return prev_has_year and prev_ends_entry
+    prev_ends_entry = prev_acc.rstrip().endswith((".", ")", "/")) or prev_has_page_or_url_tail
+    return (prev_has_year and prev_ends_entry) or prev_has_page_or_url_tail
 
 
 class _RawBlock:
@@ -851,23 +858,25 @@ def _parse_reference_entry_metadata(
     year_label = suffixed[0] if suffixed else (years[0].lower() if years else None)
 
     surname: str | None = None
-    # Forms: `Ren, L., ...` or `L. Ren, ...` or `Liliang Ren, ...`
-    comma_first = re.match(r"^([A-Z][A-Za-z'’\-]+),", body)
-    init_first = re.match(r"^(?:[A-Z]\.\s*)+([A-Z][A-Za-z'’\-]+)\b", body)
-    given_first = re.match(r"^[A-Z][a-z]+\s+(?:[A-Z]\.\s*)?([A-Z][A-Za-z'’\-]+)\b", body)
+    # Forms: `Ren, L., ...` or `L. Ren, ...` or `Liliang Ren, ...` or `Y ushen Chen, ...`
+    comma_first = re.match(r"^([A-Z]\s?[A-Za-z'’\-]+),", body)
+    init_first = re.match(r"^(?:[A-Z]\.\s*)+([A-Z]\s?[A-Za-z'’\-]+)\b", body)
+    given_first = re.match(
+        r"^[A-Z]\s?[a-z]+\s+(?:[A-Z]\.\s*)?([A-Z]\s?[A-Za-z'’\-]+)\b", body
+    )
     if init_first:
-        surname = init_first.group(1)
-    elif comma_first and len(comma_first.group(1)) > 1:
+        surname = re.sub(r"\s+", "", init_first.group(1))
+    elif comma_first and len(re.sub(r"\s+", "", comma_first.group(1))) > 1:
         # Distinguish `Ren, L.` (surname=Ren) vs `Liliang Ren, Kaige Xie` (given_first matches!)
         after_comma = body[comma_first.end() :].lstrip()
         if re.match(r"^[A-Z](?:\.|\b\s*(?:and|&|,))", after_comma):
-            surname = comma_first.group(1)
+            surname = re.sub(r"\s+", "", comma_first.group(1))
         elif given_first:
-            surname = given_first.group(1)
+            surname = re.sub(r"\s+", "", given_first.group(1))
         else:
-            surname = comma_first.group(1)
+            surname = re.sub(r"\s+", "", comma_first.group(1))
     elif given_first:
-        surname = given_first.group(1)
+        surname = re.sub(r"\s+", "", given_first.group(1))
 
     ay_keys: list[str] = []
     if surname and year_label:
@@ -1180,6 +1189,32 @@ def _alnum_compact(text: str) -> str:
     return "".join(re.findall(r"[a-z0-9]+", text.lower()))
 
 
+def text_mentions_any_alias(text: str, aliases: Sequence[str]) -> bool:
+    """Match target-exclusive names/aliases with strict token boundaries.
+
+    - Prevents substring leaks like `'DiT'` matching `'conditions'` or `'HIS'` matching `'this'/'his'`.
+    - Short (`<= 4` alnum chars) all-caps acronyms (e.g. `HIS`, `NBT`) match case-sensitively.
+    - Hyphenated/digit model names (e.g. `F5-TTS`) also match compact variants (`F5TTS`).
+    """
+    if not text or not aliases:
+        return False
+    for raw_al in aliases:
+        al = raw_al.strip()
+        al_alnum = re.sub(r"[^A-Za-z0-9]+", "", al)
+        if len(al_alnum) < 3:
+            continue
+        parts = [re.escape(p) for p in re.split(r"[\s\-]+", al) if p]
+        if not parts:
+            continue
+        joiner = r"[\s\-]*" if ("-" in al or any(ch.isdigit() for ch in al)) else r"[\s\-]+"
+        pat_str = r"(?<![A-Za-z0-9])" + joiner.join(parts) + r"(?![A-Za-z0-9])"
+        is_short_upper = len(al_alnum) <= 4 and al_alnum.isalpha() and al == al.upper()
+        flags = 0 if is_short_upper else re.IGNORECASE
+        if re.search(pat_str, text, flags):
+            return True
+    return False
+
+
 def bind_target_references(
     doc: ParsedDocumentIndex,
     *,
@@ -1282,6 +1317,33 @@ def bind_target_references(
             )
         )
 
+    conflicting_ay_keys: list[str] = []
+    for ref in conflicting_entries:
+        for k in ref.author_year_keys:
+            # Keep only exact year_label keys on conflicts (e.g. `ren_2018a`, not base `ren_2018`)
+            if ref.year_label and k.endswith(f"_{ref.year_label}") and k not in conflicting_ay_keys:
+                conflicting_ay_keys.append(k)
+
+    matched_ay_keys: list[str] = []
+    has_conflict = len(conflicting_entries) > 0
+    for ref in matched_entries:
+        if ref.author_year_keys:
+            for k in ref.author_year_keys:
+                # If a same-year suffix conflict exists (e.g. 2018a vs 2018b), do not bind bare `ren_2018`
+                if (
+                    has_conflict
+                    and ref.year_label
+                    and ref.year_label[-1].isalpha()
+                    and not k.endswith(f"_{ref.year_label}")
+                ):
+                    continue
+                if k not in matched_ay_keys:
+                    matched_ay_keys.append(k)
+        elif first_author_surname and ref.year_label and first_author_surname in ref.text.lower():
+            fallback_key = f"{first_author_surname}_{ref.year_label}"
+            if fallback_key not in matched_ay_keys:
+                matched_ay_keys.append(fallback_key)
+
     return TargetReferenceBinding(
         target_work_id=target_work.work_id,
         status=status,
@@ -1292,10 +1354,12 @@ def bind_target_references(
         matched_year_labels=[
             r.year_label for r in matched_entries if r.year_label is not None
         ],
+        matched_author_year_keys=matched_ay_keys,
         conflicting_entry_ids=[r.entry_id for r in conflicting_entries],
         conflicting_year_labels=[
             r.year_label for r in conflicting_entries if r.year_label is not None
         ],
+        conflicting_author_year_keys=conflicting_ay_keys,
         notes=notes,
     )
 
@@ -1832,37 +1896,55 @@ def find_explicit_anchor_sentences(
     binding: TargetReferenceBinding | None,
     aliases: Sequence[str],
 ) -> list[IndexedSentence]:
-    """Find all sentences explicitly mentioning bound reference keys or target contribution names."""
+    """Find all sentences explicitly mentioning bound reference keys or target-exclusive aliases."""
     bound_nums = set(binding.matched_ref_numbers) if binding else set()
+    bound_ay_keys = set(binding.matched_author_year_keys) if binding else set()
+    conflict_ay_keys = set(binding.conflicting_author_year_keys) if binding else set()
     bound_years = set(binding.matched_year_labels) if binding else set()
     conflict_years = set(binding.conflicting_year_labels) if binding else set()
-    excluded_pages_markers = {
-        (m.page, (m.marker or "").lower()) for m in doc.excluded_markers
-    }
+    excluded_pages_markers = [
+        (m.page, (m.marker or "").strip().lower())
+        for m in doc.excluded_markers
+        if (m.marker or "").strip()
+    ]
 
-    alias_lowers = [a.strip().lower() for a in aliases if len(a.strip()) >= 3]
     anchors: list[IndexedSentence] = []
 
     for sent in doc.sentences:
-        # Skip sentences that ONLY hit a known excluded suffix-conflict year (e.g. 2018a)
         sent_low = sent.text.lower()
         has_bound_ref = False
-        has_only_conflict = False
+        has_conflict_ref = False
 
         for men in sent.mentions:
             if men.style == "numeric" and (set(men.ref_keys) & bound_nums):
                 has_bound_ref = True
-            elif men.style == "author_year" and men.year_label:
-                if men.year_label in bound_years:
+            elif men.style == "author_year":
+                m_keys = set(men.ref_keys)
+                if bound_ay_keys and (m_keys & bound_ay_keys):
                     has_bound_ref = True
-                elif men.year_label in conflict_years:
-                    has_only_conflict = True
+                elif conflict_ay_keys and (m_keys & conflict_ay_keys):
+                    has_conflict_ref = True
+                elif (
+                    not bound_ay_keys
+                    and not bound_nums
+                    and men.year_label
+                    and men.year_label in conflict_years
+                    and men.year_label not in bound_years
+                ):
+                    has_conflict_ref = True
 
-        if (sent.page, any(em in sent_low for p, em in excluded_pages_markers if p == sent.page and em)):
-            pass
+        hits_backend_excluded = any(
+            em in sent_low
+            for p, em in excluded_pages_markers
+            if p == sent.page
+        )
+        alias_hit = text_mentions_any_alias(sent.text, aliases)
 
-        alias_hit = any(al in sent_low for al in alias_lowers)
-        if has_bound_ref or (alias_hit and not has_only_conflict):
+        if hits_backend_excluded and not has_bound_ref and not alias_hit:
+            continue
+        if has_bound_ref or (
+            alias_hit and not has_conflict_ref and not hits_backend_excluded
+        ):
             anchors.append(sent)
 
     return anchors
@@ -1887,7 +1969,7 @@ def build_context(
         if findings.l4_proposition is None:
             raise ValueError("l4_falsifier role requires findings.l4_proposition")
         prop = findings.l4_proposition
-        return {
+        l4_ctx: dict[str, Any] = {
             "role": "l4_falsifier",
             "mode": "debiased_proposition_falsification",
             "proposition": {
@@ -1911,6 +1993,15 @@ def build_context(
             ],
             "counterexample_optional": True,
         }
+        if prop.target_in_text_markers or prop.target_exclusive_aliases or prop.non_exclusive_generic_mechanisms:
+            l4_ctx["neutral_target_grounding"] = {
+                "target_in_text_markers": list(prop.target_in_text_markers),
+                "target_exclusive_aliases": list(prop.target_exclusive_aliases),
+                "non_exclusive_generic_mechanisms": list(
+                    prop.non_exclusive_generic_mechanisms
+                ),
+            }
+        return l4_ctx
 
     # Note: explorer context never receives target/citing author honor titles or citation counts!
     target_summary = {
@@ -2031,7 +2122,26 @@ def build_context(
     }
 
     if is_short_doc:
+        base_ctx["full_text_already_delivered"] = True
+        base_ctx["delivery_mode_instruction"] = (
+            "FULL DOCUMENT ALREADY DELIVERED: Every sentence (`full_sentences`), caption (`captions`), "
+            "and bibliography entry (`references`) of this paper version is already provided below, along "
+            "with `explicit_anchor_sentence_ids` and `explicit_anchor_previews`. Inspect all anchor sentences "
+            "and surrounding paragraphs directly in `full_sentences` and call `submit` (or `abstain` / "
+            "`request_version` / `verify_person`) directly. Do NOT call `search_document`, `read_passages`, "
+            "`inspect_outline`, or `inspect_reference` on an already complete `full_short_document`."
+        )
         base_ctx["explicit_anchor_sentence_ids"] = [a.sentence_id for a in anchors]
+        base_ctx["explicit_anchor_previews"] = [
+            {
+                "sentence_id": a.sentence_id,
+                "paragraph_id": a.paragraph_id,
+                "page": a.page,
+                "section": a.section,
+                "is_grouped_citation": any(m.is_grouped for m in a.mentions),
+            }
+            for a in anchors
+        ]
         base_ctx["matched_references"] = [
             {
                 "entry_id": r.entry_id,

@@ -49,6 +49,7 @@ from .review import (
     L4_DEBIASED_SYSTEM_PROMPT,
     EdgeInvestigationOutcome,
     investigate_edge,
+    load_honor_registry,
 )
 from .schemas import (
     CitationEdge,
@@ -207,32 +208,55 @@ def fetch_or_locate_authorized_pdf(
     if not store.record_fulltext_or_external_usage(study_id, fulltext_delta=1):
         return None, "outside_budget", norm_url
 
-    try:
-        t0 = time.monotonic()
-        with requests.get(
-            norm_url,
-            timeout=(8, 20),
-            allow_redirects=True,
-            stream=True,
-            headers={"User-Agent": "SJTU-NLP-ScholarCitationAgent/1.0"},
-        ) as resp:
-            if resp.status_code != 200:
-                return None, "download_failed", norm_url
-            buf = bytearray()
-            for chunk in resp.iter_content(65536):
-                if time.monotonic() - t0 > 35.0:
+    # Up to 2 attempts (initial + 1 transient backoff retry on timeout / connection reset / 429 / 5xx)
+    for attempt in (1, 2):
+        if attempt > 1:
+            time.sleep(1.5)
+        try:
+            t0 = time.monotonic()
+            with requests.get(
+                norm_url,
+                timeout=(10, 30),
+                allow_redirects=True,
+                stream=True,
+                headers={"User-Agent": "SJTU-NLP-ScholarCitationAgent/1.0"},
+            ) as resp:
+                if resp.status_code in {429, 500, 502, 503, 504}:
+                    if attempt == 1:
+                        continue
                     return None, "download_failed", norm_url
-                buf.extend(chunk)
-                if len(buf) > 25 * 1024 * 1024:
+                if resp.status_code != 200:
                     return None, "download_failed", norm_url
-        if not bytes(buf).startswith(b"%PDF-"):
+                buf = bytearray()
+                timed_out = False
+                too_large = False
+                for chunk in resp.iter_content(65536):
+                    if time.monotonic() - t0 > 45.0:
+                        timed_out = True
+                        break
+                    buf.extend(chunk)
+                    if len(buf) > 25 * 1024 * 1024:
+                        too_large = True
+                        break
+                if too_large:
+                    return None, "download_failed", norm_url
+                if timed_out or not bytes(buf).startswith(b"%PDF-"):
+                    if attempt == 1:
+                        continue
+                    return None, "download_failed", norm_url
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            dest = cache_dir / (
+                hashlib.sha256(norm_url.encode("utf-8")).hexdigest() + ".pdf"
+            )
+            dest.write_bytes(bytes(buf))
+            return dest, "ok", norm_url
+        except requests.RequestException:
+            if attempt == 1:
+                continue
             return None, "download_failed", norm_url
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        dest = cache_dir / (hashlib.sha256(norm_url.encode("utf-8")).hexdigest() + ".pdf")
-        dest.write_bytes(bytes(buf))
-        return dest, "ok", norm_url
-    except Exception:
-        return None, "download_failed", norm_url
+        except Exception:
+            return None, "download_failed", norm_url
+    return None, "download_failed", norm_url
 
 
 def _infer_version_id(work_id: str, url: str | None, year: int | None) -> str:
@@ -268,8 +292,11 @@ async def _run_study_pipeline(
     source_mode: Literal["offline", "auto", "online"],
     allow_pdf_network: bool,
     gateway_client: Any | None = None,
-    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    honor_registry: HonorAuditRegistry | None = None,
 ) -> StudyRunSummary:
+    active_honor_registry = honor_registry or load_honor_registry(
+        contract.notable_scholar_policy.honor_registry_path
+    )
     study_dir = output_root / study_id
     study_dir.mkdir(parents=True, exist_ok=True)
     store = StudyStore(study_dir / "study.sqlite3")
@@ -478,7 +505,7 @@ async def _run_study_pipeline(
                     contributions=contribs,
                     raw_citing_rows=cit_obs.returned_citing,
                     contract=contract,
-                    honor_registry=honor_registry,
+                    honor_registry=active_honor_registry,
                 )
                 sampling_plans[tid] = s_plan
                 store.upsert_record(
@@ -626,7 +653,7 @@ async def _run_study_pipeline(
                     registered_versions=reg_vers,
                     gateway=gateway,
                     store=store,
-                    honor_registry=honor_registry,
+                    honor_registry=active_honor_registry,
                     soft_rounds=contract.budget.soft_exploration_rounds_per_edge,
                     hard_max_rounds=contract.budget.hard_max_rounds_per_edge,
                 )
@@ -859,7 +886,7 @@ async def _run_study_pipeline(
             publication=final_pub,
             events=events_all,
             budget_used=budget_snap,
-            honor_registry=honor_registry,
+            honor_registry=active_honor_registry,
             forbidden_secrets=forbidden_secrets,
         )
 
@@ -952,7 +979,7 @@ def replay(
     *,
     offline: bool = True,
     output_root: Path | str = DEFAULT_OUTPUTS_DIR,
-    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    honor_registry: HonorAuditRegistry | None = None,
 ) -> ReplayVerificationSummary:
     """Strictly offline replay (`python -m agent replay --study ... --snapshot ... --offline`).
 
@@ -974,6 +1001,13 @@ def replay(
 
     try:
         validate_snapshot_directory(snap_dir)
+        inp_json = json.loads(
+            (snap_dir / "input.json").read_text(encoding="utf-8")
+        )
+        inp_contract = StudyInputContract.model_validate(inp_json["contract"])
+        active_honor_registry = honor_registry or load_honor_registry(
+            inp_contract.notable_scholar_policy.honor_registry_path
+        )
         sel_json = json.loads(
             (snap_dir / "selection.json").read_text(encoding="utf-8")
         )
@@ -1048,7 +1082,7 @@ def replay(
             upstream_index_totals=upstream_totals,
             edges=ev_bundle.edges,
             publication=recomputed_pub,
-            honor_registry=honor_registry,
+            honor_registry=active_honor_registry,
         )
         cov_match = recomputed_cov == cov_json
         if not cov_match:

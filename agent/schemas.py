@@ -148,6 +148,7 @@ class NotableScholarPolicyConfig(StrictModel):
     require_authoritative_honor_source: bool = True
     forbid_retroactive_honor_projection: bool = True
     forbid_coauthor_personal_endorsement_inference: bool = True
+    honor_registry_path: str = "agent/config/honor_registry.json"
 
 
 class BudgetConfig(StrictModel):
@@ -505,10 +506,8 @@ class CandidateClaimProposal(StrictModel):
     def _normalize_proposal_defaults(self) -> "CandidateClaimProposal":
         if not self.scope or not self.scope.strip():
             self.scope = "cited_context"
-        if self.sentiment == "positive" and not (
-            self.sentiment_target and self.sentiment_target.strip()
-        ):
-            self.sentiment_target = self.object
+        if self.sentiment_target is not None and not self.sentiment_target.strip():
+            self.sentiment_target = None
         return self
 
 
@@ -554,7 +553,19 @@ class ActionSelection(StrictModel):
             for k in outer_keys:
                 if k in data:
                     wrapped[k] = data[k]
-            return wrapped
+            data = wrapped
+        if isinstance(data, dict) and isinstance(data.get("call"), dict):
+            c_obj = data["call"]
+            if c_obj.get("action") == "submit" and c_obj.get("proposals") == []:
+                gap_txt = (
+                    str(data.get("gap") or "").strip()
+                    or str(data.get("reason") or "").strip()
+                    or "No verifiable in-text citation or mention of the target work found in document."
+                )
+                data = {
+                    **data,
+                    "call": {"action": "abstain", "unresolved_gap": gap_txt},
+                }
         return data
 
     @model_validator(mode="after")
@@ -600,6 +611,9 @@ class L4DebiasedProposition(StrictModel):
     sentiment_target: str | None = None
     neutral_statement: str = Field(min_length=1)
     numbered_sentences: list[NumberedRawSentence] = Field(min_length=1)
+    target_in_text_markers: list[str] = Field(default_factory=list)
+    target_exclusive_aliases: list[str] = Field(default_factory=list)
+    non_exclusive_generic_mechanisms: list[str] = Field(default_factory=list)
 
 
 class L4FalsificationResult(StrictModel):

@@ -24,10 +24,14 @@ Core principles (`架构设计.md` §4, `实施计划.md` B04/B05, Micro-adjustm
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import re
 from typing import Any, Literal, Sequence
+import unicodedata
 
 from pydantic import Field
+
+from backend.storage import ROOT as REPO_ROOT
 
 from .gateway import OpenAICompatibleGateway
 from .publication import (
@@ -50,6 +54,7 @@ from .reading import (
     find_explicit_anchor_sentences,
     locate_exact_quote,
     read,
+    text_mentions_any_alias,
 )
 from .schemas import (
     AbstainAction,
@@ -97,6 +102,24 @@ class AuthoritativeHonorRecord(StrictModel):
     checked_at: str = "2026-12-15"
 
 
+def _strip_latex_accents_and_diacritics(text: str) -> str:
+    """Fold Unicode combining marks AND pypdf LaTeX spacing accents (e.g. `T ¨ur` -> `Tur`, `Montr´eal` -> `Montreal`)."""
+    # Collapse ` <spacing_accent><letter>` from LaTeX Type1 fonts (`T ¨ur` -> `Tur`)
+    collapsed = re.sub(r"\s*[\u00a8\u00b4\u02c6\u02c7\u00b8\u02dc]\s*(?=[A-Za-z])", "", text)
+    return "".join(
+        ch
+        for ch in unicodedata.normalize("NFKD", collapsed)
+        if not unicodedata.combining(ch)
+    )
+
+
+def _normalize_person_lookup_name(name: str) -> str:
+    """Fold Unicode hyphens (`\\u2010`–`\\u2015`), periods, and diacritics for robust name lookup."""
+    folded = _strip_latex_accents_and_diacritics(name)
+    cleaned = re.sub(r"[\u2010-\u2015\u2212.\-]+", " ", folded.lower())
+    return " ".join(cleaned.split())
+
+
 class HonorAuditRegistry(StrictModel):
     """Auditable honor roster entries with explicit check dates and affiliation disambiguation."""
 
@@ -104,151 +127,50 @@ class HonorAuditRegistry(StrictModel):
     records: list[AuthoritativeHonorRecord] = Field(default_factory=list)
 
     def lookup_candidates(self, author_name: str) -> list[AuthoritativeHonorRecord]:
-        norm = " ".join(author_name.strip().lower().split())
+        norm = _normalize_person_lookup_name(author_name)
+        if not norm:
+            return []
+        q_tokens = norm.split()
         out: list[AuthoritativeHonorRecord] = []
         for rec in self.records:
             names = [rec.canonical_name, *rec.name_aliases]
-            if any(" ".join(n.strip().lower().split()) == norm for n in names):
+            norm_names = [_normalize_person_lookup_name(n) for n in names if n.strip()]
+            if norm in norm_names:
                 out.append(rec)
+                continue
+            # Middle-name / middle-initial tolerance (e.g. `Shrikanth Shri Narayanan` -> `Shrikanth Narayanan`),
+            # still gated downstream by mandatory page-1 affiliation keyword corroboration!
+            if len(q_tokens) >= 2 and len(q_tokens[0]) >= 3 and len(q_tokens[-1]) >= 3:
+                if any(
+                    len(nn.split()) >= 2
+                    and nn.split()[0] == q_tokens[0]
+                    and nn.split()[-1] == q_tokens[-1]
+                    for nn in norm_names
+                ):
+                    out.append(rec)
         return out
 
 
-DEFAULT_HONOR_REGISTRY = HonorAuditRegistry(
-    checked_catalogs=[
-        {
-            "catalog": "ACL Fellows (1999–2024 official portal)",
-            "url": "https://www.aclweb.org/portal/acl_fellows",
-            "checked_at": "2026-12-15",
-            "known_gap": "Post-2024 announcements after cutoff date not extrapolated",
-        },
-        {
-            "catalog": "ISCA Fellows official roster",
-            "url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-            "checked_at": "2026-12-15",
-            "known_gap": "Requires matching speech-domain affiliation for common surnames",
-        },
-        {
-            "catalog": "IEEE / ACM Fellow official author bio & directory checks",
-            "url": "https://awards.acm.org/fellows",
-            "checked_at": "2026-12-15",
-            "known_gap": "IEEE Fellow directory requires member/bio corroboration when not printed in paper byline",
-        },
-    ],
-    records=[
-        AuthoritativeHonorRecord(
-            person_id="person:jianfeng_gao",
-            canonical_name="Jianfeng Gao",
-            affiliation_keywords=["microsoft", "university of washington"],
-            honor="ACL Fellow",
-            awarded_at="2024",
-            source_url="https://www.aclweb.org/portal/content/acl-fellows-2024",
-            source_locator="ACL Fellows 2024 official announcement (Jianfeng Gao, Microsoft)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:shrikanth_narayanan",
-            canonical_name="Shrikanth Narayanan",
-            name_aliases=["Shrikanth S. Narayanan"],
-            affiliation_keywords=["southern california", "usc", "sail"],
-            honor="IEEE Fellow",
-            awarded_at="2009",
-            source_url="https://dornsife.usc.edu/profile/shrikanth-narayanan/",
-            source_locator="USC official faculty profile & IEEE Fellow biography (2009)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:steve_young",
-            canonical_name="Steve Young",
-            name_aliases=["S.J. Young", "S. J. Young", "Stephen J. Young"],
-            affiliation_keywords=["cambridge"],
-            honor="IEEE Fellow",
-            awarded_at="2004",
-            source_url="https://www.eng.cam.ac.uk/profiles/sjy",
-            source_locator="University of Cambridge Engineering Department profile (IEEE Fellow / FRS / FREng)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:pascale_fung",
-            canonical_name="Pascale Fung",
-            affiliation_keywords=["hong kong university of science and technology", "hkust", "meta"],
-            honor="ACL Fellow",
-            awarded_at="2025",
-            source_url="https://www.aclweb.org/portal/acl_fellows",
-            source_locator="ACL / IEEE / ISCA Fellow official roster (Pascale Fung, HKUST)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:dan_jurafsky",
-            canonical_name="Dan Jurafsky",
-            name_aliases=["Daniel Jurafsky"],
-            affiliation_keywords=["stanford"],
-            honor="ACL Fellow",
-            awarded_at="2011",
-            source_url="https://www.aclweb.org/portal/acl_fellows",
-            source_locator="ACL Fellows inaugural class 2011 (Dan Jurafsky, Stanford)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:christopher_manning",
-            canonical_name="Christopher D. Manning",
-            name_aliases=["Christopher Manning", "Chris Manning"],
-            affiliation_keywords=["stanford"],
-            honor="ACL Fellow",
-            awarded_at="2011",
-            source_url="https://www.aclweb.org/portal/acl_fellows",
-            source_locator="ACL Fellows inaugural class 2011 & ACM/AAAI Fellow (Stanford)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:shinji_watanabe",
-            canonical_name="Shinji Watanabe",
-            affiliation_keywords=["carnegie mellon", "cmu", "johns hopkins"],
-            honor="IEEE Fellow",
-            awarded_at="2023",
-            source_url="https://www.lti.cs.cmu.edu/people/faculty/shinji-watanabe.html",
-            source_locator="CMU LTI official faculty biography (IEEE Fellow 2023, ISCA Fellow 2023)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:anna_korhonen",
-            canonical_name="Anna Korhonen",
-            affiliation_keywords=["cambridge"],
-            honor="ACL Fellow",
-            awarded_at="2022",
-            source_url="https://www.aclweb.org/portal/content/acl-fellows-2022",
-            source_locator="ACL Fellows 2022 official announcement (Anna Korhonen, University of Cambridge)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:minlie_huang",
-            canonical_name="Minlie Huang",
-            affiliation_keywords=["tsinghua"],
-            honor="ACL Fellow",
-            awarded_at="2025",
-            source_url="https://www.aclweb.org/portal/acl_fellows",
-            source_locator="ACL Fellows roster (Minlie Huang, Tsinghua University)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:haizhou_li",
-            canonical_name="Haizhou Li",
-            affiliation_keywords=["chinese university of hong kong", "cuhk", "national university of singapore", "nus"],
-            honor="IEEE Fellow",
-            awarded_at="2014",
-            source_url="https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-            source_locator="IEEE Fellow (2014) & ISCA Fellow official roster (Haizhou Li)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:helen_meng",
-            canonical_name="Helen Meng",
-            affiliation_keywords=["chinese university of hong kong", "cuhk"],
-            honor="IEEE Fellow",
-            awarded_at="2013",
-            source_url="https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-            source_locator="IEEE Fellow & ISCA Fellow official roster (Helen Meng, CUHK)",
-        ),
-        AuthoritativeHonorRecord(
-            person_id="person:hermann_ney",
-            canonical_name="Hermann Ney",
-            affiliation_keywords=["rwth", "aachen"],
-            honor="IEEE Fellow",
-            awarded_at="2005",
-            source_url="https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-            source_locator="IEEE Fellow & ISCA Fellow official roster (Hermann Ney, RWTH Aachen)",
-        ),
-    ],
-)
+DEFAULT_HONOR_REGISTRY_PATH = REPO_ROOT / "agent" / "config" / "honor_registry.json"
+
+
+def load_honor_registry(
+    registry_path: Path | str | None = None,
+) -> HonorAuditRegistry:
+    """Load the auditable honor catalog JSON from config (`架构设计.md` §5: 按配置记录实际查过的名录)."""
+    if registry_path is None:
+        resolved = DEFAULT_HONOR_REGISTRY_PATH
+    else:
+        cand = Path(registry_path)
+        resolved = cand if cand.is_absolute() else (REPO_ROOT / cand)
+    if resolved.is_file():
+        return HonorAuditRegistry.model_validate_json(
+            resolved.read_text(encoding="utf-8")
+        )
+    return HonorAuditRegistry()
+
+
+DEFAULT_HONOR_REGISTRY = load_honor_registry()
 
 
 # ---------------------------------------------------------------------------
@@ -259,7 +181,7 @@ EXPLORER_SYSTEM_PROMPT = """You are an academic citation verification agent exam
 You MUST output ONLY a single valid JSON object matching the `ActionSelection` schema:
 {
   "call": <one of the 8 action objects discriminated by "action">,
-  "observed_ids": ["list of sentence_id / caption_id / entry_id you observed so far"],
+  "observed_ids": ["list ONLY the key anchor/relevant sentence_id, caption_id, or entry_id values you relied on (at most 12 IDs; NEVER dump all sentence IDs of a full document!)"],
   "gap": "what specific evidence or ambiguity remains unresolved (empty string if submitting complete findings)",
   "reason": "concise evidence-grounded rationale for choosing this next action"
 }
@@ -289,23 +211,31 @@ Allowed `call` shapes:
    ]}
 8. {"action": "abstain", "unresolved_gap": "<specific reason why evidence is insufficient>"}
 
-STRICT ACADEMIC RULES:
+STRICT ACADEMIC & DELIVERY-MODE RULES:
 - Use ONLY `version_id`, `sentence_id`, `paragraph_id`, `caption_id`, and `entry_id` values present in the context. NEVER invent IDs, URLs, or file paths.
-- A grouped or range citation (e.g. `[11, 12, 2]`, `[7]–[9]`, `(A, 2017; B, 2018)`) CANNOT by itself prove adoption, extension, or evaluation. If you only see a grouped intro citation, call `search_document` (with target method name / aliases) or `read_passages` on later sections before concluding!
-- Do NOT declare the entire paper is `background` until you have checked all explicit anchor previews and method aliases across sections.
+- DELIVERY-MODE ROUTING:
+  * When `delivery_mode == "full_short_document"`: ALL body sentences (`full_sentences`), `captions`, `references`, and `explicit_anchor_sentence_ids` are ALREADY provided in full. Read `full_sentences` directly around `explicit_anchor_sentence_ids` and target-exclusive `aliases`, then call `submit` (or `abstain`) immediately in round 1. Do NOT call `search_document`, `read_passages`, `inspect_outline`, or `inspect_reference` on an already complete short document!
+  * When `delivery_mode == "structured_long_document"`: Only the outline, captions, and anchor previews are initially shown. If you only see a grouped intro citation or unread anchors/sections, call `search_document` (with target method name / exclusive `aliases`) or `read_passages` on later sections before concluding!
+- TARGET ANCHOR GROUNDING & GENERIC MECHANISM DISTINCTION:
+  * Every submitted proposal's `sentence_ids` MUST cite the target's bound reference marker (from `reference_binding.matched_ref_numbers` / `matched_author_year_keys`) OR explicitly mention the target's exclusive `name` / `aliases` (or be immediately adjacent within the same paragraph via clear coreference).
+  * NEVER treat `generic_mechanisms` (e.g. `DiT`, `Diffusion Transformer`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`, `Transformer`) as proof of adopting/extending the target paper! If a later section uses a generic backbone or cites a different reference (e.g. `[26]`) without citing or naming the target work, do NOT attribute that section to the target!
+- A grouped or range citation (e.g. `[6, 7, 8, 9, 10, 11]`, `[7]–[9]`, `(A, 2017; B, 2018)`) without specific differentiation of the target work supports `background` (or class-level `compare` if explicitly contrasting the cited group), NEVER `adopt` or `extend`.
 - A single citing paper can have MULTIPLE distinct uses (e.g., both `extend` in Method and `compare` as a baseline in Experiments). Submit a separate proposal in `proposals` for each distinct supported role!
-- Never attribute performance gains of the citing paper's new method to the unmodified target model. Keep `scope` and `sentiment_target` exact.
+- Whenever `sentiment` is `"positive"`, you MUST provide an explicit non-empty `sentiment_target` naming the exact praised target contribution. Never attribute performance gains of the citing paper's own training data or new modules to the unmodified target model.
 - Proposal `text` MUST always be written in Simplified Chinese (简体中文).
+- If no sentence in the document cites or mentions the target work, call `{"action": "abstain", "unresolved_gap": "..."}` (never call `submit` with empty `proposals: []`).
 """
 
 L4_DEBIASED_SYSTEM_PROMPT = """You are an independent academic proposition falsifier (L4 review).
 You are given ONLY:
 1. A structured neutral proposition (`subject`, `action`, `object`, `scope`, `sentiment`, `sentiment_target`, `neutral_statement`).
 2. Raw numbered sentences extracted directly from the citing document.
+3. Optional `neutral_target_grounding` listing the target work's neutral in-text citation markers in this document (`target_in_text_markers`), its exclusive method names (`target_exclusive_aliases`), and domain-wide generic mechanisms (`non_exclusive_generic_mechanisms`).
 
 Your job is to attempt to FALSIFY or find ambiguity/over-claiming in the proposition strictly against the raw sentences:
-- Check the exact operation (`adopt` vs `extend` vs `evaluate` vs `compare` vs `reuse_resource` vs `background` vs `critique`).
-- Check who/what is actually praised or evaluated (`sentiment_target`), and whether improvements of a new system were wrongly credited to the cited method.
+- Check TARGET IDENTITY first: Do the sentences actually cite `target_in_text_markers` or name `target_exclusive_aliases`? If the sentences merely describe the citing paper's own module using a `non_exclusive_generic_mechanisms` term (e.g., generic `DiT`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`) or cite an unrelated reference number without citing/naming the target, return `CONTRADICTED`!
+- Check the exact operation (`adopt` vs `extend` vs `evaluate` vs `compare` vs `reuse_resource` vs `background` vs `critique`). A pure grouped citation listing many works together without differentiating the target cannot support individual `adopt`, `extend`, or `evaluate` (`CONTRADICTED` or `AMBIGUOUS`).
+- Check who/what is actually praised or evaluated (`sentiment_target`), and whether improvements of the citing paper's new system or training data were wrongly credited to the cited method.
 - Check qualifying conditions (`scope`), e.g. modified baselines, specific languages/datasets, or survey descriptions without experimental causal proof.
 - Consider the strongest alternative interpretation of the sentences. It is completely valid to find NO counterexample when the sentences unambiguously support the scoped proposition.
 
@@ -432,7 +362,7 @@ def _build_action_id_validator(
 def _sentences_have_only_author_year_suffix_conflict(
     sents: Sequence[Any],
     binding: TargetReferenceBinding,
-    alias_lowers: Sequence[str],
+    target_aliases: Sequence[str],
 ) -> bool:
     """Return True ONLY when sentences contain explicit author-year mentions exclusively hitting a conflicting suffix.
 
@@ -440,40 +370,150 @@ def _sentences_have_only_author_year_suffix_conflict(
     numbered bibliography happens to contain another paper with the same first-author surname & year.
     """
     conflict_years = set(binding.conflicting_year_labels)
-    if not conflict_years:
+    conflict_ay_keys = set(binding.conflicting_author_year_keys)
+    if not conflict_years and not conflict_ay_keys:
         return False
     matched_years = set(binding.matched_year_labels)
+    matched_ay_keys = set(binding.matched_author_year_keys)
     matched_nums = set(binding.matched_ref_numbers)
 
     ay_mentions = []
     for s in sents:
-        if any(al in s.text.lower() for al in alias_lowers):
+        if text_mentions_any_alias(s.text, target_aliases):
             return False
         for m in s.mentions:
             if m.style == "numeric":
                 if not matched_nums or (set(m.ref_keys) & matched_nums):
                     return False
-            elif m.style == "author_year" and m.year_label:
-                ay_mentions.append(m)
+            elif m.style == "author_year":
+                if matched_ay_keys and (set(m.ref_keys) & matched_ay_keys):
+                    return False
+                if m.year_label or m.ref_keys:
+                    ay_mentions.append(m)
 
     if not ay_mentions:
         return False
     return all(
-        m.year_label in conflict_years and m.year_label not in matched_years
+        (bool(conflict_ay_keys) and bool(set(m.ref_keys) & conflict_ay_keys))
+        or (
+            not conflict_ay_keys
+            and bool(m.year_label)
+            and m.year_label in conflict_years
+            and m.year_label not in matched_years
+        )
         for m in ay_mentions
     )
 
 
+def _sentence_directly_grounds_target(
+    sent: Any,
+    binding: TargetReferenceBinding,
+    target_aliases: Sequence[str],
+) -> bool:
+    """Return True if `sent` directly cites a bound target key or mentions a target-exclusive alias."""
+    bound_nums = set(binding.matched_ref_numbers)
+    bound_ay_keys = set(binding.matched_author_year_keys)
+    for m in sent.mentions:
+        if m.style == "numeric" and (set(m.ref_keys) & bound_nums):
+            return True
+        if m.style == "author_year" and (set(m.ref_keys) & bound_ay_keys):
+            return True
+    if text_mentions_any_alias(sent.text, target_aliases) and not _sentences_have_only_author_year_suffix_conflict(
+        [sent], binding, target_aliases
+    ):
+        return True
+    return False
+
+
+def _assess_proposal_target_grounding(
+    selected_sids: Sequence[str],
+    doc: ParsedDocumentIndex,
+    binding: TargetReferenceBinding,
+    target_aliases: Sequence[str],
+) -> tuple[Literal["direct", "coreference_window", "ungrounded"], list[str], list[str]]:
+    """Verify selected sentences are grounded to the target work (preventing generic-mechanism penetration).
+
+    Returns `(status, supporting_anchor_sids, ungrounded_paragraph_sids)`:
+    - `'direct'`: selected sentences directly cite the bound target marker or name a target-exclusive alias,
+      and no separate paragraph was smuggled in without target grounding.
+    - `'coreference_window'`: selected sentence(s) lack a literal marker/alias, but an adjacent sentence
+      (`±2` sentences in the same paragraph) directly cites/names the target and the selected sentences do
+      not exclusively cite an unrelated reference. Must be escalated to L4!
+    - `'ungrounded'`: selected sentences (or an extra smuggled paragraph) have zero target grounding.
+    """
+    smap = doc.sentence_map()
+    sents = [smap[sid] for sid in selected_sids if sid in smap]
+    if not sents:
+        return "ungrounded", [], list(selected_sids)
+
+    ordered_sids = [s.sentence_id for s in doc.sentences]
+    sid_to_pos = {sid: idx for idx, sid in enumerate(ordered_sids)}
+
+    by_para: dict[str, list[Any]] = {}
+    for s in sents:
+        by_para.setdefault(s.paragraph_id, []).append(s)
+
+    direct_paras = 0
+    coref_anchors: list[str] = []
+    ungrounded_sids: list[str] = []
+
+    for _pid, p_sents in by_para.items():
+        if any(_sentence_directly_grounds_target(s, binding, target_aliases) for s in p_sents):
+            direct_paras += 1
+            continue
+
+        # Check if p_sents exclusively cite OTHER references (e.g. BigVGANv2 [26] or Zhu et al., 2021)
+        cites_only_other_refs = any(bool(s.mentions) for s in p_sents)
+        found_same_para_anchor: list[str] = []
+        if not cites_only_other_refs:
+            for s in p_sents:
+                pos = sid_to_pos.get(s.sentence_id, -1)
+                if pos < 0:
+                    continue
+                for n_pos in range(max(0, pos - 2), min(len(ordered_sids), pos + 3)):
+                    cand = doc.sentences[n_pos]
+                    if cand.paragraph_id == s.paragraph_id and _sentence_directly_grounds_target(
+                        cand, binding, target_aliases
+                    ):
+                        if cand.sentence_id not in found_same_para_anchor:
+                            found_same_para_anchor.append(cand.sentence_id)
+
+        if found_same_para_anchor:
+            for aid in found_same_para_anchor:
+                if aid not in coref_anchors:
+                    coref_anchors.append(aid)
+        else:
+            ungrounded_sids.extend(s.sentence_id for s in p_sents)
+
+    if ungrounded_sids:
+        return "ungrounded", coref_anchors, ungrounded_sids
+    if coref_anchors:
+        return "coreference_window", coref_anchors, []
+    return "direct", [], []
+
+
 def _is_pure_grouped_without_literal_alias(
     sents: Sequence[Any],
-    alias_lowers: Sequence[str],
+    target_aliases: Sequence[str],
 ) -> bool:
     all_mentions = [m for s in sents for m in s.mentions]
     all_grouped = bool(all_mentions) and all(m.is_grouped for m in all_mentions)
     names_target = any(
-        any(al in s.text.lower() for al in alias_lowers) for s in sents
+        text_mentions_any_alias(s.text, target_aliases) for s in sents
     )
     return all_grouped and not names_target
+
+
+def _format_neutral_target_markers(binding: TargetReferenceBinding) -> list[str]:
+    markers: list[str] = [f"[{n}]" for n in binding.matched_ref_numbers]
+    for ay in binding.matched_author_year_keys:
+        if "_" in ay:
+            surname, yr = ay.rsplit("_", 1)
+            markers.append(f"{surname.capitalize()} et al., {yr}")
+            markers.append(ay)
+        else:
+            markers.append(ay)
+    return list(dict.fromkeys(markers))
 
 
 def _check_l2_and_l3_proposals(
@@ -494,14 +534,14 @@ def _check_l2_and_l3_proposals(
     )
     anchor_sids = {a.sentence_id for a in anchors}
     unread_anchors = sorted(anchor_sids - read_sentence_ids)
-    alias_lowers = [a.strip().lower() for a in target_aliases if len(a.strip()) >= 3]
     conflict_years = set(binding.conflicting_year_labels)
     matched_years = set(binding.matched_year_labels)
+    neutral_markers = _format_neutral_target_markers(binding)
 
     specific_anchor_sids = [
         a.sentence_id
         for a in anchors
-        if not _is_pure_grouped_without_literal_alias([a], alias_lowers)
+        if not _is_pure_grouped_without_literal_alias([a], target_aliases)
     ]
 
     for idx, prop in enumerate(proposals):
@@ -534,7 +574,7 @@ def _check_l2_and_l3_proposals(
 
         # L2: Block sentences that ONLY cite a conflicting same-year author-year suffix (e.g. 2018a vs 2018b)
         if _sentences_have_only_author_year_suffix_conflict(
-            sents, binding, alias_lowers
+            sents, binding, target_aliases
         ):
             msg = (
                 f"{pid_tag}: Selected sentence(s) {prop.sentence_ids} cite conflicting year suffix "
@@ -552,12 +592,74 @@ def _check_l2_and_l3_proposals(
             )
             continue
 
+        # L2/L3: Target anchor grounding guard (prevents ungrounded generic-mechanism or wrong-author-year slices!)
+        grounding_status, coref_sids, ungrounded_sids = _assess_proposal_target_grounding(
+            prop.sentence_ids, doc, binding, target_aliases
+        )
+        if grounding_status == "ungrounded":
+            hint_anchors = [a.sentence_id for a in anchors[:8]]
+            msg = (
+                f"{pid_tag}: Sentence(s) {ungrounded_sids} do not cite target marker(s) {neutral_markers} "
+                f"or mention target-exclusive names {list(target_aliases)[:5]} (generic architectures/mechanisms "
+                f"alone do not establish attribution). Actual target anchor sentence_ids in this document: {hint_anchors}."
+            )
+            gaps.append(msg)
+            records.append(
+                VerificationRecord(
+                    target_object_id=pid_tag,
+                    layer="L3_attribution",
+                    check_name="target_anchor_grounding_check",
+                    verdict="NEEDS_EVIDENCE",
+                    reason=msg,
+                )
+            )
+            continue
+
+        # L3: Positive sentiment requires explicit sentiment_target (must check BEFORE early-continue risk branches!)
+        if prop.sentiment == "positive" and not (
+            prop.sentiment_target and prop.sentiment_target.strip()
+        ):
+            msg = f"{pid_tag}: sentiment='positive' requires an explicit non-empty sentiment_target naming the exact praised object."
+            gaps.append(msg)
+            records.append(
+                VerificationRecord(
+                    target_object_id=pid_tag,
+                    layer="L3_attribution",
+                    check_name="positive_sentiment_target_check",
+                    verdict="NEEDS_EVIDENCE",
+                    reason=msg,
+                )
+            )
+            continue
+
+        # L3: Whole-paper "only background" claim blocked if unread explicit anchors exist elsewhere
+        if (
+            prop.action == "background"
+            and len(proposals) == 1
+            and unread_anchors
+        ):
+            msg = (
+                f"{pid_tag}: Cannot conclude whole-paper 'background' while explicit anchor sentences "
+                f"{unread_anchors[:6]} in other parts of the document remain unread."
+            )
+            gaps.append(msg)
+            records.append(
+                VerificationRecord(
+                    target_object_id=pid_tag,
+                    layer="L3_attribution",
+                    check_name="unread_anchors_before_background",
+                    verdict="NEEDS_EVIDENCE",
+                    reason=msg,
+                )
+            )
+            continue
+
         # L3: Calibrated grouped-citation rule ("程序标风险，模型解释，不能一律判负")
         # Bounce with NEEDS_EVIDENCE only when unread anchors or unselected specific anchors exist;
         # otherwise flag L3 NEEDS_REVIEW risk and escalate to L4 debiased semantic falsification!
         if (
             prop.action in POSITIVE_SUBSTANTIVE_ACTIONS or prop.action == "compare"
-        ) and _is_pure_grouped_without_literal_alias(sents, alias_lowers):
+        ) and _is_pure_grouped_without_literal_alias(sents, target_aliases):
             unselected_specific = [
                 sid
                 for sid in specific_anchor_sids
@@ -596,41 +698,17 @@ def _check_l2_and_l3_proposals(
             )
             continue
 
-        # L3: Positive sentiment requires explicit sentiment_target
-        if prop.sentiment == "positive" and not (
-            prop.sentiment_target and prop.sentiment_target.strip()
-        ):
-            msg = f"{pid_tag}: sentiment='positive' requires an explicit non-empty sentiment_target."
-            gaps.append(msg)
+        if grounding_status == "coreference_window":
             records.append(
                 VerificationRecord(
                     target_object_id=pid_tag,
                     layer="L3_attribution",
-                    check_name="positive_sentiment_target_check",
-                    verdict="NEEDS_EVIDENCE",
-                    reason=msg,
-                )
-            )
-            continue
-
-        # L3: Whole-paper "only background" claim blocked if unread explicit anchors exist elsewhere
-        if (
-            prop.action == "background"
-            and len(proposals) == 1
-            and unread_anchors
-        ):
-            msg = (
-                f"{pid_tag}: Cannot conclude whole-paper 'background' while explicit anchor sentences "
-                f"{unread_anchors[:6]} in other parts of the document remain unread."
-            )
-            gaps.append(msg)
-            records.append(
-                VerificationRecord(
-                    target_object_id=pid_tag,
-                    layer="L3_attribution",
-                    check_name="unread_anchors_before_background",
-                    verdict="NEEDS_EVIDENCE",
-                    reason=msg,
+                    check_name="cross_sentence_coreference_risk",
+                    verdict="NEEDS_REVIEW",
+                    reason=(
+                        f"Selected sentences rely on same-paragraph coreference from anchor {coref_sids}; "
+                        "escalated to L4 debiased semantic falsification."
+                    ),
                 )
             )
             continue
@@ -676,7 +754,7 @@ def verify_person_attributions_for_version(
 
     p1 = doc.pages[0]
     p1_text = p1.normalized_page_text
-    p1_low = p1_text.lower()
+    p1_low = _strip_latex_accents_and_diacritics(p1_text).lower()
 
     candidate_names: list[str] = []
     for name in [*citing_work.authors, *extra_Requested_names]:
@@ -707,28 +785,67 @@ def verify_person_attributions_for_version(
         if loc.locator and loc.locator.char_start is not None and loc.locator.char_end is not None:
             matched_span = (loc.locator.char_start, loc.locator.char_end)
         else:
-            # Case-insensitive or middle-initial tolerant match on page 1 front matter
-            parts = [re.escape(p) for p in author_name.replace(".", " ").split() if p]
-            if len(parts) >= 2:
+            # Case-insensitive, middle-name/initial, superscript-digit (`Nie1*`),
+            # Unicode-hyphen & LaTeX-accent (`Hakkani-T ¨ur`) tolerant match on page 1
+            f_tokens = [
+                t
+                for t in re.split(
+                    r"[\s.\u2010-\u2015\-]+",
+                    _normalize_person_lookup_name(author_name),
+                )
+                if t
+            ]
+            if len(f_tokens) >= 2:
+                # Allow optional LaTeX spacing accents (` ¨`, `´`) inside letters of each token
+                def _accent_tolerant_token_re(tok: str) -> str:
+                    return r"[\s\u00a8\u00b4\u02c6\u02c7\u00b8\u02dc]*".join(
+                        re.escape(ch) for ch in tok
+                    )
+
+                first_pat = _accent_tolerant_token_re(f_tokens[0])
+                last_pat = _accent_tolerant_token_re(f_tokens[-1])
+                p1_nfd_base = "".join(
+                    ch
+                    for ch in unicodedata.normalize("NFD", p1_text)
+                    if not unicodedata.combining(ch)
+                )
+                # Note: NFD base-only string has identical character indices when original had precomposed chars;
+                # to guarantee exact `[char_start, char_end)` indices on `p1_text`, build pattern directly against `p1_text`
+                def _raw_char_pat(ch: str) -> str:
+                    return f"[{re.escape(ch)}À-ÿ]" if ch.isalpha() else re.escape(ch)
+
+                first_raw = r"[\s\u00a8\u00b4\u02c6\u02c7\u00b8\u02dc]*".join(
+                    _raw_char_pat(ch) for ch in f_tokens[0]
+                )
+                last_raw = r"[\s\u00a8\u00b4\u02c6\u02c7\u00b8\u02dc]*".join(
+                    _raw_char_pat(ch) for ch in f_tokens[-1]
+                )
                 pat = re.compile(
-                    r"\b" + parts[0] + r"(?:\s+[A-Z]\.?)?\s+" + parts[-1] + r"\b",
+                    r"(?<![A-Za-z])"
+                    + first_raw
+                    + r"(?:[\s.\u2010-\u2015\-]+[A-Za-zÀ-ÿ\u00a8\u00b4\u02c7\u00b8]+\.?){0,3}[\s.\u2010-\u2015\-]+"
+                    + last_raw
+                    + r"(?![A-Za-z])",
                     re.IGNORECASE,
                 )
                 m = pat.search(p1_text)
                 if m:
                     matched_span = (m.start(), m.end())
+                del first_pat, last_pat, p1_nfd_base
 
         if matched_span is None:
             # Not verified on this version's page-1 byline -> skip / do not attribute!
             continue
 
         # Look up honor leads in authoritative registry or explicit page-1 IEEE Fellow bio line
+        # IMPORTANT: `Fellow, IEEE` must appear IMMEDIATELY after THIS author's matched span on page 1
+        # (never crossing another author's name / extra comma in `A, B, C, Fellow, IEEE`!)
         honor_matches = honor_registry.lookup_candidates(author_name)
+        after_author = p1_text[matched_span[1] : matched_span[1] + 45]
         in_paper_ieee_fellow = bool(
-            re.search(
-                re.escape(author_name.split()[-1])
-                + r"[^.\n]{0,45}\bFellow,\s*IEEE\b",
-                p1_text,
+            re.match(
+                r"^\s*(?:[0-9*†‡§]+\s*)?,\s*(?:(?:Life|Senior)\s+)?Fellow,\s*IEEE\b",
+                after_author,
                 re.IGNORECASE,
             )
         )
@@ -736,7 +853,8 @@ def verify_person_attributions_for_version(
         verified_record: AuthoritativeHonorRecord | None = None
         for rec in honor_matches:
             if not rec.affiliation_keywords or any(
-                kw.lower() in p1_low for kw in rec.affiliation_keywords
+                _strip_latex_accents_and_diacritics(kw).lower() in p1_low
+                for kw in rec.affiliation_keywords
             ) or in_paper_ieee_fellow:
                 verified_record = rec
                 break
@@ -942,22 +1060,27 @@ async def run_l4_falsification(
     gateway: OpenAICompatibleGateway,
     store: StudyStore,
     l3_risk_flags: Sequence[str] = (),
+    target_in_text_markers: Sequence[str] = (),
+    target_exclusive_aliases: Sequence[str] = (),
+    non_exclusive_generic_mechanisms: Sequence[str] = (),
 ) -> tuple[L4FalsificationResult | None, VerificationRecord]:
     """Run independent debiased L4 falsification on a single structured proposition."""
     smap = doc.sentence_map()
     ordered_sids = [s.sentence_id for s in doc.sentences]
     sid_to_pos = {sid: idx for idx, sid in enumerate(ordered_sids)}
 
-    # Gather selected sentences + immediate 1-sentence neighbors + limiting sentences
+    # Gather selected sentences + immediate 2-sentence neighbors in same paragraph (or 1-sentence neighbor) + limiting sentences
     context_sids: list[str] = []
     for sid in [*proposal.sentence_ids, *proposal.limiting_sentence_ids]:
         if sid not in sid_to_pos:
             continue
         pos = sid_to_pos[sid]
-        for p in range(max(0, pos - 1), min(len(ordered_sids), pos + 2)):
+        base_para = smap[sid].paragraph_id
+        for p in range(max(0, pos - 2), min(len(ordered_sids), pos + 3)):
             cand = ordered_sids[p]
-            if cand not in context_sids:
-                context_sids.append(cand)
+            if abs(p - pos) <= 1 or smap[cand].paragraph_id == base_para:
+                if cand not in context_sids:
+                    context_sids.append(cand)
 
     numbered = [
         NumberedRawSentence(
@@ -978,6 +1101,9 @@ async def run_l4_falsification(
         sentiment_target=proposal.sentiment_target,
         neutral_statement=proposal.text,
         numbered_sentences=numbered,
+        target_in_text_markers=list(target_in_text_markers),
+        target_exclusive_aliases=list(target_exclusive_aliases),
+        non_exclusive_generic_mechanisms=list(non_exclusive_generic_mechanisms),
     )
 
     # Pure debiased context via `build_context(..., role="l4_falsifier")`
@@ -1229,9 +1355,16 @@ async def investigate_edge(
         )
 
     target_aliases: list[str] = [target_work.title]
+    target_generic_mechs: list[str] = []
     for c in contributions:
-        target_aliases.append(c.name)
-        target_aliases.extend(c.aliases)
+        if c.name not in target_aliases:
+            target_aliases.append(c.name)
+        for al in c.aliases:
+            if al not in target_aliases:
+                target_aliases.append(al)
+        for gm in c.generic_mechanisms:
+            if gm not in target_generic_mechs:
+                target_generic_mechs.append(gm)
 
     task = ReadingTaskSpec(
         edge_id=edge.edge_id,
@@ -1581,11 +1714,15 @@ async def investigate_edge(
                 kind="body",
             )
             # Flag excluded conflict ONLY when sentence explicitly cites a conflicting author-year suffix
-            alias_lowers = [a.strip().lower() for a in target_aliases if len(a.strip()) >= 3]
             sents_sel = [active_doc.sentence_map()[sid] for sid in active_prop.sentence_ids]
             is_suffix_conflict = _sentences_have_only_author_year_suffix_conflict(
-                sents_sel, binding, alias_lowers
+                sents_sel, binding, target_aliases
             )
+            grounding_status, coref_sids, ungrounded_sids = _assess_proposal_target_grounding(
+                active_prop.sentence_ids, active_doc, binding, target_aliases
+            )
+            neutral_markers = _format_neutral_target_markers(binding)
+
             body_ev_ids: list[str] = []
             for bev in body_evs:
                 if is_suffix_conflict:
@@ -1621,33 +1758,68 @@ async def investigate_edge(
 
             review_records: list[VerificationRecord] = []
             l3_risks: list[str] = []
-            if (
-                active_prop.action in (POSITIVE_SUBSTANTIVE_ACTIONS | {"compare"})
-                and _is_pure_grouped_without_literal_alias(sents_sel, alias_lowers)
-            ):
-                risk_msg = (
-                    "grouped_citation_without_literal_alias: verify whether adjacent/cross-sentence "
-                    "coreference or class-level comparison genuinely supports attributing this specific "
-                    "action to the cited target reference; if ambiguous across co-cited works, return "
-                    "AMBIGUOUS or INSUFFICIENT_CONTEXT."
-                )
-                l3_risks.append(risk_msg)
+            hard_l3_ungrounded = grounding_status == "ungrounded"
+
+            if hard_l3_ungrounded:
                 review_records.append(
                     VerificationRecord(
                         target_object_id=claim_id,
                         layer="L3_attribution",
-                        check_name="grouped_citation_risk_flagged",
-                        verdict="NEEDS_REVIEW",
-                        reason=risk_msg,
+                        check_name="target_anchor_grounding_check",
+                        verdict="ABSTAIN",
+                        reason=(
+                            f"Selected sentence(s) {ungrounded_sids} lack target citation markers {neutral_markers} "
+                            "and target-exclusive aliases even within same-paragraph coreference window."
+                        ),
                         evidence_ids=list(body_ev_ids),
                     )
                 )
+            else:
+                if grounding_status == "coreference_window":
+                    coref_msg = (
+                        f"cross_sentence_coreference_risk: selected sentences rely on same-paragraph anchor "
+                        f"{coref_sids}; verify pronoun/demonstrative genuinely refers to target {neutral_markers}."
+                    )
+                    l3_risks.append(coref_msg)
+                    review_records.append(
+                        VerificationRecord(
+                            target_object_id=claim_id,
+                            layer="L3_attribution",
+                            check_name="cross_sentence_coreference_risk",
+                            verdict="NEEDS_REVIEW",
+                            reason=coref_msg,
+                            evidence_ids=list(body_ev_ids),
+                        )
+                    )
 
-            # Run independent L4 debiased falsification on substantive / positive claims
+                if (
+                    active_prop.action in (POSITIVE_SUBSTANTIVE_ACTIONS | {"compare"})
+                    and _is_pure_grouped_without_literal_alias(sents_sel, target_aliases)
+                ):
+                    risk_msg = (
+                        "grouped_citation_without_literal_alias: verify whether adjacent/cross-sentence "
+                        "coreference or class-level comparison genuinely supports attributing this specific "
+                        "action to the cited target reference; if ambiguous across co-cited works, return "
+                        "AMBIGUOUS or INSUFFICIENT_CONTEXT."
+                    )
+                    l3_risks.append(risk_msg)
+                    review_records.append(
+                        VerificationRecord(
+                            target_object_id=claim_id,
+                            layer="L3_attribution",
+                            check_name="grouped_citation_risk_flagged",
+                            verdict="NEEDS_REVIEW",
+                            reason=risk_msg,
+                            evidence_ids=list(body_ev_ids),
+                        )
+                    )
+
+            # Run independent L4 debiased falsification on substantive / positive / coreference-flagged claims
             if (
                 active_prop.action in SUBSTANTIVE_CLAIM_ACTIONS
                 or active_prop.sentiment == "positive"
-            ) and not is_suffix_conflict:
+                or bool(l3_risks)
+            ) and not is_suffix_conflict and not hard_l3_ungrounded:
                 l4_res, l4_rec = await run_l4_falsification(
                     study_id=study_id,
                     edge_id=edge.edge_id,
@@ -1658,6 +1830,9 @@ async def investigate_edge(
                     gateway=gateway,
                     store=store,
                     l3_risk_flags=l3_risks,
+                    target_in_text_markers=neutral_markers,
+                    target_exclusive_aliases=target_aliases,
+                    non_exclusive_generic_mechanisms=target_generic_mechs,
                 )
                 review_records.append(l4_rec)
 
@@ -1690,6 +1865,10 @@ async def investigate_edge(
                             doc=active_doc,
                             gateway=gateway,
                             store=store,
+                            l3_risk_flags=l3_risks,
+                            target_in_text_markers=neutral_markers,
+                            target_exclusive_aliases=target_aliases,
+                            non_exclusive_generic_mechanisms=target_generic_mechs,
                         )
                         l4_rec2.round_index = 2
                         review_records.append(l4_rec2)
@@ -1719,6 +1898,7 @@ async def investigate_edge(
                     text=active_prop.text,
                     support_sets=[dedup_set],
                     limiting_evidence_ids=limiting_ev_ids,
+                    unresolved_conflict=hard_l3_ungrounded,
                     review=review_records,
                     raw_explanation=active_prop.explanation,
                 )

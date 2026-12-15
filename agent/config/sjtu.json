@@ -100,7 +100,8 @@
     "require_version_byline_verification": true,
     "require_authoritative_honor_source": true,
     "forbid_retroactive_honor_projection": true,
-    "forbid_coauthor_personal_endorsement_inference": true
+    "forbid_coauthor_personal_endorsement_inference": true,
+    "honor_registry_path": "agent/config/honor_registry.json"
   },
   "budget": {
     "concurrency": 2,

@@ -282,6 +282,12 @@ def _evaluate_claim(
 ) -> tuple[Claim, str | None]:
     """Return evaluated copy of `claim` and its winning `citing_version_id` (if published)."""
     item = claim.model_copy(deep=True)
+    # Strip previous L5 adjudication outputs so `evaluate()` is strictly idempotent across multi-pass runs & replay
+    item.review = [
+        r
+        for r in item.review
+        if not (r.layer == "L5_publication" and r.check_name != "restrict_scope_once")
+    ]
     prior_status = item.status
     edge = edges_map.get(item.edge_id)
     target_work_id = edge.target_work_id if edge else None
@@ -481,6 +487,9 @@ def _evaluate_attribution(
     was_removal_run: bool,
 ) -> PersonAttribution:
     item = attribution.model_copy(deep=True)
+    item.review = [
+        r for r in item.review if r.layer != "L5_publication"
+    ]
     prior_status = item.status
     if prior_status == "rejected":
         return item
