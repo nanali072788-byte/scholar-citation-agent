@@ -1,0 +1,55 @@
+# 著名学者引用智能体 · 上海交大俞凯
+
+[分工与并行开发](docs/team.md) · [数据接口](docs/api.md) · [首批运行与误判记录](docs/first-run.md)
+
+当前版本提供成员 A 的学术数据服务，可检索候选作品、获取后续引用、核对部分公开全文并导出可回查的候选片段。研究对象见[上海交大教师主页](https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html)。正式代表作、学术判断和最终展示仍由组内后续完成。
+
+## 直接取样例
+
+无需安装依赖即可打开 [20 条候选作品](examples/candidates.json) 与 [一条可回查的引用样例](examples/input.json)。按 `contexts[].citing_id` 查找 `citing[].id`，用论文的 `checked_url` 和片段的 `page` 回到 PDF。
+
+| 目录 | 用途 |
+| --- | --- |
+| [backend/](backend/) | A 的采集命令、PDF 工具、数据校验与本机查询接口 |
+| [agent/](agent/) | B 的工作区，具体实现由 B 决定 |
+| [frontend/](frontend/) 和 [evaluation/](evaluation/) | C 的工作区，具体实现由 C 决定 |
+| [config/](config/) · [examples/](examples/) · [docs/](docs/) | 研究对象、共享样例和交接说明 |
+| data/cache/ · outputs/ | 本机 PDF 缓存和按 UTC 编号保存的运行快照，默认不提交 |
+
+## 运行 A 的服务
+
+以下示例在仓库根目录用 PowerShell 和 Python 3.12 执行。已配置环境时跳过前两行。安装失败时可在 pip 命令后加 `--index-url https://pypi.org/simple`。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+服务启动后打开 [接口文档](http://127.0.0.1:8000/docs) 或 [样例 JSON](http://127.0.0.1:8000/api/v1/runs/example/bundle)。服务只读取本地快照。在线采集命令独立运行，不要求启动服务。
+
+## 从作品列表到引用正文
+
+可先用匿名请求。若有 [OpenAlex 密钥](https://help.openalex.org/api/authentication/)，在本地复制 .env.example 为 .env 并填写 OPENALEX_API_KEY。不要把密钥放进组内共享文件。当前不需要 S2 或 LLM 密钥。
+
+```powershell
+# 查询候选作者名下的作品，生成 candidates.json
+.\.venv\Scripts\python.exe -m backend.discover --limit 20
+
+# 重现首批案例。默认 DOI 来自 config/scholar.json
+.\.venv\Scripts\python.exe -m backend.collect --limit 10 --pdf-limit 6
+
+# 按小组给定的作品 ID 采集。下面用同一篇论文演示只抓元数据
+.\.venv\Scripts\python.exe -m backend.collect --work W2243491634 --limit 10 --pdf-limit 0
+```
+
+每次运行会打印独立的 `outputs/<运行编号>/` 路径。采集后先看 coverage.json 和 trace.jsonl，再用 bundle.json 交接。命令允许指定 `--marker "Sun et al., 2016a"` 进行字面匹配，手动模式不会自动判断同年后缀。
+
+当自动来源不支持、需手动获取合法可读 PDF 时，也可以对单篇文件核查。将路径换成自己的运行目录和本地 PDF，确保该 ID 在 metadata.json 中。此命令将结果写到同目录的 W2432549722.json。
+
+```powershell
+.\.venv\Scripts\python.exe -m backend.extract outputs/<运行编号>/metadata.json P17-1163.pdf W2432549722 "Sun et al., 2016" https://aclanthology.org/P17-1163.pdf
+```
+
+旧版 pipeline 入口已迁移。原始 runs/ 仍保留在本地。早期离线演示移至 [examples/reference/](examples/reference/)，可执行 `python -m examples.reference.demo` 复查。正式开发以本页和分工指南为准。

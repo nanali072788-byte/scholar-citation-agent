@@ -1,0 +1,571 @@
+{
+  "schema_version": 1,
+  "scholar": {
+    "name": "俞凯",
+    "english_name": "Kai Yu",
+    "affiliation": "Shanghai Jiao Tong University",
+    "profile": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+    "seed_doi": "10.5087/dad.2016.303",
+    "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
+    "candidate_author_id": "A5043098653",
+    "identity_status": "seed_only"
+  },
+  "index_total": 484,
+  "works": [
+    {
+      "id": "W4412945617",
+      "doi": "https://doi.org/10.18653/v1/2025.acl-long.313",
+      "title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "year": 2025,
+      "authors": [
+        "Yushen Chen",
+        "Zhikang Niu",
+        "Ziyang Ma",
+        "Keqi Deng",
+        "Chunhui Wang",
+        "JianZhao JianZhao",
+        "Kai Yu",
+        "Xie Chen"
+      ],
+      "cited_by_count": 768,
+      "pdf_url": "https://aclanthology.org/2025.acl-long.313.pdf",
+      "source": "https://openalex.org/W4412945617",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "MoE Key Lab of Artificial Intelligence, X-LANCE Lab , School of Computer Science , Shanghai Jiao Tong University",
+          "Shanghai Jiao Tong University"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W2115101920",
+      "doi": "https://doi.org/10.1016/j.csl.2009.04.001",
+      "title": "The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management",
+      "year": 2009,
+      "authors": [
+        "S.J. Young",
+        "Milica Gašić",
+        "Simon Keizer",
+        "François Mairesse",
+        "Jost Schatzmann",
+        "Blaise Thomson",
+        "Kai Yu"
+      ],
+      "cited_by_count": 567,
+      "pdf_url": "https://hal.science/hal-00598186v1/file/PEER_stage2_10.1016%252Fj.csl.2009.04.001.pdf",
+      "source": "https://openalex.org/W2115101920",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Cambridge University Engineering Department, Trumpington Street, Cambridge, CB2 1PZ, UK",
+          "Cambridge University Engineering Dept., Trumpington Street, Cambridge, CB2 1PZ, UK",
+          "University of Cambridge"
+        ],
+        "affiliation_match": false
+      }
+    },
+    {
+      "id": "W2515753980",
+      "doi": "https://doi.org/10.1109/taslp.2016.2602884",
+      "title": "Very Deep Convolutional Neural Networks for Noise Robust Speech Recognition",
+      "year": 2016,
+      "authors": [
+        "Yanmin Qian",
+        "Mengxiao Bi",
+        "Tian Tan",
+        "Kai Yu"
+      ],
+      "cited_by_count": 377,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2515753980",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Computer Science and Engineering Department, Shanghai Jiao Tong University, Shanghai, China",
+          "Shanghai Jiao Tong University"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W3035639004",
+      "doi": "https://doi.org/10.1038/s42256-020-0183-4",
+      "title": "Towards a new generation of artificial intelligence in China",
+      "year": 2020,
+      "authors": [
+        "Fei Qing Wu",
+        "Cewu Lu",
+        "Mingjie Zhu",
+        "Hao Chen",
+        "Jun Zhu",
+        "Kai Yu",
+        "Lei Li",
+        "Ming Li",
+        "Qianfeng Chen",
+        "Xi Li",
+        "Xudong Cao",
+        "Zhongyuan Wang",
+        "Zheng-Jun Zha",
+        "Yueting Zhuang",
+        "Yunhe Pan"
+      ],
+      "cited_by_count": 364,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3035639004",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "CraiditX, Shanghai, China"
+        ],
+        "affiliation_match": false
+      }
+    },
+    {
+      "id": "W3175488485",
+      "doi": "https://doi.org/10.18653/v1/2021.acl-long.198",
+      "title": "LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations",
+      "year": 2021,
+      "authors": [
+        "Ruisheng Cao",
+        "Lu Chen",
+        "Zhi Chen",
+        "Yanbin Zhao",
+        "Su Zhu",
+        "Kai Yu"
+      ],
+      "cited_by_count": 277,
+      "pdf_url": "https://aclanthology.org/2021.acl-long.198.pdf",
+      "source": "https://openalex.org/W3175488485",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Shanghai Jiao Tong University",
+          "State Key Lab of Media Convergence Production Technology and Systems, Beijing, China",
+          "X - LANCE Lab , Department of Computer Science and Engineering",
+          "X-LANCE Lab, Department of Computer Science and Engineering MoE Key Lab of Artificial Intelligence, AI Institute, Shanghai Jiao Tong University Shanghai Jiao Tong University, Shanghai, China"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W7131776479",
+      "doi": "https://doi.org/10.63317/48d359hjdvog",
+      "title": "Is LLM a Reliable Reviewer? A Comprehensive Evaluation of LLM on Automatic Paper Reviewing Tasks",
+      "year": 2024,
+      "authors": [
+        "Ruiyang Zhou",
+        "Lu Chen",
+        "Kai Yu"
+      ],
+      "cited_by_count": 254,
+      "pdf_url": "http://www.lrec-conf.org/proceedings/lrec-coling-2024/pdf/2024.main-1.816.pdf",
+      "source": "https://openalex.org/W7131776479",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Suzhou Laboratory , Suzhou , China",
+          "X - LANCE Lab , Department of Computer Science and Engineering"
+        ],
+        "affiliation_match": false
+      }
+    },
+    {
+      "id": "W4417287138",
+      "doi": "https://doi.org/10.52202/085713-2252",
+      "title": "MMAR: A Challenging Benchmark for Deep Reasoning in Speech, Audio, Music, and Their Mix",
+      "year": 2025,
+      "authors": [
+        "Ziyang Ma",
+        "Yinghao Ma",
+        "Yanqiao Zhu",
+        "Chen Yang",
+        "Yi-Wen Chao",
+        "Ruiyang Xu",
+        "Wenxi Chen",
+        "Yuanzhe Chen",
+        "Zhuo Chen",
+        "Jian Cong",
+        "Kai Li",
+        "Kai Li",
+        "S Y Li",
+        "Xinfeng Li",
+        "Xiquan Li",
+        "Zheng Lian",
+        "Yuzhe Liang",
+        "Minghao Liu",
+        "Zhikang Niu",
+        "Tianrui Wang",
+        "Yu-Ping Wang",
+        "Yuxuan Wang",
+        "Yihao Wu",
+        "Guanrou Yang",
+        "Jianwei Yu",
+        "Ruibin Yuan",
+        "Zhisheng Zheng",
+        "Ziya Zhou",
+        "Haina Zhu",
+        "Wei Xue",
+        "Emmanouil Benetos",
+        "Kai Yu",
+        "Eng Siong Chng",
+        "Xie Chen"
+      ],
+      "cited_by_count": 249,
+      "pdf_url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/610a7d6507d55be70c6d13d0b663227d-Paper-Datasets_and_Benchmarks_Track.pdf",
+      "source": "https://openalex.org/W4417287138",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Shanghai Jiao Tong University"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W4393161039",
+      "doi": "https://doi.org/10.1609/aaai.v38i17.29872",
+      "title": "SciEval: A Multi-Level Large Language Model Evaluation Benchmark for Scientific Research",
+      "year": 2024,
+      "authors": [
+        "Liangtai Sun",
+        "Han Yang",
+        "Zihan Zhao",
+        "Da Ma",
+        "Zhennan Shen",
+        "Baocai Chen",
+        "Lu Chen",
+        "Kai Yu"
+      ],
+      "cited_by_count": 212,
+      "pdf_url": "https://ojs.aaai.org/index.php/AAAI/article/download/29872/31521",
+      "source": "https://openalex.org/W4393161039",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Shanghai Jiao Tong University"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W4409485028",
+      "doi": "https://doi.org/10.1016/j.xcrp.2025.102523",
+      "title": "Developing ChemDFM as a large language foundation model for chemistry",
+      "year": 2025,
+      "authors": [
+        "Zihan Zhao",
+        "Da Ma",
+        "Lu Chen",
+        "Liangtai Sun",
+        "Zihao Li",
+        "Yi Xia",
+        "Bo Chen",
+        "Hongshen Xu",
+        "Zichen Zhu",
+        "Zhu Su",
+        "Shuai Fan",
+        "Guodong Shen",
+        "Kai Yu",
+        "Xin Chen"
+      ],
+      "cited_by_count": 201,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4409485028",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "MoE Key Lab of Artificial Intelligence, SJTU AI Institute, Shanghai 200240, China",
+          "Shanghai Jiao Tong University",
+          "Suzhou Laboratory, Suzhou 215000, China",
+          "X-LANCE Lab, Department of Computer Science and Engineering, Shanghai Jiao Tong University, Shanghai 200240, China"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W3010925296",
+      "doi": "https://doi.org/10.1109/apsipaasc47483.2019.9023039",
+      "title": "Margin Matters: Towards More Discriminative Deep Neural Network Embeddings for Speaker Recognition",
+      "year": 2019,
+      "authors": [
+        "Xu Xiang",
+        "Shuai Wang",
+        "Houjun Huang",
+        "Yanmin Qian",
+        "Kai Yu"
+      ],
+      "cited_by_count": 198,
+      "pdf_url": "https://arxiv.org/pdf/1906.07317",
+      "source": "https://openalex.org/W3010925296",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Department of Computer Science and Engineering, MoE Key Lab of Artificial Intelligence, SpeechLab, Shanghai Jiao Tong University, Shanghai, China",
+          "MoE Key Lab of Artificial Intelligence, SpeechLab, Shanghai Jiao Tong University,Department of Computer Science and Engineering,Shanghai,China",
+          "Shanghai Jiao Tong University"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W2998228050",
+      "doi": "https://doi.org/10.1609/aaai.v34i05.6250",
+      "title": "Schema-Guided Multi-Domain Dialogue State Tracking with Graph Attention Neural Networks",
+      "year": 2020,
+      "authors": [
+        "Lu Chen",
+        "Boer Lv",
+        "Chi Wang",
+        "Su Zhu",
+        "Bowen Tan",
+        "Kai Yu"
+      ],
+      "cited_by_count": 175,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2998228050",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Shanghai Jiao Tong University"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W1006777433",
+      "doi": "https://doi.org/10.1016/j.specom.2015.07.003",
+      "title": "Deep feature for text-dependent speaker verification",
+      "year": 2015,
+      "authors": [
+        "Yuan Liu",
+        "Yanmin Qian",
+        "Nanxin Chen",
+        "Tianfan Fu",
+        "Ya Zhang",
+        "Kai Yu"
+      ],
+      "cited_by_count": 174,
+      "pdf_url": null,
+      "source": "https://openalex.org/W1006777433",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Key Lab. of Shanghai Education Commission for Intelligent Interaction and Cognitive Engineering SpeechLab, Department of Computer Science and Engineering, Shanghai Jiao Tong University, Shanghai, China",
+          "Shanghai Jiao Tong University"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W2963641152",
+      "doi": "https://doi.org/10.18653/v1/d18-1299",
+      "title": "Towards Universal Dialogue State Tracking",
+      "year": 2018,
+      "authors": [
+        "Liliang Ren",
+        "Kaige Xie",
+        "Chen Lü",
+        "Kai Yu"
+      ],
+      "cited_by_count": 170,
+      "pdf_url": "https://www.aclweb.org/anthology/D18-1299.pdf",
+      "source": "https://openalex.org/W2963641152",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Key Lab. of Shanghai Education Commission for Intelligent Interaction and Cognitive Eng. SpeechLab , Department of Computer Science and Engineering Brain Science and Technology Research Center Shanghai Jiao Tong University , Shanghai , China",
+          "Key Lab. of Shanghai Education Commission for Intelligent Interaction and Cognitive Eng. SpeechLab, Department of Computer Science and Engineering Brain Science and Technology Research Center",
+          "Shanghai Jiao Tong University",
+          "Shanghai Jiao Tong University, Shanghai, China"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W4417002762",
+      "doi": "https://doi.org/10.1109/jstsp.2025.3640535",
+      "title": "A Survey on Speech Large Language Models for Understanding",
+      "year": 2025,
+      "authors": [
+        "Jing Peng",
+        "Yucheng Wang",
+        "Bohan Li",
+        "Yiwei Guo",
+        "Hankun Wang",
+        "YanGui Fang",
+        "Yu Xi",
+        "Haoyu Li",
+        "Xu Li",
+        "Ke Zhang",
+        "Shuai Wang",
+        "Kai Yu"
+      ],
+      "cited_by_count": 163,
+      "pdf_url": "https://www.techrxiv.org/doi/pdf/10.36227/techrxiv.175321809.95815200/v1",
+      "source": "https://openalex.org/W4417002762",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Jiangsu Key Lab of Language Computing, Suzhou, China",
+          "Shanghai Jiao Tong University",
+          "X-LANCE Lab, School of Computer Science, MoE Key Lab of Artificial Intelligence Shanghai Jiao Tong University, Shanghai, China",
+          "X-LANCE Lab, School of Computer Science, MoE Key Laboratory of Artificial Intelligence, Jiangsu Key Laboratory of Language Computing, Shanghai Jiao Tong University, Shanghai, China"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W2161181481",
+      "doi": null,
+      "title": "Phrase-Based Statistical Language Generation Using Graphical Models and Active Learning",
+      "year": 2010,
+      "authors": [
+        "François Mairesse",
+        "Milica Gašić",
+        "Filip Jurčíček",
+        "Simon Keizer",
+        "Blaise Thomson",
+        "Kai Yu",
+        "S.J. Young"
+      ],
+      "cited_by_count": 158,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2161181481",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Cambridge University, Cambridge, UK",
+          "University of Cambridge"
+        ],
+        "affiliation_match": false
+      }
+    },
+    {
+      "id": "W4389519829",
+      "doi": "https://doi.org/10.18653/v1/2023.findings-emnlp.227",
+      "title": "ACT-SQL: In-Context Learning for Text-to-SQL with Automatically-Generated Chain-of-Thought",
+      "year": 2023,
+      "authors": [
+        "Hanchong Zhang",
+        "Ruisheng Cao",
+        "Lu Chen",
+        "Hongshen Xu",
+        "Kai Yu"
+      ],
+      "cited_by_count": 149,
+      "pdf_url": "https://aclanthology.org/2023.findings-emnlp.227.pdf",
+      "source": "https://openalex.org/W4389519829",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Lab , Department of Computer Science and Engineering",
+          "Shanghai Jiao Tong University",
+          "X-LANCE Lab, Department of Computer Science and Engineering MoE Key Lab of Artificial Intelligence, SJTU AI Institute Shanghai Jiao Tong University, Shanghai, China"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W3121976951",
+      "doi": "https://doi.org/10.18653/v1/2021.emnlp-main.343",
+      "title": "WebSRC: A Dataset for Web-Based Structural Reading Comprehension",
+      "year": 2021,
+      "authors": [
+        "Xingyu Chen",
+        "Zihan Zhao",
+        "Lu Chen",
+        "Jiabao Ji",
+        "Danyang Zhang",
+        "Ao Luo",
+        "Yuxuan Xiong",
+        "Kai Yu"
+      ],
+      "cited_by_count": 146,
+      "pdf_url": "https://aclanthology.org/2021.emnlp-main.343.pdf",
+      "source": "https://openalex.org/W3121976951",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Shanghai Jiao Tong University",
+          "State Key Lab of Media Convergence Production Technology and Systems, Beijing, China",
+          "X-LANCE Lab, Department of Computer Science and Engineering MoE Key Lab of Artificial Intelligence, AI Institute, Shanghai Jiao Tong University Shanghai Jiao Tong University, Shanghai, China"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W2029434926",
+      "doi": "https://doi.org/10.1109/tasl.2010.2076805",
+      "title": "Continuous F0 Modeling for HMM Based Statistical Parametric Speech Synthesis",
+      "year": 2010,
+      "authors": [
+        "Kai Yu",
+        "S.J. Young"
+      ],
+      "cited_by_count": 139,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2029434926",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Engineering Department, Cambridge University, Cambridge, UK,",
+          "Engineering Department, University of Cambridge, Cambridge, UK",
+          "University of Cambridge"
+        ],
+        "affiliation_match": false
+      }
+    },
+    {
+      "id": "W2084910356",
+      "doi": "https://doi.org/10.1109/icassp.2014.6853595",
+      "title": "Reshaping deep neural network for fast decoding by node-pruning",
+      "year": 2014,
+      "authors": [
+        "Tianxing He",
+        "Yuchen Fan",
+        "Yanmin Qian",
+        "Tian Tan",
+        "Kai Yu"
+      ],
+      "cited_by_count": 132,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2084910356",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "Department of Computer Science and Engineering, Shanghai Jiao Tong University, Shanghai, China",
+          "Shanghai Jiao Tong University"
+        ],
+        "affiliation_match": true
+      }
+    },
+    {
+      "id": "W4385574370",
+      "doi": "https://doi.org/10.18653/v1/2022.emnlp-main.449",
+      "title": "META-GUI: Towards Multi-modal Conversational Agents on Mobile GUI",
+      "year": 2022,
+      "authors": [
+        "Liangtai Sun",
+        "Xingyu Chen",
+        "Lu Chen",
+        "Tianle Dai",
+        "Zichen Zhu",
+        "Kai Yu"
+      ],
+      "cited_by_count": 129,
+      "pdf_url": "https://aclanthology.org/2022.emnlp-main.449.pdf",
+      "source": "https://openalex.org/W4385574370",
+      "identity": {
+        "author_id_match": true,
+        "affiliations": [
+          "MoE Key Lab of Artificial Intelligence , AI Institute , Shanghai Jiao Tong University Shanghai Jiao Tong University , Shanghai , China",
+          "Shanghai Jiao Tong University",
+          "X-LANCE Lab, Department of Computer Science and Engineering MoE Key Lab of Artificial Intelligence, AI Institute, Shanghai Jiao Tong University Shanghai Jiao Tong University, Shanghai, China"
+        ],
+        "affiliation_match": true
+      }
+    }
+  ]
+}

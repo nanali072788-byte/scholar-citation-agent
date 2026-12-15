@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "retrieved_at": "2026-12-15T02:36:26.110565+00:00",
+  "scholar": {
+    "name": "俞凯",
+    "english_name": "Kai Yu",
+    "affiliation": "Shanghai Jiao Tong University",
+    "profile": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+    "seed_doi": "10.5087/dad.2016.303",
+    "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
+    "candidate_author_id": "A5043098653",
+    "identity_status": "seed_only"
+  },
+  "seed": {
+    "id": "W2243491634",
+    "doi": "https://doi.org/10.5087/dad.2016.303",
+    "title": "Recurrent Polynomial Network for Dialogue State Tracking",
+    "year": 2016,
+    "authors": [
+      "Kai Sun",
+      "Qizhe Xie",
+      "Kai Yu"
+    ],
+    "cited_by_count": 34,
+    "pdf_url": "https://journals.uic.edu/ojs/index.php/dad/article/download/10732/9500",
+    "source": "https://openalex.org/W2243491634"
+  },
+  "citing": [
+    {
+      "id": "W2432549722",
+      "doi": "https://doi.org/10.18653/v1/p17-1163",
+      "title": "Neural Belief Tracker: Data-Driven Dialogue State Tracking",
+      "year": 2017,
+      "authors": [
+        "Nikola Mrkšić",
+        "Diarmuid Ó Séaghdha",
+        "Tsung-Hsien Wen",
+        "Blaise Thomson",
+        "S.J. Young"
+      ],
+      "cited_by_count": 595,
+      "pdf_url": "https://www.aclweb.org/anthology/P17-1163.pdf",
+      "source": "https://openalex.org/W2432549722",
+      "checked_url": "https://aclanthology.org/P17-1163.pdf",
+      "sha256": "57e5cc2fbb9d58a4c22423c299b6bd08846b9aec770216869dfa95718daf6012"
+    },
+    {
+      "id": "W4210972068",
+      "doi": "https://doi.org/10.1017/9781139061773",
+      "title": "Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 372,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4210972068"
+    },
+    {
+      "id": "W2963641152",
+      "doi": "https://doi.org/10.18653/v1/d18-1299",
+      "title": "Towards Universal Dialogue State Tracking",
+      "year": 2018,
+      "authors": [
+        "Liliang Ren",
+        "Kaige Xie",
+        "Chen Lü",
+        "Kai Yu"
+      ],
+      "cited_by_count": 170,
+      "pdf_url": "https://www.aclweb.org/anthology/D18-1299.pdf",
+      "source": "https://openalex.org/W2963641152"
+    },
+    {
+      "id": "W2804047045",
+      "doi": "https://doi.org/10.18653/v1/w18-5007",
+      "title": "Neural User Simulation for Corpus-based Policy Optimisation of Spoken Dialogue Systems",
+      "year": 2018,
+      "authors": [
+        "Florian Kreyssig",
+        "Iñigo Casanueva",
+        "Paweł Budzianowski",
+        "Milica Gašić"
+      ],
+      "cited_by_count": 124,
+      "pdf_url": "https://www.aclweb.org/anthology/W18-5007.pdf",
+      "source": "https://openalex.org/W2804047045"
+    },
+    {
+      "id": "W2798902093",
+      "doi": "https://doi.org/10.18653/v1/p18-2018",
+      "title": "Fully Statistical Neural Belief Tracking",
+      "year": 2018,
+      "authors": [
+        "Nikola Mrkšić",
+        "Ivan Vulić"
+      ],
+      "cited_by_count": 33,
+      "pdf_url": "https://www.aclweb.org/anthology/P18-2018.pdf",
+      "source": "https://openalex.org/W2798902093"
+    },
+    {
+      "id": "W2889178707",
+      "doi": "https://doi.org/10.21437/interspeech.2018-2011",
+      "title": "Multimodal Polynomial Fusion for Detecting Driver Distraction",
+      "year": 2018,
+      "authors": [
+        "Yulun Du",
+        "Alan W. Black",
+        "Louis‐Philippe Morency",
+        "Maxine Eskénazi"
+      ],
+      "cited_by_count": 28,
+      "pdf_url": "https://arxiv.org/pdf/1810.10565",
+      "source": "https://openalex.org/W2889178707"
+    },
+    {
+      "id": "W3197782487",
+      "doi": "https://doi.org/10.1017/9781139061773.020",
+      "title": "Transfer Learning in Natural Language Processing",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 17,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3197782487"
+    },
+    {
+      "id": "W2981507717",
+      "doi": "https://doi.org/10.1109/asru46091.2019.9003911",
+      "title": "Scalable Neural Dialogue State Tracking",
+      "year": 2019,
+      "authors": [
+        "Vevake Balaraman",
+        "Bernardo Magnini"
+      ],
+      "cited_by_count": 12,
+      "pdf_url": "https://arxiv.org/pdf/1910.09942",
+      "source": "https://openalex.org/W2981507717"
+    },
+    {
+      "id": "W2286478544",
+      "doi": "https://doi.org/10.1007/s11704-015-5209-4",
+      "title": "Evolvable dialogue state tracking for statistical dialogue management",
+      "year": 2015,
+      "authors": [
+        "Kai Yu",
+        "Lu Chen",
+        "Kai Sun",
+        "Qizhe Xie",
+        "Su Zhu"
+      ],
+      "cited_by_count": 6,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2286478544"
+    },
+    {
+      "id": "W4211227889",
+      "doi": "https://doi.org/10.1017/9781139061773.004",
+      "title": "Instance-Based Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 5,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4211227889"
+    }
+  ],
+  "coverage": {
+    "index_total": 34,
+    "fetched": 10,
+    "pdf_links": 6,
+    "pdf_checked": 1,
+    "marker_hits": 1
+  },
+  "contexts": [
+    {
+      "id": "W2432549722-p2-4364",
+      "citing_id": "W2432549722",
+      "page": 2,
+      "marker": "Sun et al., 2016",
+      "title_pages": [
+        11
+      ],
+      "snippet": "Perez and Liu, 2017; Sun et al., 2016; Jang et al., 2016"
+    }
+  ],
+  "evidence": [],
+  "decisions": [
+    {
+      "context_id": "W2432549722-p2-4364",
+      "reason": "疑似多篇并列引用，暂不归因于单篇论文",
+      "action": "hold_attribution",
+      "trigger": "Sun et al., 2016"
+    }
+  ]
+}
