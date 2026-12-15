@@ -31,6 +31,12 @@ from backend.tools.pdf import public_url
 from backend.tools.scholar import ScholarTools
 
 from .publication import PublicationPolicy, PublicationResult, evaluate
+from .reading import (
+    NORMALIZER_VERSION,
+    ParsedDocumentIndex,
+    index_raw_pages,
+    load_pdf_into_snapshot_and_index,
+)
 from .schemas import (
     AccessRecord,
     BackendScholarSeedConfig,
@@ -162,6 +168,7 @@ class ObservationRequest(StrictModel):
     citation_limit: int = Field(default=25, ge=1, le=100)
     fetch_contexts: bool = True
     attempt_fulltext: bool = True
+    hydrate_cached_pdfs: bool = False
 
 
 class ObservationBatch(StrictModel):
@@ -178,6 +185,9 @@ class ObservationBatch(StrictModel):
     works: dict[str, Work] = Field(default_factory=dict)
     edges: list[CitationEdge] = Field(default_factory=list)
     snapshots: dict[str, DocumentSnapshot] = Field(default_factory=dict)
+    document_indices: dict[str, ParsedDocumentIndex] = Field(
+        default_factory=dict
+    )
     shared_excerpt_evidence: list[Evidence] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
@@ -730,6 +740,19 @@ def observe(
                     else "backend_run"
                 ),
             )
+            if (
+                request.hydrate_cached_pdfs
+                and ft_obs is not None
+                and ft_obs.status == "ok"
+                and ft_obs.local_path
+            ):
+                snap, doc_idx = hydrate_snapshot_from_pdf(
+                    snap,
+                    Path(ft_obs.local_path),
+                    expected_title=citing_row.get("title"),
+                )
+                if doc_idx is not None:
+                    batch.document_indices[doc_idx.version_id] = doc_idx
             batch.snapshots[snap.snapshot_doc_id] = snap
 
             # Record shared excerpts ONLY as `excerpt_only=True` hints (never strong evidence)
@@ -780,6 +803,126 @@ def observe(
             )
 
     return batch
+
+
+def hydrate_snapshot_from_pdf(
+    base_snapshot: DocumentSnapshot,
+    pdf_path: Path | str,
+    *,
+    version_id: str | None = None,
+    expected_title: str | None = None,
+) -> tuple[DocumentSnapshot, ParsedDocumentIndex | None]:
+    """Hydrate an existing `DocumentSnapshot` with verified local PDF pages via `agent.reading`."""
+    resolved_ver = (
+        version_id
+        or base_snapshot.version_id
+        or f"ver:{base_snapshot.provider_work_id}"
+    )
+    try:
+        loaded_snap, doc_idx = load_pdf_into_snapshot_and_index(
+            pdf_path,
+            work_id=base_snapshot.provider_work_id,
+            version_id=resolved_ver,
+            expected_title=expected_title,
+            source_run_id=base_snapshot.source_run_id,
+            source_kind=base_snapshot.source_kind,
+            source_url=base_snapshot.source_url,
+            url_cache_key=base_snapshot.url_cache_key,
+            version_label=base_snapshot.version_label,
+            date_from=base_snapshot.date_from,
+            date_to=base_snapshot.date_to,
+            date_basis=base_snapshot.date_basis,
+            byline_authors=base_snapshot.identity.byline_authors,
+            excluded_markers=base_snapshot.excluded_markers,
+        )
+        loaded_snap.snapshot_doc_id = base_snapshot.snapshot_doc_id
+        loaded_snap.retrieved_at = base_snapshot.retrieved_at
+        loaded_snap.shared_excerpts = list(base_snapshot.shared_excerpts)
+        return loaded_snap, doc_idx
+    except Exception as exc:
+        failed = base_snapshot.model_copy(
+            update={
+                "parse": ParseRecord(
+                    status="parse_failed", readable_fulltext=False
+                ),
+                "error": str(exc),
+            }
+        )
+        return failed, None
+
+
+def load_backend_parsed_archive(
+    archive_json_path: Path | str,
+    *,
+    work_id: str,
+    version_id: str,
+    source_run_id: str,
+    expected_title: str | None = None,
+    byline_authors: list[str] | None = None,
+    excluded_markers: list[ExcludedMarker] | None = None,
+) -> tuple[DocumentSnapshot, ParsedDocumentIndex]:
+    """Load A's `outputs/<run>/parsed/<work_id>.json` (`{sha256, url, pages}`) without re-parsing PDF."""
+    raw = _read_json(Path(archive_json_path))
+    raw_pages = list(raw.get("pages") or [])
+    if not raw_pages:
+        raise ValueError("empty_parsed_archive")
+    upstream_sha = raw.get("sha256")
+    url = raw.get("url")
+
+    doc_idx = index_raw_pages(
+        raw_pages,
+        version_id=version_id,
+        work_id=work_id,
+        content_sha256=upstream_sha,
+        source_url=url,
+        excluded_markers=excluded_markers or [],
+    )
+    identity_status: Literal["confirmed", "title_mismatch"] = "confirmed"
+    if expected_title:
+        t_words = re.findall(r"[a-z0-9]+", expected_title.lower())
+        f_words = "".join(
+            re.findall(
+                r"[a-z0-9]+",
+                " ".join(p.normalized_page_text.lower() for p in doc_idx.pages[:2]),
+            )
+        )
+        if not t_words or "".join(t_words) not in f_words:
+            identity_status = "title_mismatch"
+
+    snap = DocumentSnapshot(
+        snapshot_doc_id=f"snap:{work_id}:{version_id}",
+        source_run_id=source_run_id,
+        source_kind="backend_run",
+        provider_work_id=work_id,
+        source_url=url,
+        version_id=version_id,
+        access=AccessRecord(
+            status="ok",
+            source_url=url,
+            checked_url=url if identity_status == "confirmed" else None,
+        ),
+        identity=DocumentIdentityRecord(
+            status=identity_status,
+            matched_title=expected_title if identity_status == "confirmed" else None,
+            byline_authors=list(byline_authors or []),
+        ),
+        parse=ParseRecord(
+            status="ok",
+            readable_fulltext=True,
+            normalizer_version=NORMALIZER_VERSION,
+            page_count=len(doc_idx.pages),
+        ),
+        content_sha256=upstream_sha,
+        hash_producer="upstream_backend" if upstream_sha else "none",
+        hash_independently_verified=False,
+        parser="backend_parsed_archive",
+        parser_version=NORMALIZER_VERSION,
+        text_sha256=doc_idx.text_sha256,
+        pages_ref=str(Path(archive_json_path).name),
+        pages=doc_idx.pages,
+        excluded_markers=list(excluded_markers or []),
+    )
+    return snap, doc_idx
 
 
 def evaluate_shared_only_batch(batch: ObservationBatch) -> PublicationResult:
