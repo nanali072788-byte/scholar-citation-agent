@@ -1,1 +1,1 @@
-"""Unit test suite for Member B (`agent/tests`)."""
+"""Unit and regression test suite (`agent/tests`)."""

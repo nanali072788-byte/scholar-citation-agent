@@ -1,6 +1,6 @@
-"""CLI entrypoint for Member B (`python -m agent ...`).
+"""CLI entrypoint for the citation investigation agent (`python -m agent ...`).
 
-Matches the command contract in `实施计划.md` §3:
+Supported commands:
 - `python -m agent run --config agent/config/sjtu.json`
 - `python -m agent resume --study STUDY_ID`
 - `python -m agent replay --study STUDY_ID --snapshot SNAPSHOT_ID --offline`
@@ -18,7 +18,7 @@ from .sources import load_study_input
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m agent",
-        description="俞凯教授引用调研智能体（成员 B 核心管线）",
+        description="学术引用核查智能体（B 部分）",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument(
         "--validate-input-only",
         action="store_true",
-        help="仅校验并输出输入契约摘要（B01 离线自检）",
+        help="仅校验并输出输入契约摘要（纯离线自检）",
     )
 
     resume_p = sub.add_parser("resume", help="从已落盘的 SQLite 状态恢复中断运行")

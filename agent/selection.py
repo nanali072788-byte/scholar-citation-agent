@@ -1,6 +1,6 @@
-"""B06–B07 author attribution audit, representative work selection, contribution extraction, and stratified sampling.
+"""Author attribution audit, representative work selection, contribution extraction, and stratified sampling.
 
-Follows `架构设计.md` §3 and `实施计划.md` B06/B07:
+Core principles:
 1. Zero hardcoded candidate titles, citing authors, or expected answers in selection logic.
 2. Career-tenure-aware & punctuation-normalized institution audit (resolves e.g. 2009 Cambridge
    affiliation on `W2115101920` and `"X - LANCE Lab"` partial affiliation on `W7131776479`, while
@@ -49,7 +49,7 @@ def _norm_author_name(name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. Author Disambiguation & Attribution Audit (B06)
+# 1. Author Disambiguation & Attribution Audit
 # ---------------------------------------------------------------------------
 
 
@@ -381,7 +381,7 @@ def audit_author_candidates(
 
 
 # ---------------------------------------------------------------------------
-# 2. Representative Work Selection & Contribution Extraction (B06 / B07)
+# 2. Representative Work Selection & Contribution Extraction
 # ---------------------------------------------------------------------------
 
 
@@ -537,7 +537,7 @@ def select_representative_works(
 
 
 # Domain-wide generic architectures, backbones, tasks, and metrics that must NEVER be treated as
-# target-exclusive method aliases (`架构设计.md`: "区分专属方法别名与通用机制")
+# target-exclusive method aliases (distinguish method-specific aliases from generic mechanisms)
 _GENERIC_MECHANISM_CANONICAL: dict[str, str] = {
     "dit": "Diffusion Transformer (DiT)",
     "diffusiontransformer": "Diffusion Transformer",
@@ -796,7 +796,7 @@ def extract_work_contributions(
 
 
 # ---------------------------------------------------------------------------
-# 3. Chronology, Overlap, & Deterministic Stratified Citation Sampling (B07)
+# 3. Chronology, Overlap, & Deterministic Stratified Citation Sampling
 # ---------------------------------------------------------------------------
 
 
@@ -1076,7 +1076,7 @@ def decide_one_round_supplement(
     attributable_verified_count: int,
     max_supplement: int = 3,
 ) -> TargetCitationSamplingPlan:
-    """B09 recorded 1-round supplement decision (`<= 3` pairs when high-value leads remain or 0 verified)."""
+    """Recorded 1-round supplement decision (`<= 3` pairs when high-value leads remain or 0 verified)."""
     updated = plan.model_copy(deep=True)
     if max_supplement <= 0:
         updated.supplement_reason = "no_supplement_configured"
@@ -1140,7 +1140,7 @@ def plan(
     scope: StudyInputContract,
     observations: Any,
 ) -> RepresentativeSelectionPlan:
-    """High-level `plan(scope, observations)` entrypoint matching `架构设计.md` §2."""
+    """High-level `plan(scope, observations)` entrypoint for representative selection."""
     if hasattr(observations, "author_observation") and observations.author_observation is not None:
         raw_works = observations.author_observation.returned_works
         total = observations.author_observation.index_total or len(raw_works)

@@ -1,4 +1,4 @@
-"""Member B — Scholar Citation Investigation Agent (`agent/`)."""
+"""Scholar Citation Investigation Agent (`agent/`)."""
 from .publication import PublicationPolicy, PublicationResult, evaluate
 from .reading import build_context, read
 from .review import investigate_edge, step

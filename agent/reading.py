@@ -1,6 +1,6 @@
-"""B02 fulltext normalization, structural indexing, in-text slicing, and context builder (`agent/reading`).
+"""Fulltext normalization, structural indexing, in-text slicing, and context builder (`agent/reading`).
 
-Key design rules (`架构设计.md` §3–§4, `实施计划.md` B02, Micro-adjustment #2):
+Key design rules:
 1. All locators and `[char_start, char_end)` half-open slices are defined on deterministic,
    versioned `normalized_page_text` (`NORMALIZER_VERSION = "norm-v1"`) with `text_sha256`.
 2. `raw_page` is stored alongside every `PageSnapshot` for human inspection; no brittle reverse
@@ -1381,8 +1381,7 @@ def locate_exact_quote(
     """Locate an exact half-open `[char_start, char_end)` slice on `normalized_page_text`.
 
     When a substring occurs multiple times across pages/paragraphs without `page` or
-    `sentence_id` disambiguation, returns `status='ambiguous_duplicate'` rather than guessing
-    (`架构设计.md` §4: "定位不唯一先补查").
+    `sentence_id` disambiguation, returns `status='ambiguous_duplicate'` rather than guessing.
     """
     needle = quote_substring.strip()
     if not needle:
@@ -1957,7 +1956,7 @@ def build_context(
     budget: ReadingContextBudget,
     role: Literal["explorer", "l4_falsifier", "person_verifier"] = "explorer",
 ) -> dict[str, Any]:
-    """Pure deterministic context assembler (`架构设计.md` §4).
+    """Pure deterministic context assembler.
 
     - `l4_falsifier`: strips ALL initial rationales, author names, honors, and citation counts;
       exposes ONLY the neutral structured proposition and raw numbered sentences.

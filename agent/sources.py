@@ -1,6 +1,6 @@
-"""B01 input contract loader and offline `ScholarTools` material adapter (`agent/sources`).
+"""Input contract loader and offline `ScholarTools` material adapter (`agent/sources`).
 
-Responsibilities (`架构设计.md` §2–§3, `实施计划.md` B01):
+Responsibilities:
 1. Load and validate `config/scholar.json` + study scope (`agent/config/sjtu.json`) into
    `StudyInputContract` without mutating A's files.
 2. Wrap A's `ScholarTools` in canonical call order:
@@ -928,7 +928,7 @@ def load_backend_parsed_archive(
 def evaluate_shared_only_batch(batch: ObservationBatch) -> PublicationResult:
     """Attempt to publish synthetic candidate claims from shared-only excerpts to prove 0 pass.
 
-    Used by B01 guardrails & tests: even if a naive proposer attempted to turn every shared
+    Used by source guardrails & tests: even if a naive proposer attempted to turn every shared
     `excerpt_only` context into a substantive claim (`adopt` / `evaluate` / `extend`), L5
     offline publication deterministically blocks all of them (`published_claim_ids == []`).
     """

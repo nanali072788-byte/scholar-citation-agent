@@ -1,6 +1,6 @@
-"""B09–B10 & C02 deterministic coverage calculator, Chinese HTML report renderer, and atomic snapshot exporter.
+"""Deterministic coverage calculator, Chinese HTML report renderer, and atomic snapshot exporter.
 
-Guarantees (`架构设计.md` §5, `实施计划.md` B09/B10/C02, Micro-adjustment #3):
+Guarantees:
 1. All per-paper factual statements in `report.html` are deterministically rendered from approved
    `ReportItem`, `Claim`, `PersonAttribution`, `Contribution`, and `coverage.json` metrics.
 2. LLM synthesis observations (when optional synthesis is used) are strictly anchored to published
@@ -47,7 +47,7 @@ from .store import BudgetSnapshot
 
 
 class SnapshotValidationError(ValueError):
-    """Raised when a snapshot directory fails C02/B10 contract validation."""
+    """Raised when a snapshot directory fails snapshot contract validation."""
 
 
 # ---------------------------------------------------------------------------
@@ -656,7 +656,7 @@ def render_chinese_html_report(
 
 
 # ---------------------------------------------------------------------------
-# 4. Atomic Snapshot Exporter & C02/B10 Integrity Validator
+# 4. Atomic Snapshot Exporter & Snapshot Integrity Validator
 # ---------------------------------------------------------------------------
 
 REQUIRED_SNAPSHOT_FILES: tuple[str, ...] = (
@@ -679,7 +679,7 @@ def validate_snapshot_directory(
     *,
     forbidden_secrets: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Validate C02/B10 snapshot integrity: manifest hashes, snapshot_id consistency, and zero dangling IDs."""
+    """Validate snapshot integrity: manifest hashes, snapshot_id consistency, and zero dangling IDs."""
     sdir = Path(snapshot_dir)
     for fname in REQUIRED_SNAPSHOT_FILES:
         if not (sdir / fname).is_file():
@@ -938,7 +938,7 @@ def export_frozen_snapshot(
         }
         _write_json("manifest.json", manifest_obj)
 
-        # Run full C02/B10 validation BEFORE publishing!
+        # Run full snapshot validation BEFORE publishing!
         validate_snapshot_directory(
             staging_dir, forbidden_secrets=forbidden_secrets
         )

@@ -1,6 +1,6 @@
 """Pure deterministic offline publication, adjudication, and evidence-retraction engine.
 
-Hard architectural invariants (`架构设计.md` §4–§5, `实施计划.md` B01/B05):
+Hard architectural invariants:
 1. ZERO LLM calls and ZERO network access. Only stdlib + `agent.schemas`.
 2. Non-destructive evaluation: never mutates caller inputs; returns fresh evaluated copies.
 3. Separate adjudication of `Claim`, `PersonAttribution`, and `ReportItem`.

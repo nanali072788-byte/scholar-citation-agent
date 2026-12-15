@@ -1,4 +1,4 @@
-"""B06–B07 tests: attribution audit (W2115101920 & W7131776479), representative selection, stratified sampling, and 3 F5-TTS dev cases."""
+"""Tests: attribution audit (W2115101920 & W7131776479), representative selection, stratified sampling, and 3 F5-TTS dev cases."""
 from __future__ import annotations
 
 import hashlib
@@ -39,25 +39,19 @@ from agent.store import StudyStore
 DEV_CASES_FIXTURE = (
     Path(__file__).resolve().parent / "fixtures" / "f5tts_dev_cases_fixture.json"
 )
-EXTERNAL_DEV_CASES = (
-    Path(__file__).resolve().parents[3] / "引用核查开发用例.json"
-)
 
 
-class B06B07SelectionAndSamplingTests(unittest.IsolatedAsyncioTestCase):
+class SelectionAndSamplingTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.contract = load_study_input()
         self.adapter = ScholarToolsAdapter()
 
-    def test_dev_fixture_matches_external_doc_if_present(self) -> None:
-        if EXTERNAL_DEV_CASES.is_file():
-            self.assertEqual(
-                json.loads(DEV_CASES_FIXTURE.read_text(encoding="utf-8")),
-                json.loads(EXTERNAL_DEV_CASES.read_text(encoding="utf-8")),
-            )
+    def test_dev_fixture_cases_integrity(self) -> None:
+        payload = json.loads(DEV_CASES_FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(len(payload.get("cases", [])), 3)
 
     def test_no_hardcoded_candidate_names_or_work_ids_in_selection_module(self) -> None:
-        """B06 rule: 候选作品名、已知引用者及预期答案不得进入通用逻辑."""
+        """Selection rule: candidate titles, known citing authors, and expected answers must not be hardcoded."""
         import ast
 
         src = Path(selection_module.__file__).read_text(encoding="utf-8")
@@ -99,7 +93,7 @@ class B06B07SelectionAndSamplingTests(unittest.IsolatedAsyncioTestCase):
                 f"Forbidden hardcoded literal {lit!r} found in agent/selection.py string constants",
             )
 
-    def test_b06_institution_change_w2115101920_and_missed_match_w7131776479(
+    def test_institution_change_w2115101920_and_missed_match_w7131776479(
         self,
     ) -> None:
         obs = self.adapter.get_author_papers("A5043098653", limit=50)
@@ -137,7 +131,7 @@ class B06B07SelectionAndSamplingTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(d_sum.selected_work_id)
             self.assertGreaterEqual(len(d_sum.nearest_runners_up), 1)
 
-    def test_b07_chronology_dedup_and_repeatable_stratified_sampling(self) -> None:
+    def test_chronology_dedup_and_repeatable_stratified_sampling(self) -> None:
         # Chronology check: CapSpeech first public 2025-06-03 vs F5-TTS preprint 2024-10-09 & ACL 2025-07
         f5_preprint = DateRange(
             date_from="2024-10-09",
@@ -247,7 +241,7 @@ class B06B07SelectionAndSamplingTests(unittest.IsolatedAsyncioTestCase):
             "self_citation",
         )
 
-    async def test_b07_three_real_f5tts_regression_cases(self) -> None:
+    async def test_three_real_f5tts_regression_cases(self) -> None:
         """Run DEV-CAP, DEV-EMPH, DEV-IN5 on real cached PDFs; mark unavailable PDFs as '未执行'."""
         load_dotenv(ROOT / ".env", interpolate=False)
         api_key = os.getenv(self.contract.model.api_key_env, "")

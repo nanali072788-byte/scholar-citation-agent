@@ -1,4 +1,4 @@
-"""B01 unit tests: input contract, offline ScholarTools adapter, and zero-strong-claim policy."""
+"""Unit tests: input contract, offline ScholarTools adapter, and zero-strong-claim policy."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -22,7 +22,7 @@ from agent.sources import (
 )
 
 
-class B01SourcesContractTests(unittest.TestCase):
+class SourcesContractTests(unittest.TestCase):
     def test_input_contract_from_scholar_and_sjtu_config(self) -> None:
         contract = load_study_input()
         self.assertEqual(contract.scholar_seed.name, "俞凯")

@@ -1,6 +1,6 @@
-"""B03 SQLite thin transactional store for budget pre-deduction, request ledger, and edge states.
+"""SQLite thin transactional store for budget pre-deduction, request ledger, and edge states.
 
-Design invariants (`架构设计.md` §4 "预算与恢复", `实施计划.md` B03/B08):
+Design invariants:
 1. Thin tables storing validated Pydantic JSON payloads + indexed lookup keys.
 2. Two-phase short transactions around every external LLM call:
    - Tx 1 (`reserve_llm_request`): check budget (respecting reserved L4 & synthesis pools),

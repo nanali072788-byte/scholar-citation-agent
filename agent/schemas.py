@@ -1,6 +1,6 @@
-"""Core Pydantic v2 data contracts for Member B (scholar citation investigation agent).
+"""Core Pydantic v2 data contracts for the scholar citation investigation agent.
 
-Follows `架构设计.md` and `实施计划.md`:
+Key invariants:
 - Strict separation of Claim, PersonAttribution, and ReportItem.
 - DNF `support_sets` (`list[list[str]]`) on substantive judgments.
 - Versioned `normalized_page_text` + `text_sha256` with half-open `[char_start, char_end)` slices
@@ -29,7 +29,7 @@ class ExtensibleModel(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# 1. Study Input & Configuration Contracts (B01 / B06)
+# 1. Study Input & Configuration Contracts
 # ---------------------------------------------------------------------------
 
 
@@ -428,7 +428,7 @@ class DocumentSnapshot(StrictModel):
 
 
 # ---------------------------------------------------------------------------
-# 3. Exploration Actions & L4 Debiased Falsification Schemas (B04 / B05)
+# 3. Exploration Actions & L4 Debiased Falsification Schemas
 # ---------------------------------------------------------------------------
 
 
@@ -624,7 +624,7 @@ class L4FalsificationResult(StrictModel):
 
 
 # ---------------------------------------------------------------------------
-# 4. Seven Core Business Records & B -> C Export Contracts (`架构设计.md` §5)
+# 4. Core Business Records & Snapshot Export Contracts
 # ---------------------------------------------------------------------------
 
 
@@ -935,7 +935,7 @@ class AgentEvent(ExtensibleModel):
 
 
 class EvidenceBundleExport(ExtensibleModel):
-    """Schema for `evidence.json` (`架构设计.md` §5)."""
+    """Schema for `evidence.json`."""
 
     study_id: str = Field(min_length=1)
     snapshot_id: str = Field(min_length=1)

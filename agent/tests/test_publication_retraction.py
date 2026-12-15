@@ -29,9 +29,6 @@ from agent.schemas import (
 FIXTURE_PATH = (
     Path(__file__).resolve().parent / "fixtures" / "statenet_contract_fixture.json"
 )
-EXTERNAL_DOC_FIXTURE = (
-    Path(__file__).resolve().parents[3] / "StateNet_联调契约示例.json"
-)
 
 
 def _build_statenet_objects_from_fixture(
@@ -145,10 +142,10 @@ class PublicationRetractionTests(unittest.TestCase):
     def setUp(self) -> None:
         self.fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 
-    def test_embedded_fixture_matches_design_contract_if_present(self) -> None:
-        if EXTERNAL_DOC_FIXTURE.is_file():
-            external = json.loads(EXTERNAL_DOC_FIXTURE.read_text(encoding="utf-8"))
-            self.assertEqual(self.fixture, external)
+    def test_embedded_fixture_schema_integrity(self) -> None:
+        self.assertIn("source_checks", self.fixture)
+        self.assertIn("test_only", self.fixture)
+        self.assertGreaterEqual(len(self.fixture["test_only"]["ablations"]), 6)
 
     def test_publication_module_has_zero_llm_or_network_imports(self) -> None:
         src = Path(publication_module.__file__).read_text(encoding="utf-8")

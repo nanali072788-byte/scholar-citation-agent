@@ -1,8 +1,8 @@
-"""B08–B10 & R01 batch execution orchestrator, crash-safe resume, and strict offline replay (`agent/run`).
+"""Batch execution orchestrator, crash-safe resume, and strict offline replay (`agent/run`).
 
 Implements:
 - `execute(config_path, ...)`: end-to-end scholar study -> selection -> targeted PDF fetch ->
-  bounded-concurrency edge review -> B09 1-round supplement -> validated synthesis -> B10 export.
+  bounded-concurrency edge review -> 1-round supplement -> validated synthesis -> snapshot export.
 - `resume(study_id, ...)`: resumes from SQLite `study.sqlite3` without repeating completed edges
   or double-paying interrupted in-flight requests.
 - `replay(study_id, snapshot_id, offline=True, ...)`: zero-network, zero-LLM deterministic replay
@@ -674,7 +674,7 @@ async def _run_study_pipeline(
             )
 
         # ------------------------------------------------------------------
-        # Step 3: B09 Coverage Audit & Recorded 1-Round Supplement (`<= 3` pairs/work)
+        # Step 3: Coverage Audit & Recorded 1-Round Supplement (`<= 3` pairs/work)
         # ------------------------------------------------------------------
         for tid in selection_plan.selected_work_ids:
             s_plan = sampling_plans[tid]
@@ -721,7 +721,7 @@ async def _run_study_pipeline(
                 )
 
         # ------------------------------------------------------------------
-        # Step 4: Aggregate All Records, Generate Validated Synthesis, & Export Snapshot (B10)
+        # Step 4: Aggregate All Records, Generate Validated Synthesis, & Export Snapshot
         # ------------------------------------------------------------------
         ordered_edges: list[CitationEdge] = []
         all_evidences: dict[str, Evidence] = {}

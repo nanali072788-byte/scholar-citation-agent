@@ -1,4 +1,4 @@
-"""B03 unit & live-probe tests: AsyncOpenAI gateway, protocol classification, budget ledger, crash safety."""
+"""Unit & live-probe tests: AsyncOpenAI gateway, protocol classification, budget ledger, crash safety."""
 from __future__ import annotations
 
 import os
@@ -63,13 +63,13 @@ def _mock_client(*side_effects: object) -> tuple[object, AsyncMock]:
     return client, create_mock
 
 
-class B03GatewayAndLedgerTests(unittest.IsolatedAsyncioTestCase):
+class GatewayAndLedgerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self._tmp = TemporaryDirectory()
         self.db_path = Path(self._tmp.name) / "study.sqlite3"
         self.store = StudyStore(self.db_path)
         self.contract = load_study_input()
-        self.study_id = "study_b03_test"
+        self.study_id = "study_gateway_test"
         self.store.init_or_load_study(self.study_id, self.contract)
 
     def tearDown(self) -> None:

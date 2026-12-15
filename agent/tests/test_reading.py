@@ -1,4 +1,4 @@
-"""B02 unit tests: normalized_page_text slicing, citations, footnotes, context, and real StateNet PDF."""
+"""Unit tests: normalized_page_text slicing, citations, footnotes, context, and real StateNet PDF."""
 from __future__ import annotations
 
 import hashlib
@@ -33,7 +33,7 @@ from agent.schemas import (
 from agent.sources import ObservationRequest, observe
 
 
-class B02ReadingAndSlicingTests(unittest.TestCase):
+class ReadingAndSlicingTests(unittest.TestCase):
     def setUp(self) -> None:
         self.synthetic_pages = [
             # Page 1: Title, intro with range [7]–[9], group [11, 12, 2], parenthetical author-year group,

@@ -1,4 +1,4 @@
-"""B08–B10, C02, & R01 tests: coverage accounting, snapshot validator, synthesis fallback, resume, and offline replay."""
+"""Tests: coverage accounting, snapshot validator, synthesis fallback, resume, and offline replay."""
 from __future__ import annotations
 
 import json
@@ -87,7 +87,7 @@ def _mock_gateway_client() -> tuple[object, AsyncMock]:
     return type("FakeBatchClient", (), {"chat": chat})(), create_mock
 
 
-class B08B10ReportAndReplayTests(unittest.TestCase):
+class ReportAndReplayTests(unittest.TestCase):
     def setUp(self) -> None:
         self.contract = load_study_input()
         adapter = ScholarToolsAdapter()
@@ -97,10 +97,10 @@ class B08B10ReportAndReplayTests(unittest.TestCase):
             audited, self.contract, index_total=obs.index_total or 484
         )
 
-    def test_one_citing_paper_across_two_targets_and_c02_tamper_detection(
+    def test_one_citing_paper_across_two_targets_and_snapshot_tamper_detection(
         self,
     ) -> None:
-        """B10 & C02: 1 citing work citing 2 targets = 2 edges & 1 independent citing work; tamper errors."""
+        """1 citing work citing 2 targets = 2 edges & 1 independent citing work; tamper errors."""
         t1, t2 = self.sel_plan.selected_work_ids[:2]
         works = [
             Work(work_id=t1, title="Target One", authors=["Kai Yu"], year=2021, role="target"),
@@ -254,7 +254,7 @@ class B08B10ReportAndReplayTests(unittest.TestCase):
         with TemporaryDirectory() as out_dir:
             snap_dir = export_frozen_snapshot(
                 output_root=out_dir,
-                study_id="study_c02",
+                study_id="study_tamper_check",
                 snapshot_id="snap_001",
                 git_commit="test",
                 upstream_run_ids=["shared"],
@@ -301,11 +301,11 @@ class B08B10ReportAndReplayTests(unittest.TestCase):
             )
 
             # Verify offline replay succeeds on authentic snapshot
-            rep = replay("study_c02", "snap_001", offline=True, output_root=out_dir)
+            rep = replay("study_tamper_check", "snap_001", offline=True, output_root=out_dir)
             self.assertTrue(rep.manifest_valid)
             self.assertTrue(rep.coverage_matches_snapshot)
 
-            # C02 Fault 1: Tamper report.html -> hash mismatch error
+            # Fault 1: Tamper report.html -> hash mismatch error
             orig_html = (snap_dir / "report.html").read_text(encoding="utf-8")
             (snap_dir / "report.html").write_text(
                 orig_html + "<!-- tampered -->", encoding="utf-8"
@@ -314,7 +314,7 @@ class B08B10ReportAndReplayTests(unittest.TestCase):
                 validate_snapshot_directory(snap_dir)
             (snap_dir / "report.html").write_text(orig_html, encoding="utf-8")
 
-            # C02 Fault 2: Mixed snapshot_id -> error
+            # Fault 2: Mixed snapshot_id -> error
             orig_events = (snap_dir / "events.json").read_text(encoding="utf-8")
             bad_events = json.loads(orig_events)
             bad_events["snapshot_id"] = "snap_MIXED_999"
@@ -337,7 +337,7 @@ class B08B10ReportAndReplayTests(unittest.TestCase):
             (snap_dir / "events.json").write_text(orig_events, encoding="utf-8")
             (snap_dir / "manifest.json").write_text(orig_manifest, encoding="utf-8")
 
-            # C02 Fault 3: Dangling evidence_id -> error
+            # Fault 3: Dangling evidence_id -> error
             ev_obj = json.loads(
                 (snap_dir / "evidence.json").read_text(encoding="utf-8")
             )
@@ -386,7 +386,7 @@ class B08B10ReportAndReplayTests(unittest.TestCase):
         )
         self.assertFalse(bad_phrase)
 
-    def test_b08_execute_resume_no_double_counting_and_offline_replay(self) -> None:
+    def test_execute_resume_no_double_counting_and_offline_replay(self) -> None:
         client, create_mock = _mock_gateway_client()
         with TemporaryDirectory() as out_dir:
             summary1 = execute(

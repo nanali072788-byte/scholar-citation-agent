@@ -1,4 +1,4 @@
-"""B04–B05 tests: bounded state machine, 8 actions, L3 group-citation bounce, L4 debiased falsification, and live StateNet + NBT runs."""
+"""Tests: bounded state machine, 8 actions, L3 group-citation rules, L4 debiased falsification, and live StateNet + NBT runs."""
 from __future__ import annotations
 
 import hashlib
@@ -63,13 +63,13 @@ def _mock_client(*responses: dict) -> tuple[object, AsyncMock]:
     return type("FakeClient", (), {"chat": chat})(), create_mock
 
 
-class B04B05StateMachineAndL4Tests(unittest.IsolatedAsyncioTestCase):
+class StateMachineAndL4Tests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self._tmp = TemporaryDirectory()
         self.db_path = Path(self._tmp.name) / "review.sqlite3"
         self.store = StudyStore(self.db_path)
         self.contract = load_study_input()
-        self.study_id = "study_b04_b05"
+        self.study_id = "study_review_test"
         self.store.init_or_load_study(self.study_id, self.contract)
 
     def tearDown(self) -> None:

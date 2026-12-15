@@ -1,6 +1,6 @@
-"""B03 AsyncOpenAI model gateway adapter with strict protocol classification, budget ledger, and 1x repair.
+"""AsyncOpenAI model gateway adapter with strict protocol classification, budget ledger, and 1x repair.
 
-Follows `架构设计.md` §4 ("预算与恢复") and `实施计划.md` B03:
+Key behaviors:
 - Uses `AsyncOpenAI(..., max_retries=0)` so SDK implicit retries are disabled and every network
   attempt is accounted for in `StudyStore`.
 - Distinguishes complete JSON, unexpected tool calls, length truncation, refusal/content filter,
@@ -217,7 +217,7 @@ class OpenAICompatibleGateway:
                 raise RuntimeError(
                     f"Missing required API key environment variable {config.api_key_env!r}"
                 )
-            # Explicit max_retries=0 disables hidden SDK retries per `架构设计.md` §4!
+            # Explicit max_retries=0 disables hidden SDK retries so every attempt is recorded in StudyStore.
             self.client = AsyncOpenAI(
                 api_key=api_key,
                 base_url=base_url,

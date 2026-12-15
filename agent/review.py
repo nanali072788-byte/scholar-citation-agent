@@ -1,6 +1,6 @@
-"""B04–B05 bounded single-edge state machine, L1–L5 verification, person check, and L4 falsification.
+"""Bounded single-edge state machine, L1–L5 verification, person check, and L4 falsification.
 
-Core principles (`架构设计.md` §4, `实施计划.md` B04/B05, Micro-adjustment #3):
+Core principles:
 1. Loose exploration, open understanding, strict publication:
    - Model chooses among the 8 registered actions (`inspect_outline`, `search_document`,
      `read_passages`, `inspect_reference`, `request_version`, `verify_person`, `submit`, `abstain`).
@@ -157,7 +157,7 @@ DEFAULT_HONOR_REGISTRY_PATH = REPO_ROOT / "agent" / "config" / "honor_registry.j
 def load_honor_registry(
     registry_path: Path | str | None = None,
 ) -> HonorAuditRegistry:
-    """Load the auditable honor catalog JSON from config (`架构设计.md` §5: 按配置记录实际查过的名录)."""
+    """Load the auditable honor catalog JSON configured in `notable_scholar_policy`."""
     if registry_path is None:
         resolved = DEFAULT_HONOR_REGISTRY_PATH
     else:
@@ -738,7 +738,7 @@ def verify_person_attributions_for_version(
 ) -> tuple[list[Evidence], list[PersonAttribution]]:
     """Independently verify citing author bylines & honors on `doc` (isolated from content review!).
 
-    Rules (`架构设计.md` §5):
+    Rules:
     - Author name must actually appear on page 1 (or front-matter byline) of `doc` (`version_id`).
       (Prevents misattributing authors from different works/versions, e.g. rejecting Jinyu Li on
       CapSpeech v2 when not in that version's byline!)
@@ -1290,7 +1290,7 @@ def step_reading_action(
     return f"executed_{call.action}(new={len(new_ids)})", new_ids
 
 
-# Canonical alias matching `架构设计.md` §2 table (`step(state, observation)`)
+# Public step alias (`step(state, observation)`)
 step = step_reading_action
 
 
