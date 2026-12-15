@@ -1,0 +1,806 @@
+"""Pure deterministic offline publication, adjudication, and evidence-retraction engine.
+
+Hard architectural invariants (`架构设计.md` §4–§5, `实施计划.md` B01/B05):
+1. ZERO LLM calls and ZERO network access. Only stdlib + `agent.schemas`.
+2. Non-destructive evaluation: never mutates caller inputs; returns fresh evaluated copies.
+3. Separate adjudication of `Claim`, `PersonAttribution`, and `ReportItem`.
+4. DNF `support_sets` (`list[list[str]]`): at least one support set must be complete, verified,
+   non-`excerpt_only`, non-excluded, and **internally version-compatible** (never mixing e.g.
+   Version A's reference entry with Version B's body text).
+5. `PersonAttribution` never counts as a substantive positive citation on its own, never infers
+   personal endorsement from co-authorship, and never retroactively projects future honors onto
+   earlier paper versions.
+"""
+from __future__ import annotations
+
+import re
+from typing import Iterable, Sequence
+
+from pydantic import Field
+
+from .schemas import (
+    CitationEdge,
+    Claim,
+    Evidence,
+    PersonAttribution,
+    ReportItem,
+    StrictModel,
+    VerificationRecord,
+    WorkVersion,
+)
+
+CITING_PAPER_EVIDENCE_KINDS: frozenset[str] = frozenset(
+    {"reference_entry", "body", "caption", "byline"}
+)
+
+SUBSTANTIVE_CLAIM_ACTIONS: frozenset[str] = frozenset(
+    {"adopt", "extend", "evaluate", "compare", "reuse_resource", "critique"}
+)
+
+POSITIVE_SUBSTANTIVE_ACTIONS: frozenset[str] = frozenset(
+    {"adopt", "extend", "evaluate", "reuse_resource"}
+)
+
+
+class PublicationPolicy(StrictModel):
+    """Deterministic policy switches for L5 publication & offline replay."""
+
+    forbid_excerpt_only_evidence: bool = True
+    require_citing_version_compatibility: bool = True
+    require_citing_version_id_on_paper_evidence: bool = True
+    enforce_substantive_support_kinds: bool = True
+    require_sentiment_target_for_positive: bool = True
+    require_l4_for_strong_claims: bool = False
+    forbid_retroactive_honor_projection: bool = True
+    forbid_personal_endorsement_from_byline: bool = True
+
+
+class SupportSetDiagnostic(StrictModel):
+    set_index: int
+    evidence_ids: list[str]
+    valid: bool
+    citing_version_id: str | None = None
+    failure_reasons: list[str] = Field(default_factory=list)
+
+
+class PublicationResult(StrictModel):
+    claims: list[Claim]
+    attributions: list[PersonAttribution]
+    report_items: list[ReportItem]
+    active_evidence_ids: list[str]
+    removed_evidence_ids: list[str]
+
+    published_claim_ids: list[str]
+    published_attribution_ids: list[str]
+    published_report_item_ids: list[str]
+    all_published_ids: list[str]
+
+    substantive_positive_claim_ids: list[str]
+    substantive_positive_citing_work_ids: list[str]
+    notable_scholar_positive_citing_work_ids: list[str]
+
+
+def _extract_four_digit_year(value: str | int | None) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, int):
+        return value if 1800 <= value <= 2200 else None
+    match = re.search(r"\b(19\d{2}|20\d{2})\b", str(value))
+    return int(match.group(1)) if match else None
+
+
+def _resolve_version_year(
+    version_id: str | None,
+    versions_map: dict[str, WorkVersion],
+    support_evidences: Sequence[Evidence],
+) -> int | None:
+    if version_id and version_id in versions_map:
+        ver = versions_map[version_id]
+        for candidate in (ver.date_range.date_to, ver.date_range.date_from):
+            year = _extract_four_digit_year(candidate)
+            if year is not None:
+                return year
+    for ev in support_evidences:
+        if ev.kind == "date" and (ev.version_id in {None, version_id}):
+            meta_year = _extract_four_digit_year(ev.metadata.get("version_year"))
+            if meta_year is not None:
+                return meta_year
+            if version_id and version_id in ev.quote:
+                # Look for YYYY near the specific version mention if present
+                idx = ev.quote.find(version_id.split("v")[-1])
+                if idx >= 0:
+                    near = _extract_four_digit_year(ev.quote[max(0, idx - 25) : idx + 35])
+                    if near is not None:
+                        return near
+            years = [int(m) for m in re.findall(r"\b(19\d{2}|20\d{2})\b", ev.quote)]
+            if years:
+                return max(years)
+    return None
+
+
+def _check_single_evidence(
+    eid: str,
+    active_evidence: dict[str, Evidence],
+    policy: PublicationPolicy,
+) -> tuple[Evidence | None, list[str]]:
+    ev = active_evidence.get(eid)
+    if ev is None:
+        return None, [f"missing_evidence:{eid}"]
+    reasons: list[str] = []
+    if not ev.verified:
+        reasons.append(f"unverified_evidence:{eid}")
+    if ev.excluded_reason:
+        reasons.append(f"excluded_evidence:{eid}:{ev.excluded_reason}")
+    if policy.forbid_excerpt_only_evidence and (
+        ev.excerpt_only or ev.kind == "shared_excerpt"
+    ):
+        reasons.append(f"excerpt_only_evidence:{eid}")
+    return ev, reasons
+
+
+def _validate_support_set_compatibility(
+    set_index: int,
+    eids: list[str],
+    active_evidence: dict[str, Evidence],
+    policy: PublicationPolicy,
+    *,
+    expected_citing_work_id: str | None = None,
+    target_work_id: str | None = None,
+    allowed_citing_versions: Sequence[str] | None = None,
+    required_citing_version: str | None = None,
+    require_substantive_claim_kinds: bool = False,
+    require_byline: bool = False,
+    require_honor: bool = False,
+) -> SupportSetDiagnostic:
+    if not eids:
+        return SupportSetDiagnostic(
+            set_index=set_index,
+            evidence_ids=[],
+            valid=False,
+            failure_reasons=["empty_support_set"],
+        )
+
+    failures: list[str] = []
+    evidences: list[Evidence] = []
+    for eid in eids:
+        ev, errs = _check_single_evidence(eid, active_evidence, policy)
+        failures.extend(errs)
+        if ev is not None:
+            evidences.append(ev)
+
+    if failures:
+        return SupportSetDiagnostic(
+            set_index=set_index,
+            evidence_ids=list(eids),
+            valid=False,
+            failure_reasons=failures,
+        )
+
+    # 1. Per-work version compatibility whenever work_id is populated
+    if policy.require_citing_version_compatibility:
+        versions_by_work: dict[str, set[str]] = {}
+        for ev in evidences:
+            if ev.work_id and ev.version_id:
+                versions_by_work.setdefault(ev.work_id, set()).add(ev.version_id)
+        for wid, ver_set in versions_by_work.items():
+            if len(ver_set) > 1:
+                failures.append(
+                    f"cross_version_mixing_for_work:{wid}:{sorted(ver_set)}"
+                )
+
+    # 2. Citing-paper evidence version compatibility (even when work_id is omitted in fixtures)
+    citing_paper_evs = [
+        ev
+        for ev in evidences
+        if ev.kind in CITING_PAPER_EVIDENCE_KINDS
+        and (target_work_id is None or ev.work_id != target_work_id)
+    ]
+    citing_versions: set[str] = set()
+    missing_version_eids: list[str] = []
+    for ev in citing_paper_evs:
+        if ev.version_id:
+            citing_versions.add(ev.version_id)
+        else:
+            missing_version_eids.append(ev.evidence_id)
+
+    # Also check citing-side date evidence that explicitly carries a citing version_id
+    for ev in evidences:
+        if ev.kind == "date" and ev.version_id:
+            if target_work_id is not None and ev.work_id == target_work_id:
+                continue
+            if expected_citing_work_id is None or ev.work_id in {None, expected_citing_work_id}:
+                # Only treat as citing version date if it doesn't belong to target work
+                if citing_paper_evs:
+                    citing_versions.add(ev.version_id)
+
+    if policy.require_citing_version_compatibility:
+        if len(citing_versions) > 1:
+            failures.append(
+                f"cross_version_support_set_forbidden:{sorted(citing_versions)}"
+            )
+        if (
+            citing_paper_evs
+            and missing_version_eids
+            and (
+                policy.require_citing_version_id_on_paper_evidence
+                or len(citing_versions) >= 1
+            )
+        ):
+            failures.append(
+                f"missing_citing_version_id:{sorted(missing_version_eids)}"
+            )
+
+    resolved_citing_version = (
+        next(iter(citing_versions)) if len(citing_versions) == 1 else None
+    )
+
+    if required_citing_version is not None:
+        if resolved_citing_version != required_citing_version:
+            failures.append(
+                f"version_mismatch:expected={required_citing_version},got={resolved_citing_version}"
+            )
+
+    if (
+        allowed_citing_versions
+        and resolved_citing_version is not None
+        and resolved_citing_version not in allowed_citing_versions
+    ):
+        failures.append(
+            f"unregistered_edge_version:{resolved_citing_version}"
+        )
+
+    # 3. Structural kind completeness
+    kinds_present = {ev.kind for ev in evidences}
+    if require_substantive_claim_kinds and policy.enforce_substantive_support_kinds:
+        if not (kinds_present & {"body", "caption"}):
+            failures.append("missing_citing_body_or_caption_evidence")
+        if "reference_entry" not in kinds_present:
+            failures.append("missing_reference_entry_evidence")
+        if "work_contribution" not in kinds_present:
+            failures.append("missing_target_work_contribution_evidence")
+
+    if require_byline and "byline" not in kinds_present:
+        failures.append("missing_byline_evidence")
+    if require_honor and "honor" not in kinds_present:
+        failures.append("missing_honor_evidence")
+
+    return SupportSetDiagnostic(
+        set_index=set_index,
+        evidence_ids=list(eids),
+        valid=len(failures) == 0,
+        citing_version_id=resolved_citing_version,
+        failure_reasons=failures,
+    )
+
+
+def _evaluate_claim(
+    claim: Claim,
+    active_evidence: dict[str, Evidence],
+    edges_map: dict[str, CitationEdge],
+    policy: PublicationPolicy,
+    was_removal_run: bool,
+) -> tuple[Claim, str | None]:
+    """Return evaluated copy of `claim` and its winning `citing_version_id` (if published)."""
+    item = claim.model_copy(deep=True)
+    prior_status = item.status
+    edge = edges_map.get(item.edge_id)
+    target_work_id = edge.target_work_id if edge else None
+    citing_work_id = edge.citing_work_id if edge else None
+    allowed_versions = edge.version_ids if (edge and edge.version_ids) else None
+
+    if prior_status == "rejected":
+        return item, None
+
+    # 1. Check L4 review records if present
+    l4_records = [r for r in item.review if r.layer == "L4_semantic"]
+    if l4_records:
+        latest_l4 = l4_records[-1]
+        if latest_l4.verdict in {"CONTRADICTED", "REJECT"}:
+            item.status = "rejected"
+            item.reason = f"l4_contradicted:{latest_l4.reason}"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="l4_gate",
+                    verdict="REJECT",
+                    reason=item.reason,
+                    evidence_ids=list(latest_l4.evidence_ids),
+                )
+            )
+            return item, None
+        if latest_l4.verdict in {"AMBIGUOUS", "INSUFFICIENT_CONTEXT", "ABSTAIN"}:
+            item.status = "abstained"
+            item.reason = f"l4_unresolved:{latest_l4.verdict}:{latest_l4.reason}"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="l4_gate",
+                    verdict="ABSTAIN",
+                    reason=item.reason,
+                    evidence_ids=list(latest_l4.evidence_ids),
+                )
+            )
+            return item, None
+
+    if (
+        policy.require_l4_for_strong_claims
+        and item.action in POSITIVE_SUBSTANTIVE_ACTIONS
+        and not any(r.verdict in {"SUPPORTED", "PASS"} for r in l4_records)
+    ):
+        item.status = "abstained"
+        item.reason = "missing_l4_independent_review"
+        item.review.append(
+            VerificationRecord(
+                target_object_id=item.claim_id,
+                layer="L5_publication",
+                check_name="l4_required",
+                verdict="NEEDS_REVIEW",
+                reason=item.reason,
+            )
+        )
+        return item, None
+
+    # 2. Check unresolved conflict & positive sentiment target
+    if item.unresolved_conflict:
+        item.status = "abstained"
+        item.reason = "unresolved_evidence_conflict"
+        item.review.append(
+            VerificationRecord(
+                target_object_id=item.claim_id,
+                layer="L5_publication",
+                check_name="conflict_gate",
+                verdict="ABSTAIN",
+                reason=item.reason,
+            )
+        )
+        return item, None
+
+    if (
+        policy.require_sentiment_target_for_positive
+        and item.sentiment == "positive"
+        and not (item.sentiment_target and item.sentiment_target.strip())
+    ):
+        item.status = "abstained"
+        item.reason = "positive_claim_missing_sentiment_target"
+        item.review.append(
+            VerificationRecord(
+                target_object_id=item.claim_id,
+                layer="L5_publication",
+                check_name="sentiment_target_gate",
+                verdict="ABSTAIN",
+                reason=item.reason,
+            )
+        )
+        return item, None
+
+    # 3. Validate DNF support_sets
+    is_substantive = item.action in SUBSTANTIVE_CLAIM_ACTIONS
+    diagnostics = [
+        _validate_support_set_compatibility(
+            idx,
+            group,
+            active_evidence,
+            policy,
+            expected_citing_work_id=citing_work_id,
+            target_work_id=target_work_id,
+            allowed_citing_versions=allowed_versions,
+            require_substantive_claim_kinds=is_substantive,
+        )
+        for idx, group in enumerate(item.support_sets)
+    ]
+
+    valid_sets = [d for d in diagnostics if d.valid]
+    if not valid_sets:
+        all_reasons = [
+            reason for d in diagnostics for reason in d.failure_reasons
+        ] or ["no_support_sets"]
+        has_cross_version = any(
+            r.startswith("cross_version_") for r in all_reasons
+        )
+        if has_cross_version and not any(
+            r.startswith("missing_evidence:") for r in all_reasons
+        ):
+            item.status = "rejected"
+            verdict = "REJECT"
+        elif prior_status == "published" or was_removal_run:
+            item.status = "withdrawn"
+            verdict = "ABSTAIN"
+        else:
+            item.status = "abstained"
+            verdict = "ABSTAIN"
+        item.reason = "; ".join(all_reasons)
+        item.review.append(
+            VerificationRecord(
+                target_object_id=item.claim_id,
+                layer="L5_publication",
+                check_name="support_sets_check",
+                verdict=verdict,
+                reason=item.reason,
+            )
+        )
+        return item, None
+
+    # 4. Check limiting / qualifying evidence retention (removing qualifiers cannot auto-upgrade!)
+    winning = valid_sets[0]
+    if item.limiting_evidence_ids:
+        limit_failures: list[str] = []
+        for lid in item.limiting_evidence_ids:
+            lev, errs = _check_single_evidence(lid, active_evidence, policy)
+            limit_failures.extend(errs)
+            if (
+                lev is not None
+                and policy.require_citing_version_compatibility
+                and winning.citing_version_id is not None
+                and lev.version_id not in {None, winning.citing_version_id}
+            ):
+                limit_failures.append(
+                    f"limiting_evidence_version_mismatch:{lid}:{lev.version_id}"
+                )
+        if limit_failures:
+            item.status = (
+                "withdrawn"
+                if (prior_status == "published" or was_removal_run)
+                else "abstained"
+            )
+            item.reason = "missing_or_invalid_limiting_evidence:" + "; ".join(
+                limit_failures
+            )
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="limiting_evidence_gate",
+                    verdict="ABSTAIN",
+                    reason=item.reason,
+                )
+            )
+            return item, None
+
+    item.status = "published"
+    item.reason = f"supported_by_set_{winning.set_index}"
+    item.review.append(
+        VerificationRecord(
+            target_object_id=item.claim_id,
+            layer="L5_publication",
+            check_name="support_sets_check",
+            verdict="PASS",
+            reason=item.reason,
+            evidence_ids=list(winning.evidence_ids),
+        )
+    )
+    return item, winning.citing_version_id
+
+
+def _evaluate_attribution(
+    attribution: PersonAttribution,
+    active_evidence: dict[str, Evidence],
+    versions_map: dict[str, WorkVersion],
+    policy: PublicationPolicy,
+    was_removal_run: bool,
+) -> PersonAttribution:
+    item = attribution.model_copy(deep=True)
+    prior_status = item.status
+    if prior_status == "rejected":
+        return item
+
+    if policy.forbid_personal_endorsement_from_byline and item.implies_personal_endorsement:
+        item.status = "rejected"
+        item.reason = "personal_endorsement_inference_forbidden"
+        item.review.append(
+            VerificationRecord(
+                target_object_id=item.attribution_id,
+                layer="L5_publication",
+                check_name="endorsement_guard",
+                verdict="REJECT",
+                reason=item.reason,
+            )
+        )
+        return item
+
+    needs_honor = bool(item.honor and item.honor.strip())
+    diagnostics = [
+        _validate_support_set_compatibility(
+            idx,
+            group,
+            active_evidence,
+            policy,
+            required_citing_version=item.version_id,
+            require_byline=True,
+            require_honor=needs_honor,
+        )
+        for idx, group in enumerate(item.support_sets)
+    ]
+
+    valid_sets = [d for d in diagnostics if d.valid]
+    if not valid_sets:
+        all_reasons = [
+            reason for d in diagnostics for reason in d.failure_reasons
+        ] or ["no_support_sets"]
+        has_version_err = any(
+            r.startswith(("cross_version_", "version_mismatch:"))
+            for r in all_reasons
+        )
+        if has_version_err and not any(
+            r.startswith("missing_evidence:") for r in all_reasons
+        ):
+            item.status = "rejected"
+            verdict = "REJECT"
+        elif prior_status == "published" or was_removal_run:
+            item.status = "withdrawn"
+            verdict = "ABSTAIN"
+        else:
+            item.status = "abstained"
+            verdict = "ABSTAIN"
+        item.reason = "; ".join(all_reasons)
+        item.review.append(
+            VerificationRecord(
+                target_object_id=item.attribution_id,
+                layer="L5_publication",
+                check_name="attribution_support_check",
+                verdict=verdict,
+                reason=item.reason,
+            )
+        )
+        return item
+
+    winning = valid_sets[0]
+    win_evidences = [active_evidence[eid] for eid in winning.evidence_ids]
+
+    # Temporal honor check: never project a later honor onto an earlier paper version
+    if needs_honor and policy.forbid_retroactive_honor_projection:
+        award_year = _extract_four_digit_year(item.awarded_at)
+        if award_year is None:
+            for ev in win_evidences:
+                if ev.kind == "honor":
+                    award_year = _extract_four_digit_year(
+                        ev.metadata.get("awarded_at") or ev.metadata.get("awarded_year")
+                    )
+                    if award_year is not None:
+                        break
+        version_year = _resolve_version_year(
+            item.version_id, versions_map, win_evidences
+        )
+
+        if award_year is None and item.temporal_relation == "prior_or_concurrent":
+            item.status = "rejected"
+            item.reason = "missing_award_date_cannot_infer_contemporaneous_honor"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.attribution_id,
+                    layer="L5_publication",
+                    check_name="honor_temporal_guard",
+                    verdict="REJECT",
+                    reason=item.reason,
+                )
+            )
+            return item
+
+        if (
+            award_year is not None
+            and version_year is not None
+            and award_year > version_year
+            and item.temporal_relation == "prior_or_concurrent"
+        ):
+            item.status = "rejected"
+            item.reason = (
+                f"retroactive_honor_projection_forbidden:award={award_year}>version={version_year}"
+            )
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.attribution_id,
+                    layer="L5_publication",
+                    check_name="honor_temporal_guard",
+                    verdict="REJECT",
+                    reason=item.reason,
+                )
+            )
+            return item
+
+    item.status = "published"
+    item.reason = f"supported_by_set_{winning.set_index}"
+    item.review.append(
+        VerificationRecord(
+            target_object_id=item.attribution_id,
+            layer="L5_publication",
+            check_name="attribution_support_check",
+            verdict="PASS",
+            reason=item.reason,
+            evidence_ids=list(winning.evidence_ids),
+        )
+    )
+    return item
+
+
+def _evaluate_report_item(
+    report_item: ReportItem,
+    published_claims: dict[str, Claim],
+    published_attributions: dict[str, PersonAttribution],
+    active_evidence: dict[str, Evidence],
+    policy: PublicationPolicy,
+) -> ReportItem:
+    item = report_item.model_copy(deep=True)
+    missing_deps: list[str] = []
+
+    for cid in item.claim_ids:
+        if cid not in published_claims:
+            missing_deps.append(f"unpublished_claim:{cid}")
+    for aid in item.attribution_ids:
+        if aid not in published_attributions:
+            missing_deps.append(f"unpublished_attribution:{aid}")
+    for eid in item.evidence_ids:
+        _, errs = _check_single_evidence(eid, active_evidence, policy)
+        missing_deps.extend(errs)
+
+    if item.support_sets:
+        set_diags = [
+            _validate_support_set_compatibility(
+                idx,
+                group,
+                active_evidence,
+                policy,
+            )
+            for idx, group in enumerate(item.support_sets)
+        ]
+        if not any(d.valid for d in set_diags):
+            missing_deps.extend(
+                r for d in set_diags for r in d.failure_reasons
+            )
+
+    if (
+        not item.claim_ids
+        and not item.attribution_ids
+        and not item.evidence_ids
+        and not item.metric_ids
+        and not item.support_sets
+    ):
+        missing_deps.append("unanchored_report_item")
+
+    if missing_deps:
+        item.status = "withdrawn"
+        item.reason = "; ".join(missing_deps)
+    else:
+        item.status = "published"
+        item.reason = "all_dependencies_published"
+    return item
+
+
+def evaluate(
+    claims: Sequence[Claim],
+    evidence: Sequence[Evidence],
+    policy: PublicationPolicy | None = None,
+    *,
+    attributions: Sequence[PersonAttribution] = (),
+    report_items: Sequence[ReportItem] = (),
+    edges: Sequence[CitationEdge] = (),
+    versions: Sequence[WorkVersion] = (),
+    removed_evidence_ids: Iterable[str] = (),
+) -> PublicationResult:
+    """Deterministically adjudicate claims, person attributions, and report items offline."""
+    active_policy = policy or PublicationPolicy()
+    removed_set = set(removed_evidence_ids)
+    was_removal_run = len(removed_set) > 0
+
+    active_evidence: dict[str, Evidence] = {
+        ev.evidence_id: ev
+        for ev in evidence
+        if ev.evidence_id not in removed_set
+    }
+    edges_map: dict[str, CitationEdge] = {e.edge_id: e for e in edges}
+    versions_map: dict[str, WorkVersion] = {v.version_id: v for v in versions}
+
+    evaluated_claims: list[Claim] = []
+    claim_winning_versions: dict[str, str | None] = {}
+    for c in claims:
+        ev_claim, win_ver = _evaluate_claim(
+            c, active_evidence, edges_map, active_policy, was_removal_run
+        )
+        evaluated_claims.append(ev_claim)
+        claim_winning_versions[ev_claim.claim_id] = win_ver
+
+    evaluated_attributions: list[PersonAttribution] = [
+        _evaluate_attribution(
+            a, active_evidence, versions_map, active_policy, was_removal_run
+        )
+        for a in attributions
+    ]
+
+    published_claims_map = {
+        c.claim_id: c for c in evaluated_claims if c.status == "published"
+    }
+    published_attrs_map = {
+        a.attribution_id: a
+        for a in evaluated_attributions
+        if a.status == "published"
+    }
+
+    evaluated_report_items: list[ReportItem] = [
+        _evaluate_report_item(
+            ri,
+            published_claims_map,
+            published_attrs_map,
+            active_evidence,
+            active_policy,
+        )
+        for ri in report_items
+    ]
+
+    published_claim_ids = [c.claim_id for c in evaluated_claims if c.status == "published"]
+    published_attr_ids = [
+        a.attribution_id for a in evaluated_attributions if a.status == "published"
+    ]
+    published_item_ids = [
+        r.item_id for r in evaluated_report_items if r.status == "published"
+    ]
+    all_published_ids = (
+        published_claim_ids + published_attr_ids + published_item_ids
+    )
+
+    # Substantive positive citations ONLY derive from published Claims, NEVER PersonAttribution!
+    substantive_positive_claim_ids: list[str] = []
+    substantive_positive_citing_works: list[str] = []
+    positive_citing_versions_by_work: dict[str, set[str]] = {}
+
+    for c in evaluated_claims:
+        if c.status != "published":
+            continue
+        is_positive_substantive = (
+            c.action in POSITIVE_SUBSTANTIVE_ACTIONS
+            and c.sentiment in {"positive", "descriptive", "neutral"}
+            and not (c.action == "evaluate" and c.sentiment != "positive")
+        )
+        if is_positive_substantive:
+            substantive_positive_claim_ids.append(c.claim_id)
+            edge = edges_map.get(c.edge_id)
+            citing_wid = edge.citing_work_id if edge else c.edge_id
+            if citing_wid not in substantive_positive_citing_works:
+                substantive_positive_citing_works.append(citing_wid)
+            win_ver = claim_winning_versions.get(c.claim_id)
+            if win_ver:
+                positive_citing_versions_by_work.setdefault(
+                    citing_wid, set()
+                ).add(win_ver)
+
+    # Notable scholar positive citing works require BOTH a published positive Claim AND
+    # a published honored PersonAttribution on the SAME read version_id!
+    honored_versions_by_edge: dict[str, set[str]] = {}
+    honored_versions_global: set[str] = set()
+    for a in evaluated_attributions:
+        if a.status == "published" and a.honor and a.honor.strip():
+            honored_versions_global.add(a.version_id)
+            if a.edge_id:
+                honored_versions_by_edge.setdefault(a.edge_id, set()).add(
+                    a.version_id
+                )
+
+    notable_positive_works: list[str] = []
+    for c_id in substantive_positive_claim_ids:
+        c = published_claims_map[c_id]
+        edge = edges_map.get(c.edge_id)
+        citing_wid = edge.citing_work_id if edge else c.edge_id
+        win_ver = claim_winning_versions.get(c_id)
+        if win_ver is None:
+            continue
+        matched_honor = (
+            win_ver in honored_versions_by_edge.get(c.edge_id, set())
+            if c.edge_id in honored_versions_by_edge
+            else win_ver in honored_versions_global
+        )
+        if matched_honor and citing_wid not in notable_positive_works:
+            notable_positive_works.append(citing_wid)
+
+    return PublicationResult(
+        claims=evaluated_claims,
+        attributions=evaluated_attributions,
+        report_items=evaluated_report_items,
+        active_evidence_ids=list(active_evidence.keys()),
+        removed_evidence_ids=sorted(removed_set),
+        published_claim_ids=published_claim_ids,
+        published_attribution_ids=published_attr_ids,
+        published_report_item_ids=published_item_ids,
+        all_published_ids=all_published_ids,
+        substantive_positive_claim_ids=substantive_positive_claim_ids,
+        substantive_positive_citing_work_ids=substantive_positive_citing_works,
+        notable_scholar_positive_citing_work_ids=notable_positive_works,
+    )

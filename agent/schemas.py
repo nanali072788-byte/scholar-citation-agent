@@ -1,0 +1,895 @@
+"""Core Pydantic v2 data contracts for Member B (scholar citation investigation agent).
+
+Follows `架构设计.md` and `实施计划.md`:
+- Strict separation of Claim, PersonAttribution, and ReportItem.
+- DNF `support_sets` (`list[list[str]]`) on substantive judgments.
+- Versioned `normalized_page_text` + `text_sha256` with half-open `[char_start, char_end)` slices
+  and `raw_page` kept alongside for audit.
+- Explicit separation of URL cache key vs. file `content_sha256` and upstream vs. self-verified hashes.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Annotated, Any, Literal, Union
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class StrictModel(BaseModel):
+    """Base model forbidding unexpected fields to catch schema drift early."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ExtensibleModel(BaseModel):
+    """Base model allowing additive optional fields across snapshots."""
+
+    model_config = ConfigDict(extra="allow")
+
+
+# ---------------------------------------------------------------------------
+# 1. Study Input & Configuration Contracts (B01 / B06)
+# ---------------------------------------------------------------------------
+
+
+class BackendScholarSeedConfig(ExtensibleModel):
+    """Mirrors A's `config/scholar.json` without mutating upstream files."""
+
+    name: str = Field(min_length=1)
+    english_name: str = Field(min_length=1)
+    affiliation: str = Field(min_length=1)
+    profile: str = Field(min_length=1)
+    seed_doi: str | None = None
+    seed_source: str | None = None
+    candidate_author_id: str = Field(pattern=r"^A[0-9]+$")
+    identity_status: str = "seed_only"
+
+
+class InstitutionTenure(StrictModel):
+    institution: str = Field(min_length=1)
+    aliases: list[str] = Field(default_factory=list)
+    year_from: int | None = None
+    year_to: int | None = None
+
+    @model_validator(mode="after")
+    def _check_years(self) -> "InstitutionTenure":
+        if (
+            self.year_from is not None
+            and self.year_to is not None
+            and self.year_from > self.year_to
+        ):
+            raise ValueError("InstitutionTenure.year_from must be <= year_to")
+        return self
+
+
+class DisambiguationConfig(StrictModel):
+    primary_name: str = Field(min_length=1)
+    english_names: list[str] = Field(min_length=1)
+    candidate_author_ids: list[str] = Field(min_length=1)
+    official_homepage: str = Field(min_length=1)
+    known_institutions: list[InstitutionTenure] = Field(default_factory=list)
+    require_multi_signal_when_affiliation_missing: bool = True
+
+
+class ScopeConfig(StrictModel):
+    year_from: int = Field(ge=1900, le=2100)
+    year_to: int = Field(ge=1900, le=2100)
+    citation_cutoff_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    discovery_provider: str = "openalex"
+    supplemental_sources: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_window(self) -> "ScopeConfig":
+        if self.year_from > self.year_to:
+            raise ValueError("ScopeConfig.year_from must be <= year_to")
+        return self
+
+
+class DirectionDefinition(StrictModel):
+    direction_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    basis: str = Field(min_length=1)
+
+
+class RepresentativeSelectionConfig(StrictModel):
+    per_direction_quota: int = Field(default=1, ge=1, le=5)
+    ranking_rule: Literal["same_source_cited_by_desc_then_stable_id"] = (
+        "same_source_cited_by_desc_then_stable_id"
+    )
+    sum_citations_across_versions: bool = False
+    directions: list[DirectionDefinition] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _check_unique_directions(self) -> "RepresentativeSelectionConfig":
+        if self.sum_citations_across_versions:
+            raise ValueError("Citations across versions must not be summed")
+        ids = [d.direction_id for d in self.directions]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Duplicate direction_id in RepresentativeSelectionConfig")
+        return self
+
+
+class StrataQuotas(StrictModel):
+    honor_lead: int = Field(default=4, ge=0)
+    contribution_lead: int = Field(default=4, ge=0)
+    remainder_random: int = Field(default=4, ge=0)
+
+
+class CitationSamplingConfig(StrictModel):
+    per_seed_query_limit: int = Field(default=100, ge=1, le=100)
+    initial_pairs_per_work: int = Field(default=12, ge=1, le=100)
+    strata_quotas: StrataQuotas = Field(default_factory=StrataQuotas)
+    max_supplement_pairs_per_work: int = Field(default=3, ge=0, le=20)
+    random_seed: int = 20261215
+    replace_failed_rows: bool = False
+
+    @model_validator(mode="after")
+    def _check_quotas(self) -> "CitationSamplingConfig":
+        if self.replace_failed_rows:
+            raise ValueError("Failed sampled rows must be retained, not silently replaced")
+        quota_sum = (
+            self.strata_quotas.honor_lead
+            + self.strata_quotas.contribution_lead
+            + self.strata_quotas.remainder_random
+        )
+        if quota_sum != self.initial_pairs_per_work:
+            raise ValueError(
+                f"Strata quotas sum ({quota_sum}) != initial_pairs_per_work ({self.initial_pairs_per_work})"
+            )
+        return self
+
+
+class NotableScholarPolicyConfig(StrictModel):
+    recognized_honors: list[str] = Field(min_length=1)
+    high_citation_only_for_ranking: bool = True
+    require_version_byline_verification: bool = True
+    require_authoritative_honor_source: bool = True
+    forbid_retroactive_honor_projection: bool = True
+    forbid_coauthor_personal_endorsement_inference: bool = True
+
+
+class BudgetConfig(StrictModel):
+    concurrency: int = Field(default=2, ge=1, le=16)
+    soft_exploration_rounds_per_edge: int = Field(default=3, ge=1, le=15)
+    hard_max_rounds_per_edge: int = Field(default=6, ge=1, le=30)
+    max_llm_requests: int = Field(default=240, ge=1)
+    max_input_tokens: int = Field(default=900000, ge=1000)
+    max_output_tokens: int = Field(default=180000, ge=500)
+    max_fulltext_fetches: int = Field(default=60, ge=0)
+    max_external_queries: int = Field(default=50, ge=0)
+    reserved_l4_review_requests: int = Field(default=40, ge=0)
+    reserved_report_synthesis_requests: int = Field(default=6, ge=0)
+
+    @model_validator(mode="after")
+    def _check_budget(self) -> "BudgetConfig":
+        if self.soft_exploration_rounds_per_edge > self.hard_max_rounds_per_edge:
+            raise ValueError("soft_exploration_rounds_per_edge cannot exceed hard_max_rounds_per_edge")
+        reserved = self.reserved_l4_review_requests + self.reserved_report_synthesis_requests
+        if reserved > self.max_llm_requests:
+            raise ValueError("Reserved L4 + synthesis requests cannot exceed max_llm_requests")
+        return self
+
+
+class ModelGatewayConfig(StrictModel):
+    provider: str = "openai_compatible"
+    model_name: str = Field(min_length=1)
+    api_key_env: str = "LLM_API_KEY"
+    base_url_env: str = "LLM_BASE_URL"
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    timeout_seconds: int = Field(default=60, ge=5, le=600)
+    max_format_repair_attempts: int = Field(default=1, ge=0, le=1)
+
+
+class StudyConfigFile(StrictModel):
+    """Schema of `agent/config/sjtu.json`."""
+
+    schema_version: Literal[1] = 1
+    study_label: str = Field(min_length=1)
+    scholar_config_path: str = "config/scholar.json"
+    disambiguation: DisambiguationConfig
+    scope: ScopeConfig
+    representative_selection: RepresentativeSelectionConfig
+    citation_sampling: CitationSamplingConfig
+    notable_scholar_policy: NotableScholarPolicyConfig
+    budget: BudgetConfig
+    model: ModelGatewayConfig
+
+
+class StudyInputContract(StrictModel):
+    """Resolved, reproducible study input contract exported to `input.json`."""
+
+    schema_version: Literal[1] = 1
+    study_label: str
+    scholar_seed: BackendScholarSeedConfig
+    disambiguation: DisambiguationConfig
+    scope: ScopeConfig
+    representative_selection: RepresentativeSelectionConfig
+    citation_sampling: CitationSamplingConfig
+    notable_scholar_policy: NotableScholarPolicyConfig
+    budget: BudgetConfig
+    model: ModelGatewayConfig
+
+    @model_validator(mode="after")
+    def _validate_alignment(self) -> "StudyInputContract":
+        if self.scholar_seed.candidate_author_id not in self.disambiguation.candidate_author_ids:
+            raise ValueError(
+                f"scholar.json candidate_author_id {self.scholar_seed.candidate_author_id!r} "
+                "must be included in disambiguation.candidate_author_ids"
+            )
+        if self.scholar_seed.name != self.disambiguation.primary_name:
+            raise ValueError(
+                f"scholar.json name {self.scholar_seed.name!r} != "
+                f"disambiguation.primary_name {self.disambiguation.primary_name!r}"
+            )
+        if self.scholar_seed.english_name not in self.disambiguation.english_names:
+            raise ValueError(
+                f"scholar.json english_name {self.scholar_seed.english_name!r} "
+                "not in disambiguation.english_names"
+            )
+        return self
+
+    def contract_sha256(self) -> str:
+        canonical = json.dumps(
+            self.model_dump(mode="json"),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# 2. A -> B Logical Material Objects (`DocumentSnapshot`)
+# ---------------------------------------------------------------------------
+
+
+class PageSnapshot(StrictModel):
+    """1-based PDF page snapshot with deterministic normalized text and raw backup."""
+
+    page_num: int = Field(ge=1)
+    normalized_page_text: str
+    normalizer_version: str = Field(min_length=1)
+    text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    raw_page: str | None = None
+
+
+class SharedExcerptHint(StrictModel):
+    """Location hint from A's shared bundle (`excerpt_only=True`). Never fulltext evidence."""
+
+    context_id: str = Field(min_length=1)
+    citing_work_id: str = Field(pattern=r"^W[0-9]+$")
+    target_work_id: str = Field(pattern=r"^W[0-9]+$")
+    page: int = Field(ge=1)
+    marker: str = Field(min_length=1)
+    title_pages: list[int] = Field(default_factory=list)
+    snippet: str
+    excerpt_only: bool = True
+
+
+class ExcludedMarker(StrictModel):
+    """Marker excluded by A's deterministic rules (e.g. 2018a vs 2018b) or B's check."""
+
+    id: str | None = None
+    page: int = Field(ge=1)
+    marker: str | None = None
+    reason: str = Field(min_length=1)
+    expected: str | None = None
+    excluded_by: Literal["backend_rule", "agent_verification"] = "backend_rule"
+
+
+AccessStatus = Literal[
+    "ok",
+    "not_cached",
+    "no_link",
+    "unsupported_source",
+    "outside_budget",
+    "download_failed",
+    "excerpt_only",
+    "missing",
+    "unavailable",
+]
+
+
+class AccessRecord(StrictModel):
+    status: AccessStatus
+    source_url: str | None = None
+    checked_url: str | None = None
+    local_path: str | None = None
+    note: str | None = None
+
+
+class DocumentIdentityRecord(StrictModel):
+    status: Literal[
+        "confirmed",
+        "upstream_title_checked",
+        "seed_only",
+        "title_mismatch",
+        "unverified",
+        "conflict",
+    ] = "unverified"
+    matched_title: str | None = None
+    byline_authors: list[str] = Field(default_factory=list)
+    affiliations: list[str] = Field(default_factory=list)
+    author_id_match: bool | None = None
+    affiliation_match: bool | None = None
+    note: str | None = None
+
+
+class ParseRecord(StrictModel):
+    status: Literal[
+        "ok",
+        "excerpt_only",
+        "parse_failed",
+        "no_text",
+        "not_attempted",
+    ] = "not_attempted"
+    readable_fulltext: bool = False
+    normalizer_version: str | None = None
+    page_count: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _check_parse_consistency(self) -> "ParseRecord":
+        if self.readable_fulltext and self.status != "ok":
+            raise ValueError("readable_fulltext=True requires parse.status == 'ok'")
+        if self.status == "excerpt_only" and self.readable_fulltext:
+            raise ValueError("excerpt_only parse record cannot have readable_fulltext=True")
+        return self
+
+
+DateBasis = Literal[
+    "exact_day",
+    "month_bound",
+    "year_bound",
+    "submission_history",
+    "proceedings_month",
+    "unknown",
+]
+
+
+class DocumentSnapshot(StrictModel):
+    """Joint logical object between A's materials and B's reading/verification pipeline."""
+
+    snapshot_doc_id: str = Field(min_length=1)
+    source_run_id: str = Field(min_length=1)
+    source_kind: Literal[
+        "backend_run",
+        "shared_snapshot",
+        "authorized_open",
+        "local_import",
+    ]
+    provider_work_id: str = Field(pattern=r"^W[0-9]+$")
+    source_url: str | None = None
+    retrieved_at: str | None = None
+
+    version_id: str | None = None
+    version_label: str | None = None
+    date_from: str | None = None
+    date_to: str | None = None
+    date_basis: DateBasis = "unknown"
+
+    access: AccessRecord
+    identity: DocumentIdentityRecord
+    parse: ParseRecord
+    error: str | None = None
+
+    content_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    url_cache_key: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    hash_producer: Literal[
+        "self_verified",
+        "upstream_backend",
+        "upstream_shared",
+        "none",
+    ] = "none"
+    hash_independently_verified: bool = False
+
+    parser: str | None = None
+    parser_version: str | None = None
+    text_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    pages_ref: str | None = None
+
+    pages: list[PageSnapshot] = Field(default_factory=list)
+    blocks: list[dict[str, Any]] = Field(default_factory=list)
+    shared_excerpts: list[SharedExcerptHint] = Field(default_factory=list)
+    excluded_markers: list[ExcludedMarker] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_integrity(self) -> "DocumentSnapshot":
+        if (
+            self.content_sha256 is not None
+            and self.url_cache_key is not None
+            and self.content_sha256 == self.url_cache_key
+        ):
+            raise ValueError("url_cache_key (hash of URL) must never be used as content_sha256")
+        if self.hash_independently_verified and self.hash_producer != "self_verified":
+            raise ValueError(
+                "hash_independently_verified=True requires hash_producer == 'self_verified'"
+            )
+        if not self.parse.readable_fulltext and self.pages:
+            raise ValueError("Unparsed/excerpt-only snapshot must not carry fabricated pages")
+        if self.parse.readable_fulltext:
+            if not self.pages:
+                raise ValueError("readable_fulltext=True requires non-empty pages[]")
+            if self.text_sha256 is None or self.parser is None:
+                raise ValueError("readable_fulltext=True requires text_sha256 and parser")
+        return self
+
+    @property
+    def can_support_substantive_claim(self) -> bool:
+        return (
+            self.access.status == "ok"
+            and self.identity.status == "confirmed"
+            and self.parse.status == "ok"
+            and self.parse.readable_fulltext
+            and len(self.pages) > 0
+        )
+
+
+# ---------------------------------------------------------------------------
+# 3. Exploration Actions & L4 Debiased Falsification Schemas (B04 / B05)
+# ---------------------------------------------------------------------------
+
+
+class InspectOutlineAction(StrictModel):
+    action: Literal["inspect_outline"] = "inspect_outline"
+    version_id: str = Field(min_length=1)
+
+
+class SearchDocumentAction(StrictModel):
+    action: Literal["search_document"] = "search_document"
+    version_id: str = Field(min_length=1)
+    queries: list[str] = Field(min_length=1, max_length=10)
+
+
+class ReadPassagesAction(StrictModel):
+    action: Literal["read_passages"] = "read_passages"
+    version_id: str = Field(min_length=1)
+    passage_ids: list[str] = Field(default_factory=list)
+    pages: list[int] = Field(default_factory=list)
+    include_adjacent: bool = True
+
+
+class InspectReferenceAction(StrictModel):
+    action: Literal["inspect_reference"] = "inspect_reference"
+    version_id: str = Field(min_length=1)
+    markers: list[str] = Field(min_length=1, max_length=20)
+
+
+class RequestVersionAction(StrictModel):
+    action: Literal["request_version"] = "request_version"
+    version_id: str = Field(min_length=1)
+
+
+class VerifyPersonAction(StrictModel):
+    action: Literal["verify_person"] = "verify_person"
+    person_name: str = Field(min_length=1)
+    version_id: str = Field(min_length=1)
+
+
+ClaimActionKind = Literal[
+    "adopt",
+    "extend",
+    "evaluate",
+    "compare",
+    "reuse_resource",
+    "background",
+    "critique",
+    "mention",
+]
+
+SentimentKind = Literal[
+    "positive",
+    "neutral",
+    "negative",
+    "mixed",
+    "descriptive",
+]
+
+
+class CandidateClaimProposal(StrictModel):
+    contribution_id: str | None = None
+    subject: str = Field(min_length=1)
+    action: ClaimActionKind
+    object: str = Field(min_length=1)
+    scope: str = Field(min_length=1)
+    sentiment: SentimentKind
+    sentiment_target: str | None = None
+    text: str = Field(min_length=1)
+    sentence_ids: list[str] = Field(min_length=1)
+    reference_entry_ids: list[str] = Field(default_factory=list)
+    limiting_sentence_ids: list[str] = Field(default_factory=list)
+    explanation: str | None = None
+
+
+class SubmitAction(StrictModel):
+    action: Literal["submit"] = "submit"
+    version_id: str = Field(min_length=1)
+    proposals: list[CandidateClaimProposal] = Field(min_length=1)
+
+
+class AbstainAction(StrictModel):
+    action: Literal["abstain"] = "abstain"
+    unresolved_gap: str = Field(min_length=1)
+
+
+AgentAction = Annotated[
+    Union[
+        InspectOutlineAction,
+        SearchDocumentAction,
+        ReadPassagesAction,
+        InspectReferenceAction,
+        RequestVersionAction,
+        VerifyPersonAction,
+        SubmitAction,
+        AbstainAction,
+    ],
+    Field(discriminator="action"),
+]
+
+
+class ActionSelection(StrictModel):
+    call: AgentAction
+    observed_ids: list[str] = Field(default_factory=list)
+    gap: str = ""
+    reason: str = Field(min_length=1)
+
+
+L4Verdict = Literal[
+    "SUPPORTED",
+    "CONTRADICTED",
+    "AMBIGUOUS",
+    "INSUFFICIENT_CONTEXT",
+]
+
+
+class NumberedRawSentence(StrictModel):
+    sentence_id: str = Field(min_length=1)
+    page: int = Field(ge=1)
+    text: str = Field(min_length=1)
+
+
+class L4DebiasedProposition(StrictModel):
+    """Neutral proposition input for L4 review (no initial rationale, no author honors)."""
+
+    proposition_id: str = Field(min_length=1)
+    subject: str = Field(min_length=1)
+    action: ClaimActionKind
+    object: str = Field(min_length=1)
+    scope: str = Field(min_length=1)
+    sentiment: SentimentKind
+    sentiment_target: str | None = None
+    neutral_statement: str = Field(min_length=1)
+    numbered_sentences: list[NumberedRawSentence] = Field(min_length=1)
+
+
+class L4FalsificationResult(StrictModel):
+    verdict: L4Verdict
+    counterexample: str | None = None
+    strongest_alternative_reading: str | None = None
+    reason: str = Field(min_length=1)
+
+
+# ---------------------------------------------------------------------------
+# 4. Seven Core Business Records & B -> C Export Contracts (`架构设计.md` §5)
+# ---------------------------------------------------------------------------
+
+
+class DateRange(StrictModel):
+    date_from: str | None = None
+    date_to: str | None = None
+    date_basis: DateBasis = "unknown"
+
+
+class Work(ExtensibleModel):
+    work_id: str = Field(min_length=1)
+    source_ids: dict[str, str] = Field(default_factory=dict)
+    title: str = Field(min_length=1)
+    authors: list[str] = Field(default_factory=list)
+    year: int | None = None
+    role: Literal["target", "citing", "candidate"] = "citing"
+
+
+class WorkVersion(ExtensibleModel):
+    version_id: str = Field(min_length=1)
+    work_id: str = Field(min_length=1)
+    version_label: str | None = None
+    date_range: DateRange = Field(default_factory=DateRange)
+    publication_stage: Literal["published", "preprint", "unknown"] = "unknown"
+    source_url: str | None = None
+    snapshot_ref: str | None = None
+
+
+class Contribution(ExtensibleModel):
+    contribution_id: str = Field(min_length=1)
+    work_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    kind: Literal[
+        "method",
+        "model",
+        "dataset",
+        "weights",
+        "protocol",
+        "framework",
+        "metric",
+        "other",
+    ] = "method"
+    aliases: list[str] = Field(default_factory=list)
+    generic_mechanisms: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+SampleGroup = Literal[
+    "honor_lead",
+    "contribution_lead",
+    "remainder_random",
+    "supplement",
+    "dev_fixture",
+]
+
+
+class CitationEdge(ExtensibleModel):
+    edge_id: str = Field(min_length=1)
+    target_work_id: str = Field(min_length=1)
+    citing_work_id: str = Field(min_length=1)
+    version_ids: list[str] = Field(default_factory=list)
+    sample_group: SampleGroup = "remainder_random"
+    access: str = "missing"
+    binding: Literal[
+        "bound",
+        "ambiguous",
+        "suffix_excluded",
+        "unbound",
+        "unverified",
+    ] = "unverified"
+    chronology: Literal[
+        "strict_post_publication",
+        "post_preprint_only",
+        "undetermined",
+        "invalid_order",
+    ] = "undetermined"
+    overlap: Literal[
+        "self_citation",
+        "coauthor_overlap",
+        "no_overlap_found",
+        "unknown",
+    ] = "unknown"
+    review_status: Literal[
+        "pending",
+        "in_progress",
+        "completed",
+        "abstained",
+        "failed",
+    ] = "pending"
+    stop_reason: str | None = None
+
+
+class EvidenceLocator(ExtensibleModel):
+    kind: Literal[
+        "pdf_char_range",
+        "pdf_page_note",
+        "web_snapshot",
+        "metadata_record",
+    ] = "pdf_char_range"
+    page: int | None = Field(default=None, ge=1)
+    section: str | None = None
+    paragraph_id: str | None = None
+    sentence_ids: list[str] = Field(default_factory=list)
+    char_start: int | None = Field(default=None, ge=0)
+    char_end: int | None = Field(default=None, ge=0)
+    normalizer_version: str | None = None
+    page_text_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    note: str | None = None
+
+    @model_validator(mode="after")
+    def _check_half_open_range(self) -> "EvidenceLocator":
+        if (self.char_start is None) != (self.char_end is None):
+            raise ValueError("char_start and char_end must both be set or both be None")
+        if self.char_start is not None and self.char_end is not None:
+            if self.char_end <= self.char_start:
+                raise ValueError("Half-open slice [char_start, char_end) requires char_end > char_start")
+        return self
+
+
+EvidenceKind = Literal[
+    "work_contribution",
+    "date",
+    "reference_entry",
+    "body",
+    "caption",
+    "byline",
+    "honor",
+    "identity_link",
+    "shared_excerpt",
+]
+
+
+class Evidence(ExtensibleModel):
+    """Atomic evidence record. Failed fetches never construct Evidence rows."""
+
+    evidence_id: str = Field(min_length=1)
+    display_id: str | None = None
+    kind: EvidenceKind
+    work_id: str | None = None
+    version_id: str | None = None
+    source_url: str | None = None
+    retrieved_at: str | None = None
+    locator: EvidenceLocator
+    quote: str = Field(min_length=1)
+    content_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    excerpt_only: bool = False
+    verified: bool = True
+    excluded_reason: str | None = None
+    semantic_target_id: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check_shared_excerpt_flag(self) -> "Evidence":
+        if self.kind == "shared_excerpt" and not self.excerpt_only:
+            raise ValueError("Evidence with kind='shared_excerpt' must set excerpt_only=True")
+        return self
+
+
+VerificationVerdict = Literal[
+    "PASS",
+    "NEEDS_EVIDENCE",
+    "NEEDS_REVIEW",
+    "RESTRICT_SCOPE",
+    "ABSTAIN",
+    "REJECT",
+    "SUPPORTED",
+    "CONTRADICTED",
+    "AMBIGUOUS",
+    "INSUFFICIENT_CONTEXT",
+]
+
+
+class VerificationRecord(ExtensibleModel):
+    target_object_id: str = Field(min_length=1)
+    layer: Literal[
+        "L1_protocol",
+        "L2_source",
+        "L3_attribution",
+        "L4_semantic",
+        "L5_publication",
+    ]
+    check_name: str = Field(min_length=1)
+    verdict: VerificationVerdict
+    reason: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(default_factory=list)
+    counterexample: str | None = None
+    round_index: int = Field(default=1, ge=1)
+
+
+RecordStatus = Literal[
+    "candidate",
+    "published",
+    "abstained",
+    "rejected",
+    "withdrawn",
+]
+
+
+class Claim(ExtensibleModel):
+    """Atomic content claim on a CitationEdge, backed by DNF `support_sets`."""
+
+    claim_id: str = Field(min_length=1)
+    edge_id: str = Field(min_length=1)
+    contribution_id: str | None = None
+    subject: str = Field(min_length=1)
+    action: ClaimActionKind
+    object: str = Field(min_length=1)
+    scope: str = Field(min_length=1)
+    sentiment: SentimentKind
+    sentiment_target: str | None = None
+    text: str = Field(min_length=1)
+    support_sets: list[list[str]] = Field(default_factory=list)
+    limiting_evidence_ids: list[str] = Field(default_factory=list)
+    unresolved_conflict: bool = False
+    review: list[VerificationRecord] = Field(default_factory=list)
+    status: RecordStatus = "candidate"
+    reason: str | None = None
+    raw_explanation: str | None = None
+
+
+class PersonAttribution(ExtensibleModel):
+    """Independent authorship & honor attribution for a specific `version_id`."""
+
+    attribution_id: str = Field(min_length=1)
+    edge_id: str | None = None
+    person_id: str = Field(min_length=1)
+    person_name: str | None = None
+    version_id: str = Field(min_length=1)
+    role: Literal[
+        "first_author",
+        "coauthor",
+        "corresponding_author",
+        "single_author",
+        "author",
+    ] = "author"
+    affiliation_in_version: str | None = None
+    honor: str | None = None
+    awarded_at: str | None = None
+    temporal_relation: Literal[
+        "prior_or_concurrent",
+        "subsequent_to_version",
+        "unknown_award_date",
+        "no_honor",
+    ] = "unknown_award_date"
+    text: str | None = None
+    support_sets: list[list[str]] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+    implies_personal_endorsement: bool = False
+    review: list[VerificationRecord] = Field(default_factory=list)
+    status: RecordStatus = "candidate"
+    reason: str | None = None
+
+    @model_validator(mode="after")
+    def _sync_evidence_ids(self) -> "PersonAttribution":
+        if self.support_sets and not self.evidence_ids:
+            seen: list[str] = []
+            for group in self.support_sets:
+                for eid in group:
+                    if eid not in seen:
+                        seen.append(eid)
+            self.evidence_ids = seen
+        elif self.evidence_ids and not self.support_sets:
+            self.support_sets = [list(self.evidence_ids)]
+        return self
+
+
+class ReportItem(ExtensibleModel):
+    """Report statement linking approved claims, attributions, evidence, and metrics."""
+
+    item_id: str = Field(min_length=1)
+    edge_id: str | None = None
+    target_work_id: str | None = None
+    citing_work_id: str | None = None
+    kind: Literal[
+        "claim_statement",
+        "attribution_statement",
+        "combined_statement",
+        "coverage_metric",
+        "synthesis_observation",
+        "limitation_notice",
+    ] = "claim_statement"
+    text: str = Field(min_length=1)
+    claim_ids: list[str] = Field(default_factory=list)
+    attribution_ids: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+    metric_ids: list[str] = Field(default_factory=list)
+    support_sets: list[list[str]] = Field(default_factory=list)
+    status: Literal["candidate", "published", "withdrawn", "fallback"] = "candidate"
+    reason: str | None = None
+
+
+class AgentEvent(ExtensibleModel):
+    """Decision & audit trace record exported in `events.json`."""
+
+    event_id: str = Field(min_length=1)
+    sequence: int = Field(ge=1)
+    edge_id: str | None = None
+    source: Literal["model", "rule", "human"]
+    observed_ids: list[str] = Field(default_factory=list)
+    gap: str = ""
+    action: str = Field(min_length=1)
+    reason: str = Field(min_length=1)
+    result_ids: list[str] = Field(default_factory=list)
+    judgment_delta: str | None = None
+    cost: dict[str, Any] = Field(default_factory=dict)
+    stop_reason: str | None = None
+    raw_output_ref: str | None = None
+
+
+class EvidenceBundleExport(ExtensibleModel):
+    """Schema for `evidence.json` (`架构设计.md` §5)."""
+
+    study_id: str = Field(min_length=1)
+    snapshot_id: str = Field(min_length=1)
+    works: list[Work] = Field(default_factory=list)
+    versions: list[WorkVersion] = Field(default_factory=list)
+    edges: list[CitationEdge] = Field(default_factory=list)
+    evidence: list[Evidence] = Field(default_factory=list)
+    claims: list[Claim] = Field(default_factory=list)
+    attributions: list[PersonAttribution] = Field(default_factory=list)
+    report_items: list[ReportItem] = Field(default_factory=list)
