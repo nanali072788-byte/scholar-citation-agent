@@ -635,19 +635,20 @@ def check_blind_test_isolation(
             )
 
     if strict_exclude_historical_run:
-        hist = manifest.get("historical_dev_run_snapshot") or {}
-        for item in hist.get("citing_works") or []:
-            item_tokens = _extract_canonical_work_tokens(
-                work_id=item.get("citing_work_id"),
-                identifiers=item.get("identifiers") or [],
-            )
-            item_title = _compact_title(item.get("title"))
-            if (probe_tokens & item_tokens) or (
-                probe_title and len(probe_title) >= 18 and probe_title == item_title
-            ):
-                return (
-                    False,
-                    f"historical_dev_run_exclusion:{hist.get('study_id')}:{item.get('citing_work_id')}",
+        for snap_key in ("historical_dev_run_snapshot", "t8_dev_inspected_run_snapshot"):
+            hist = manifest.get(snap_key) or {}
+            for item in hist.get("citing_works") or []:
+                item_tokens = _extract_canonical_work_tokens(
+                    work_id=item.get("citing_work_id"),
+                    identifiers=item.get("identifiers") or [],
                 )
+                item_title = _compact_title(item.get("title"))
+                if (probe_tokens & item_tokens) or (
+                    probe_title and len(probe_title) >= 18 and probe_title == item_title
+                ):
+                    return (
+                        False,
+                        f"historical_dev_run_exclusion:{hist.get('study_id')}:{item.get('citing_work_id')}",
+                    )
 
     return True, None
