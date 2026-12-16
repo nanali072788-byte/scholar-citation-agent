@@ -43,7 +43,7 @@ agent/
 ├── experiments.py    # 校准预算 A/B/C/D 配对消融、固定候选集 Verifier 消融、确定性撤证归因、原始材料遮蔽与评测导出
 ├── run.py            # 四阶段运行编排（freeze_study_plan / run_edge_batch / run_supplement_pass / synthesize_and_export）
 ├── config/           # sjtu.json 调查配置、honor_registry.json 权威荣誉名录、dev_isolation_manifest.json 开发接触隔离清单
-└── tests/            # 132 项零网络离线确定性测试（含 F0–F8 专项回归）与 tests/live/ 3 项真实交大网关集成测试
+└── tests/            # 133 项零网络离线确定性测试（含 F0–F8 专项回归）与 tests/live/ 3 项真实交大网关集成测试
 ```
 
 ## 九动作调查协议、唯一权威语义与五层验证发布（L1–L5）
@@ -74,7 +74,7 @@ agent/
 # A 层后端回归测试（17 项，零改动验证）
 .venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
 
-# B 层离线确定性测试（132 项，含原有单测与 F0–F8 专项回归，_offline_guard 强制阻断全部网络套接字）
+# B 层离线确定性测试（133 项，含原有单测与 F0–F8 专项回归，_offline_guard 强制阻断全部网络套接字）
 .venv/bin/python -m unittest discover -s agent/tests -p "test_*.py" -v
 
 # B 层真实交大模型网关集成测试（3 项，实际请求交大模型网关与本地真实缓存 PDF）

@@ -100,7 +100,7 @@ Attempt to FALSIFY or detect semantic over-claiming across ALL SEVEN dimensions 
 Verdict policy:
 - `SUPPORTED`: Every element of `orthogonal_semantics` AND `published_chinese_statement_to_verify` is strictly proven by the delivered raw materials.
 - `CONTRADICTED`: Target attribution is wrong, innovation/praise is misattributed, or direct inheritance/adoption is contradicted by the text.
-- `RESTRICT_SCOPE`: A narrower claim (e.g. `inspired_by` / `background` / `joint_cited_works` / scoped condition) is supported by the delivered text, -> state the exact narrowing in `strongest_alternative_reading` or `counterexample`.
+- `RESTRICT_SCOPE`: A narrower claim (e.g. `inspired_by` / `background` / `joint_cited_works` / `compare` / scoped condition) is supported by the delivered text -> state the exact narrowing in `strongest_alternative_reading`, AND populate `narrowed_scope_zh` and `narrowed_statement_zh` with the exact narrowed Chinese scope and narrowed Chinese statement strictly proven by the raw materials (omitting any unverified dataset/metric names, unsupported praise/critique, or unverified causal/inheritance phrases), plus `narrowed_operation` / `narrowed_purpose` / `narrowed_clear_evaluation` when downgrading operation or evaluative polarity.
 - `NEEDS_EVIDENCE`: The cited snippet references another section, table, figure, or method detail in the paper needed to resolve ambiguity.
 - `AMBIGUOUS` / `INSUFFICIENT_CONTEXT`: Evidence remains indeterminate and cannot safely support the claim as stated.
 
@@ -109,7 +109,12 @@ Output ONLY a single JSON object matching `L4FalsificationResult`:
   "verdict": "SUPPORTED | CONTRADICTED | AMBIGUOUS | INSUFFICIENT_CONTEXT | NEEDS_EVIDENCE | RESTRICT_SCOPE",
   "counterexample": "<specific contradicting/qualifying quote from numbered_sentences, or null>",
   "strongest_alternative_reading": "<strongest narrower reading supported by raw text, or null>",
-  "reason": "<concise neutral justification grounded in sentence_ids>"
+  "reason": "<concise neutral justification grounded in sentence_ids>",
+  "narrowed_operation": "<optional narrowed CitationOperation when verdict is RESTRICT_SCOPE, else null>",
+  "narrowed_purpose": "<optional narrowed CitationPurpose when verdict is RESTRICT_SCOPE, else null>",
+  "narrowed_clear_evaluation": false,
+  "narrowed_scope_zh": "<optional exact narrowed Chinese scope strictly supported by raw text when verdict is RESTRICT_SCOPE, else null>",
+  "narrowed_statement_zh": "<optional exact narrowed Chinese statement strictly supported by raw text when verdict is RESTRICT_SCOPE, else null>"
 }
 """
 
@@ -2105,9 +2110,11 @@ def narrow_proposal_scope_once(
     proposal: CandidateClaimProposal,
     l4_result: L4FalsificationResult,
 ) -> CandidateClaimProposal | None:
-    """Deterministic single-shot `RESTRICT_SCOPE` updating authoritative `CitationSemantics` first."""
+    """Deterministic single-shot `RESTRICT_SCOPE` updating authoritative `CitationSemantics` and statement."""
     qualifier = (
-        l4_result.counterexample
+        l4_result.narrowed_statement_zh
+        or l4_result.narrowed_scope_zh
+        or l4_result.counterexample
         or l4_result.strongest_alternative_reading
         or l4_result.reason
     ).strip()
@@ -2123,27 +2130,66 @@ def narrow_proposal_scope_once(
         evidence_ids=list(proposal.sentence_ids),
         limiting_evidence_ids=list(proposal.limiting_sentence_ids),
     )
-    qual_low = qualifier.lower()
+    qual_low = " ".join(
+        s
+        for s in (
+            l4_result.counterexample,
+            l4_result.strongest_alternative_reading,
+            l4_result.reason,
+        )
+        if s
+    ).lower()
     new_op = base_sem.operation
     new_purpose = base_sem.purpose
+    new_mod = base_sem.modification
     new_eval = base_sem.evaluation
 
-    if proposal.action == "adopt" and "baseline" in qual_low:
-        new_op = "compare"
-        new_purpose = "experimental_baseline"
-    elif proposal.action == "adopt" and ("dataset" in qual_low or "resource" in qual_low):
-        new_op = "use"
-        new_purpose = "dataset_generation"
-    elif proposal.action in {"extend", "adopt"} and (
-        "inspired" in qual_low
-        or "inspiration" in qual_low
-        or "conceptual" in qual_low
-        or "own" in qual_low
-    ):
-        new_op = "inspired_by"
-        new_purpose = "conceptual_or_methodological_inspiration"
+    if l4_result.narrowed_operation is not None:
+        new_op = l4_result.narrowed_operation
+        if l4_result.narrowed_purpose is not None:
+            new_purpose = l4_result.narrowed_purpose
+        elif new_op in {"discuss", "mention"}:
+            new_purpose = "literature_context"
+        elif new_op == "inspired_by":
+            new_purpose = "conceptual_or_methodological_inspiration"
+        elif new_op == "compare":
+            new_purpose = "experimental_baseline"
+    else:
+        if proposal.action == "adopt" and "baseline" in qual_low:
+            new_op = "compare"
+            new_purpose = "experimental_baseline"
+        elif proposal.action == "adopt" and ("dataset" in qual_low or "resource" in qual_low):
+            new_op = "use"
+            new_purpose = "dataset_generation"
+        elif proposal.action in {"extend", "adopt"} and (
+            "inspired" in qual_low
+            or "inspiration" in qual_low
+            or "conceptual" in qual_low
+            or "own" in qual_low
+        ):
+            new_op = "inspired_by"
+            new_purpose = "conceptual_or_methodological_inspiration"
+        elif (proposal.action == "critique" or proposal.sentiment == "negative") and any(
+            kw in qual_low
+            for kw in (
+                "literature review",
+                "related work",
+                "grouped",
+                "categorized",
+                "without individual",
+                "not directly supported",
+            )
+        ):
+            new_op = "discuss"
+            new_purpose = "literature_context"
+            new_eval = None
 
-    if proposal.sentiment == "positive":
+    if l4_result.narrowed_purpose is not None and l4_result.narrowed_operation is None:
+        new_purpose = l4_result.narrowed_purpose
+
+    if l4_result.narrowed_clear_evaluation:
+        new_eval = None
+    elif proposal.sentiment == "positive":
         if ("joint" in qual_low or "group" in qual_low) and new_op in {"discuss", "inspired_by"}:
             new_eval = CitationEvaluation(
                 polarity="positive",
@@ -2160,18 +2206,41 @@ def narrow_proposal_scope_once(
             or "group" in qual_low
         ):
             new_eval = None
+    elif proposal.sentiment == "negative" and (
+        new_op in {"mention", "compare", "inspired_by"}
+        or "without individual" in qual_low
+        or "not directly supported" in qual_low
+        or "grouped" in qual_low
+    ):
+        new_eval = None
+
+    if new_op in {"discuss", "mention"} and new_mod not in {"unknown", "not_applicable"}:
+        new_mod = "not_applicable"
 
     cleaned_txt = proposal.text
     for phrase in (*_UNCONDITIONAL_EXPANSION_PHRASES, *_STRONG_PRAISE_PHRASES):
         cleaned_txt = cleaned_txt.replace(phrase, "在该设定下表现较优")
 
-    short_qual = qualifier[:140]
-    narrowed_scope = f"{proposal.scope} [限定条件: {short_qual}]"
-    narrowed_text = f"在限定范围（{proposal.scope}）内：{cleaned_txt}"
+    short_qual = (
+        l4_result.counterexample
+        or l4_result.strongest_alternative_reading
+        or l4_result.reason
+    ).strip()[:140]
+    narrowed_scope = (
+        l4_result.narrowed_scope_zh.strip()
+        if (l4_result.narrowed_scope_zh and l4_result.narrowed_scope_zh.strip())
+        else f"{proposal.scope} [限定条件: {short_qual}]"
+    )
+    narrowed_text = (
+        l4_result.narrowed_statement_zh.strip()
+        if (l4_result.narrowed_statement_zh and l4_result.narrowed_statement_zh.strip())
+        else f"在限定范围（{narrowed_scope}）内：{cleaned_txt}"
+    )
     new_sem = base_sem.model_copy(
         update={
             "operation": new_op,
             "purpose": new_purpose,
+            "modification": new_mod,
             "evaluation": new_eval,
             "scope": narrowed_scope,
         }
@@ -2245,7 +2314,7 @@ async def run_l4_semantic_verification(
         role="l4_falsifier",
         messages=messages,
         response_model=L4FalsificationResult,
-        max_tokens=700,
+        max_tokens=1600,
         isolation_meta={
             "doc_text_sha256": doc.text_sha256,
             "version_id": doc.version_id,

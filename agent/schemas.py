@@ -989,6 +989,11 @@ class L4FalsificationResult(StrictModel):
     counterexample: str | None = None
     strongest_alternative_reading: str | None = None
     reason: str = Field(min_length=1)
+    narrowed_operation: CitationOperation | None = None
+    narrowed_purpose: CitationPurpose | None = None
+    narrowed_clear_evaluation: bool = False
+    narrowed_scope_zh: str | None = None
+    narrowed_statement_zh: str | None = None
 
 
 # ---------------------------------------------------------------------------

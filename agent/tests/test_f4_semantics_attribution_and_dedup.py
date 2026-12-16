@@ -619,6 +619,57 @@ class F4SemanticsAttributionAndDedupTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(res_drop.published_claim_ids, [])
 
+    async def test_l4_restrict_scope_narrows_statement_and_downgrades_grouped_critique_with_1600_token_budget(
+        self,
+    ) -> None:
+        from agent.schemas import CitationEvaluation, L4FalsificationResult
+        from agent.verification import narrow_proposal_scope_once
+
+        prop = CandidateClaimProposal(
+            subject="Survey",
+            object="LGESQL model",
+            scope="在相关工作与性能比较中指出其性能被超越",
+            text="论文在相关工作部分将LGESQL归为传统定制模型，并指出其性能被超越。",
+            sentence_ids=["S_p12_007"],
+            semantics=CitationSemantics(
+                object="LGESQL model",
+                operation="discuss",
+                purpose="literature_context",
+                modification="not_applicable",
+                evaluation=CitationEvaluation(
+                    polarity="negative",
+                    target="target_work",
+                    basis="implied surpassed",
+                ),
+                scope="在相关工作与性能比较中指出其性能被超越",
+                evidence_ids=["S_p12_007"],
+            ),
+        )
+        self.assertEqual(prop.action, "critique")
+        self.assertEqual(prop.sentiment, "negative")
+
+        l4_res = L4FalsificationResult(
+            verdict="RESTRICT_SCOPE",
+            strongest_alternative_reading="LGESQL is categorized as a custom ML model in the related work, without individual performance comparison.",
+            reason="The claim of '性能被超越' is not directly supported by S_p12_007.",
+            narrowed_operation="discuss",
+            narrowed_purpose="literature_context",
+            narrowed_clear_evaluation=True,
+            narrowed_scope_zh="相关工作部分对定制机器学习Text-to-SQL模型的分类综述",
+            narrowed_statement_zh="论文在相关工作部分将LGESQL列为定制机器学习Text-to-SQL模型之一进行综述，未开展单独性能对比。",
+        )
+        narrowed = narrow_proposal_scope_once(prop, l4_res)
+        self.assertIsNotNone(narrowed)
+        assert narrowed is not None and narrowed.semantics is not None
+        self.assertEqual(narrowed.action, "background")
+        self.assertEqual(narrowed.sentiment, "neutral")
+        self.assertIsNone(narrowed.semantics.evaluation)
+        self.assertNotIn("性能被超越", narrowed.text)
+        self.assertEqual(
+            narrowed.text,
+            "论文在相关工作部分将LGESQL列为定制机器学习Text-to-SQL模型之一进行综述，未开展单独性能对比。",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
