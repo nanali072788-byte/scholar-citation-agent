@@ -118,6 +118,20 @@ class F6LockedBlindPipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(readable_cnt, 19)
         self.assertEqual(loss_cnt, 8)
 
+        # Verify `_resolve_target_works_offline` resolves all 3 target works from real `data/shared/candidates.json`
+        from agent.blind_eval import _resolve_target_works_offline
+
+        t_bundle = _resolve_target_works_offline(
+            sorted({it["target_work_id"] for it in items}),
+            shared_dir=ROOT / "data" / "shared",
+            cache_dir=CACHE,
+            sha_cache_idx=sha_idx,
+        )
+        self.assertEqual(
+            set(t_bundle.keys()),
+            {"W2115101920", "W3175488485", "W4412945617"},
+        )
+
     async def test_synthetic_predict_locked_and_evaluate_locked_end_to_end_and_guards(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tdir = Path(tmp)

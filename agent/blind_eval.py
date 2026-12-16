@@ -19,6 +19,7 @@ import asyncio
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 from typing import Any, Literal, Sequence
@@ -28,6 +29,7 @@ from pydantic import Field
 from backend.storage import CACHE, ROOT as REPO_ROOT
 from backend.tools.scholar import ScholarTools
 
+from .acquisition import acquire_and_register_work_material
 from .audit import (
     DEFAULT_DEV_ISOLATION_PATH,
     check_blind_test_isolation,
@@ -149,13 +151,20 @@ def _resolve_target_works_offline(
     shared_dir: Path,
     cache_dir: Path,
     sha_cache_idx: dict[str, Path],
+    author_id: str = "A5043098653",
+    store: StudyStore | None = None,
+    study_id: str | None = None,
 ) -> dict[str, tuple[Work, DateRange, list[Contribution], list[Evidence]]]:
     """Load target work metadata & contributions deterministically from local `data/shared` & `data/cache`."""
     candidates_file = shared_dir / "candidates.json"
     raw_by_id: dict[str, dict[str, Any]] = {}
     if candidates_file.is_file():
         cdata = json.loads(candidates_file.read_text(encoding="utf-8"))
-        rows = cdata.get("papers") if isinstance(cdata, dict) else cdata
+        rows = (
+            (cdata.get("works") if cdata.get("works") is not None else cdata.get("papers"))
+            if isinstance(cdata, dict)
+            else cdata
+        )
         if isinstance(rows, list):
             for r in rows:
                 if isinstance(r, dict) and r.get("id"):
@@ -163,7 +172,7 @@ def _resolve_target_works_offline(
     if not raw_by_id:
         tools = ScholarTools(mode="offline", shared=shared_dir, pdf_limit=0)
         adapter = ScholarToolsAdapter(tools, shared_dir=shared_dir, require_offline=True)
-        obs = adapter.get_author_papers("A5085965480", limit=100)
+        obs = adapter.get_author_papers(author_id, limit=100)
         for r in obs.returned_works:
             if isinstance(r, dict) and r.get("id"):
                 raw_by_id[str(r["id"])] = r
@@ -175,14 +184,37 @@ def _resolve_target_works_offline(
         t_raw = raw_by_id[tid]
         t_work = _paper_dict_to_work(t_raw, role="target")
         t_range = _paper_year_date_range(t_work.year)
-        # Check if target PDF is cached locally by filename convention `<tid>.pdf`
         t_doc = None
-        cand_pdf = cache_dir / f"{tid}.pdf"
-        if cand_pdf.is_file():
+        if store is not None and study_id is not None:
             try:
-                t_doc = parse_pdf_full_document(cand_pdf, work_id=tid, version_id=f"ver:{tid}:{t_work.year or 'unk'}")
+                t_acq = acquire_and_register_work_material(
+                    t_work,
+                    raw_row=t_raw,
+                    allow_network=False,
+                    store=store,
+                    study_id=study_id,
+                    cache_dir=cache_dir,
+                    sha_cache_index=sha_cache_idx,
+                    source_run_id=study_id,
+                )
+                t_doc = t_acq.doc_index
+                if t_acq.version is not None and (
+                    t_acq.version.date_range.date_from or t_acq.version.date_range.date_to
+                ):
+                    t_range = t_acq.version.date_range
             except Exception:
                 t_doc = None
+        if t_doc is None:
+            cand_pdf = cache_dir / f"{tid}.pdf"
+            if cand_pdf.is_file():
+                try:
+                    t_doc = parse_pdf_full_document(
+                        cand_pdf,
+                        work_id=tid,
+                        version_id=f"ver:{tid}:{t_work.year or 'unk'}",
+                    )
+                except Exception:
+                    t_doc = None
         contribs, t_evs = extract_work_contributions(
             t_work,
             doc=t_doc,
@@ -197,22 +229,50 @@ def _resolve_citing_authors_offline(
     citing_work_id: str,
     *,
     shared_dir: Path,
+    memo_by_target: dict[str, dict[str, list[str]]] | None = None,
+    allow_cached_tools: bool = False,
 ) -> list[str]:
+    if memo_by_target is not None and target_work_id in memo_by_target:
+        return list(memo_by_target[target_work_id].get(citing_work_id, []))
+
+    by_id: dict[str, list[str]] = {}
     shared_cit_file = shared_dir / f"{target_work_id}.json"
     if shared_cit_file.is_file():
         raw = json.loads(shared_cit_file.read_text(encoding="utf-8"))
-        rows = raw.get("citations") or raw.get("citing_works") or raw.get("papers") if isinstance(raw, dict) else raw
+        rows = (
+            (raw.get("citing") or raw.get("citations") or raw.get("citing_works") or raw.get("papers"))
+            if isinstance(raw, dict)
+            else raw
+        )
         if isinstance(rows, list):
             for r in rows:
-                if isinstance(r, dict) and str(r.get("id") or "") == citing_work_id:
+                if isinstance(r, dict) and r.get("id"):
                     auths = r.get("authors") or []
                     if isinstance(auths, list):
-                        return [
+                        by_id[str(r["id"])] = [
                             str(a.get("name") if isinstance(a, dict) else a).strip()
                             for a in auths
                             if str(a.get("name") if isinstance(a, dict) else a).strip()
                         ]
-    return []
+    if not by_id and allow_cached_tools and os.getenv("AGENT_OFFLINE_ONLY") != "1":
+        try:
+            tools = ScholarTools(mode="auto", shared=shared_dir, pdf_limit=0)
+            rows = tools.get_citations(target_work_id, 100).get("citing", [])
+            if isinstance(rows, list):
+                for r in rows:
+                    if isinstance(r, dict) and r.get("id"):
+                        auths = r.get("authors") or []
+                        if isinstance(auths, list):
+                            by_id[str(r["id"])] = [
+                                str(a.get("name") if isinstance(a, dict) else a).strip()
+                                for a in auths
+                                if str(a.get("name") if isinstance(a, dict) else a).strip()
+                            ]
+        except Exception:
+            pass
+    if memo_by_target is not None:
+        memo_by_target[target_work_id] = by_id
+    return list(by_id.get(citing_work_id, []))
 
 
 async def predict_locked_blind_set_async(
@@ -301,8 +361,12 @@ async def predict_locked_blind_set_async(
             shared_dir=sdir,
             cache_dir=cdir,
             sha_cache_idx=sha_cache_idx,
+            author_id=contract.scholar_seed.candidate_author_id,
+            store=store,
+            study_id=study_id,
         )
     )
+    citing_authors_memo: dict[str, dict[str, list[str]]] = {}
 
     git_commit = _current_git_commit()
     git_dirty = _current_git_dirty()
@@ -329,7 +393,11 @@ async def predict_locked_blind_set_async(
 
             t_work, t_range, contribs, target_evs = targets_bundle[tid]
             c_authors = list(it.get("authors") or []) or _resolve_citing_authors_offline(
-                tid, cwid, shared_dir=sdir
+                tid,
+                cwid,
+                shared_dir=sdir,
+                memo_by_target=citing_authors_memo,
+                allow_cached_tools=(gateway_client is None),
             )
             c_year = int(it["year"]) if it.get("year") is not None else None
             c_src_ids: dict[str, str] = {}
