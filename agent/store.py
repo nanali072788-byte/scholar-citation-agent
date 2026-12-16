@@ -100,6 +100,7 @@ RequestRole = Literal[
     "explorer",
     "l4_falsifier",
     "person_verifier",
+    "visual_verifier",
     "report_synthesizer",
     "gateway_probe",
 ]
@@ -109,6 +110,7 @@ AttemptKind = Literal[
     "format_repair",
     "l4_review",
     "person_check",
+    "visual_check",
     "report_synthesis",
     "transport_retry",
 ]
@@ -165,6 +167,108 @@ class ReservationOutcome(StrictModel):
     request_key: str
     reason: str | None = None
     existing_record: StoredLLMRequest | None = None
+
+
+class StoredToolExecution(StrictModel):
+    """Tier-2 persistent tool execution record in `tool_executions` correlated to `llm_requests`."""
+
+    tool_call_id: str
+    study_id: str
+    edge_id: str | None = None
+    version_id: str | None = None
+    source_request_key: str | None = None
+    tool_name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    returned_material_ids: list[str] = Field(default_factory=list)
+    estimated_tokens: int = 0
+    status: Literal["ok", "invalid_arg", "disabled", "error"] = "ok"
+    error_text: str | None = None
+    created_at: str = ""
+
+
+class EdgeBudgetExhaustedError(RuntimeError):
+    """Raised when an investigation edge exhausts its shared per-edge or study-wide hard budget."""
+
+
+class EdgeBudgetController:
+    """Single shared per-edge hard budget controller across initial exploration, follow-up, vision, & L4."""
+
+    def __init__(
+        self,
+        *,
+        study_id: str,
+        edge_id: str,
+        version_id: str,
+        max_explorer_requests: int = 6,
+        max_l4_requests: int = 4,
+    ) -> None:
+        self.study_id = study_id
+        self.edge_id = edge_id
+        self.version_id = version_id
+        self.max_explorer_requests = max(1, int(max_explorer_requests))
+        self.max_l4_requests = max(0, int(max_l4_requests))
+        self.explorer_requests_used = 0
+        self.vision_requests_used = 0
+        self.l4_requests_used = 0
+        self.tool_seq = 0
+        self.round_index = 1
+        self.last_request_key: str | None = None
+        self.round_request_keys: list[str] = []
+        self.round_tool_call_ids: list[str] = []
+
+    @property
+    def remaining_explorer_requests(self) -> int:
+        return max(
+            0,
+            self.max_explorer_requests
+            - self.explorer_requests_used
+            - self.vision_requests_used,
+        )
+
+    @property
+    def remaining_l4_requests(self) -> int:
+        return max(0, self.max_l4_requests - self.l4_requests_used)
+
+    def advance_round(self) -> None:
+        self.round_index += 1
+        self.round_request_keys = []
+        self.round_tool_call_ids = []
+
+    def check_and_consume(self, role: RequestRole, *, request_key: str) -> None:
+        if role == "l4_falsifier":
+            if self.remaining_l4_requests <= 0:
+                raise EdgeBudgetExhaustedError(
+                    f"Edge {self.edge_id} exhausted L4 review budget ({self.max_l4_requests})"
+                )
+            self.l4_requests_used += 1
+        elif role == "visual_verifier":
+            if self.remaining_explorer_requests <= 0:
+                raise EdgeBudgetExhaustedError(
+                    f"Edge {self.edge_id} exhausted shared explorer+vision budget ({self.max_explorer_requests})"
+                )
+            self.vision_requests_used += 1
+        else:
+            if self.remaining_explorer_requests <= 0:
+                raise EdgeBudgetExhaustedError(
+                    f"Edge {self.edge_id} exhausted shared explorer budget ({self.max_explorer_requests})"
+                )
+            self.explorer_requests_used += 1
+        self.last_request_key = request_key
+        if request_key not in self.round_request_keys:
+            self.round_request_keys.append(request_key)
+
+    def next_tool_call_id(self) -> str:
+        self.tool_seq += 1
+        tc_id = f"{self.study_id}:{self.edge_id}:{self.version_id}:r{self.round_index}:tc{self.tool_seq:03d}"
+        self.round_tool_call_ids.append(tc_id)
+        return tc_id
+
+    def snapshot_current_round_links(self) -> tuple[list[str], list[str]]:
+        reqs = list(self.round_request_keys) or (
+            [self.last_request_key] if self.last_request_key else []
+        )
+        tools = list(self.round_tool_call_ids)
+        return reqs, tools
 
 
 class StudyStore:
@@ -260,6 +364,21 @@ class StudyStore:
                     payload_json TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (study_id, kind, record_id)
+                );
+
+                CREATE TABLE IF NOT EXISTS tool_executions (
+                    tool_call_id TEXT PRIMARY KEY,
+                    study_id TEXT NOT NULL,
+                    edge_id TEXT,
+                    version_id TEXT,
+                    source_request_key TEXT,
+                    tool_name TEXT NOT NULL,
+                    arguments_json TEXT NOT NULL,
+                    returned_material_ids_json TEXT NOT NULL,
+                    estimated_tokens INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL,
+                    error_text TEXT,
+                    created_at TEXT NOT NULL
                 );
                 """
             )
@@ -863,6 +982,8 @@ class StudyStore:
         cost: dict[str, Any] | None = None,
         stop_reason: str | None = None,
         raw_output_ref: str | None = None,
+        source_request_ids: list[str] | None = None,
+        dependent_tool_call_ids: list[str] | None = None,
         edge_status: str | None = None,
         edge_round: int | None = None,
         edge_state_payload: dict[str, Any] | None = None,
@@ -891,6 +1012,12 @@ class StudyStore:
                 cost=dict(cost or {}),
                 stop_reason=stop_reason,
                 raw_output_ref=raw_output_ref,
+                source_request_ids=list(
+                    source_request_ids
+                    if source_request_ids is not None
+                    else ([raw_output_ref] if raw_output_ref else [])
+                ),
+                dependent_tool_call_ids=list(dependent_tool_call_ids or []),
             )
             conn.execute(
                 """
@@ -1011,5 +1138,108 @@ class StudyStore:
                 (study_id, kind),
             ).fetchall()
             return [json.loads(r["payload_json"]) for r in rows]
+        finally:
+            conn.close()
+
+    def record_tool_execution(
+        self,
+        *,
+        tool_call_id: str,
+        study_id: str,
+        tool_name: str,
+        edge_id: str | None = None,
+        version_id: str | None = None,
+        source_request_key: str | None = None,
+        arguments: dict[str, Any] | None = None,
+        returned_material_ids: list[str] | None = None,
+        estimated_tokens: int = 0,
+        status: Literal["ok", "invalid_arg", "disabled", "error"] = "ok",
+        error_text: str | None = None,
+    ) -> StoredToolExecution:
+        """Persist a Tier-2 scholarly tool execution atomically in `tool_executions`."""
+        now = utc_now_iso()
+        rec = StoredToolExecution(
+            tool_call_id=tool_call_id,
+            study_id=study_id,
+            edge_id=edge_id,
+            version_id=version_id,
+            source_request_key=source_request_key,
+            tool_name=tool_name,
+            arguments=dict(arguments or {}),
+            returned_material_ids=list(returned_material_ids or []),
+            estimated_tokens=max(0, int(estimated_tokens)),
+            status=status,
+            error_text=error_text,
+            created_at=now,
+        )
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO tool_executions (
+                    tool_call_id, study_id, edge_id, version_id, source_request_key,
+                    tool_name, arguments_json, returned_material_ids_json,
+                    estimated_tokens, status, error_text, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rec.tool_call_id,
+                    rec.study_id,
+                    rec.edge_id,
+                    rec.version_id,
+                    rec.source_request_key,
+                    rec.tool_name,
+                    json.dumps(rec.arguments, ensure_ascii=False),
+                    json.dumps(rec.returned_material_ids, ensure_ascii=False),
+                    rec.estimated_tokens,
+                    rec.status,
+                    rec.error_text,
+                    rec.created_at,
+                ),
+            )
+            conn.execute("COMMIT;")
+            return rec
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    def list_tool_executions(
+        self,
+        study_id: str,
+        *,
+        edge_id: str | None = None,
+    ) -> list[StoredToolExecution]:
+        conn = self._connect()
+        try:
+            if edge_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM tool_executions WHERE study_id = ? AND edge_id = ? ORDER BY created_at ASC, tool_call_id ASC",
+                    (study_id, edge_id),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM tool_executions WHERE study_id = ? ORDER BY created_at ASC, tool_call_id ASC",
+                    (study_id,),
+                ).fetchall()
+            return [
+                StoredToolExecution(
+                    tool_call_id=r["tool_call_id"],
+                    study_id=r["study_id"],
+                    edge_id=r["edge_id"],
+                    version_id=r["version_id"],
+                    source_request_key=r["source_request_key"],
+                    tool_name=r["tool_name"],
+                    arguments=json.loads(r["arguments_json"]),
+                    returned_material_ids=json.loads(r["returned_material_ids_json"]),
+                    estimated_tokens=r["estimated_tokens"],
+                    status=r["status"],
+                    error_text=r["error_text"],
+                    created_at=r["created_at"],
+                )
+                for r in rows
+            ]
         finally:
             conn.close()

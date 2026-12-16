@@ -406,17 +406,31 @@ def detect_directed_evidence_gap(
     `add_evidence`, `restrict_scope`, or `withdraw` — NEVER auto-attaching or auto-publishing.
     """
     smap = doc.sentence_map()
-    cited_sents = [smap[sid] for sid in prop.sentence_ids if sid in smap]
+    cmap = doc.caption_map()
+    all_cited_ids = list(
+        dict.fromkeys(
+            [
+                *prop.sentence_ids,
+                *(prop.semantics.evidence_ids if prop.semantics else []),
+            ]
+        )
+    )
+    cited_sents = [smap[sid] for sid in all_cited_ids if sid in smap]
+    cited_caps = [cmap[cid] for cid in all_cited_ids if cid in cmap]
     if not cited_sents:
         return None
-    if any(text_mentions_any_alias(s.text, target_aliases) for s in cited_sents):
+    if any(
+        text_mentions_any_alias(s.text, target_aliases) for s in cited_sents
+    ) or any(
+        text_mentions_any_alias(c.text, target_aliases) for c in cited_caps
+    ):
         return None
     has_grouped = any(any(m.is_grouped for m in s.mentions) for s in cited_sents)
     if not has_grouped:
         return None
 
     cited_pages = {s.page for s in cited_sents}
-    cited_set = set(prop.sentence_ids)
+    cited_set = set(all_cited_ids)
     obs_set = set(observed_material_ids)
 
     candidates: list[str] = []

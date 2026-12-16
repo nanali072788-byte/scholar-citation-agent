@@ -140,6 +140,12 @@ from .sources import (
     load_study_input,
     observe,
 )
+from .store import (
+    EdgeBudgetController,
+    EdgeBudgetExhaustedError,
+    StoredToolExecution,
+    StudyStore,
+)
 from .verification import (
     AdjudicatedProposal,
     BatchAdjudicationResult,
@@ -170,6 +176,8 @@ __all__ = [
     "ContextAssembly",
     "DeterministicRetractionReport",
     "EXPERIMENT_MODE_SPECS",
+    "EdgeBudgetController",
+    "EdgeBudgetExhaustedError",
     "EdgeFactRow",
     "EdgeIdentityAuditSummary",
     "EventBreakdownSummary",
@@ -199,9 +207,11 @@ __all__ = [
     "ScholarToolsAdapter",
     "SentenceAttributionReport",
     "SnapshotPdfAuditResult",
+    "StoredToolExecution",
     "StratifiedFactCounts",
     "StudyFactTable",
     "StudyReportView",
+    "StudyStore",
     "TargetReferenceBinding",
     "VersionWorkspaceRegistry",
     "acquire_and_register_work_material",

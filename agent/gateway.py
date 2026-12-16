@@ -12,6 +12,8 @@ Key behaviors:
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import json
 import os
 import re
@@ -199,11 +201,23 @@ class OpenAICompatibleGateway:
         client: Any | None = None,
         max_transport_retries: int = 1,
         retry_backoff_seconds: float = 1.0,
+        max_rate_limit_retries: int | None = None,
+        rate_limit_backoff_seconds: float | None = None,
     ) -> None:
         self.config = config
         self.store = store
         self.max_transport_retries = max_transport_retries
         self.retry_backoff_seconds = retry_backoff_seconds
+        self.max_rate_limit_retries = (
+            max_rate_limit_retries
+            if max_rate_limit_retries is not None
+            else (4 if client is None else max_transport_retries)
+        )
+        self.rate_limit_backoff_seconds = (
+            rate_limit_backoff_seconds
+            if rate_limit_backoff_seconds is not None
+            else (10.0 if client is None else retry_backoff_seconds)
+        )
 
         if (
             client is None
@@ -276,6 +290,9 @@ class OpenAICompatibleGateway:
         max_tokens: int,
         use_json_object_format: bool,
         isolation_meta: dict[str, Any] | None,
+        model_override: str | None = None,
+        redacted_messages_override: list[dict[str, Any]] | None = None,
+        estimated_input_tokens_override: int | None = None,
     ) -> tuple[
         str,
         Literal["completed", "reused", "budget_exhausted", "halted_in_flight", "transport_failed"],
@@ -283,18 +300,24 @@ class OpenAICompatibleGateway:
         GatewayOutcomeKind | None,
         str | None,
     ]:
+        eff_model = model_override or self.config.model_name
+        key_messages = (
+            redacted_messages_override
+            if redacted_messages_override is not None
+            else messages
+        )
         request_key = make_request_key(
             study_id=study_id,
             edge_id=edge_id,
             step_id=step_id,
             role=role,
-            model_name=self.config.model_name,
-            messages=messages,
+            model_name=eff_model,
+            messages=key_messages,
             attempt_tag=attempt_tag,
             isolation_meta=isolation_meta,
         )
         params: dict[str, Any] = {
-            "model": self.config.model_name,
+            "model": eff_model,
             "temperature": self.config.temperature,
             "max_tokens": max_tokens,
         }
@@ -302,10 +325,14 @@ class OpenAICompatibleGateway:
             params["response_format"] = {"type": "json_object"}
 
         redacted_req = redact_sensitive_obj(
-            {"params": params, "messages": messages},
+            {"params": params, "messages": key_messages},
             extra_secrets=self._secrets,
         )
-        est_in = estimate_messages_tokens(messages)
+        est_in = (
+            estimated_input_tokens_override
+            if estimated_input_tokens_override is not None
+            else estimate_messages_tokens(key_messages)
+        )
 
         # Phase 1 (`pending`): stage request record before reservation or network dispatch
         self.store.stage_pending_llm_request(
@@ -315,7 +342,7 @@ class OpenAICompatibleGateway:
             step_id=step_id,
             role=role,
             attempt_kind=attempt_kind,
-            model_name=self.config.model_name,
+            model_name=eff_model,
             params=params,
             redacted_request=redacted_req,
         )
@@ -328,7 +355,7 @@ class OpenAICompatibleGateway:
             step_id=step_id,
             role=role,
             attempt_kind=attempt_kind,
-            model_name=self.config.model_name,
+            model_name=eff_model,
             params=params,
             redacted_request=redacted_req,
             estimated_input_tokens=est_in,
@@ -363,7 +390,7 @@ class OpenAICompatibleGateway:
         # Outside SQLite transaction: execute async network request (ZERO DB lock held during HTTP wait!)
         try:
             create_kwargs: dict[str, Any] = {
-                "model": self.config.model_name,
+                "model": eff_model,
                 "messages": messages,
                 "temperature": self.config.temperature,
                 "max_tokens": max_tokens,
@@ -470,7 +497,8 @@ class OpenAICompatibleGateway:
         last_req_key = ""
         inspected: RawCompletionInspection | None = None
 
-        for t_idx in range(self.max_transport_retries + 1):
+        max_loop = max(self.max_transport_retries, self.max_rate_limit_retries)
+        for t_idx in range(max_loop + 1):
             attempt_tag = "primary" if t_idx == 0 else f"retry_{t_idx}"
             attempt_kind: AttemptKind = (
                 base_kind if t_idx == 0 else "transport_retry"
@@ -524,8 +552,14 @@ class OpenAICompatibleGateway:
                 total_comp += insp.completion_tokens
 
             if status == "transport_failed":
+                if fail_kind == "rate_limited" and t_idx < self.max_rate_limit_retries:
+                    if self.rate_limit_backoff_seconds > 0:
+                        await asyncio.sleep(
+                            min(30.0, self.rate_limit_backoff_seconds * (1.5**t_idx))
+                        )
+                    continue
                 if (
-                    fail_kind in {"timeout", "rate_limited", "transport_error"}
+                    fail_kind in {"timeout", "transport_error"}
                     and t_idx < self.max_transport_retries
                 ):
                     if self.retry_backoff_seconds > 0:
@@ -667,4 +701,154 @@ class OpenAICompatibleGateway:
             total_tokens=total_prompt + total_comp,
             attempts_made=attempts,
             diagnostic=f"L1 REJECT after 1 repair attempt: {v_diag or rep_insp.diagnostic}",
+        )
+
+    async def invoke_vision_text(
+        self,
+        *,
+        study_id: str,
+        step_id: str,
+        question: str,
+        png_bytes: bytes,
+        edge_id: str | None = None,
+        vision_model_name: str = "qwen3.8-27b",
+        max_tokens: int = 350,
+        isolation_meta: dict[str, Any] | None = None,
+    ) -> GatewayCallResult[Any]:
+        """Execute an audited Level C multimodal check in `StudyStore` (`llm_requests` + `budget_ledger`)."""
+        png_sha = hashlib.sha256(png_bytes).hexdigest()
+        b64 = base64.b64encode(png_bytes).decode("ascii")
+        wire_messages: list[dict[str, Any]] = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": question},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{b64}"},
+                    },
+                ],
+            }
+        ]
+        redacted_messages: list[dict[str, Any]] = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": question},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"[REDACTED_PNG_SHA256:{png_sha}]"},
+                    },
+                ],
+            }
+        ]
+        est_in = max(512, estimate_messages_tokens(redacted_messages) + 1200)
+
+        total_prompt = 0
+        total_comp = 0
+        attempts = 0
+        last_req_key = ""
+        inspected: RawCompletionInspection | None = None
+        max_loop = max(self.max_transport_retries, self.max_rate_limit_retries)
+
+        for t_idx in range(max_loop + 1):
+            attempt_tag = "primary" if t_idx == 0 else f"retry_{t_idx}"
+            attempt_kind: AttemptKind = (
+                "visual_check" if t_idx == 0 else "transport_retry"
+            )
+            req_key, status, insp, fail_kind, diag = await self._dispatch_single_attempt(
+                study_id=study_id,
+                edge_id=edge_id,
+                step_id=step_id,
+                role="visual_verifier",
+                attempt_kind=attempt_kind,
+                attempt_tag=attempt_tag,
+                messages=wire_messages,
+                max_tokens=max_tokens,
+                use_json_object_format=False,
+                isolation_meta=isolation_meta,
+                model_override=vision_model_name,
+                redacted_messages_override=redacted_messages,
+                estimated_input_tokens_override=est_in,
+            )
+            last_req_key = req_key
+            if status in {"budget_exhausted", "halted_in_flight"}:
+                assert fail_kind is not None
+                return GatewayCallResult(
+                    ok=False,
+                    outcome_kind=fail_kind,
+                    request_key=req_key,
+                    attempts_made=attempts,
+                    diagnostic=diag,
+                )
+            if status == "reused":
+                assert insp is not None
+                return GatewayCallResult(
+                    ok=(insp.outcome_kind == "candidate_text"),
+                    outcome_kind=(
+                        "reused_cached"
+                        if insp.outcome_kind == "candidate_text"
+                        else insp.outcome_kind
+                    ),
+                    parsed=insp.content_text,
+                    request_key=req_key,
+                    finish_reason=insp.finish_reason,
+                    prompt_tokens=insp.prompt_tokens,
+                    completion_tokens=insp.completion_tokens,
+                    total_tokens=insp.prompt_tokens + insp.completion_tokens,
+                    attempts_made=0,
+                    reused_from_store=True,
+                    diagnostic=insp.diagnostic,
+                )
+
+            attempts += 1
+            if insp is not None:
+                total_prompt += insp.prompt_tokens
+                total_comp += insp.completion_tokens
+
+            if status == "transport_failed":
+                if fail_kind == "rate_limited" and t_idx < self.max_rate_limit_retries:
+                    if self.rate_limit_backoff_seconds > 0:
+                        await asyncio.sleep(
+                            min(30.0, self.rate_limit_backoff_seconds * (1.5**t_idx))
+                        )
+                    continue
+                if (
+                    fail_kind in {"timeout", "transport_error"}
+                    and t_idx < self.max_transport_retries
+                ):
+                    if self.retry_backoff_seconds > 0:
+                        await asyncio.sleep(self.retry_backoff_seconds * (2**t_idx))
+                    continue
+                assert fail_kind is not None
+                return GatewayCallResult(
+                    ok=False,
+                    outcome_kind=fail_kind,
+                    request_key=req_key,
+                    prompt_tokens=total_prompt,
+                    completion_tokens=total_comp,
+                    total_tokens=total_prompt + total_comp,
+                    attempts_made=attempts,
+                    diagnostic=diag,
+                )
+
+            inspected = insp
+            break
+
+        assert inspected is not None
+        return GatewayCallResult(
+            ok=(inspected.outcome_kind == "candidate_text"),
+            outcome_kind=(
+                "complete_json"
+                if inspected.outcome_kind == "candidate_text"
+                else inspected.outcome_kind
+            ),
+            parsed=inspected.content_text,
+            request_key=last_req_key,
+            finish_reason=inspected.finish_reason,
+            prompt_tokens=total_prompt,
+            completion_tokens=total_comp,
+            total_tokens=total_prompt + total_comp,
+            attempts_made=attempts,
+            diagnostic=inspected.diagnostic,
         )

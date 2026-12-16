@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+import httpx
 import pymupdf
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -16,7 +17,9 @@ from agent.publication import PublicationPolicy, evaluate as evaluate_publicatio
 from agent.reading import index_raw_pages
 from agent.retrieval import render_pdf_visual_region
 from agent.runtime import (
+    AuditedTransportRecorder,
     ScholarInvestigationDeps,
+    build_openai_chat_model,
     investigate_citation,
 )
 from agent.schemas import (
@@ -29,6 +32,8 @@ from agent.schemas import (
     Work,
     WorkVersion,
 )
+from agent.sources import load_study_input
+from agent.store import EdgeBudgetExhaustedError, StudyStore
 from agent.tests._offline_guard import install_offline_network_guard
 
 install_offline_network_guard()
@@ -567,6 +572,412 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(pub_retracted.published_claim_ids, [])
             self.assertEqual(pub_retracted.claims[0].status, "withdrawn")
+
+    async def test_c3_sqlite_three_tier_ledger_resume_429_and_shared_hard_budget(
+        self,
+    ) -> None:
+        """C3 Ledger & Budget Gate:
+        1. HTTP requests, tool executions, and academic decisions persist in SQLite `StudyStore`
+           with exact foreign-key correlation (`source_request_key`, `source_request_ids`, `dependent_tool_call_ids`).
+        2. 429 rate-limit HTTP response is settled in `llm_requests` and retried cleanly.
+        3. Checkpoint resume reuses `completed` rows with ZERO network hits and ZERO double-billing.
+        4. Mid-flight crash leaves `in_flight` row on disk and isolates it as `needs_reconciliation`.
+        5. Shared per-edge hard budget blocks follow-up budget refill when initial explorer used full limit.
+        """
+        contract = load_study_input("agent/config/sjtu.json")
+        with TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "study.sqlite3"
+            store = StudyStore(db_path)
+            study_id = "study_c3_test"
+            store.init_or_load_study(study_id, contract)
+
+            _doc, deps, grouped_sid, _limit_sid, fig_cid, f5_ref_id, _ = (
+                self._build_speecheval_fixture()
+            )
+            deps.store = store
+            deps.study_id = study_id
+
+            wire_calls = {"n": 0}
+
+            def mock_handler(request: httpx.Request) -> httpx.Response:
+                wire_calls["n"] += 1
+                n = wire_calls["n"]
+                # Call 1: Simulate SJTU 10-RPM 429 rate-limit on first HTTP attempt!
+                if n == 1:
+                    return httpx.Response(
+                        429,
+                        json={"error": {"message": "Rate limit 10 RPM exceeded"}},
+                    )
+                # Call 2 (retry_1 of Step 1): Explorer calls `read_passages(page=2)`
+                if n == 2:
+                    return httpx.Response(
+                        200,
+                        json={
+                            "id": "chatcmpl-1",
+                            "object": "chat.completion",
+                            "created": 1700000000,
+                            "model": "deepseek-chat",
+                            "choices": [
+                                {
+                                    "index": 0,
+                                    "finish_reason": "tool_calls",
+                                    "message": {
+                                        "role": "assistant",
+                                        "content": None,
+                                        "tool_calls": [
+                                            {
+                                                "id": "call_rp_1",
+                                                "type": "function",
+                                                "function": {
+                                                    "name": "read_passages",
+                                                    "arguments": json.dumps({"page": 2}),
+                                                },
+                                            }
+                                        ],
+                                    },
+                                }
+                            ],
+                            "usage": {"prompt_tokens": 310, "completion_tokens": 25, "total_tokens": 335},
+                        },
+                    )
+                # Call 3 (Step 2): Explorer calls `submit_findings` citing grouped_sid + fig_cid
+                if n == 3:
+                    submit_args = {
+                        "proposals": [
+                            {
+                                "semantics": {
+                                    "object": "F5-TTS synthetic speech",
+                                    "operation": "use",
+                                    "purpose": "dataset_generation",
+                                    "modification": "none",
+                                    "evaluation": None,
+                                    "scope": "SpeechEval dataset generation",
+                                    "evidence_ids": [grouped_sid, fig_cid],
+                                    "limiting_evidence_ids": [],
+                                },
+                                "summary_zh": "使用 F5-TTS 生成合成语音数据。",
+                                "sentence_ids": [grouped_sid],
+                                "reference_entry_ids": [f5_ref_id],
+                                "limiting_sentence_ids": [],
+                                "subject": "Section 3.3 & Figure 1",
+                            }
+                        ],
+                        "abstained": False,
+                        "stop_reason": "done",
+                    }
+                    return httpx.Response(
+                        200,
+                        json={
+                            "id": "chatcmpl-2",
+                            "object": "chat.completion",
+                            "created": 1700000001,
+                            "model": "deepseek-chat",
+                            "choices": [
+                                {
+                                    "index": 0,
+                                    "finish_reason": "tool_calls",
+                                    "message": {
+                                        "role": "assistant",
+                                        "content": None,
+                                        "tool_calls": [
+                                            {
+                                                "id": "call_sub_1",
+                                                "type": "function",
+                                                "function": {
+                                                    "name": "submit_findings",
+                                                    "arguments": json.dumps(submit_args, ensure_ascii=False),
+                                                },
+                                            }
+                                        ],
+                                    },
+                                }
+                            ],
+                            "usage": {"prompt_tokens": 620, "completion_tokens": 90, "total_tokens": 710},
+                        },
+                    )
+                # Call 4 (L4 Verifier NativeOutput): returns SUPPORTED JSON
+                return httpx.Response(
+                    200,
+                    json={
+                        "id": "chatcmpl-3",
+                        "object": "chat.completion",
+                        "created": 1700000002,
+                        "model": "deepseek-chat",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "finish_reason": "stop",
+                                "message": {
+                                    "role": "assistant",
+                                    "content": json.dumps(
+                                        {
+                                            "verdict": "SUPPORTED",
+                                            "counterexample": None,
+                                            "strongest_alternative_reading": None,
+                                            "reason": "Confirmed by Figure 1 caption and Section 3.3.",
+                                        }
+                                    ),
+                                },
+                            }
+                        ],
+                        "usage": {"prompt_tokens": 410, "completion_tokens": 40, "total_tokens": 450},
+                    },
+                )
+
+            rec = AuditedTransportRecorder(
+                prefix="c3_att",
+                store=store,
+                study_id=study_id,
+                edge_id=deps.edge.edge_id,
+                secrets=("sk-secret-test-key-123456",),
+                inner_transport=httpx.MockTransport(mock_handler),
+                rate_limit_backoff_seconds=0.0,
+                max_rate_limit_retries=2,
+            )
+            async with rec.build_httpx_client() as http_cli:
+                chat_model = build_openai_chat_model(
+                    model_name="deepseek-chat",
+                    api_key="sk-secret-test-key-123456",
+                    base_url="https://models.sjtu.edu.cn/api/v1",
+                    http_client=http_cli,
+                )
+                res1 = await investigate_citation(
+                    deps,
+                    initial_prompt="Investigate SpeechEval citation of F5-TTS.",
+                    explorer_model=chat_model,
+                    verifier_model=chat_model,
+                    transport_recorder=rec,
+                    request_limit=4,
+                )
+
+            self.assertEqual(len(res1.proposals), 1)
+            self.assertEqual(wire_calls["n"], 4)  # 1x 429 + 2x explorer + 1x L4
+
+            # Verify Tier 1 (`llm_requests`), Tier 2 (`tool_executions`), Tier 3 (`events`) in SQLite!
+            stored_reqs = store.list_llm_requests(study_id)
+            self.assertEqual(len(stored_reqs), 4)
+            self.assertEqual(stored_reqs[0].status, "failed_settled")
+            self.assertEqual(stored_reqs[0].outcome_kind, "rate_limited")
+            self.assertEqual(stored_reqs[1].status, "completed")
+            self.assertEqual(stored_reqs[1].role, "explorer")
+            self.assertEqual(stored_reqs[2].status, "completed")
+            self.assertEqual(stored_reqs[3].status, "completed")
+            self.assertEqual(stored_reqs[3].role, "l4_falsifier")
+
+            stored_tools = store.list_tool_executions(study_id, edge_id=deps.edge.edge_id)
+            self.assertEqual(len(stored_tools), 1)
+            self.assertEqual(stored_tools[0].tool_name, "read_passages")
+            self.assertEqual(stored_tools[0].source_request_key, stored_reqs[1].request_key)
+            self.assertIn(":r1:tc001", stored_tools[0].tool_call_id)
+
+            stored_events = store.list_events(study_id)
+            self.assertGreaterEqual(len(stored_events), 1)
+            pass_ev = stored_events[-1]
+            self.assertIn(stored_reqs[2].request_key, pass_ev.source_request_ids)
+            self.assertIn(stored_reqs[3].request_key, pass_ev.source_request_ids)
+            self.assertIn(stored_tools[0].tool_call_id, pass_ev.dependent_tool_call_ids)
+
+            budget_before_resume = store.get_budget_snapshot(study_id)
+            self.assertEqual(budget_before_resume.used_input_tokens, 310 + 620 + 410)
+
+            # 2. Checkpoint Resume: re-run Step 2+ on a clean retry_0 path where completed rows exist!
+            study_resume = "study_c3_resume"
+            store.init_or_load_study(study_resume, contract)
+            _d2, deps2, *_ = self._build_speecheval_fixture()
+            deps2.store = store
+            deps2.study_id = study_resume
+
+            def ok_only_handler(req: httpx.Request) -> httpx.Response:
+                # Directly replay calls 2, 3, 4 (no initial 429)
+                wire_calls["n"] += 1
+                idx = wire_calls["n"] - 4  # 1, 2, 3
+                if idx == 1:
+                    return mock_handler_step(2, req)
+                if idx == 2:
+                    return mock_handler_step(3, req)
+                return mock_handler_step(4, req)
+
+            def mock_handler_step(target_n: int, req: httpx.Request) -> httpx.Response:
+                saved = wire_calls["n"]
+                wire_calls["n"] = target_n - 1
+                try:
+                    return mock_handler(req)
+                finally:
+                    wire_calls["n"] = saved
+
+            rec_first = AuditedTransportRecorder(
+                store=store,
+                study_id=study_resume,
+                edge_id=deps2.edge.edge_id,
+                inner_transport=httpx.MockTransport(ok_only_handler),
+                rate_limit_backoff_seconds=0.0,
+            )
+            async with rec_first.build_httpx_client() as cli_a:
+                m_a = build_openai_chat_model(
+                    model_name="deepseek-chat",
+                    api_key="sk-test",
+                    base_url="https://models.sjtu.edu.cn/api/v1",
+                    http_client=cli_a,
+                )
+                await investigate_citation(
+                    deps2,
+                    initial_prompt="Resume test prompt.",
+                    explorer_model=m_a,
+                    verifier_model=m_a,
+                    transport_recorder=rec_first,
+                    request_limit=4,
+                )
+            snap_after_first = store.get_budget_snapshot(study_resume)
+
+            # Now resume with a transport that explodes if ANY HTTP request hits the wire!
+            def forbidden_wire(_req: httpx.Request) -> httpx.Response:
+                raise AssertionError("Resume hit network instead of reusing completed StudyStore rows!")
+
+            _d3, deps3, *_ = self._build_speecheval_fixture()
+            deps3.store = store
+            deps3.study_id = study_resume
+            rec_resume = AuditedTransportRecorder(
+                store=store,
+                study_id=study_resume,
+                edge_id=deps3.edge.edge_id,
+                inner_transport=httpx.MockTransport(forbidden_wire),
+                rate_limit_backoff_seconds=0.0,
+            )
+            async with rec_resume.build_httpx_client() as cli_b:
+                m_b = build_openai_chat_model(
+                    model_name="deepseek-chat",
+                    api_key="sk-test",
+                    base_url="https://models.sjtu.edu.cn/api/v1",
+                    http_client=cli_b,
+                )
+                res_resumed = await investigate_citation(
+                    deps3,
+                    initial_prompt="Resume test prompt.",
+                    explorer_model=m_b,
+                    verifier_model=m_b,
+                    transport_recorder=rec_resume,
+                    request_limit=4,
+                )
+            self.assertEqual(len(res_resumed.proposals), 1)
+            self.assertEqual(store.get_budget_snapshot(study_resume), snap_after_first)
+
+            # 3. Mid-flight crash leaves `in_flight` row on disk & halts on retry as `needs_reconciliation`
+            study_crash = "study_c3_crash"
+            store.init_or_load_study(study_crash, contract)
+            _dc, deps_crash, *_ = self._build_speecheval_fixture()
+            deps_crash.store = store
+            deps_crash.study_id = study_crash
+
+            def crash_handler(_req: httpx.Request) -> httpx.Response:
+                raise RuntimeError("Simulated sudden process/socket crash mid-flight")
+
+            rec_crash = AuditedTransportRecorder(
+                store=store,
+                study_id=study_crash,
+                edge_id=deps_crash.edge.edge_id,
+                inner_transport=httpx.MockTransport(crash_handler),
+            )
+            async with rec_crash.build_httpx_client() as cli_c:
+                m_c = build_openai_chat_model(
+                    model_name="deepseek-chat",
+                    api_key="sk-test",
+                    base_url="https://models.sjtu.edu.cn/api/v1",
+                    http_client=cli_c,
+                )
+                with self.assertRaises(RuntimeError):
+                    await investigate_citation(
+                        deps_crash,
+                        initial_prompt="Crash test prompt.",
+                        explorer_model=m_c,
+                        transport_recorder=rec_crash,
+                        request_limit=3,
+                    )
+            crash_reqs = store.list_llm_requests(study_crash)
+            self.assertEqual(len(crash_reqs), 1)
+            self.assertEqual(crash_reqs[0].status, "in_flight")
+
+            # Subsequent attempt on same study_crash isolates `in_flight` -> `needs_reconciliation` and halts!
+            _dc2, deps_crash2, *_ = self._build_speecheval_fixture()
+            deps_crash2.store = store
+            deps_crash2.study_id = study_crash
+            rec_crash2 = AuditedTransportRecorder(
+                store=store,
+                study_id=study_crash,
+                edge_id=deps_crash2.edge.edge_id,
+                inner_transport=httpx.MockTransport(forbidden_wire),
+            )
+            async with rec_crash2.build_httpx_client() as cli_c2:
+                m_c2 = build_openai_chat_model(
+                    model_name="deepseek-chat",
+                    api_key="sk-test",
+                    base_url="https://models.sjtu.edu.cn/api/v1",
+                    http_client=cli_c2,
+                )
+                res_halted = await investigate_citation(
+                    deps_crash2,
+                    initial_prompt="Crash test prompt.",
+                    explorer_model=m_c2,
+                    transport_recorder=rec_crash2,
+                    request_limit=3,
+                )
+            self.assertTrue(res_halted.abstained)
+            self.assertEqual(res_halted.stop_reason, "budget_exhausted")
+            self.assertEqual(store.list_llm_requests(study_crash)[0].status, "needs_reconciliation")
+
+            # 4. Shared per-edge hard budget prevents follow-up budget refill (`request_limit=2` exhausted in Turn 1+2)
+            _db, deps_b, g_sid_b, _lb, _fc_b, ref_b, _ = self._build_speecheval_fixture()
+            calls_b = {"n": 0}
+
+            def exhausted_explorer(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+                calls_b["n"] += 1
+                if calls_b["n"] == 1:
+                    return ModelResponse(
+                        parts=[ToolCallPart(tool_name="read_passages", args={"page": 2})]
+                    )
+                if calls_b["n"] == 2:
+                    # Submits ONLY grouped_sid (omitting observed fig_cid), which would trigger follow-up if budget remained!
+                    return ModelResponse(
+                        parts=[
+                            ToolCallPart(
+                                tool_name="submit_findings",
+                                args={
+                                    "proposals": [
+                                        {
+                                            "semantics": {
+                                                "object": "F5-TTS",
+                                                "operation": "use",
+                                                "purpose": "dataset_generation",
+                                                "modification": "none",
+                                                "evaluation": None,
+                                                "scope": "SpeechEval",
+                                                "evidence_ids": [g_sid_b],
+                                                "limiting_evidence_ids": [],
+                                            },
+                                            "summary_zh": "使用 F5-TTS。",
+                                            "sentence_ids": [g_sid_b],
+                                            "reference_entry_ids": [ref_b],
+                                            "limiting_sentence_ids": [],
+                                            "subject": "Section 3.3",
+                                        }
+                                    ],
+                                    "abstained": False,
+                                    "stop_reason": "submit_at_limit",
+                                },
+                            )
+                        ]
+                    )
+                raise AssertionError("Follow-up refilled budget beyond request_limit=2!")
+
+            res_no_refill = await investigate_citation(
+                deps_b,
+                initial_prompt="No budget refill test.",
+                explorer_model=FunctionModel(exhausted_explorer),
+                request_limit=2,
+                enable_directed_gap_followup=True,
+            )
+            self.assertEqual(calls_b["n"], 2)
+            assert deps_b.budget_controller is not None
+            self.assertEqual(deps_b.budget_controller.remaining_explorer_requests, 0)
 
 
 if __name__ == "__main__":

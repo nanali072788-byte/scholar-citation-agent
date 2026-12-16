@@ -1136,6 +1136,8 @@ class AgentEvent(ExtensibleModel):
     cost: dict[str, Any] = Field(default_factory=dict)
     stop_reason: str | None = None
     raw_output_ref: str | None = None
+    source_request_ids: list[str] = Field(default_factory=list)
+    dependent_tool_call_ids: list[str] = Field(default_factory=list)
 
 
 class EvidenceBundleExport(ExtensibleModel):
