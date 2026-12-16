@@ -2,11 +2,11 @@
 
 [分工与并行开发](docs/team.md) · [数据接口](docs/api.md) · [首批运行与误判记录](docs/first-run.md)
 
-当前版本提供成员 A 的学术数据服务，可检索候选作品、获取后续引用、核对部分公开全文并导出可回查的候选片段。研究对象见[上海交大教师主页](https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html)。正式代表作、学术判断和最终展示仍由组内后续完成。
+当前版本提供成员 A 的学术数据服务，可检索候选作品、获取后续引用、核对部分公开全文并导出可回查的候选片段。研究对象见[上海交大教师主页](https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html)。学者身份已核验，B 选出的 3 篇正式代表作已完成正式采集，见[正式代表作采集记录](docs/formal-run.md)；学术判断和最终展示由组内后续完成。
 
 ## 直接取样例
 
-**第二版联调入口** · [共享数据和 Python 调用方法](docs/shared.md) · [50 条候选作品](data/shared/candidates.json) · [两组引用数据](data/shared/)
+**第二版联调入口** · [共享数据和 Python 调用方法](docs/shared.md) · [50 条候选作品](data/shared/candidates.json) · [三篇正式代表作与两组开发样例引用数据](data/shared/)
 
 以下旧样例仍可用于最小复现。
 

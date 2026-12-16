@@ -6,5 +6,24 @@
   "seed_doi": "10.5087/dad.2016.303",
   "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
   "candidate_author_id": "A5043098653",
-  "identity_status": "seed_only"
+  "identity_status": "confirmed",
+  "identity_evidence": {
+    "verified_at": "2026-12-16",
+    "orcid": "https://orcid.org/0000-0002-7102-9826",
+    "signals": [
+      {
+        "source": "https://api.openalex.org/authors/A5043098653",
+        "fact": "display_name=Kai Yu，display_name_alternatives 含 俞凯；orcid=0000-0002-7102-9826；机构时间线：University of Cambridge 2004–2012，Shanghai Jiao Tong University 2012–2026；研究领域为语音识别、自然语言处理。"
+      },
+      {
+        "source": "https://pub.orcid.org/v3.0/0000-0002-7102-9826",
+        "fact": "ORCID 公开记录：given-names=Kai，family-name=Yu；employments 均为 Shanghai Jiao Tong University，role-title=Professor，至今在职。"
+      },
+      {
+        "source": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+        "fact": "上海交通大学计算机学院教师主页：俞凯，特聘教授、博导，邮箱 kai.yu@sjtu.edu.cn；2002–2006 剑桥大学工程系博士，2012 年回国在上海交通大学创立智能语音实验室；ISCA Fellow、IEEE Fellow；研究方向涵盖语音信号处理、语音识别及合成、语言理解、对话管理。与 OpenAlex 机构时间线（剑桥 2004–2012 → 交大 2012 起）一致。"
+      }
+    ],
+    "residual_uncertainty": "OpenAlex 索引中仍可能存在同名作者的个别误挂论文；代表作与施引论文的作者归属由 agent/selection.py 的机构与时间窗规则进一步逐条审计，不以本配置代替逐篇核验。"
+  }
 }

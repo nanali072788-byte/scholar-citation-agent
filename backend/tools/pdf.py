@@ -44,16 +44,27 @@ def normalize(text):
     return " ".join(re.sub(r"(?<=\w)-\s*\n(?=\w)", "", text).split())
 
 
+def seed_years(seed):
+    """Years a citing paper may use for the seed, e.g. venue year and preprint year."""
+    years = [seed["year"]] if seed.get("year") else []
+    for extra in seed.get("alternate_years") or []:
+        if isinstance(extra, int) and extra not in years:
+            years.append(extra)
+    return years
+
+
 def marker_pattern(seed):
     names = seed["authors"]
-    if not names or not all(name.strip() for name in names[:2]) or not seed["year"]:
+    years = seed_years(seed)
+    if not names or not all(name.strip() for name in names[:2]) or not years:
         raise ValueError("missing_seed_metadata")
     author = re.escape(names[0].split()[-1])
     if len(names) >= 3:
         author += r"\s+et\s+al\.?"
     elif len(names) == 2:
         author += r"\s+(?:and|&)\s+" + re.escape(names[1].split()[-1])
-    return re.compile(r"\b" + author + r",?\s*\(?" + str(seed["year"]) + r"[a-z]?\b")
+    year = "(?:" + "|".join(str(y) for y in years) + ")"
+    return re.compile(r"\b" + author + r",?\s*\(?" + year + r"[a-z]?\b")
 
 
 def locate(pages, marker, title, citing_id):
@@ -75,7 +86,7 @@ def locate(pages, marker, title, citing_id):
 
 def resolve_suffixes(pages, seed, matches):
     """Only filter when one unambiguous year label directly precedes the full title."""
-    year = str(seed["year"])
+    year = "(?:" + "|".join(str(y) for y in seed_years(seed)) + ")"
     reference = re.compile(r"\b(" + year + r"[a-z])\)?\.\s+" + re.escape(seed["title"])
                            + r"(?=[.,;”\"]|$)", re.IGNORECASE)
     labels = {label.lower() for page in pages for label in reference.findall(normalize(page))}

@@ -4,16 +4,19 @@
 
 ## 组内数据
 
-候选作品来自 OpenAlex 作者 A5043098653 名下按被引量排序的前 50 条。30 条在目标作者名下匹配到上海交大机构信息。身份仍需核验。下列两篇用于开发测试，正式代表作由 B 筛选。
+候选作品来自 OpenAlex 作者 A5043098653 名下按被引量排序的前 50 条，其中 30 条在其作者记录中匹配到上海交大机构信息。学者身份已通过 OpenAlex、ORCID 与交大教师主页三方核验（见 [config/scholar.json](../config/scholar.json)）。下表前 3 篇是 B 按交大主页三个研究方向选出的正式代表作，采集日期 2026-12-16，完整记录见 [formal-run.md](formal-run.md)；后 2 篇是早期开发样例，保留用于回归测试。
 
-| 被引作品 ID | OpenAlex 总数 / 采样 | S2 返回 / DOI 匹配数 | PDF 首页通过 / 尝试 | 有片段的论文 / 片段 |
+| 被引作品 ID | OpenAlex 总数 / 采样 | S2 返回 / DOI 或 arXiv 匹配数 | PDF 首页通过 / 尝试 | 有片段的论文 / 片段 |
 | --- | --- | --- | --- | --- |
+| [W4412945617](../data/shared/W4412945617.json) | 729 / 25 | 743 / 22（经 arXiv 编号查询） | 12 / 12 | 7 / 25 |
+| [W2115101920](../data/shared/W2115101920.json) | 540 / 25 | 551 / 21 | 11 / 12 | 10 / 13 |
+| [W3175488485](../data/shared/W3175488485.json) | 265 / 25 | 254 / 25 | 12 / 12 | 8 / 21 |
 | [W2243491634](../data/shared/W2243491634.json) | 34 / 25 | 37 / 24 | 6 / 7 | 3 / 3 |
 | [W2963641152](../data/shared/W2963641152.json) | 159 / 25 | 100 / 14 | 6 / 6 | 5 / 5 |
 
 W4205671217 的 PDF 第 87 页将目标论文列为 Ren 等人的 2018b。第一次提取未识别带括号的年份，误收另一个 Ren 团队的 2018a。修正后使用本地缓存重跑，排除 3 处冲突，记录保存在该论文的 excluded 字段。
 
-2026-12-15 运行快照。S2 只核对第一页，第二组还有下一页。匹配指两个样本中出现相同 DOI，缺少匹配不说明引用关系错误。两组独立统计，未做跨组去重。片段为短摘录，正式评价须回查 PDF。完整响应、PDF、逐页解析和过程记录仅在采集端保存。
+2026-12-15 / 12-16 运行快照。S2 只核对第一页，第二组还有下一页。匹配指两个样本中出现相同 DOI 或 arXiv 编号，缺少匹配不说明引用关系错误。各组独立统计，未做跨组去重。片段为短摘录，正式评价须回查 PDF。完整响应、PDF、逐页解析和过程记录仅在采集端保存。
 
 ## B 可以直接调用
 
@@ -42,8 +45,9 @@ print(hit["url"], hit["contexts"][0]["page"])
 
 ```powershell
 python -m backend.discover --limit 50
-python -m backend.collect --work W2243491634 --limit 25 --pdf-limit 8 --s2
-python -m backend.collect --work W2963641152 --limit 25 --pdf-limit 6 --s2
+python -m backend.collect --work W4412945617 --limit 25 --pdf-limit 12 --s2
+python -m backend.collect --work W2115101920 --limit 25 --pdf-limit 12 --s2
+python -m backend.collect --work W3175488485 --limit 25 --pdf-limit 12 --s2
 ```
 
 按各命令打印的路径执行 `python -m backend.share 具体路径/candidates.json 具体路径/bundle.json`，可一次传多个文件。该命令会替换同一作品 ID 的共享快照。仅输入本项目生成且已检查的原始采集文件。导出时保留覆盖统计、来源链接和短摘录，去掉逐条 S2 ID 和缓存标记。检查 Git 差异并同步上表，运行测试后再共享。

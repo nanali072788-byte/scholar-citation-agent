@@ -23,10 +23,10 @@
 ## A 输出的字段
 
 - `works[]` 是待筛选作品。identity.author_id_match 和 affiliation_match 分别表示索引作者 ID、该作者署名机构是否匹配。机构缺失不等于同名误收。
-- `seed` 是本次实际查询的被引论文。以 seed.id 为准。scholar.seed_doi 只是配置中的默认示例。
-- `citing[]` 是引用论文。pdf_url 是索引链接，checked_url 是通过首页标题核对的链接。自动下载只支持部分 ACL Anthology 和 arXiv 链接。重复 ID 或相同 DOI 去重，不自动合并不同 DOI 的版本。
-- `contexts[]` 的 citing_id 指向 citing[].id。page 从 PDF 第 1 页算起。snippet 合并了换行与断词，marker 是定位标记。title_pages 给出目标标题出现页。建议用 seed.id 和上下文 id 一起定位。片段是核验线索，仍需回查来源。
-- `coverage` 中 index_total 是索引总量，fetched 是本批去重数，pdf_links 是有链接数，pdf_attempted 包含缓存命中，pdf_checked 是首页通过数，papers_with_hits 是命中论文数，marker_hits 是片段数。样例可能省略部分新字段。
+- `seed` 是本次实际查询的被引论文。以 seed.id 为准。scholar.seed_doi 只是配置中的默认示例。`seed.arxiv_id` 是 OpenAlex 记录的 arXiv 编号；预印本年份、S2 元数据年份与正式发表年份不同时记入 `seed.alternate_years`（如 F5-TTS 正式版 2025、预印本 2024），正文作者年份标记与同年后缀消歧会同时匹配这些年份。
+- `citing[]` 是引用论文。pdf_url 优先取 OpenAlex locations 中可直接下载的公开链接（ACL Anthology、arXiv），否则为索引链接；原索引链接记入 `index_pdf_url`，其余公开候选记入 `alternate_pdf_urls`，有 arXiv 编号时记入 `arxiv_id`。checked_url 是通过首页标题核对的链接。自动下载只支持部分 ACL Anthology 和 arXiv 链接。重复 ID 或相同 DOI 去重，不自动合并不同 DOI 的版本。
+- `contexts[]` 的 citing_id 指向 citing[].id。page 从 PDF 第 1 页算起。snippet 合并了换行与断词，marker 是定位标记（只匹配作者年份样式，数字编号引用会记为 no_marker）。title_pages 给出目标标题出现页。建议用 seed.id 和上下文 id 一起定位。片段是核验线索，仍需回查来源。
+- `coverage` 中 index_total 是索引总量，fetched 是本批去重数，pdf_links 是有链接数，pdf_attempted 包含缓存命中，pdf_checked 是首页通过数，papers_with_hits 是命中论文数，marker_hits 是片段数。`coverage.s2` 记录交叉核对：lookup 是命中的标识类型（doi/arxiv，DOI 在 S2 未收录时回退 arXiv），target_year 是 S2 记录的目标论文年份，fetched 是 S2 返回的施引论文数（上限 1000），unique_dois 是其中带 DOI 的去重数，matched 是本批样本中按 DOI 或 arXiv 编号对上的数量，has_more 表示 S2 还有下一页。样例可能省略部分新字段。
 - `status` 区分 matched、no_marker、no_link、unsupported_source、outside_budget、download_failed 和 parse_failed。error 保存失败原因，excluded 保存被过滤的冲突标记。未命中不代表不存在引用。
 - `evidence` 和 `decisions` 在 A 的输出中为空。具体条目由 B、C 协商。结构校验见 [schemas.py](../backend/schemas.py)。
 

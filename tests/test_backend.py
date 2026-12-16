@@ -72,6 +72,62 @@ class AcquisitionTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             Bundle.model_validate(self.data)
 
+    def test_preprint_year_marker_and_suffix(self):
+        seed = dict(self.data["seed"], year=2025, alternate_years=[2024])
+        pages = ["Method X (Sun et al., 2024c) and Metric Y (Sun et al., 2024a).",
+                 "Sun et al., 2025 used it too.",
+                 "2024c. " + seed["title"] + ". In ACL."]
+        hits = locate(pages, marker_pattern(seed), seed["title"], "W1")
+        self.assertEqual([h["marker"] for h in hits],
+                         ["Sun et al., 2024c", "Sun et al., 2024a", "Sun et al., 2025"])
+        kept, removed = resolve_suffixes(pages, seed, hits)
+        self.assertEqual([h["marker"] for h in kept], ["Sun et al., 2024c", "Sun et al., 2025"])
+        self.assertEqual([h["marker"] for h in removed], ["Sun et al., 2024a"])
+
+    def test_arxiv_identity(self):
+        from backend.tools.openalex import arxiv_id, arxiv_year
+        row = {"ids": {"arxiv": "https://arxiv.org/abs/2410.06885"},
+               "locations": [{"pdf_url": "https://arxiv.org/pdf/2410.06885"}]}
+        self.assertEqual(arxiv_id(row), "2410.06885")
+        self.assertEqual(arxiv_year("2410.06885"), 2024)
+        self.assertEqual(arxiv_year("0704.0001"), 2007)
+        self.assertIsNone(arxiv_id({"locations": [{"pdf_url": "https://example.org/a.pdf"}]}))
+
+    def test_s2_falls_back_to_arxiv(self):
+        from backend.tools import semantic_scholar
+        bundle = {"seed": dict(self.data["seed"], doi="https://doi.org/10.1/missing", arxiv_id="2410.06885"),
+                  "citing": [dict(id="W2", doi="https://doi.org/10.2/cited")],
+                  "coverage": {"s2": {}}}
+        client = Mock()
+        client.get.side_effect = [FetchError("http_404"),
+                                  {"title": "T", "year": 2024},
+                                  {"data": [{"citingPaper": {"paperId": "p1", "externalIds": {"DOI": "10.2/cited"}}}],
+                                   "next": None}]
+        with TemporaryDirectory() as d, patch.dict("os.environ", {"S2_API_KEY": "k"}):
+            semantic_scholar.crosscheck(client, Path(d), bundle)
+        self.assertEqual(client.get.call_args_list[1].args[0],
+                         "https://api.semanticscholar.org/graph/v1/paper/ARXIV:2410.06885")
+        s2 = bundle["coverage"]["s2"]
+        self.assertEqual((s2["status"], s2["lookup"], s2["matched"]), ("ok", "arxiv", 1))
+        self.assertEqual(bundle["citing"][0]["s2_paper_id"], "p1")
+        self.assertTrue(all(isinstance(y, int) for y in bundle["seed"]["alternate_years"]))
+
+    def test_preferred_public_pdf(self):
+        from backend.tools.openalex import paper
+        row = {"id": "https://openalex.org/W9", "doi": None, "title": "T", "publication_year": 2025,
+               "authorships": [], "cited_by_count": 1,
+               "best_oa_location": {"pdf_url": "https://proceedings.iclr.cc/x.pdf"},
+               "locations": [{"pdf_url": "https://proceedings.iclr.cc/x.pdf"},
+                             {"pdf_url": "https://arxiv.org/pdf/2401.00001"},
+                             {"pdf_url": "https://aclanthology.org/2025.acl-long.1.pdf"}]}
+        result = paper(row)
+        self.assertEqual(result["pdf_url"], "https://arxiv.org/pdf/2401.00001")
+        self.assertEqual(result["index_pdf_url"], "https://proceedings.iclr.cc/x.pdf")
+        self.assertEqual(result["alternate_pdf_urls"], ["https://aclanthology.org/2025.acl-long.1.pdf"])
+        row["locations"] = []
+        self.assertEqual(paper(row)["pdf_url"], "https://proceedings.iclr.cc/x.pdf")
+        self.assertNotIn("index_pdf_url", paper(row))
+
 
 class ApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_offline(self):

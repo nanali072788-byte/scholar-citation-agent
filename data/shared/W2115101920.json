@@ -1,0 +1,731 @@
+{
+  "schema_version": 1,
+  "retrieved_at": "2026-12-16T14:34:04.289735+00:00",
+  "scholar": {
+    "name": "俞凯",
+    "english_name": "Kai Yu",
+    "affiliation": "Shanghai Jiao Tong University",
+    "profile": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+    "seed_doi": "10.5087/dad.2016.303",
+    "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
+    "candidate_author_id": "A5043098653",
+    "identity_status": "seed_only"
+  },
+  "seed": {
+    "id": "W2115101920",
+    "doi": "https://doi.org/10.1016/j.csl.2009.04.001",
+    "title": "The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management",
+    "year": 2009,
+    "authors": [
+      "S.J. Young",
+      "Milica Gašić",
+      "Simon Keizer",
+      "François Mairesse",
+      "Jost Schatzmann",
+      "Blaise Thomson",
+      "Kai Yu"
+    ],
+    "cited_by_count": 567,
+    "pdf_url": "https://hal.science/hal-00598186v1/file/PEER_stage2_10.1016%252Fj.csl.2009.04.001.pdf",
+    "source": "https://openalex.org/W2115101920",
+    "identity": {
+      "author_id_match": true,
+      "affiliations": [
+        "Cambridge University Engineering Department, Trumpington Street, Cambridge, CB2 1PZ, UK",
+        "Cambridge University Engineering Dept., Trumpington Street, Cambridge, CB2 1PZ, UK",
+        "University of Cambridge"
+      ],
+      "affiliation_match": false
+    },
+    "alternate_years": [
+      2010
+    ]
+  },
+  "citing": [
+    {
+      "id": "W2884001105",
+      "doi": "https://doi.org/10.1109/mci.2018.2840738",
+      "title": "Recent Trends in Deep Learning Based Natural Language Processing [Review Article]",
+      "year": 2018,
+      "authors": [
+        "Tom Young",
+        "Devamanyu Hazarika",
+        "Soujanya Poria",
+        "Erik Cambria"
+      ],
+      "cited_by_count": 4456,
+      "pdf_url": "https://arxiv.org/pdf/1708.02709",
+      "source": "https://openalex.org/W2884001105",
+      "arxiv_id": "1708.02709",
+      "attempted_url": "https://arxiv.org/pdf/1708.02709",
+      "status": "parse_failed",
+      "error": "title_mismatch"
+    },
+    {
+      "id": "W2963206148",
+      "doi": "https://doi.org/10.18653/v1/n16-1014",
+      "title": "A Diversity-Promoting Objective Function for Neural Conversation Models",
+      "year": 2016,
+      "authors": [
+        "Jiwei Li",
+        "Michel Galley",
+        "Chris Brockett",
+        "Jianfeng Gao",
+        "Bill Dolan"
+      ],
+      "cited_by_count": 3296,
+      "pdf_url": "https://aclanthology.org/N16-1014.pdf",
+      "source": "https://openalex.org/W2963206148",
+      "index_pdf_url": "https://www.aclweb.org/anthology/N16-1014.pdf",
+      "alternate_pdf_urls": [
+        "https://arxiv.org/pdf/1510.03055"
+      ],
+      "arxiv_id": "1510.03055",
+      "attempted_url": "https://aclanthology.org/N16-1014.pdf",
+      "checked_url": "https://aclanthology.org/N16-1014.pdf",
+      "sha256": "af17acc315d3d5e3ed417c04b420ab826d967ee3ca561a929140295dfcfcc570",
+      "status": "matched"
+    },
+    {
+      "id": "W2963167310",
+      "doi": "https://doi.org/10.18653/v1/d16-1127",
+      "title": "Deep Reinforcement Learning for Dialogue Generation",
+      "year": 2016,
+      "authors": [
+        "Jiwei Li",
+        "Will Monroe",
+        "Alan Ritter",
+        "Dan Jurafsky",
+        "Michel Galley",
+        "Jianfeng Gao"
+      ],
+      "cited_by_count": 1616,
+      "pdf_url": "https://aclanthology.org/D16-1127.pdf",
+      "source": "https://openalex.org/W2963167310",
+      "alternate_pdf_urls": [
+        "https://arxiv.org/pdf/1606.01541"
+      ],
+      "arxiv_id": "1606.01541",
+      "attempted_url": "https://aclanthology.org/D16-1127.pdf",
+      "checked_url": "https://aclanthology.org/D16-1127.pdf",
+      "sha256": "61c3841a975c3787e09b7087f944d9963e563d1a1ddc535f79927e68bebf488c",
+      "status": "matched"
+    },
+    {
+      "id": "W2964352131",
+      "doi": "https://doi.org/10.18653/v1/p16-1094",
+      "title": "A Persona-Based Neural Conversation Model",
+      "year": 2016,
+      "authors": [
+        "Jiwei Li",
+        "Michel Galley",
+        "Chris Brockett",
+        "Georgios Spithourakis",
+        "Jianfeng Gao",
+        "Bill Dolan"
+      ],
+      "cited_by_count": 1355,
+      "pdf_url": "https://aclanthology.org/P16-1094.pdf",
+      "source": "https://openalex.org/W2964352131",
+      "index_pdf_url": "https://www.aclweb.org/anthology/P16-1094.pdf",
+      "alternate_pdf_urls": [
+        "https://arxiv.org/pdf/1603.06155"
+      ],
+      "arxiv_id": "1603.06155",
+      "attempted_url": "https://aclanthology.org/P16-1094.pdf",
+      "checked_url": "https://aclanthology.org/P16-1094.pdf",
+      "sha256": "3f017ae099feff6181f73cefd16226c5a93222a9027a3242bfc6331884484879",
+      "status": "matched"
+    },
+    {
+      "id": "W1975244201",
+      "doi": "https://doi.org/10.1109/jproc.2012.2225812",
+      "title": "POMDP-Based Statistical Spoken Dialog Systems: A Review",
+      "year": 2013,
+      "authors": [
+        "S.J. Young",
+        "Milica Gašić",
+        "Blaise Thomson",
+        "J. D. Williams"
+      ],
+      "cited_by_count": 1175,
+      "pdf_url": null,
+      "source": "https://openalex.org/W1975244201",
+      "status": "no_link"
+    },
+    {
+      "id": "W4290742115",
+      "doi": "https://doi.org/10.1145/3166054.3166058",
+      "title": "A Survey on Dialogue Systems: Recent Advances and New Frontiers",
+      "year": 2017,
+      "authors": [
+        "Hongshen Chen",
+        "Xiaorui Liu",
+        "Dawei Yin",
+        "Jiliang Tang"
+      ],
+      "cited_by_count": 995,
+      "pdf_url": "https://arxiv.org/pdf/1711.01731",
+      "source": "https://openalex.org/W4290742115",
+      "arxiv_id": "1711.01731",
+      "attempted_url": "https://arxiv.org/pdf/1711.01731",
+      "checked_url": "https://arxiv.org/pdf/1711.01731",
+      "sha256": "a514a3da23334ece899cf6965517664f1aa5e1229cdfcdc8a2dbbc97e9aa226d",
+      "status": "no_marker"
+    },
+    {
+      "id": "W1518951372",
+      "doi": "https://doi.org/10.3115/v1/n15-1020",
+      "title": "A Neural Network Approach to Context-Sensitive Generation of Conversational Responses",
+      "year": 2015,
+      "authors": [
+        "Alessandro Sordoni",
+        "Michel Galley",
+        "Michael Auli",
+        "Chris Brockett",
+        "Yangfeng Ji",
+        "Margaret Mitchell",
+        "Jian‐Yun Nie",
+        "Jianfeng Gao",
+        "Bill Dolan"
+      ],
+      "cited_by_count": 804,
+      "pdf_url": "https://aclanthology.org/N15-1020.pdf",
+      "source": "https://openalex.org/W1518951372",
+      "index_pdf_url": "https://www.aclweb.org/anthology/N15-1020.pdf",
+      "attempted_url": "https://aclanthology.org/N15-1020.pdf",
+      "checked_url": "https://aclanthology.org/N15-1020.pdf",
+      "sha256": "8fe13fd1bde4eebfea1b6380ca606dbab7e3239573679d9c8fd9a9ca02e8a1e4",
+      "status": "matched"
+    },
+    {
+      "id": "W2432549722",
+      "doi": "https://doi.org/10.18653/v1/p17-1163",
+      "title": "Neural Belief Tracker: Data-Driven Dialogue State Tracking",
+      "year": 2017,
+      "authors": [
+        "Nikola Mrkšić",
+        "Diarmuid Ó Séaghdha",
+        "Tsung-Hsien Wen",
+        "Blaise Thomson",
+        "S.J. Young"
+      ],
+      "cited_by_count": 596,
+      "pdf_url": "https://aclanthology.org/P17-1163.pdf",
+      "source": "https://openalex.org/W2432549722",
+      "index_pdf_url": "https://www.aclweb.org/anthology/P17-1163.pdf",
+      "alternate_pdf_urls": [
+        "https://arxiv.org/pdf/1606.03777"
+      ],
+      "arxiv_id": "1606.03777",
+      "attempted_url": "https://aclanthology.org/P17-1163.pdf",
+      "checked_url": "https://aclanthology.org/P17-1163.pdf",
+      "sha256": "57e5cc2fbb9d58a4c22423c299b6bd08846b9aec770216869dfa95718daf6012",
+      "status": "matched"
+    },
+    {
+      "id": "W2891416139",
+      "doi": "https://doi.org/10.18653/v1/p17-1046",
+      "title": "Sequential Matching Network: A New Architecture for Multi-turn Response Selection in Retrieval-Based Chatbots",
+      "year": 2017,
+      "authors": [
+        "Yu Wu",
+        "Wei Wu",
+        "Xing Chen",
+        "Ming Zhou",
+        "Zhoujun Li"
+      ],
+      "cited_by_count": 590,
+      "pdf_url": "https://aclanthology.org/P17-1046.pdf",
+      "source": "https://openalex.org/W2891416139",
+      "index_pdf_url": "https://www.aclweb.org/anthology/P17-1046.pdf",
+      "alternate_pdf_urls": [
+        "https://arxiv.org/pdf/1612.01627"
+      ],
+      "arxiv_id": "1612.01627",
+      "attempted_url": "https://aclanthology.org/P17-1046.pdf",
+      "checked_url": "https://aclanthology.org/P17-1046.pdf",
+      "sha256": "2257209d11fcf90bb1a87024a9070f78d74c07ec8dd4e69e702adbc1ce7051c2",
+      "status": "matched"
+    },
+    {
+      "id": "W2944069152",
+      "doi": "https://doi.org/10.1007/s10462-020-09866-x",
+      "title": "Survey on evaluation methods for dialogue systems",
+      "year": 2020,
+      "authors": [
+        "Jan Deriu",
+        "Álvaro Rodrigo",
+        "Arantxa Otegi",
+        "Guillermo Echegoyen",
+        "Sophie Rosset",
+        "Eneko Agirre",
+        "Mark Cieliebak"
+      ],
+      "cited_by_count": 533,
+      "pdf_url": "https://arxiv.org/pdf/1905.04071",
+      "source": "https://openalex.org/W2944069152",
+      "index_pdf_url": "https://link.springer.com/content/pdf/10.1007/s10462-020-09866-x.pdf",
+      "arxiv_id": "1905.04071",
+      "attempted_url": "https://arxiv.org/pdf/1905.04071",
+      "checked_url": "https://arxiv.org/pdf/1905.04071",
+      "sha256": "854c06789c1099f4d3fa1f598ab5ccdafc5b4fe220642d467ac376d6b7ba5048",
+      "status": "matched"
+    },
+    {
+      "id": "W4205671217",
+      "doi": "https://doi.org/10.1561/1500000074",
+      "title": "Neural Approaches to Conversational AI",
+      "year": 2019,
+      "authors": [
+        "Jianfeng Gao",
+        "Michel Galley",
+        "Lihong Li"
+      ],
+      "cited_by_count": 490,
+      "pdf_url": "https://arxiv.org/pdf/1809.08267",
+      "source": "https://openalex.org/W4205671217",
+      "arxiv_id": "1809.08267",
+      "attempted_url": "https://arxiv.org/pdf/1809.08267",
+      "checked_url": "https://arxiv.org/pdf/1809.08267",
+      "sha256": "315dfbb56839d898a958d239f73acde9c7aba38ae3bac915240b2c99c5cccc7d",
+      "status": "matched"
+    },
+    {
+      "id": "W3161207330",
+      "doi": "https://doi.org/10.1007/s10462-022-10248-8",
+      "title": "Recent advances in deep learning based dialogue systems: a systematic survey",
+      "year": 2022,
+      "authors": [
+        "Jinjie Ni",
+        "Tom Young",
+        "Vlad Pandelea",
+        "Fuzhao Xue",
+        "Erik Cambria"
+      ],
+      "cited_by_count": 447,
+      "pdf_url": "https://arxiv.org/pdf/2105.04387",
+      "source": "https://openalex.org/W3161207330",
+      "arxiv_id": "2105.04387",
+      "attempted_url": "https://arxiv.org/pdf/2105.04387",
+      "checked_url": "https://arxiv.org/pdf/2105.04387",
+      "sha256": "fb53d97dd2ba5d69fcac7254f6a5d2c5c4a3bf543d3ebef3183b1bb57c7f0d16",
+      "status": "matched"
+    },
+    {
+      "id": "W3094833381",
+      "doi": "https://doi.org/10.1007/978-3-031-02176-3",
+      "title": "Conversational AI: Dialogue Systems, Conversational Agents, and Chatbots",
+      "year": 2020,
+      "authors": [
+        "Michael McTear"
+      ],
+      "cited_by_count": 420,
+      "pdf_url": null,
+      "source": "https://openalex.org/W3094833381",
+      "status": "no_link"
+    },
+    {
+      "id": "W2798914047",
+      "doi": "https://doi.org/10.18653/v1/p18-1133",
+      "title": "Sequicity: Simplifying Task-oriented Dialogue Systems with Single Sequence-to-Sequence Architectures",
+      "year": 2018,
+      "authors": [
+        "Wenqiang Lei",
+        "Xisen Jin",
+        "Min‐Yen Kan",
+        "Zhaochun Ren",
+        "Xiangnan He",
+        "Dawei Yin"
+      ],
+      "cited_by_count": 390,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2798914047",
+      "status": "no_link"
+    },
+    {
+      "id": "W2250297846",
+      "doi": "https://doi.org/10.18653/v1/w14-4340",
+      "title": "Word-Based Dialog State Tracking with Recurrent Neural Networks",
+      "year": 2014,
+      "authors": [
+        "Matthew Henderson",
+        "Blaise Thomson",
+        "S.J. Young"
+      ],
+      "cited_by_count": 386,
+      "pdf_url": "https://aclanthology.org/W14-4340.pdf",
+      "source": "https://openalex.org/W2250297846",
+      "attempted_url": "https://aclanthology.org/W14-4340.pdf",
+      "checked_url": "https://aclanthology.org/W14-4340.pdf",
+      "sha256": "8c859c7479bed7371f8e13b35d2379bb63459177af3e5ffe4e48ad4798aac7f8",
+      "status": "matched"
+    },
+    {
+      "id": "W2251235149",
+      "doi": null,
+      "title": "The Dialog State Tracking Challenge",
+      "year": 2013,
+      "authors": [
+        "J. D. Williams",
+        "Antoine Raux",
+        "Deepak Ramachandran",
+        "Alan W. Black"
+      ],
+      "cited_by_count": 377,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2251235149",
+      "status": "no_link"
+    },
+    {
+      "id": "W4210972068",
+      "doi": "https://doi.org/10.1017/9781139061773",
+      "title": "Transfer Learning",
+      "year": 2020,
+      "authors": [
+        "Qiang Yang",
+        "Yu Zhang",
+        "Wenyuan Dai",
+        "Sinno Jialin Pan"
+      ],
+      "cited_by_count": 372,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4210972068",
+      "status": "no_link"
+    },
+    {
+      "id": "W2468710617",
+      "doi": "https://doi.org/10.5087/dad.2016.301",
+      "title": "The Dialog State Tracking Challenge Series: A Review",
+      "year": 2016,
+      "authors": [
+        "J. D. Williams",
+        "Antoine Raux",
+        "Matthew Henderson"
+      ],
+      "cited_by_count": 304,
+      "pdf_url": "https://journals.uic.edu/ojs/index.php/dad/article/download/10729/9497",
+      "source": "https://openalex.org/W2468710617",
+      "status": "unsupported_source"
+    },
+    {
+      "id": "W2914397182",
+      "doi": "https://doi.org/10.1016/j.csl.2019.06.009",
+      "title": "Evaluating the state-of-the-art of End-to-End Natural Language Generation: The E2E NLG challenge",
+      "year": 2019,
+      "authors": [
+        "Ondřej Dušek",
+        "Jekaterina Novikova",
+        "Verena Rieser"
+      ],
+      "cited_by_count": 277,
+      "pdf_url": "https://arxiv.org/pdf/1901.07931",
+      "source": "https://openalex.org/W2914397182",
+      "index_pdf_url": "https://www.sciencedirect.com/science/article/pii/S0885230819300919/pdf",
+      "arxiv_id": "1901.07931",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W4240195433",
+      "doi": "https://doi.org/10.5898/jhri.1.2.belpaeme",
+      "title": "Multimodal Child-Robot Interaction: Building Social Bonds",
+      "year": 2013,
+      "authors": [
+        "Tony Belpaeme",
+        "Paul E. Baxter",
+        "Robin Read",
+        "Rachel Wood",
+        "Heriberto Cuayáhuitl",
+        "Bernd Kiefer",
+        "Stefania Racioppa",
+        "Ivana Kruijff‐Korbayová",
+        "Γεώργιος Αθανασόπουλος",
+        "Valentin Enescu",
+        "Rosemarijn Looije",
+        "Mark A. Neerincx",
+        "Yiannis Demiris",
+        "Raquel Ros",
+        "Aryel Beck",
+        "Lola D. Cañamero",
+        "Antione Hiolle",
+        "Matthew Lewis",
+        "Ilaria Baroni",
+        "Marco Nalin",
+        "Piero Cosi",
+        "Giulio Paci",
+        "Fabio Tesser",
+        "Giacomo Sommavilla",
+        "Rémi Humbert"
+      ],
+      "cited_by_count": 261,
+      "pdf_url": null,
+      "source": "https://openalex.org/W4240195433",
+      "status": "no_link"
+    },
+    {
+      "id": "W3021096583",
+      "doi": "https://doi.org/10.18653/v1/2020.sigdial-1.4",
+      "title": "TripPy: A Triple Copy Strategy for Value Independent Neural Dialog State Tracking",
+      "year": 2020,
+      "authors": [
+        "Michael C. Heck",
+        "Carel van Niekerk",
+        "Nurul Lubis",
+        "Christian Geishauser",
+        "Hsien-chin Lin",
+        "Marco Moresi",
+        "Milica Gašić"
+      ],
+      "cited_by_count": 239,
+      "pdf_url": "https://aclanthology.org/2020.sigdial-1.4.pdf",
+      "source": "https://openalex.org/W3021096583",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W3156829097",
+      "doi": "https://doi.org/10.1007/s10462-022-10205-5",
+      "title": "Survey on reinforcement learning for language processing",
+      "year": 2022,
+      "authors": [
+        "Víctor Uc-Cetina",
+        "Nicolás Navarro-Guerrero",
+        "Anabel Martín-González",
+        "Cornelius Weber",
+        "Stefan Wermter"
+      ],
+      "cited_by_count": 236,
+      "pdf_url": "https://arxiv.org/pdf/2104.05565",
+      "source": "https://openalex.org/W3156829097",
+      "index_pdf_url": "https://link.springer.com/content/pdf/10.1007/s10462-022-10205-5.pdf",
+      "arxiv_id": "2104.05565",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W2572102653",
+      "doi": "https://doi.org/10.1109/msp.2016.2617341",
+      "title": "The Technology Behind Personal Digital Assistants: An overview of the system architecture and key components",
+      "year": 2017,
+      "authors": [
+        "Ruhi Sarikaya"
+      ],
+      "cited_by_count": 236,
+      "pdf_url": null,
+      "source": "https://openalex.org/W2572102653",
+      "status": "no_link"
+    },
+    {
+      "id": "W2951580200",
+      "doi": "https://doi.org/10.48550/arxiv.1506.06714",
+      "title": "A Neural Network Approach to Context-Sensitive Generation of Conversational Responses",
+      "year": 2015,
+      "authors": [
+        "Alessandro Sordoni",
+        "Michel Galley",
+        "Michael Auli",
+        "Chris Brockett",
+        "Yangfeng Ji",
+        "Margaret Mitchell",
+        "Jian‐Yun Nie",
+        "Jianfeng Gao",
+        "Bill Dolan"
+      ],
+      "cited_by_count": 226,
+      "pdf_url": "https://arxiv.org/pdf/1506.06714",
+      "source": "https://openalex.org/W2951580200",
+      "arxiv_id": "1506.06714",
+      "status": "outside_budget"
+    },
+    {
+      "id": "W2429300145",
+      "doi": "https://doi.org/10.18653/v1/p16-2008",
+      "title": "Sequence-to-Sequence Generation for Spoken Dialogue via Deep Syntax Trees and Strings",
+      "year": 2016,
+      "authors": [
+        "Ondřej Dušek",
+        "Filip Jurčíček"
+      ],
+      "cited_by_count": 221,
+      "pdf_url": "https://aclanthology.org/P16-2008.pdf",
+      "source": "https://openalex.org/W2429300145",
+      "index_pdf_url": "https://www.aclweb.org/anthology/P16-2008.pdf",
+      "alternate_pdf_urls": [
+        "https://arxiv.org/pdf/1606.05491"
+      ],
+      "arxiv_id": "1606.05491",
+      "status": "outside_budget"
+    }
+  ],
+  "coverage": {
+    "index_total": 540,
+    "fetched": 25,
+    "pdf_links": 18,
+    "s2": {
+      "lookup": "doi",
+      "target_year": 2010,
+      "status": "ok",
+      "fetched": 551,
+      "unique_dois": 407,
+      "matched": 21,
+      "has_more": false
+    },
+    "pdf_attempted": 12,
+    "pdf_checked": 11,
+    "papers_with_hits": 10,
+    "marker_hits": 13,
+    "statuses": {
+      "parse_failed": 1,
+      "matched": 10,
+      "no_link": 7,
+      "no_marker": 1,
+      "unsupported_source": 1,
+      "outside_budget": 5
+    }
+  },
+  "contexts": [
+    {
+      "id": "W2963206148-p2-1630",
+      "citing_id": "W2963206148",
+      "page": 2,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        10
+      ],
+      "snippet": "Walker et al., 2003; Pieraccini et al., 2009; Young et al., 2010; Wang et al., 2011; Banchs and Li,",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2963167310-p3-1094",
+      "citing_id": "W2963167310",
+      "page": 3,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        11
+      ],
+      "snippet": "al., 2003; Pieraccini et al., 2009), POMDP (Young et al., 2010; Young et al., 2013; Ga ˇsic et",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2964352131-p2-1344",
+      "citing_id": "W2964352131",
+      "page": 2,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        10
+      ],
+      "snippet": "heuristic rules or templates (Levin et al., 2000; Young et al., 2010; Walker et al., 2003; Pieraccini et al.,",
+      "excerpt_only": true
+    },
+    {
+      "id": "W1518951372-p2-2031",
+      "citing_id": "W1518951372",
+      "page": 2,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        10
+      ],
+      "snippet": "(Walker et al., 2003), dialog state tracking (Young et al., 2010), and user modeling (Georgila et al., 2006),",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2432549722-p1-2157",
+      "citing_id": "W2432549722",
+      "page": 1,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        12
+      ],
+      "snippet": "representation of the state of the conversation (Young et al., 2010). This is a probability distribution over dialogue",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2432549722-p2-3036",
+      "citing_id": "W2432549722",
+      "page": 2,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        12
+      ],
+      "snippet": "(Bohus and Rudnicky, 2006; Williams and Young, 2007; Young et al., 2010). Modern dialogue management policies can learn to",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2891416139-p1-2053",
+      "citing_id": "W2891416139",
+      "page": 1,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        10
+      ],
+      "snippet": "people complete speciﬁc tasks in vertical domains (Young et al., 2010), while chatbots aim to naturally and meaningfully",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2944069152-p5-1048",
+      "citing_id": "W2944069152",
+      "page": 5,
+      "marker": "Young et al. (2010",
+      "title_pages": [
+        62
+      ],
+      "snippet": "system and subsequently ﬁlled a questionnaire. For instance, Young et al. (2010) recruited 36 subjects, which were given instructions",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2944069152-p8-862",
+      "citing_id": "W2944069152",
+      "page": 8,
+      "marker": "Young et al. (2010",
+      "title_pages": [
+        62
+      ],
+      "snippet": "Table 3 shows the dialogue acts proposed by Young et al. (2010). Dialogue Act Description hello(a = x,b =",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2944069152-p8-1526",
+      "citing_id": "W2944069152",
+      "page": 8,
+      "marker": "Young et al. (2010",
+      "title_pages": [
+        62
+      ],
+      "snippet": "a dialogue Table 3 Dialogue acts proposed by Young et al. (2010). For instance, the inform act is used",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4205671217-p38-219",
+      "citing_id": "W4205671217",
+      "page": 38,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        94
+      ],
+      "snippet": "(Roy et al., 2000; Williams and Young, 2007; Young et al., 2010; Li et al., 2009; Gaˇsi´c and Young,",
+      "excerpt_only": true
+    },
+    {
+      "id": "W3161207330-p29-694",
+      "citing_id": "W3161207330",
+      "page": 29,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        78
+      ],
+      "snippet": "also suffer from noisy conditions and ambiguity (Young et al., 2010). Recently, many neural trackers have emerged. Neural",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2250297846-p1-1602",
+      "citing_id": "W2250297846",
+      "page": 1,
+      "marker": "Young et al., 2009",
+      "title_pages": [
+        8
+      ],
+      "snippet": "by an L2 norm is equally important (Young et al., 2009). In both cases, good quality state tracking",
+      "excerpt_only": true
+    }
+  ],
+  "evidence": [],
+  "decisions": []
+}
