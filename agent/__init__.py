@@ -30,6 +30,7 @@ from .biblio import (
 )
 from .context import (
     ContextAssembly,
+    MaterialLedger,
     ReadingContextBudget,
     ReadingTaskSpec,
     assemble_context,
@@ -100,6 +101,24 @@ from .run import (
     run_supplement_pass,
     synthesize_and_export,
 )
+from .retrieval import (
+    CalibratedTokenEstimator,
+    DocumentSearchIndex,
+    LevelBLayoutOverlay,
+    extract_level_b_layout_overlay,
+    render_pdf_visual_region,
+)
+from .runtime import (
+    AcademicDecisionRecord,
+    AuditedTransportRecorder,
+    ModelAttemptRecord,
+    RuntimeInvestigationResult,
+    ScholarInvestigationDeps,
+    ToolExecutionRecord,
+    build_citation_explorer_agent,
+    build_semantic_verifier_agent,
+    investigate_citation,
+)
 from .schemas import (
     CitationEvaluation,
     CitationSemantics,
@@ -124,7 +143,13 @@ from .sources import (
 from .verification import (
     AdjudicatedProposal,
     BatchAdjudicationResult,
+    DirectedEvidenceGap,
+    PROOF_OBLIGATIONS,
+    ProofObligation,
     adjudicate_submitted_proposals,
+    check_claim_proof_obligations,
+    detect_claim_risk_signals,
+    detect_directed_evidence_gap,
 )
 
 __all__ = [
