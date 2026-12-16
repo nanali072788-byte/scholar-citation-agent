@@ -154,6 +154,236 @@ class BatchAdjudicationResult(StrictModel):
         )
 
 
+# ---------------------------------------------------------------------------
+# P5: Nine-Class Proof Obligations, Risk Signals & Anti-Confirmation-Bias Gaps
+# ---------------------------------------------------------------------------
+
+
+class ProofObligation(StrictModel):
+    """Formal structural proof requirements for an academic claim category."""
+
+    claim_category: str
+    required_evidence_kinds: list[str]
+    requires_body_usage_beyond_url: bool = False
+    requires_explicit_evaluation_target: bool = False
+    requires_modification_scope: bool = False
+    requires_independent_person_evidence: bool = False
+    description: str
+
+
+PROOF_OBLIGATIONS: dict[str, ProofObligation] = {
+    "mention": ProofObligation(
+        claim_category="mention",
+        required_evidence_kinds=["body", "reference_entry"],
+        description="In-text location plus target reference binding.",
+    ),
+    "compare": ProofObligation(
+        claim_category="compare",
+        required_evidence_kinds=["body", "reference_entry"],
+        requires_body_usage_beyond_url=True,
+        description="Compared target object and experimental/analytical comparison context.",
+    ),
+    "adopt": ProofObligation(
+        claim_category="adopt",
+        required_evidence_kinds=["body", "reference_entry"],
+        requires_body_usage_beyond_url=True,
+        description="Explicit operational usage behavior and concrete target object.",
+    ),
+    "adapt": ProofObligation(
+        claim_category="adapt",
+        required_evidence_kinds=["body", "reference_entry"],
+        requires_body_usage_beyond_url=True,
+        requires_modification_scope=True,
+        description="Explicit usage behavior plus specific modification description.",
+    ),
+    "extend": ProofObligation(
+        claim_category="extend",
+        required_evidence_kinds=["body", "reference_entry"],
+        requires_body_usage_beyond_url=True,
+        requires_modification_scope=True,
+        description="Explicit methodological/algorithmic inheritance between new contribution and target.",
+    ),
+    "reuse_resource": ProofObligation(
+        claim_category="reuse_resource",
+        required_evidence_kinds=["body", "reference_entry"],
+        requires_body_usage_beyond_url=True,
+        description="Resource identity/source plus concrete body/setup usage (footnote URL alone is insufficient).",
+    ),
+    "positive_or_negative_evaluation": ProofObligation(
+        claim_category="positive_or_negative_evaluation",
+        required_evidence_kinds=["body", "reference_entry"],
+        requires_explicit_evaluation_target=True,
+        description="Direct evaluative expression plus explicit evaluation target (not citing system self-praise).",
+    ),
+    "notable_coauthor": ProofObligation(
+        claim_category="notable_coauthor",
+        required_evidence_kinds=["byline", "date", "honor"],
+        description="Version page-1 byline, identity corroboration, honor registry source, and award chronology.",
+    ),
+    "personal_endorsement": ProofObligation(
+        claim_category="personal_endorsement",
+        required_evidence_kinds=["body", "byline", "identity_link"],
+        requires_independent_person_evidence=True,
+        description="Independent person-attributable statement (co-authorship alone NEVER implies personal endorsement).",
+    ),
+}
+
+_NEGATION_GUARDS: tuple[str, ...] = (
+    "并未",
+    "并没有",
+    "并非",
+    "未证明",
+    "不能证明",
+    "不足以证明",
+    "does not",
+    "did not",
+    "not superior",
+    "fails to",
+)
+
+
+def detect_claim_risk_signals(prop: CandidateClaimProposal) -> list[str]:
+    """Tier-2 deterministic risk detector: flags high-risk claims for mandatory L4 review without blind auto-reject."""
+    flags: list[str] = []
+    txt = prop.text or ""
+    has_negation = any(ng in txt.lower() for ng in _NEGATION_GUARDS)
+
+    if any(p in txt for p in _UNCONDITIONAL_SUPERIORITY_PHRASES) and not has_negation:
+        flags.append("risk:absolute_comparison_requires_l4_review")
+    if any(p in txt for p in _STRONG_PRAISE_PHRASES) and not has_negation:
+        flags.append("risk:strong_praise_requires_target_verification")
+    if prop.action in {"adopt", "extend"} and prop.sentiment == "positive":
+        flags.append("risk:combined_adoption_and_positive_eval_requires_l4_review")
+    if prop.semantics is not None:
+        if (
+            prop.semantics.evaluation is not None
+            and prop.semantics.evaluation.target != "target_work"
+            and prop.sentiment == "positive"
+        ):
+            flags.append("risk:evaluation_target_not_target_work")
+        if (
+            prop.semantics.operation in {"adapt", "extend"}
+            and prop.semantics.modification in {"none", "not_applicable"}
+        ):
+            flags.append("risk:adapt_or_extend_without_modification_detail")
+    return flags
+
+
+def check_claim_proof_obligations(
+    prop: CandidateClaimProposal,
+    *,
+    evidence_kinds_present: Sequence[str],
+) -> tuple[bool, list[str]]:
+    """Verify Tier-1 structural proof obligations for a proposal without relying on fragile semantic regexes."""
+    cat = prop.action
+    if prop.semantics is not None and prop.semantics.operation == "adapt":
+        cat = "adapt"
+    elif prop.sentiment in {"positive", "negative", "mixed"} and prop.action in {
+        "evaluate",
+        "critique",
+    }:
+        cat = "positive_or_negative_evaluation"
+
+    obligation = PROOF_OBLIGATIONS.get(cat, PROOF_OBLIGATIONS["mention"])
+    present = set(evidence_kinds_present)
+    missing: list[str] = []
+
+    for req_kind in obligation.required_evidence_kinds:
+        if req_kind == "body":
+            if not (present & {"body", "caption", "table", "visual_region"}):
+                missing.append("missing_body_or_figure_evidence")
+        elif req_kind not in present:
+            missing.append(f"missing_{req_kind}_evidence")
+
+    if obligation.requires_body_usage_beyond_url:
+        # Footnote URL alone (`footnote` only) cannot prove operational usage or resource reuse
+        if present <= {"footnote", "reference_entry", "date", "work_contribution"}:
+            missing.append("footnote_url_alone_cannot_prove_operational_usage")
+
+    if obligation.requires_explicit_evaluation_target:
+        has_target = bool(prop.sentiment_target and prop.sentiment_target.strip()) or (
+            prop.semantics is not None
+            and prop.semantics.evaluation is not None
+            and bool(prop.semantics.evaluation.target)
+        )
+        if not has_target:
+            missing.append("missing_explicit_evaluation_target")
+
+    if obligation.requires_modification_scope:
+        if not prop.scope or prop.scope.strip() == "cited_context":
+            missing.append("missing_specific_modification_or_inheritance_scope")
+
+    return (len(missing) == 0), missing
+
+
+class DirectedEvidenceGap(StrictModel):
+    """Anti-confirmation-bias directed gap returned to the model (NEVER auto-attaches evidence)."""
+
+    verdict: Literal["NEEDS_EVIDENCE"] = "NEEDS_EVIDENCE"
+    gap: str
+    candidate_material_ids: list[str] = Field(default_factory=list)
+    allowed_outcomes: list[Literal["add_evidence", "restrict_scope", "withdraw"]] = Field(
+        default_factory=lambda: ["add_evidence", "restrict_scope", "withdraw"]
+    )
+
+
+def detect_directed_evidence_gap(
+    prop: CandidateClaimProposal,
+    *,
+    doc: ParsedDocumentIndex,
+    observed_material_ids: Sequence[str],
+    target_aliases: Sequence[str],
+) -> DirectedEvidenceGap | None:
+    """Detect when a grouped-citation proposal omitted an ALREADY-OBSERVED co-page/co-section alias anchor.
+
+    Returns a neutral `DirectedEvidenceGap` prompting the model to re-examine and choose among
+    `add_evidence`, `restrict_scope`, or `withdraw` — NEVER auto-attaching or auto-publishing.
+    """
+    smap = doc.sentence_map()
+    cited_sents = [smap[sid] for sid in prop.sentence_ids if sid in smap]
+    if not cited_sents:
+        return None
+    if any(text_mentions_any_alias(s.text, target_aliases) for s in cited_sents):
+        return None
+    has_grouped = any(any(m.is_grouped for m in s.mentions) for s in cited_sents)
+    if not has_grouped:
+        return None
+
+    cited_pages = {s.page for s in cited_sents}
+    cited_set = set(prop.sentence_ids)
+    obs_set = set(observed_material_ids)
+
+    candidates: list[str] = []
+    for s in doc.sentences:
+        if (
+            s.sentence_id in obs_set
+            and s.sentence_id not in cited_set
+            and s.page in cited_pages
+            and text_mentions_any_alias(s.text, target_aliases)
+        ):
+            candidates.append(s.sentence_id)
+    for c in doc.captions:
+        if (
+            c.caption_id in obs_set
+            and c.caption_id not in cited_set
+            and c.page in cited_pages
+            and text_mentions_any_alias(c.text, target_aliases)
+        ):
+            candidates.append(c.caption_id)
+
+    if not candidates:
+        return None
+    return DirectedEvidenceGap(
+        gap=(
+            f"Current cited sentence(s) {prop.sentence_ids} contain only a grouped citation without "
+            f"naming the target method, whereas already-observed co-page material(s) {candidates[:5]} "
+            "mention a target alias. Re-inspect both supporting and limiting context, then choose to "
+            "add_evidence, restrict_scope, or withdraw."
+        ),
+        candidate_material_ids=candidates[:5],
+    )
+
+
 def compute_proposal_fingerprint(
     version_id: str,
     prop: CandidateClaimProposal,
