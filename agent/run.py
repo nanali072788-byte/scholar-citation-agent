@@ -141,7 +141,7 @@ class ReplayVerificationSummary(StrictModel):
 
 
 READONLY_HISTORICAL_STUDY_IDS: frozenset[str] = frozenset(
-    {"sjtu_yukai_20261215"}
+    {"sjtu_yukai_20261215", "sjtu_yukai_20261216_t8"}
 )
 
 
@@ -635,6 +635,7 @@ async def run_edge_batch(
 
             reg_docs: dict[str, ParsedDocumentIndex] = {}
             reg_vers: dict[str, WorkVersion] = {}
+            reg_pdf_paths: dict[str, Path] = {}
             bound_ref_texts: list[str] = []
 
             if c_acq.doc_index is not None and c_acq.version is not None:
@@ -652,6 +653,10 @@ async def run_edge_batch(
                 ]
                 reg_docs[v_obj.version_id] = doc_idx
                 reg_vers[v_obj.version_id] = v_obj
+                if c_acq.local_pdf_path:
+                    lp = Path(c_acq.local_pdf_path)
+                    if lp.is_file():
+                        reg_pdf_paths[v_obj.version_id] = lp
                 plan_state.versions_map[v_obj.version_id] = v_obj
 
             t_preprint_range = extract_preprint_date_range_from_texts(
@@ -704,6 +709,8 @@ async def run_edge_batch(
                 allow_exploration_tools=allow_exploration_tools,
                 enable_l3_semantic_checks=enable_l3_semantic_checks,
                 enable_l4_verifier=enable_l4_verifier,
+                enable_level_c_visual=(allow_exploration_tools and allow_pdf_network),
+                pdf_paths_by_version=reg_pdf_paths,
             )
             outcomes[edge_id] = outcome
             store.upsert_record(

@@ -129,6 +129,7 @@ class ContextAssembly(StrictModel):
     delivered_sentence_ids: list[str] = Field(default_factory=list)
     delivered_caption_ids: list[str] = Field(default_factory=list)
     delivered_reference_ids: list[str] = Field(default_factory=list)
+    currently_visible_material_ids: list[str] = Field(default_factory=list)
     unread_anchor_sentence_ids: list[str] = Field(default_factory=list)
 
 
@@ -480,6 +481,7 @@ def assemble_context(
     delivered_sids: list[str] = []
     delivered_cids: list[str] = []
     delivered_rids: list[str] = []
+    currently_visible_ids: list[str] = []
     unread_anchor_sids: list[str] = []
 
     if is_short_doc:
@@ -551,6 +553,16 @@ def assemble_context(
         delivered_sids = [s.sentence_id for s in document.sentences]
         delivered_cids = [c.caption_id for c in document.captions]
         delivered_rids = [r.entry_id for r in document.references]
+        currently_visible_ids = list(
+            dict.fromkeys(
+                [
+                    *delivered_sids,
+                    *delivered_cids,
+                    *(fn.footnote_id for fn in document.footnotes),
+                    *delivered_rids,
+                ]
+            )
+        )
     else:
         shown_anchors = anchors[: budget.max_anchor_previews]
         shown_captions = document.captions[:20]
@@ -692,6 +704,32 @@ def assemble_context(
                 ]
             )
         )
+        # Strict current-request serialized visibility (excludes previously evicted historical items!)
+        exp_win_sids = [
+            it["sentence_id"]
+            for it in (base_ctx.get("static_expanded_window_sentences") or [])
+            if isinstance(it, dict) and it.get("sentence_id")
+        ]
+        sanitized_tool_sids, sanitized_tool_cids, sanitized_tool_rids = _extract_tool_result_ids(
+            sanitized_latest_tool
+        )
+        currently_visible_ids = list(
+            dict.fromkeys(
+                [
+                    *(a.sentence_id for a in shown_anchors),
+                    *(s["sentence_id"] for s in read_view),
+                    *(s["sentence_id"] for s in supporting_view),
+                    *(s["sentence_id"] for s in counter_batch),
+                    *exp_win_sids,
+                    *sanitized_tool_sids,
+                    *(c.caption_id for c in shown_captions),
+                    *sanitized_tool_cids,
+                    *(fn.footnote_id for fn in document.footnotes[:15]),
+                    *(r.entry_id for r in matched_refs),
+                    *sanitized_tool_rids,
+                ]
+            )
+        )
 
     est_tokens = estimate_serialized_tokens(base_ctx)
     base_ctx["budget"]["estimated_context_tokens"] = est_tokens
@@ -706,6 +744,7 @@ def assemble_context(
         delivered_sentence_ids=delivered_sids,
         delivered_caption_ids=delivered_cids,
         delivered_reference_ids=delivered_rids,
+        currently_visible_material_ids=currently_visible_ids,
         unread_anchor_sentence_ids=unread_anchor_sids,
     )
 

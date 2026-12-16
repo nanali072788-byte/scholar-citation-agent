@@ -115,8 +115,7 @@ from .runtime import (
     RuntimeInvestigationResult,
     ScholarInvestigationDeps,
     ToolExecutionRecord,
-    build_citation_explorer_agent,
-    build_semantic_verifier_agent,
+    build_initial_academic_briefing,
     investigate_citation,
 )
 from .schemas import (

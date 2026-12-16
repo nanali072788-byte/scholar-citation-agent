@@ -1,12 +1,18 @@
-"""Declarative PydanticAI Scholarly Runtime & persistent 3-tier correlated trace ledger (`agent/runtime`).
+"""Single Converged Declarative AsyncOpenAI Scholarly Runtime & 3-tier SQLite trace (`agent/runtime`).
 
-Architecture:
-- `CitationExplorerAgent`: PydanticAI `ToolOutput` + native `@agent.tool` scholarly tools + `MaterialLedger`.
-- `SemanticVerifierAgent`: PydanticAI `NativeOutput(L4FalsificationResult)` (single-shot, strict JSON schema).
-- Persistent 3-tier correlated SQLite trace in `StudyStore`:
-  `ModelAttemptRecord` (`llm_requests`) <-> `ToolExecutionRecord` (`tool_executions`) <-> `AcademicDecisionRecord` (`events`),
-  governed by a single shared `EdgeBudgetController` across initial exploration, directed-gap follow-up,
-  Level C `qwen3.8-27b` visual checks, and L4 semantic review.
+Empirically selected in C4.1 (`outputs/p1_runtime_eval/c4_fair_runtime_convergence_report.json`):
+On the real SJTU `deepseek-chat` gateway across 8 live & adversarial benchmarks under identical
+`ContextAssembly`, `ResolvedEvidenceBundle`, `StudyStore` 3-tier ledger, and `request_limit=6`:
+- Declarative `AsyncOpenAI` + Typed `ActionSelection` JSON Protocol + per-round reconstructed
+  `ContextAssembly` achieved **7/7 (100.0%)** full completion in **97,204** prompt tokens (and held
+  the 246-page monograph `W4399631598` flat at `[12,404 .. 14,953]` prompt tokens vs historical `95,574`),
+- Whereas `PydanticAI` `ToolOutput` + accumulating multi-turn message history completed only
+  **3/7 (42.86%)** while consuming **399,590** prompt tokens (**4.11x** higher token cost) due to
+  `tool_choice="required"` over-exploration and quadratic message-history growth.
+
+All `pydantic_ai` prototype dependencies and duplicate tool registries have been removed so `agent/`
+maintains strictly ONE production runtime shared across `run.py`, `review.py`, `experiments.py`,
+and `runtime.investigate_citation`.
 """
 from __future__ import annotations
 
@@ -19,42 +25,52 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-# Disable PydanticAI startup banner & background version-check HTTP calls (critical for offline tests)
-os.environ.setdefault("PYDANTIC_AI_NO_BANNER", "1")
-os.environ.setdefault("PYDANTIC_AI_NO_VERSION_CHECK", "1")
-
 import httpx
 from openai import AsyncOpenAI
-from pydantic import BaseModel, Field
-from pydantic_ai import Agent, NativeOutput, RunContext, ToolOutput, UsageLimits
-from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
-from pydantic_ai.models.openai import OpenAIChatModel
-from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic import Field
 
-from .biblio import TargetReferenceBinding
-from .context import MaterialLedger
-from .gateway import OpenAICompatibleGateway, estimate_messages_tokens
-from .reading import ParsedDocumentIndex, bind_target_references
+from .biblio import ReadingFindingsState, TargetReferenceBinding
+from .context import (
+    ContextAssembly,
+    MaterialLedger,
+    ReadingContextBudget,
+    ReadingTaskSpec,
+    assemble_context,
+)
+from .gateway import (
+    OpenAICompatibleGateway,
+    estimate_messages_tokens,
+    extract_json_object_text,
+)
+from .reading import ParsedDocumentIndex, bind_target_references, read
 from .retrieval import (
     DEFAULT_TOKEN_ESTIMATOR,
     CalibratedTokenEstimator,
     DocumentSearchIndex,
     LevelBLayoutOverlay,
-    paginate_sentences_with_token_budget,
     render_pdf_visual_region,
 )
+from .review import EXPLORER_SYSTEM_PROMPT
 from .schemas import (
+    AbstainAction,
+    ActionSelection,
     CandidateClaimProposal,
     CitationEdge,
-    CitationSemantics,
     Contribution,
     Evidence,
     EvidenceLocator,
+    InspectOutlineAction,
+    InspectReferenceAction,
+    InspectVisualRegionAction,
     L4FalsificationResult,
+    ReadPassagesAction,
+    RequestVersionAction,
+    SearchDocumentAction,
     StrictModel,
+    SubmitAction,
+    VerifyPersonAction,
     VerificationRecord,
     Work,
-    project_semantics_to_legacy_action,
 )
 from .store import (
     AttemptKind,
@@ -211,11 +227,7 @@ class _StoreAuditedAsyncTransport(httpx.AsyncBaseTransport):
             raw_messages if isinstance(raw_messages, list) else []
         )
         max_tokens = int(req_json.get("max_tokens") or 1200)
-        params = {
-            k: v
-            for k, v in req_json.items()
-            if k != "messages"
-        }
+        params = {k: v for k, v in req_json.items() if k != "messages"}
         redacted_req = redact_sensitive_obj(
             {"params": params, "messages": scrubbed_messages},
             extra_secrets=rec.secrets,
@@ -248,7 +260,6 @@ class _StoreAuditedAsyncTransport(httpx.AsyncBaseTransport):
                 else f"{rec.prefix}_{len(rec.attempts) + 1:03d}"
             )
 
-            # Check StudyStore reservation FIRST so `reuse_completed` doesn't consume fresh edge budget
             if rec.store is not None and rec.study_id is not None:
                 rec.store.stage_pending_llm_request(
                     request_key=request_key,
@@ -337,7 +348,6 @@ class _StoreAuditedAsyncTransport(httpx.AsyncBaseTransport):
                         f"Halted unknown in-flight request {request_key}: {reservation.reason}"
                     )
 
-            # Enforce single shared per-edge hard budget (`EdgeBudgetController`) BEFORE wire send
             if rec.budget_controller is not None:
                 try:
                     rec.budget_controller.check_and_consume(role, request_key=request_key)
@@ -409,13 +419,19 @@ class _StoreAuditedAsyncTransport(httpx.AsyncBaseTransport):
                 redacted_raw = (
                     redact_sensitive_obj(parsed_body, extra_secrets=rec.secrets)
                     if isinstance(parsed_body, dict)
-                    else {"raw_text": redact_sensitive_obj(body.decode("utf-8", errors="replace")[:500], extra_secrets=rec.secrets)}
+                    else {
+                        "raw_text": redact_sensitive_obj(
+                            body.decode("utf-8", errors="replace")[:500],
+                            extra_secrets=rec.secrets,
+                        )
+                    }
                 )
                 err_txt = (
                     None
                     if ok_http
                     else redact_sensitive_obj(
-                        body.decode("utf-8", errors="replace")[:400], extra_secrets=rec.secrets
+                        body.decode("utf-8", errors="replace")[:400],
+                        extra_secrets=rec.secrets,
                     )
                 )
                 rec.store.archive_llm_response(
@@ -439,16 +455,20 @@ class _StoreAuditedAsyncTransport(httpx.AsyncBaseTransport):
                     error_text=err_txt,
                 )
 
-            # Bounded 429 rate-limit backoff respecting SJTU's 10 RPM window
             if response.status_code == 429 and retry_idx < max_retries:
-                # Refund per-edge slot for unserved 429 rate-limit response before sleeping
                 if rec.budget_controller is not None:
                     if role == "l4_falsifier":
-                        rec.budget_controller.l4_requests_used = max(0, rec.budget_controller.l4_requests_used - 1)
+                        rec.budget_controller.l4_requests_used = max(
+                            0, rec.budget_controller.l4_requests_used - 1
+                        )
                     elif role == "visual_verifier":
-                        rec.budget_controller.vision_requests_used = max(0, rec.budget_controller.vision_requests_used - 1)
+                        rec.budget_controller.vision_requests_used = max(
+                            0, rec.budget_controller.vision_requests_used - 1
+                        )
                     else:
-                        rec.budget_controller.explorer_requests_used = max(0, rec.budget_controller.explorer_requests_used - 1)
+                        rec.budget_controller.explorer_requests_used = max(
+                            0, rec.budget_controller.explorer_requests_used - 1
+                        )
                 if rec.rate_limit_backoff_seconds > 0:
                     await asyncio.sleep(
                         min(30.0, rec.rate_limit_backoff_seconds * (1.5**retry_idx))
@@ -508,23 +528,8 @@ class AuditedTransportRecorder:
 
 
 # ---------------------------------------------------------------------------
-# 2. Structured Agent Output & Dependency Container
+# 2. Dependency Container & Initial Briefing Builder
 # ---------------------------------------------------------------------------
-
-
-class ExplorerProposalDraft(BaseModel):
-    semantics: CitationSemantics
-    summary_zh: str = Field(min_length=1)
-    sentence_ids: list[str] = Field(min_length=1)
-    reference_entry_ids: list[str] = Field(default_factory=list)
-    limiting_sentence_ids: list[str] = Field(default_factory=list)
-    subject: str = "cited_context"
-
-
-class ExplorerSubmissionOutput(BaseModel):
-    proposals: list[ExplorerProposalDraft] = Field(default_factory=list)
-    abstained: bool = False
-    stop_reason: str = ""
 
 
 @dataclass
@@ -562,6 +567,86 @@ class ScholarInvestigationDeps:
             )
 
 
+def build_initial_academic_briefing(
+    deps: ScholarInvestigationDeps,
+    *,
+    findings: ReadingFindingsState | None = None,
+    remaining_rounds: int = 4,
+    short_doc_char_threshold: int = 75000,
+    max_anchor_previews: int = 25,
+    static_equal_budget_tokens: int | None = None,
+) -> tuple[str, ContextAssembly]:
+    """Assemble the per-round academic briefing via `assemble_context` and sync `MaterialLedger`."""
+    binding = deps.reference_binding or bind_target_references(
+        deps.doc, target_work=deps.target_work
+    )
+    active_findings = findings or ReadingFindingsState(
+        version_id=deps.doc.version_id,
+        binding=binding,
+    )
+    if active_findings.binding is None:
+        active_findings.binding = binding
+    task = ReadingTaskSpec(
+        edge_id=deps.edge.edge_id,
+        target_work=deps.target_work,
+        contributions=list(deps.contributions),
+        available_versions=list(deps.edge.version_ids or [deps.doc.version_id]),
+        chronology_hint=deps.edge.chronology,
+    )
+    ctx_asm = assemble_context(
+        task,
+        deps.doc,
+        active_findings,
+        ReadingContextBudget(
+            remaining_rounds=remaining_rounds,
+            short_doc_char_threshold=short_doc_char_threshold,
+            max_anchor_previews=max_anchor_previews,
+            static_equal_budget_tokens=static_equal_budget_tokens,
+        ),
+        role="explorer",
+    )
+
+    extra_visible: list[str] = list(deps.visual_evidence_map.keys())
+    payload = dict(ctx_asm.payload)
+    if deps.layout_overlay is not None:
+        payload["level_c_visual_enabled"] = bool(deps.enable_level_c_visual)
+        payload["level_b_layout_summary"] = {
+            "tables": [
+                {"table_id": t.block_id, "page": t.page, "bbox": t.bbox, "preview": t.text[:240]}
+                for t in deps.layout_overlay.tables[:12]
+            ],
+            "figure_regions": [
+                {"figure_id": f.block_id, "page": f.page, "bbox": f.bbox}
+                for f in deps.layout_overlay.figure_regions[:15]
+            ],
+        }
+        extra_visible.extend(t.block_id for t in deps.layout_overlay.tables[:12])
+    if deps.visual_evidence_map:
+        payload["inspected_visual_regions"] = [
+            {
+                "visual_evidence_id": ve.evidence_id,
+                "page": ve.locator.page,
+                "bbox": ve.locator.bbox,
+                "quote": ve.quote,
+            }
+            for ve in deps.visual_evidence_map.values()
+        ]
+
+    # Preserve any previously tool-delivered items unless caller explicitly compacted `visible_material_ids`
+    req_visible = list(
+        dict.fromkeys([*ctx_asm.currently_visible_material_ids, *extra_visible])
+    )
+    deps.material_ledger.record_delivered(req_visible)
+    deps.material_ledger.visible_material_ids = req_visible
+
+    prompt = (
+        "Review the academic citation context below and output ONLY one valid "
+        'ActionSelection JSON object (with required key "call"):\n\n'
+        + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    )
+    return prompt, ctx_asm
+
+
 def _record_tool_execution(
     deps: ScholarInvestigationDeps,
     *,
@@ -572,7 +657,6 @@ def _record_tool_execution(
     status: Literal["ok", "invalid_arg", "disabled", "error"] = "ok",
     error_text: str | None = None,
 ) -> ToolExecutionRecord:
-    """Record a Tier-2 tool execution in memory AND persist to `StudyStore.tool_executions`."""
     ctrl = deps.budget_controller
     if ctrl is not None:
         tc_id = ctrl.next_tool_call_id()
@@ -625,7 +709,6 @@ def _record_academic_decision(
     directed_gap: DirectedEvidenceGap | None = None,
     stop_reason: str | None = None,
 ) -> AcademicDecisionRecord:
-    """Record a Tier-3 academic decision in memory AND persist to `StudyStore.events`."""
     dec = AcademicDecisionRecord(
         decision_id=decision_id,
         edge_id=deps.edge.edge_id,
@@ -659,337 +742,7 @@ def _record_academic_decision(
 
 
 # ---------------------------------------------------------------------------
-# 3. Declarative PydanticAI Agents (`CitationExplorerAgent` & `SemanticVerifierAgent`)
-# ---------------------------------------------------------------------------
-
-
-EXPLORER_SYSTEM_PROMPT = (
-    "You are an autonomous academic citation investigator. "
-    "Use the registered scholarly tools (`inspect_outline`, `search_document`, `read_passages`, "
-    "`inspect_reference`, and optionally `inspect_visual_region`) to gather verbatim evidence "
-    "from the citing paper before calling `submit_findings`. "
-    "Distinguish concrete target objects (`object`), operations (`use`/`adapt`/`extend`/`compare`/`discuss`/`mention`), "
-    "purposes (`proposed_system_backbone`/`module_or_inference`/`experimental_baseline`/`dataset_generation`/`literature_context`), "
-    "modification level, and evaluation polarity/target. "
-    "Never upgrade resource reuse or baseline comparison to unmodified adoption; never credit the citing system's own gains to the target work; "
-    "cite ONLY sentence/caption IDs you actually observed, and call `submit_findings` promptly once evidence is sufficient."
-)
-
-
-def build_citation_explorer_agent(
-    model: Any,
-) -> Agent[ScholarInvestigationDeps, ExplorerSubmissionOutput]:
-    """Build the declarative PydanticAI Citation Explorer Agent with scholarly tools."""
-    agent: Agent[ScholarInvestigationDeps, ExplorerSubmissionOutput] = Agent(
-        model,
-        deps_type=ScholarInvestigationDeps,
-        output_type=ToolOutput(ExplorerSubmissionOutput, name="submit_findings"),
-        retries=1,
-        system_prompt=EXPLORER_SYSTEM_PROMPT,
-    )
-
-    @agent.tool
-    def inspect_outline(ctx: RunContext[ScholarInvestigationDeps]) -> dict[str, Any]:
-        """Inspect section structure, page count, captions, and available Level B tables/figures."""
-        doc = ctx.deps.doc
-        payload: dict[str, Any] = {
-            "version_id": doc.version_id,
-            "page_count": len(doc.pages),
-            "sections": [
-                {"title": s.title, "start_page": s.start_page, "end_page": s.end_page}
-                for s in doc.sections[:40]
-            ],
-            "captions_count": len(doc.captions),
-            "footnotes_count": len(doc.footnotes),
-            "references_count": len(doc.references),
-        }
-        if ctx.deps.layout_overlay is not None:
-            payload["level_b_tables_count"] = len(ctx.deps.layout_overlay.tables)
-            payload["level_b_figure_regions_count"] = len(ctx.deps.layout_overlay.figure_regions)
-        _record_tool_execution(
-            ctx.deps,
-            tool_name="inspect_outline",
-            estimated_tokens=DEFAULT_TOKEN_ESTIMATOR.estimate(payload),
-        )
-        return payload
-
-    @agent.tool
-    def search_document(
-        ctx: RunContext[ScholarInvestigationDeps],
-        queries: list[str],
-        section_filter: str | None = None,
-        offset: int = 0,
-    ) -> dict[str, Any]:
-        """Run section-aware Okapi BM25 + exact-match search with token-bounded pagination."""
-        res = ctx.deps.search_index.search(
-            queries,
-            section_filter=section_filter,
-            offset=offset,
-            max_items=15,
-            max_return_tokens=2200,
-        )
-        hit_ids = [h.material_id for h in res.hits]
-        ctx.deps.material_ledger.record_delivered(hit_ids)
-        _record_tool_execution(
-            ctx.deps,
-            tool_name="search_document",
-            arguments={"queries": queries, "section_filter": section_filter, "offset": offset},
-            returned_material_ids=hit_ids,
-            estimated_tokens=res.estimated_tokens,
-        )
-        return res.model_dump()
-
-    @agent.tool
-    def read_passages(
-        ctx: RunContext[ScholarInvestigationDeps],
-        page: int,
-        offset: int = 0,
-    ) -> dict[str, Any]:
-        """Read token-bounded paginated sentences and captions from a 1-based page."""
-        page_sents = [s for s in ctx.deps.doc.sentences if s.page == page]
-        visible_set = set(ctx.deps.material_ledger.visible_material_ids)
-        paged = paginate_sentences_with_token_budget(
-            page_sents,
-            offset=offset,
-            max_items=20,
-            max_return_tokens=2500,
-            visible_ids=visible_set,
-        )
-        page_caps = [
-            {"caption_id": c.caption_id, "page": c.page, "text": c.text}
-            for c in ctx.deps.doc.captions
-            if c.page == page
-        ][:10]
-        returned_ids = [
-            *paged["newly_delivered_sentence_ids"],
-            *(c["caption_id"] for c in page_caps),
-        ]
-        ctx.deps.material_ledger.record_delivered(returned_ids)
-        paged["captions_on_page"] = page_caps
-        _record_tool_execution(
-            ctx.deps,
-            tool_name="read_passages",
-            arguments={"page": page, "offset": offset},
-            returned_material_ids=returned_ids,
-            estimated_tokens=paged["estimated_tokens"],
-        )
-        return paged
-
-    @agent.tool
-    def inspect_reference(
-        ctx: RunContext[ScholarInvestigationDeps],
-        query: str,
-    ) -> dict[str, Any]:
-        """Inspect bibliography entries matching a number, surname, or title keyword."""
-        q = query.strip().lower()
-        hits = []
-        for r in ctx.deps.doc.references:
-            if (
-                q in r.effective_text.lower()
-                or (r.ref_number and q == r.ref_number.lower())
-                or q == r.entry_id.lower()
-            ):
-                hits.append(
-                    {
-                        "entry_id": r.entry_id,
-                        "ref_number": r.ref_number,
-                        "year_label": r.year_label,
-                        "page": r.page,
-                        "text": r.effective_text,
-                    }
-                )
-                if len(hits) >= 10:
-                    break
-        hit_ids = [h["entry_id"] for h in hits]
-        ctx.deps.material_ledger.record_delivered(hit_ids)
-        _record_tool_execution(
-            ctx.deps,
-            tool_name="inspect_reference",
-            arguments={"query": query},
-            returned_material_ids=hit_ids,
-            estimated_tokens=DEFAULT_TOKEN_ESTIMATOR.estimate(hits),
-        )
-        return {"query": query, "references": hits}
-
-    @agent.tool
-    async def inspect_visual_region(
-        ctx: RunContext[ScholarInvestigationDeps],
-        page: int,
-        bbox: list[float],
-        question: str,
-    ) -> dict[str, Any]:
-        """Level C selective visual check on a cropped figure/table region using authorized `qwen3.8-27b`."""
-        if not ctx.deps.enable_level_c_visual or ctx.deps.pdf_path is None:
-            _record_tool_execution(
-                ctx.deps,
-                tool_name="inspect_visual_region",
-                arguments={"page": page, "bbox": bbox},
-                status="disabled",
-            )
-            return {"status": "disabled", "note": "Level C visual verification is disabled in this run."}
-
-        try:
-            png_bytes, vis_loc = render_pdf_visual_region(
-                ctx.deps.pdf_path, page=page, bbox=bbox, dpi=150
-            )
-        except Exception as exc:
-            _record_tool_execution(
-                ctx.deps,
-                tool_name="inspect_visual_region",
-                arguments={"page": page, "bbox": bbox},
-                status="invalid_arg",
-                error_text=f"{type(exc).__name__}: {exc}",
-            )
-            return {"status": "invalid_arg", "error": str(exc)}
-
-        ctx.deps.visual_locators.append(vis_loc)
-
-        # Route Level C visual call through shared audited gateway or audited transport (ZERO private clients!)
-        if ctx.deps.gateway is not None and ctx.deps.study_id is not None:
-            if ctx.deps.budget_controller is not None and ctx.deps.budget_controller.remaining_explorer_requests <= 0:
-                _record_tool_execution(
-                    ctx.deps,
-                    tool_name="inspect_visual_region",
-                    arguments={"page": page, "bbox": vis_loc.bbox},
-                    status="error",
-                    error_text="edge_budget_exhausted_before_visual_check",
-                )
-                return {"status": "budget_exhausted", "note": "Per-edge request budget exhausted."}
-
-            v_call = await ctx.deps.gateway.invoke_vision_text(
-                study_id=ctx.deps.study_id,
-                edge_id=ctx.deps.edge.edge_id,
-                step_id=f"vis_p{page}_{(vis_loc.region_sha256 or '')[:8]}",
-                question=question,
-                png_bytes=png_bytes,
-                vision_model_name=ctx.deps.vision_model_name,
-                max_tokens=300,
-                isolation_meta={
-                    "version_id": ctx.deps.doc.version_id,
-                    "region_sha256": vis_loc.region_sha256,
-                },
-            )
-            if ctx.deps.budget_controller is not None and not v_call.reused_from_store:
-                ctx.deps.budget_controller.check_and_consume(
-                    "visual_verifier", request_key=v_call.request_key
-                )
-            if not v_call.ok:
-                _record_tool_execution(
-                    ctx.deps,
-                    tool_name="inspect_visual_region",
-                    arguments={"page": page, "bbox": vis_loc.bbox},
-                    status="error",
-                    error_text=v_call.diagnostic or v_call.outcome_kind,
-                )
-                return {"status": "error", "error": v_call.diagnostic or v_call.outcome_kind}
-            answer = str(v_call.parsed or "")
-        else:
-            b64 = base64.b64encode(png_bytes).decode("ascii")
-            rec = ctx.deps.transport_recorder or AuditedTransportRecorder(
-                prefix="vis_att",
-                store=ctx.deps.store,
-                study_id=ctx.deps.study_id,
-                edge_id=ctx.deps.edge.edge_id,
-                budget_controller=ctx.deps.budget_controller,
-                default_role="visual_verifier",
-            )
-            async with rec.build_httpx_client(timeout=90.0) as http_cli:
-                client = AsyncOpenAI(
-                    api_key=ctx.deps.vision_api_key or os.environ.get("LLM_API_KEY", ""),
-                    base_url=ctx.deps.vision_base_url or os.environ.get("LLM_BASE_URL", ""),
-                    max_retries=0,
-                    http_client=http_cli,
-                )
-                try:
-                    resp = await client.chat.completions.create(
-                        model=ctx.deps.vision_model_name,
-                        temperature=0.0,
-                        max_tokens=300,
-                        messages=[
-                            {
-                                "role": "user",
-                                "content": [
-                                    {"type": "text", "text": question},
-                                    {
-                                        "type": "image_url",
-                                        "image_url": {"url": f"data:image/png;base64,{b64}"},
-                                    },
-                                ],
-                            }
-                        ],
-                    )
-                    answer = resp.choices[0].message.content or ""
-                finally:
-                    await client.close()
-
-        reg_id = f"VIS_p{page}_{(vis_loc.region_sha256 or '')[:10]}"
-        vis_ev = Evidence(
-            evidence_id=reg_id,
-            kind="visual_region",
-            work_id=ctx.deps.doc.work_id,
-            version_id=ctx.deps.doc.version_id,
-            source_url=(
-                f"{ctx.deps.doc.source_url}#page={page}"
-                if ctx.deps.doc.source_url and "#page=" not in ctx.deps.doc.source_url
-                else ctx.deps.doc.source_url
-            ),
-            locator=vis_loc,
-            quote=f"[Visual Region p.{page} bbox={vis_loc.bbox}]: {answer.strip() or 'inspected'}",
-            content_sha256=ctx.deps.doc.content_sha256,
-            excerpt_only=False,
-            verified=True,
-            metadata={
-                "visual_question": question,
-                "raw_vlm_response": answer,
-                "vlm_model": ctx.deps.vision_model_name,
-            },
-        )
-        ctx.deps.visual_evidence_map[reg_id] = vis_ev
-        ctx.deps.material_ledger.record_delivered([reg_id], pin=True)
-        _record_tool_execution(
-            ctx.deps,
-            tool_name="inspect_visual_region",
-            arguments={"page": page, "bbox": vis_loc.bbox, "question": question[:120]},
-            returned_material_ids=[reg_id],
-            estimated_tokens=DEFAULT_TOKEN_ESTIMATOR.estimate(answer),
-        )
-        return {
-            "visual_evidence_id": reg_id,
-            "locator": vis_loc.model_dump(),
-            "visual_observation": answer,
-        }
-
-    return agent
-
-
-def build_semantic_verifier_agent(model: Any) -> Agent[None, L4FalsificationResult]:
-    """Single-shot debiased Semantic Verifier Agent using `NativeOutput(L4FalsificationResult)`."""
-    return Agent(
-        model,
-        output_type=NativeOutput(L4FalsificationResult),
-        retries=1,
-        system_prompt=L4_DEBIASED_SYSTEM_PROMPT,
-    )
-
-
-def build_openai_chat_model(
-    *,
-    model_name: str,
-    api_key: str,
-    base_url: str,
-    http_client: httpx.AsyncClient | None = None,
-) -> OpenAIChatModel:
-    oai = AsyncOpenAI(
-        api_key=api_key,
-        base_url=base_url,
-        max_retries=0,
-        http_client=http_client,
-    )
-    return OpenAIChatModel(model_name, provider=OpenAIProvider(openai_client=oai))
-
-
-# ---------------------------------------------------------------------------
-# 4. Crisp Top-Level Scholarly Investigation Entrypoint (`investigate_citation`)
+# 3. Single Converged Declarative `AsyncOpenAI` Investigation Entrypoint
 # ---------------------------------------------------------------------------
 
 
@@ -1007,24 +760,92 @@ class RuntimeInvestigationResult(StrictModel):
     stop_reason: str = ""
 
 
+def build_openai_client(
+    *,
+    api_key: str,
+    base_url: str | None = None,
+    http_client: httpx.AsyncClient | None = None,
+    timeout: float = 120.0,
+) -> AsyncOpenAI:
+    """Build an explicit `AsyncOpenAI(max_retries=0)` client backed by optional `AuditedTransportRecorder`."""
+    return AsyncOpenAI(
+        api_key=api_key,
+        base_url=base_url,
+        timeout=timeout,
+        max_retries=0,
+        http_client=http_client,
+    )
+
+
+async def _invoke_typed_json(
+    client: Any,
+    *,
+    model_name: str,
+    messages: list[dict[str, Any]],
+    response_model: type[Any],
+    ctrl: EdgeBudgetController,
+    role: RequestRole,
+    max_tokens: int = 1800,
+    transport_recorder: AuditedTransportRecorder | None = None,
+) -> Any:
+    """Dispatch one `AsyncOpenAI` JSON completion under `EdgeBudgetController`."""
+    prev_used = (
+        ctrl.l4_requests_used
+        if role == "l4_falsifier"
+        else ctrl.explorer_requests_used + ctrl.vision_requests_used
+    )
+    resp = await client.chat.completions.create(
+        model=model_name,
+        messages=messages,
+        temperature=0.0,
+        max_tokens=max_tokens,
+        response_format={"type": "json_object"},
+    )
+    # When `client` is an in-memory mock (not routed through `_StoreAuditedAsyncTransport`),
+    # increment `ctrl` directly so `EdgeBudgetController` remains authoritative in all modes!
+    after_used = (
+        ctrl.l4_requests_used
+        if role == "l4_falsifier"
+        else ctrl.explorer_requests_used + ctrl.vision_requests_used
+    )
+    if after_used == prev_used:
+        req_id = getattr(resp, "id", None) or f"mock_req_{ctrl.round_index}_{after_used + 1}"
+        ctrl.check_and_consume(role, request_key=str(req_id))
+
+    content = ""
+    if hasattr(resp, "choices") and resp.choices:
+        content = str(resp.choices[0].message.content or "")
+    elif isinstance(resp, dict) and resp.get("choices"):
+        content = str((resp["choices"][0].get("message") or {}).get("content") or "")
+    extracted = extract_json_object_text(content)
+    return response_model.model_validate_json(extracted)
+
+
 async def investigate_citation(
     deps: ScholarInvestigationDeps,
     *,
-    initial_prompt: str,
-    explorer_model: Any,
-    verifier_model: Any | None = None,
+    initial_prompt: str | None = None,
+    explorer_client: Any | None = None,
+    verifier_client: Any | None = None,
+    model_name: str = "deepseek-chat",
     transport_recorder: AuditedTransportRecorder | None = None,
     request_limit: int = 6,
     l4_request_limit: int = 4,
     enable_directed_gap_followup: bool = True,
+    allow_exploration_tools: bool = True,
+    short_doc_char_threshold: int = 75000,
+    max_anchor_previews: int = 25,
+    static_equal_budget_tokens: int | None = None,
+    enable_l3_semantic_checks: bool = True,
 ) -> RuntimeInvestigationResult:
-    """Declarative single-edge scholarly investigation using PydanticAI + Domain Harness + StudyStore."""
+    """Single converged `AsyncOpenAI` + Typed `ActionSelection` JSON + `ResolvedEvidenceBundle` runner."""
+    eff_req_limit = 1 if not allow_exploration_tools else request_limit
     if deps.budget_controller is None:
         deps.budget_controller = EdgeBudgetController(
             study_id=deps.study_id or "local_study",
             edge_id=deps.edge.edge_id,
             version_id=deps.doc.version_id,
-            max_explorer_requests=request_limit,
+            max_explorer_requests=eff_req_limit,
             max_l4_requests=l4_request_limit,
         )
     ctrl = deps.budget_controller
@@ -1033,42 +854,315 @@ async def investigate_citation(
         if transport_recorder.budget_controller is None:
             transport_recorder.budget_controller = ctrl
 
-    explorer = build_citation_explorer_agent(explorer_model)
+    if explorer_client is None:
+        if deps.gateway is not None:
+            explorer_client = deps.gateway.client
+            model_name = deps.gateway.config.model_name
+        else:
+            raise ValueError("investigate_citation requires `explorer_client` or `deps.gateway`")
+
+    binding = deps.reference_binding or bind_target_references(
+        deps.doc, target_work=deps.target_work
+    )
+    findings = ReadingFindingsState(
+        version_id=deps.doc.version_id,
+        binding=binding,
+    )
+
     decisions: list[AcademicDecisionRecord] = []
     ver_records: list[VerificationRecord] = []
     final_proposals: list[CandidateClaimProposal] = []
+    submitted_proposals: list[CandidateClaimProposal] = []
+    abstained_flag = False
+    stop_reason = ""
+    followup_used = False
 
-    try:
-        res = await explorer.run(
-            initial_prompt,
-            deps=deps,
-            usage_limits=UsageLimits(request_limit=ctrl.remaining_explorer_requests),
-        )
-    except (UsageLimitExceeded, EdgeBudgetExhaustedError, UnexpectedModelBehavior) as exc:
-        r_reqs, r_tools = ctrl.snapshot_current_round_links()
-        if not r_reqs and transport_recorder is not None:
-            r_reqs = [a.attempt_id for a in transport_recorder.attempts]
-        if not r_tools:
-            r_tools = [t.tool_call_id for t in deps.tool_executions]
-        stop_tag = (
-            "budget_exhausted"
-            if isinstance(exc, EdgeBudgetExhaustedError)
-            else (
-                "usage_limit_exceeded"
-                if isinstance(exc, UsageLimitExceeded)
-                else "protocol_validation_failed"
+    while ctrl.remaining_explorer_requests > 0:
+        if initial_prompt is not None and ctrl.round_index == 1 and not findings.latest_action_result:
+            user_prompt = initial_prompt
+        else:
+            user_prompt, _ctx_asm = build_initial_academic_briefing(
+                deps,
+                findings=findings,
+                remaining_rounds=ctrl.remaining_explorer_requests,
+                short_doc_char_threshold=short_doc_char_threshold,
+                max_anchor_previews=max_anchor_previews,
+                static_equal_budget_tokens=static_equal_budget_tokens,
             )
-        )
+
+        sys_prompt = EXPLORER_SYSTEM_PROMPT
+        if not allow_exploration_tools:
+            sys_prompt += (
+                "\nSTATIC WINDOW MODE: Exploration tools are disabled; output ONLY `submit` or `abstain`."
+            )
+        messages = [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+
+        try:
+            selection: ActionSelection = await _invoke_typed_json(
+                explorer_client,
+                model_name=model_name,
+                messages=messages,
+                response_model=ActionSelection,
+                ctrl=ctrl,
+                role="explorer",
+                max_tokens=2200,
+                transport_recorder=transport_recorder,
+            )
+        except EdgeBudgetExhaustedError as exc:
+            r_reqs, r_tools = ctrl.snapshot_current_round_links()
+            _record_academic_decision(
+                deps,
+                decisions,
+                decision_id=f"dec:{deps.edge.edge_id}:budget_halt",
+                verdict="ABSTAIN",
+                reason=f"Explorer halted on shared budget: {exc}",
+                attempt_ids=r_reqs,
+                tool_call_ids=r_tools,
+                observed_ids=list(deps.material_ledger.observed_material_ids),
+                stop_reason="budget_exhausted",
+            )
+            return RuntimeInvestigationResult(
+                edge_id=deps.edge.edge_id,
+                version_id=deps.doc.version_id,
+                proposals=[],
+                decisions=decisions,
+                verification_records=[],
+                model_attempts=list(transport_recorder.attempts) if transport_recorder else [],
+                tool_executions=list(deps.tool_executions),
+                material_ledger=deps.material_ledger,
+                abstained=True,
+                stop_reason="budget_exhausted",
+            )
+
+        call = selection.call
+
+        if isinstance(call, AbstainAction):
+            abstained_flag = True
+            stop_reason = f"model_abstain:{call.unresolved_gap}"
+            break
+
+        if isinstance(call, SubmitAction):
+            r_reqs, r_tools = ctrl.snapshot_current_round_links()
+            # Check anti-confirmation-bias directed gap OR compacted eviction reload (at most 1 follow-up!)
+            if (
+                enable_directed_gap_followup
+                and not followup_used
+                and call.proposals
+                and ctrl.remaining_explorer_requests >= 1
+            ):
+                first_prop = call.proposals[0]
+                dir_gap = detect_directed_evidence_gap(
+                    first_prop,
+                    doc=deps.doc,
+                    observed_material_ids=deps.material_ledger.observed_material_ids,
+                    target_aliases=deps.target_aliases,
+                )
+                all_cited_first = [
+                    *first_prop.sentence_ids,
+                    *first_prop.limiting_sentence_ids,
+                    *(first_prop.semantics.evidence_ids if first_prop.semantics else []),
+                    *(first_prop.semantics.limiting_evidence_ids if first_prop.semantics else []),
+                ]
+                evicted_cited = deps.material_ledger.evicted_cited_ids(all_cited_first)
+
+                if dir_gap is not None or evicted_cited:
+                    followup_used = True
+                    gap_notes: list[str] = []
+                    reloaded_blocks: list[dict[str, Any]] = []
+                    if dir_gap is not None:
+                        _record_academic_decision(
+                            deps,
+                            decisions,
+                            decision_id=f"dec:{deps.edge.edge_id}:gap_1",
+                            verdict="NEEDS_EVIDENCE",
+                            reason=dir_gap.gap,
+                            directed_gap=dir_gap,
+                            attempt_ids=r_reqs,
+                            tool_call_ids=r_tools,
+                            observed_ids=list(deps.material_ledger.observed_material_ids),
+                        )
+                        gap_notes.append(dir_gap.gap)
+                    if evicted_cited:
+                        smap_rl = deps.doc.sentence_map()
+                        cmap_rl = deps.doc.caption_map()
+                        for mid in evicted_cited:
+                            if mid in smap_rl:
+                                reloaded_blocks.append(
+                                    {"id": mid, "page": smap_rl[mid].page, "text": smap_rl[mid].text}
+                                )
+                                if mid not in findings.supporting_sentence_ids:
+                                    findings.supporting_sentence_ids.append(mid)
+                            elif mid in cmap_rl:
+                                reloaded_blocks.append(
+                                    {"id": mid, "page": cmap_rl[mid].page, "text": cmap_rl[mid].text}
+                                )
+                        deps.material_ledger.record_delivered(
+                            [b["id"] for b in reloaded_blocks], pin=True
+                        )
+                        gap_notes.append(
+                            "Reloaded verbatim text for cited material(s) previously compacted from context: "
+                            + json.dumps(reloaded_blocks, ensure_ascii=False)
+                        )
+                    findings.open_gaps = gap_notes
+                    findings.latest_action_result = {
+                        "action": "submit_verification_feedback",
+                        "verdict": "NEEDS_EVIDENCE",
+                        "directed_gap": dir_gap.model_dump(mode="json") if dir_gap else None,
+                        "reloaded_verbatim_materials": reloaded_blocks,
+                    }
+                    # When caller supplied a custom `initial_prompt` in unit tests, inject feedback directly
+                    if initial_prompt is not None:
+                        initial_prompt = (
+                            f"{initial_prompt}\n\n"
+                            + "\n\n".join(gap_notes)
+                            + "\nRe-examine verbatim text and output `submit` or `abstain`."
+                        )
+                    ctrl.advance_round()
+                    continue
+
+            submitted_proposals = list(call.proposals)
+            stop_reason = "submitted_candidate_findings"
+            break
+
+        # Non-submit scholarly tool execution (uses unified `agent.reading.read` + `render_pdf_visual_region`!)
+        if isinstance(call, InspectVisualRegionAction):
+            if not deps.enable_level_c_visual or deps.pdf_path is None:
+                _record_tool_execution(
+                    deps,
+                    tool_name="inspect_visual_region",
+                    arguments={"page": call.page, "bbox": call.bbox},
+                    status="disabled",
+                )
+                findings.latest_action_result = {
+                    "action": "inspect_visual_region",
+                    "status": "disabled",
+                }
+            else:
+                png_bytes, vis_loc = render_pdf_visual_region(
+                    deps.pdf_path, page=call.page, bbox=call.bbox, dpi=150
+                )
+                deps.visual_locators.append(vis_loc)
+                if deps.gateway is not None and deps.study_id is not None:
+                    v_call = await deps.gateway.invoke_vision_text(
+                        study_id=deps.study_id,
+                        edge_id=deps.edge.edge_id,
+                        step_id=f"vis_p{call.page}_{(vis_loc.region_sha256 or '')[:8]}",
+                        question=call.question,
+                        png_bytes=png_bytes,
+                        vision_model_name=deps.vision_model_name,
+                        max_tokens=300,
+                    )
+                    if not v_call.reused_from_store:
+                        ctrl.check_and_consume("visual_verifier", request_key=v_call.request_key)
+                    ans = str(v_call.parsed or "")
+                else:
+                    b64 = base64.b64encode(png_bytes).decode("ascii")
+                    v_resp = await explorer_client.chat.completions.create(
+                        model=deps.vision_model_name,
+                        temperature=0.0,
+                        max_tokens=300,
+                        messages=[
+                            {
+                                "role": "user",
+                                "content": [
+                                    {"type": "text", "text": call.question},
+                                    {
+                                        "type": "image_url",
+                                        "image_url": {"url": f"data:image/png;base64,{b64}"},
+                                    },
+                                ],
+                            }
+                        ],
+                    )
+                    ans = str(v_resp.choices[0].message.content or "")
+                reg_id = f"VIS_p{call.page}_{(vis_loc.region_sha256 or '')[:10]}"
+                vis_ev = Evidence(
+                    evidence_id=reg_id,
+                    kind="visual_region",
+                    work_id=deps.doc.work_id,
+                    version_id=deps.doc.version_id,
+                    locator=vis_loc,
+                    quote=f"[Visual Region p.{call.page} bbox={vis_loc.bbox}]: {ans.strip() or 'inspected'}",
+                    content_sha256=deps.doc.content_sha256,
+                    metadata={"visual_question": call.question, "raw_vlm_response": ans},
+                )
+                deps.visual_evidence_map[reg_id] = vis_ev
+                deps.material_ledger.record_delivered([reg_id], pin=True)
+                _record_tool_execution(
+                    deps,
+                    tool_name="inspect_visual_region",
+                    arguments={"page": call.page, "bbox": vis_loc.bbox},
+                    returned_material_ids=[reg_id],
+                    estimated_tokens=DEFAULT_TOKEN_ESTIMATOR.estimate(ans),
+                )
+                findings.latest_action_result = {
+                    "action": "inspect_visual_region",
+                    "status": "ok",
+                    "visual_evidence_id": reg_id,
+                    "visual_observation": ans,
+                }
+        elif isinstance(call, (RequestVersionAction, VerifyPersonAction)):
+            _record_tool_execution(
+                deps,
+                tool_name=call.action,
+                arguments=call.model_dump(mode="json"),
+            )
+            findings.latest_action_result = call.model_dump(mode="json")
+        elif isinstance(
+            call,
+            (
+                InspectOutlineAction,
+                SearchDocumentAction,
+                ReadPassagesAction,
+                InspectReferenceAction,
+            ),
+        ):
+            r_res = read(call, deps.doc)
+            findings.latest_action_result = r_res.model_dump()
+            smap_d = deps.doc.sentence_map()
+            cmap_d = deps.doc.caption_map()
+            rmap_d = deps.doc.reference_map()
+            s_add = [oid for oid in r_res.observed_ids if oid in smap_d]
+            c_add = [oid for oid in r_res.observed_ids if oid in cmap_d]
+            r_add = [oid for oid in r_res.observed_ids if oid in rmap_d]
+            for sid in s_add:
+                if sid not in findings.read_sentence_ids:
+                    findings.read_sentence_ids.append(sid)
+            findings.record_delivered_ids(
+                sentence_ids=s_add,
+                caption_ids=c_add,
+                reference_ids=r_add,
+            )
+            deps.material_ledger.record_delivered([*s_add, *c_add, *r_add])
+            _record_tool_execution(
+                deps,
+                tool_name=call.action,
+                arguments={k: v for k, v in call.model_dump(mode="json").items() if k != "action"},
+                returned_material_ids=list(r_res.observed_ids),
+                estimated_tokens=DEFAULT_TOKEN_ESTIMATOR.estimate(r_res.payload),
+                status="ok" if r_res.status == "ok" else "invalid_arg",
+            )
+            if initial_prompt is not None:
+                initial_prompt = (
+                    f"{initial_prompt}\n\nTool result ({call.action}):\n"
+                    + json.dumps(r_res.payload, ensure_ascii=False)
+                )
+
+    if not submitted_proposals and not abstained_flag and not stop_reason:
+        r_reqs, r_tools = ctrl.snapshot_current_round_links()
         _record_academic_decision(
             deps,
             decisions,
-            decision_id=f"dec:{deps.edge.edge_id}:halt",
+            decision_id=f"dec:{deps.edge.edge_id}:limit_halt",
             verdict="ABSTAIN",
-            reason=f"Explorer halted ({stop_tag}): {exc}",
+            reason=f"Explorer reached request_limit ({eff_req_limit}) without submitting.",
             attempt_ids=r_reqs,
             tool_call_ids=r_tools,
             observed_ids=list(deps.material_ledger.observed_material_ids),
-            stop_reason=stop_tag,
+            stop_reason="exploration_round_limit_reached",
         )
         return RuntimeInvestigationResult(
             edge_id=deps.edge.edge_id,
@@ -1080,142 +1174,15 @@ async def investigate_citation(
             tool_executions=list(deps.tool_executions),
             material_ledger=deps.material_ledger,
             abstained=True,
-            stop_reason=stop_tag,
+            stop_reason="exploration_round_limit_reached",
         )
-
-    # Sync request usage into `EdgeBudgetController` even when using in-memory `FunctionModel`
-    fn_used = max(1, int(getattr(res.usage, "requests", 1) or 1))
-    if ctrl.explorer_requests_used < fn_used:
-        ctrl.explorer_requests_used = fn_used
-
-    drafts = res.output.proposals
-
-    def _draft_to_proposal(d: ExplorerProposalDraft) -> CandidateClaimProposal:
-        leg_act, leg_sent, leg_tgt = project_semantics_to_legacy_action(d.semantics)
-        return CandidateClaimProposal(
-            subject=d.subject,
-            action=leg_act,
-            object=d.semantics.object,
-            scope=d.semantics.scope,
-            sentiment=leg_sent,
-            sentiment_target=leg_tgt,
-            text=d.summary_zh,
-            sentence_ids=list(d.sentence_ids),
-            reference_entry_ids=list(d.reference_entry_ids),
-            limiting_sentence_ids=list(d.limiting_sentence_ids),
-            semantics=d.semantics,
-        )
-
-    binding = deps.reference_binding or bind_target_references(
-        deps.doc, target_work=deps.target_work
-    )
-
-    r1_reqs, r1_tools = ctrl.snapshot_current_round_links()
-    if not r1_reqs and transport_recorder is not None:
-        r1_reqs = [a.attempt_id for a in transport_recorder.attempts]
-    if not r1_tools:
-        r1_tools = [t.tool_call_id for t in deps.tool_executions]
-
-    # Anti-confirmation-bias directed gap OR compacted-eviction reload (shares remaining `ctrl` budget!)
-    if enable_directed_gap_followup and drafts and ctrl.remaining_explorer_requests >= 1:
-        first_prop = _draft_to_proposal(drafts[0])
-        dir_gap = detect_directed_evidence_gap(
-            first_prop,
-            doc=deps.doc,
-            observed_material_ids=deps.material_ledger.observed_material_ids,
-            target_aliases=deps.target_aliases,
-        )
-        all_cited_first = [
-            *first_prop.sentence_ids,
-            *first_prop.limiting_sentence_ids,
-            *(first_prop.semantics.evidence_ids if first_prop.semantics else []),
-            *(first_prop.semantics.limiting_evidence_ids if first_prop.semantics else []),
-        ]
-        evicted_cited = deps.material_ledger.evicted_cited_ids(all_cited_first)
-
-        if dir_gap is not None or evicted_cited:
-            followup_parts: list[str] = []
-            if dir_gap is not None:
-                _record_academic_decision(
-                    deps,
-                    decisions,
-                    decision_id=f"dec:{deps.edge.edge_id}:gap_1",
-                    verdict="NEEDS_EVIDENCE",
-                    reason=dir_gap.gap,
-                    directed_gap=dir_gap,
-                    attempt_ids=r1_reqs,
-                    tool_call_ids=r1_tools,
-                    observed_ids=list(deps.material_ledger.observed_material_ids),
-                )
-                followup_parts.append(
-                    f"Directed Evidence Gap: {dir_gap.gap}\n"
-                    f"Candidate already-observed material IDs: {dir_gap.candidate_material_ids}\n"
-                    f"Allowed outcomes: {dir_gap.allowed_outcomes}."
-                )
-            if evicted_cited:
-                smap_rl = deps.doc.sentence_map()
-                cmap_rl = deps.doc.caption_map()
-                reloaded_blocks: list[dict[str, Any]] = []
-                for mid in evicted_cited:
-                    if mid in smap_rl:
-                        reloaded_blocks.append(
-                            {"id": mid, "page": smap_rl[mid].page, "text": smap_rl[mid].text}
-                        )
-                    elif mid in cmap_rl:
-                        reloaded_blocks.append(
-                            {"id": mid, "page": cmap_rl[mid].page, "text": cmap_rl[mid].text}
-                        )
-                deps.material_ledger.record_delivered(
-                    [b["id"] for b in reloaded_blocks], pin=True
-                )
-                followup_parts.append(
-                    "Reloaded verbatim text for cited material(s) previously compacted from context:\n"
-                    + json.dumps(reloaded_blocks, ensure_ascii=False)
-                )
-
-            rem_fu = ctrl.remaining_explorer_requests
-            if rem_fu == 1:
-                followup_parts.append(
-                    "FINAL BUDGET TURN (1 request remaining): do NOT call further exploration tools; "
-                    "re-examine verbatim text and call `submit_findings` immediately."
-                )
-            else:
-                followup_parts.append("Re-examine verbatim text and call `submit_findings`.")
-
-            ctrl.advance_round()
-            try:
-                res = await explorer.run(
-                    "\n\n".join(followup_parts),
-                    deps=deps,
-                    message_history=res.all_messages(),
-                    usage_limits=UsageLimits(request_limit=rem_fu),
-                )
-                fu_used = max(1, int(getattr(res.usage, "requests", 1) or 1))
-                if ctrl.explorer_requests_used < (fn_used + fu_used):
-                    ctrl.explorer_requests_used = fn_used + fu_used
-                drafts = res.output.proposals
-            except (UsageLimitExceeded, EdgeBudgetExhaustedError, UnexpectedModelBehavior) as exc:
-                r2_reqs, r2_tools = ctrl.snapshot_current_round_links()
-                _record_academic_decision(
-                    deps,
-                    decisions,
-                    decision_id=f"dec:{deps.edge.edge_id}:followup_limit_halt",
-                    verdict="ABSTAIN",
-                    reason=f"Follow-up halted on shared edge budget ({rem_fu}): {exc}",
-                    attempt_ids=r2_reqs,
-                    tool_call_ids=r2_tools,
-                    observed_ids=list(deps.material_ledger.observed_material_ids),
-                    stop_reason="followup_budget_exhausted",
-                )
-                drafts = []
 
     cur_reqs, cur_tools = ctrl.snapshot_current_round_links()
     if not cur_reqs and transport_recorder is not None:
         cur_reqs = [a.attempt_id for a in transport_recorder.attempts[-1:]]
 
-    candidate_props = [_draft_to_proposal(d) for d in drafts]
     batch_adj = adjudicate_submitted_proposals(
-        candidate_props,
+        submitted_proposals,
         doc=deps.doc,
         binding=binding,
         delivered_sentence_ids=set(deps.material_ledger.visible_material_ids),
@@ -1224,6 +1191,7 @@ async def investigate_citation(
         can_request_followup=False,
         round_index=ctrl.round_index,
         id_prefix=f"prop:{deps.edge.edge_id}",
+        enable_l3_semantic_checks=enable_l3_semantic_checks,
         layout_overlay=deps.layout_overlay,
         visual_evidence_map=deps.visual_evidence_map,
     )
@@ -1259,7 +1227,7 @@ async def investigate_citation(
         ver_reason = "Passed deterministic L2/L3 verification and proof obligations"
         l4_req_ids: list[str] = []
 
-        if verifier_model is not None and (
+        if verifier_client is not None and (
             prop.action in {"adopt", "extend", "reuse_resource", "evaluate", "critique", "compare"}
             or prop.sentiment == "positive"
             or bool(risks)
@@ -1271,13 +1239,12 @@ async def investigate_citation(
                     VerificationRecord(
                         target_object_id=f"{deps.edge.edge_id}:p{idx}",
                         layer="L4_semantic",
-                        check_name="pydantic_ai_debiased_verifier",
+                        check_name="debiased_falsification",
                         verdict="ABSTAIN",
                         reason=ver_reason,
                     )
                 )
             else:
-                verifier = build_semantic_verifier_agent(verifier_model)
                 _l4_prop, l4_payload, _l4_ids = build_l4_payload_from_bundle(
                     edge_id=deps.edge.edge_id,
                     claim_index=idx,
@@ -1291,31 +1258,40 @@ async def investigate_citation(
                     non_exclusive_generic_mechanisms=generic_mechs,
                     chronology_class=deps.edge.chronology,
                 )
-                v_payload = json.dumps(l4_payload, ensure_ascii=False, indent=2)
-                before_att_len = len(transport_recorder.attempts) if transport_recorder else 0
-                prev_l4_used = ctrl.l4_requests_used
-                try:
-                    v_res = await verifier.run(
-                        v_payload,
-                        usage_limits=UsageLimits(
-                            request_limit=min(2, ctrl.remaining_l4_requests)
+                l4_messages = [
+                    {"role": "system", "content": L4_DEBIASED_SYSTEM_PROMPT},
+                    {
+                        "role": "user",
+                        "content": (
+                            "Evaluate the structured proposition and exact published Chinese statement "
+                            "strictly against the raw numbered sentences, captions, limiting materials, "
+                            "tables, and visual observations below across all 7 semantic dimensions, "
+                            "and return ONLY one valid L4FalsificationResult JSON object:\n\n"
+                            + json.dumps(l4_payload, ensure_ascii=False, indent=2)
                         ),
+                    },
+                ]
+                before_att_len = len(transport_recorder.attempts) if transport_recorder else 0
+                try:
+                    l4: L4FalsificationResult = await _invoke_typed_json(
+                        verifier_client,
+                        model_name=model_name,
+                        messages=l4_messages,
+                        response_model=L4FalsificationResult,
+                        ctrl=ctrl,
+                        role="l4_falsifier",
+                        max_tokens=700,
+                        transport_recorder=transport_recorder,
                     )
-                    if ctrl.l4_requests_used == prev_l4_used:
-                        ctrl.l4_requests_used += max(
-                            1, int(getattr(v_res.usage, "requests", 1) or 1)
-                        )
                     if transport_recorder is not None:
                         l4_req_ids = [
-                            a.attempt_id
-                            for a in transport_recorder.attempts[before_att_len:]
+                            a.attempt_id for a in transport_recorder.attempts[before_att_len:]
                         ]
-                    l4 = v_res.output
                     ver_records.append(
                         VerificationRecord(
                             target_object_id=f"{deps.edge.edge_id}:p{idx}",
                             layer="L4_semantic",
-                            check_name="pydantic_ai_debiased_verifier",
+                            check_name="debiased_falsification",
                             verdict=l4.verdict,
                             reason=l4.reason,
                             evidence_ids=(
@@ -1327,22 +1303,16 @@ async def investigate_citation(
                         )
                     )
                     if l4.verdict != "SUPPORTED":
-                        verdict_final = (
-                            "REJECT" if l4.verdict == "CONTRADICTED" else "ABSTAIN"
-                        )
+                        verdict_final = "REJECT" if l4.verdict == "CONTRADICTED" else "ABSTAIN"
                         ver_reason = f"L4={l4.verdict}: {l4.reason}"
-                except (
-                    UsageLimitExceeded,
-                    EdgeBudgetExhaustedError,
-                    UnexpectedModelBehavior,
-                ) as exc:
+                except Exception as exc:
                     verdict_final = "ABSTAIN"
                     ver_reason = f"L4 verifier halted: {exc}"
                     ver_records.append(
                         VerificationRecord(
                             target_object_id=f"{deps.edge.edge_id}:p{idx}",
                             layer="L4_semantic",
-                            check_name="pydantic_ai_debiased_verifier",
+                            check_name="debiased_falsification",
                             verdict="ABSTAIN",
                             reason=ver_reason,
                         )
@@ -1383,7 +1353,6 @@ async def investigate_citation(
         model_attempts=list(transport_recorder.attempts) if transport_recorder else [],
         tool_executions=list(deps.tool_executions),
         material_ledger=deps.material_ledger,
-        abstained=res.output.abstained or (not final_proposals),
-        stop_reason=res.output.stop_reason
-        or ("published_proposals" if final_proposals else "abstained_or_rejected"),
+        abstained=abstained_flag or (not final_proposals),
+        stop_reason=stop_reason or ("published_proposals" if final_proposals else "abstained_or_rejected"),
     )

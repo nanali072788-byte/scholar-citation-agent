@@ -493,6 +493,14 @@ class VerifyPersonAction(StrictModel):
     version_id: str = Field(min_length=1)
 
 
+class InspectVisualRegionAction(StrictModel):
+    action: Literal["inspect_visual_region"] = "inspect_visual_region"
+    version_id: str = Field(min_length=1)
+    page: int = Field(ge=1)
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    question: str = Field(min_length=1)
+
+
 ClaimActionKind = Literal[
     "adopt",
     "extend",
@@ -689,12 +697,60 @@ class CandidateClaimProposal(StrictModel):
     explanation: str | None = None
     semantics: CitationSemantics | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def _backfill_legacy_fields_from_semantics(cls, data: Any) -> Any:
+        if isinstance(data, dict) and isinstance(data.get("semantics"), (dict, CitationSemantics)):
+            sem_obj = (
+                data["semantics"]
+                if isinstance(data["semantics"], CitationSemantics)
+                else CitationSemantics.model_validate(data["semantics"])
+            )
+            proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(sem_obj)
+            out = dict(data)
+            if not out.get("action"):
+                out["action"] = proj_act
+            if not out.get("object"):
+                out["object"] = sem_obj.object
+            if not out.get("scope") and sem_obj.scope:
+                out["scope"] = sem_obj.scope
+            if not out.get("sentiment"):
+                out["sentiment"] = proj_sent
+            if "sentiment_target" not in out or out.get("sentiment_target") is None:
+                if proj_tgt is not None:
+                    out["sentiment_target"] = proj_tgt
+            if not out.get("subject"):
+                out["subject"] = "cited_context"
+            if not out.get("text") and out.get("summary_zh"):
+                out["text"] = out.pop("summary_zh")
+            return out
+        return data
+
     @model_validator(mode="after")
     def _normalize_proposal_defaults(self) -> "CandidateClaimProposal":
         if not self.scope or not self.scope.strip():
             self.scope = "cited_context"
         if self.sentiment_target is not None and not self.sentiment_target.strip():
             self.sentiment_target = None
+        if self.semantics is None:
+            self.semantics = infer_semantics_from_legacy_fields(
+                action=self.action,
+                object_text=self.object,
+                scope=self.scope,
+                sentiment=self.sentiment,
+                sentiment_target=self.sentiment_target,
+                evidence_ids=list(self.sentence_ids),
+                limiting_evidence_ids=list(self.limiting_sentence_ids),
+            )
+        else:
+            if not self.semantics.evidence_ids and self.sentence_ids:
+                self.semantics = self.semantics.model_copy(
+                    update={"evidence_ids": list(self.sentence_ids)}
+                )
+            if not self.semantics.limiting_evidence_ids and self.limiting_sentence_ids:
+                self.semantics = self.semantics.model_copy(
+                    update={"limiting_evidence_ids": list(self.limiting_sentence_ids)}
+                )
         return self
 
 
@@ -717,6 +773,7 @@ AgentAction = Annotated[
         InspectReferenceAction,
         RequestVersionAction,
         VerifyPersonAction,
+        InspectVisualRegionAction,
         SubmitAction,
         AbstainAction,
     ],

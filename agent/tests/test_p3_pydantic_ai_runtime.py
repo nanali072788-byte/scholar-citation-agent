@@ -1,4 +1,4 @@
-"""P3 & C2 deterministic offline tests for Scholarly Runtime, ResolvedEvidenceBundle, & Level C Visual Audit."""
+"""C2/C3/C4 deterministic offline tests for the Single Converged AsyncOpenAI Scholarly Runtime."""
 from __future__ import annotations
 
 import hashlib
@@ -9,17 +9,17 @@ import unittest
 
 import httpx
 import pymupdf
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
-from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from agent.audit import verify_pdf_evidence_against_file
+from agent.gateway import OpenAICompatibleGateway
 from agent.publication import PublicationPolicy, evaluate as evaluate_publication
 from agent.reading import index_raw_pages
 from agent.retrieval import render_pdf_visual_region
+from agent.review import investigate_edge
 from agent.runtime import (
     AuditedTransportRecorder,
     ScholarInvestigationDeps,
-    build_openai_chat_model,
+    build_openai_client,
     investigate_citation,
 )
 from agent.schemas import (
@@ -27,19 +27,48 @@ from agent.schemas import (
     CitationSemantics,
     Claim,
     Contribution,
+    DateRange,
     Evidence,
     EvidenceLocator,
     Work,
     WorkVersion,
 )
 from agent.sources import load_study_input
-from agent.store import EdgeBudgetExhaustedError, StudyStore
+from agent.store import StudyStore
 from agent.tests._offline_guard import install_offline_network_guard
 
 install_offline_network_guard()
 
 
-class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
+def _json_chat_response(call_id: str, payload: dict, *, pt: int = 200, ct: int = 40) -> httpx.Response:
+    return httpx.Response(
+        200,
+        headers={"content-type": "application/json"},
+        json={
+            "id": call_id,
+            "object": "chat.completion",
+            "created": 1700000000,
+            "model": "deepseek-chat",
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": "stop",
+                    "message": {
+                        "role": "assistant",
+                        "content": json.dumps(payload, ensure_ascii=False),
+                    },
+                }
+            ],
+            "usage": {
+                "prompt_tokens": pt,
+                "completion_tokens": ct,
+                "total_tokens": pt + ct,
+            },
+        },
+    )
+
+
+class ConvergedScholarlyRuntimeTests(unittest.IsolatedAsyncioTestCase):
     def _build_speecheval_fixture(self):
         pages = [
             "1 Introduction\nWe introduce SpeechEval for speech quality evaluation.\n",
@@ -89,107 +118,118 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
     async def test_declarative_explorer_with_tools_directed_gap_and_verbatim_l4_caption_delivery(
         self,
     ) -> None:
-        _doc, deps, grouped_sid, limit_sid, fig_cid, ref_id, _wrong_ref_id = (
+        doc, deps, grouped_sid, limit_sid, fig_cid, ref_id, _wrong_ref_id = (
             self._build_speecheval_fixture()
         )
         call_counter = {"n": 0}
         l4_received_prompts: list[str] = []
 
-        def explorer_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        def handler(request: httpx.Request) -> httpx.Response:
+            body_txt = request.content.decode("utf-8")
+            if "independent academic proposition falsifier" in body_txt:
+                l4_received_prompts.append(body_txt)
+                return _json_chat_response(
+                    "l4_1",
+                    {
+                        "verdict": "SUPPORTED",
+                        "counterexample": None,
+                        "strongest_alternative_reading": None,
+                        "reason": "Figure 1 caption and Section 3.3 confirm dataset generation resource reuse.",
+                    },
+                )
             call_counter["n"] += 1
             n = call_counter["n"]
             if n == 1:
-                return ModelResponse(
-                    parts=[ToolCallPart(tool_name="read_passages", args={"page": 2})]
+                return _json_chat_response(
+                    "exp_1",
+                    {
+                        "call": {
+                            "action": "read_passages",
+                            "version_id": doc.version_id,
+                            "pages": [2],
+                        },
+                        "reason": "Read page 2 data collection section.",
+                    },
                 )
             if n == 2:
-                return ModelResponse(
-                    parts=[
-                        ToolCallPart(
-                            tool_name="submit_findings",
-                            args={
-                                "proposals": [
-                                    {
-                                        "semantics": {
-                                            "object": "F5-TTS generated synthetic speech",
-                                            "operation": "use",
-                                            "purpose": "dataset_generation",
-                                            "modification": "none",
-                                            "evaluation": None,
-                                            "scope": "Used to generate synthetic speech for SpeechEval dataset",
-                                            "evidence_ids": [grouped_sid],
-                                            "limiting_evidence_ids": [],
-                                        },
-                                        "summary_zh": "使用 F5-TTS 生成合成语音用于 SpeechEval 数据集。",
-                                        "sentence_ids": [grouped_sid],
-                                        "reference_entry_ids": [ref_id],
-                                        "limiting_sentence_ids": [],
-                                        "subject": "Section 3.3",
-                                    }
-                                ],
-                                "abstained": False,
-                                "stop_reason": "initial_submit",
-                            },
-                        )
-                    ]
-                )
-            return ModelResponse(
-                parts=[
-                    ToolCallPart(
-                        tool_name="submit_findings",
-                        args={
+                return _json_chat_response(
+                    "exp_2",
+                    {
+                        "call": {
+                            "action": "submit",
+                            "version_id": doc.version_id,
                             "proposals": [
                                 {
+                                    "subject": "Section 3.3",
+                                    "text": "使用 F5-TTS 生成合成语音用于 SpeechEval 数据集。",
+                                    "sentence_ids": [grouped_sid],
+                                    "reference_entry_ids": [ref_id],
+                                    "limiting_sentence_ids": [],
                                     "semantics": {
                                         "object": "F5-TTS generated synthetic speech",
                                         "operation": "use",
                                         "purpose": "dataset_generation",
                                         "modification": "none",
                                         "evaluation": None,
-                                        "scope": "Figure 1 + Section 3.3 confirm F5-TTS generates synthetic speech for SpeechEval",
-                                        "evidence_ids": [grouped_sid, fig_cid],
-                                        "limiting_evidence_ids": [limit_sid],
+                                        "scope": "Used to generate synthetic speech for SpeechEval dataset",
+                                        "evidence_ids": [grouped_sid],
+                                        "limiting_evidence_ids": [],
                                     },
-                                    "summary_zh": "结合图 1 与 3.3 节确认仅使用未修改的 F5-TTS 生成合成语音构建 SpeechEval 数据集。",
-                                    "sentence_ids": [grouped_sid],
-                                    "reference_entry_ids": [ref_id],
-                                    "limiting_sentence_ids": [limit_sid],
-                                    "subject": "Section 3.3 & Figure 1",
                                 }
                             ],
-                            "abstained": False,
-                            "stop_reason": "resolved_directed_gap",
                         },
-                    )
-                ]
-            )
-
-        def verifier_fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
-            serialized = json.dumps([str(m) for m in messages], ensure_ascii=False)
-            l4_received_prompts.append(serialized)
-            return ModelResponse(
-                parts=[
-                    TextPart(
-                        content=json.dumps(
+                        "reason": "Initial grouped submit.",
+                    },
+                )
+            return _json_chat_response(
+                "exp_3",
+                {
+                    "call": {
+                        "action": "submit",
+                        "version_id": doc.version_id,
+                        "proposals": [
                             {
-                                "verdict": "SUPPORTED",
-                                "counterexample": None,
-                                "strongest_alternative_reading": None,
-                                "reason": "Figure 1 caption and Section 3.3 confirm dataset generation resource reuse.",
+                                "subject": "Section 3.3 & Figure 1",
+                                "text": "结合图 1 与 3.3 节确认仅使用未修改的 F5-TTS 生成合成语音构建 SpeechEval 数据集。",
+                                "sentence_ids": [grouped_sid],
+                                "reference_entry_ids": [ref_id],
+                                "limiting_sentence_ids": [limit_sid],
+                                "semantics": {
+                                    "object": "F5-TTS generated synthetic speech",
+                                    "operation": "use",
+                                    "purpose": "dataset_generation",
+                                    "modification": "none",
+                                    "evaluation": None,
+                                    "scope": "Figure 1 + Section 3.3 confirm F5-TTS generates synthetic speech for SpeechEval",
+                                    "evidence_ids": [grouped_sid, fig_cid],
+                                    "limiting_evidence_ids": [limit_sid],
+                                },
                             }
-                        )
-                    )
-                ]
+                        ],
+                    },
+                    "reason": "Resolved directed gap by adding Figure 1 caption.",
+                },
             )
 
-        result = await investigate_citation(
-            deps,
-            initial_prompt="Investigate how SpeechLLM-as-Judges cites F5-TTS.",
-            explorer_model=FunctionModel(explorer_fn),
-            verifier_model=FunctionModel(verifier_fn),
-            request_limit=6,
-            enable_directed_gap_followup=True,
-        )
+        rec = AuditedTransportRecorder(inner_transport=httpx.MockTransport(handler))
+        async with rec.build_httpx_client() as http_cli:
+            cli = build_openai_client(
+                api_key="sk-test",
+                base_url="https://models.sjtu.edu.cn/api/v1",
+                http_client=http_cli,
+            )
+            try:
+                result = await investigate_citation(
+                    deps,
+                    initial_prompt="Investigate how SpeechLLM-as-Judges cites F5-TTS.",
+                    explorer_client=cli,
+                    verifier_client=cli,
+                    transport_recorder=rec,
+                    request_limit=6,
+                    enable_directed_gap_followup=True,
+                )
+            finally:
+                await cli.close()
 
         self.assertEqual(len(result.tool_executions), 1)
         self.assertEqual(result.tool_executions[0].tool_name, "read_passages")
@@ -228,7 +268,7 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
             ("WRONG_EXISTING_REF", None),
             (None, "CAP_NONEXISTENT"),
         ]:
-            _doc, deps, grouped_sid, _limit_sid, fig_cid, f5_ref_id, wrong_ref_id = (
+            doc, deps, grouped_sid, _limit_sid, fig_cid, f5_ref_id, wrong_ref_id = (
                 self._build_speecheval_fixture()
             )
             eff_ref = (
@@ -240,79 +280,87 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
             l4_calls = {"count": 0}
             step = {"n": 0}
 
-            def explorer_fn(
-                messages: list[ModelMessage],
-                info: AgentInfo,
+            def handler(
+                request: httpx.Request,
+                _doc=doc,
                 _grouped_sid: str = grouped_sid,
                 _eff_cap: str = eff_cap,
                 _eff_ref: str = eff_ref,
                 _step: dict = step,
-            ) -> ModelResponse:
+                _l4_calls: dict = l4_calls,
+            ) -> httpx.Response:
+                body_txt = request.content.decode("utf-8")
+                if "independent academic proposition falsifier" in body_txt:
+                    _l4_calls["count"] += 1
+                    return _json_chat_response(
+                        "l4_bad",
+                        {
+                            "verdict": "SUPPORTED",
+                            "counterexample": None,
+                            "strongest_alternative_reading": None,
+                            "reason": "Mock lenient verifier would have approved.",
+                        },
+                    )
                 _step["n"] += 1
                 if _step["n"] == 1:
-                    return ModelResponse(
-                        parts=[ToolCallPart(tool_name="read_passages", args={"page": 2})]
+                    return _json_chat_response(
+                        "exp_1",
+                        {
+                            "call": {
+                                "action": "read_passages",
+                                "version_id": _doc.version_id,
+                                "pages": [2],
+                            }
+                        },
                     )
-                return ModelResponse(
-                    parts=[
-                        ToolCallPart(
-                            tool_name="submit_findings",
-                            args={
-                                "proposals": [
-                                    {
-                                        "semantics": {
-                                            "object": "F5-TTS",
-                                            "operation": "use",
-                                            "purpose": "dataset_generation",
-                                            "modification": "none",
-                                            "evaluation": None,
-                                            "scope": "SpeechEval",
-                                            "evidence_ids": [_grouped_sid, _eff_cap],
-                                            "limiting_evidence_ids": [],
-                                        },
-                                        "summary_zh": "使用 F5-TTS 生成数据。",
-                                        "sentence_ids": [_grouped_sid],
-                                        "reference_entry_ids": [_eff_ref],
-                                        "limiting_sentence_ids": [],
-                                        "subject": "Section 3.3",
-                                    }
-                                ],
-                                "abstained": False,
-                                "stop_reason": "adversarial_submit",
-                            },
-                        )
-                    ]
-                )
-
-            def lenient_verifier_fn(
-                messages: list[ModelMessage],
-                info: AgentInfo,
-                _l4_calls: dict = l4_calls,
-            ) -> ModelResponse:
-                _l4_calls["count"] += 1
-                return ModelResponse(
-                    parts=[
-                        TextPart(
-                            content=json.dumps(
+                return _json_chat_response(
+                    "exp_2",
+                    {
+                        "call": {
+                            "action": "submit",
+                            "version_id": _doc.version_id,
+                            "proposals": [
                                 {
-                                    "verdict": "SUPPORTED",
-                                    "counterexample": None,
-                                    "strongest_alternative_reading": None,
-                                    "reason": "Mock lenient verifier would have approved.",
+                                    "subject": "Section 3.3",
+                                    "text": "使用 F5-TTS 生成数据。",
+                                    "sentence_ids": [_grouped_sid],
+                                    "reference_entry_ids": [_eff_ref],
+                                    "limiting_sentence_ids": [],
+                                    "semantics": {
+                                        "object": "F5-TTS",
+                                        "operation": "use",
+                                        "purpose": "dataset_generation",
+                                        "modification": "none",
+                                        "evaluation": None,
+                                        "scope": "SpeechEval",
+                                        "evidence_ids": [_grouped_sid, _eff_cap],
+                                        "limiting_evidence_ids": [],
+                                    },
                                 }
-                            )
-                        )
-                    ]
+                            ],
+                        }
+                    },
                 )
 
-            result = await investigate_citation(
-                deps,
-                initial_prompt="Adversarial reference test.",
-                explorer_model=FunctionModel(explorer_fn),
-                verifier_model=FunctionModel(lenient_verifier_fn),
-                request_limit=4,
-                enable_directed_gap_followup=False,
-            )
+            rec = AuditedTransportRecorder(inner_transport=httpx.MockTransport(handler))
+            async with rec.build_httpx_client() as http_cli:
+                cli = build_openai_client(
+                    api_key="sk-test",
+                    base_url="https://models.sjtu.edu.cn/api/v1",
+                    http_client=http_cli,
+                )
+                try:
+                    result = await investigate_citation(
+                        deps,
+                        initial_prompt="Adversarial reference test.",
+                        explorer_client=cli,
+                        verifier_client=cli,
+                        transport_recorder=rec,
+                        request_limit=4,
+                        enable_directed_gap_followup=False,
+                    )
+                finally:
+                    await cli.close()
 
             self.assertEqual(
                 result.proposals,
@@ -323,63 +371,67 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.decisions[-1].verdict, "REJECT")
 
     async def test_compacted_evicted_material_requires_real_verbatim_reload(self) -> None:
-        """C2 Visibility Gate: Evicted material IDs cannot pass via fake ledger flip;
-        with follow-up disabled they ABSTAIN, and with follow-up enabled their verbatim text
-        is actually serialized into the follow-up prompt before confirmation.
-        """
-        # Case A: Follow-up disabled -> deterministic ABSTAIN (`evicted_from_visible_context_guard`)
-        _doc, deps_no_fu, grouped_sid, _limit_sid, fig_cid, f5_ref_id, _ = (
+        """C2 Visibility Gate: Evicted material IDs cannot pass via fake ledger flip."""
+        doc, deps_no_fu, grouped_sid, _limit_sid, fig_cid, f5_ref_id, _ = (
             self._build_speecheval_fixture()
         )
         turn_a = {"n": 0}
 
-        def explorer_evicted_no_fu(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        def handler_no_fu(request: httpx.Request) -> httpx.Response:
             turn_a["n"] += 1
             if turn_a["n"] == 1:
-                return ModelResponse(
-                    parts=[ToolCallPart(tool_name="read_passages", args={"page": 2})]
+                return _json_chat_response(
+                    "a1",
+                    {
+                        "call": {
+                            "action": "read_passages",
+                            "version_id": doc.version_id,
+                            "pages": [2],
+                        }
+                    },
                 )
-            # Simulate context compaction having evicted Turn-1 materials before submission
             deps_no_fu.material_ledger.compact_visible(keep_recent_ids=[])
-            return ModelResponse(
-                parts=[
-                    ToolCallPart(
-                        tool_name="submit_findings",
-                        args={
-                            "proposals": [
-                                {
-                                    "semantics": {
-                                        "object": "F5-TTS",
-                                        "operation": "use",
-                                        "purpose": "dataset_generation",
-                                        "modification": "none",
-                                        "evaluation": None,
-                                        "scope": "SpeechEval",
-                                        "evidence_ids": [grouped_sid, fig_cid],
-                                        "limiting_evidence_ids": [],
-                                    },
-                                    "summary_zh": "使用 F5-TTS 生成语音。",
-                                    "sentence_ids": [grouped_sid],
-                                    "reference_entry_ids": [f5_ref_id],
-                                    "limiting_sentence_ids": [],
-                                    "subject": "Section 3.3",
-                                }
-                            ],
-                            "abstained": False,
-                            "stop_reason": "submit_on_evicted",
-                        },
-                    )
-                ]
+            return _json_chat_response(
+                "a2",
+                {
+                    "call": {
+                        "action": "submit",
+                        "version_id": doc.version_id,
+                        "proposals": [
+                            {
+                                "subject": "Section 3.3",
+                                "text": "使用 F5-TTS 生成语音。",
+                                "sentence_ids": [grouped_sid],
+                                "reference_entry_ids": [f5_ref_id],
+                                "semantics": {
+                                    "object": "F5-TTS",
+                                    "operation": "use",
+                                    "purpose": "dataset_generation",
+                                    "modification": "none",
+                                    "scope": "SpeechEval",
+                                    "evidence_ids": [grouped_sid, fig_cid],
+                                },
+                            }
+                        ],
+                    }
+                },
             )
 
-        res_no_fu = await investigate_citation(
-            deps_no_fu,
-            initial_prompt="Eviction test without follow-up.",
-            explorer_model=FunctionModel(explorer_evicted_no_fu),
-            verifier_model=None,
-            request_limit=4,
-            enable_directed_gap_followup=False,
-        )
+        rec_a = AuditedTransportRecorder(inner_transport=httpx.MockTransport(handler_no_fu))
+        async with rec_a.build_httpx_client() as cli_h:
+            cli = build_openai_client(api_key="sk-test", base_url="https://models.sjtu.edu.cn/api/v1", http_client=cli_h)
+            try:
+                res_no_fu = await investigate_citation(
+                    deps_no_fu,
+                    initial_prompt="Eviction test without follow-up.",
+                    explorer_client=cli,
+                    transport_recorder=rec_a,
+                    request_limit=4,
+                    enable_directed_gap_followup=False,
+                )
+            finally:
+                await cli.close()
+
         self.assertEqual(res_no_fu.proposals, [])
         self.assertEqual(res_no_fu.decisions[-1].verdict, "ABSTAIN")
         self.assertTrue(
@@ -390,74 +442,83 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
         )
 
         # Case B: Follow-up enabled -> follow-up request receives real reloaded verbatim text!
-        _doc2, deps_fu, grouped_sid2, _l2, fig_cid2, f5_ref_id2, _ = (
+        doc2, deps_fu, grouped_sid2, _l2, fig_cid2, f5_ref_id2, _ = (
             self._build_speecheval_fixture()
         )
         turn_b = {"n": 0}
         turn3_seen_text: list[str] = []
 
-        def explorer_evicted_with_fu(
-            messages: list[ModelMessage], info: AgentInfo
-        ) -> ModelResponse:
+        def handler_with_fu(request: httpx.Request) -> httpx.Response:
             turn_b["n"] += 1
             if turn_b["n"] == 1:
-                return ModelResponse(
-                    parts=[ToolCallPart(tool_name="read_passages", args={"page": 2})]
+                return _json_chat_response(
+                    "b1",
+                    {
+                        "call": {
+                            "action": "read_passages",
+                            "version_id": doc2.version_id,
+                            "pages": [2],
+                        }
+                    },
                 )
             if turn_b["n"] == 2:
                 deps_fu.material_ledger.compact_visible(keep_recent_ids=[])
             else:
-                turn3_seen_text.append(json.dumps([str(m) for m in messages], ensure_ascii=False))
-            return ModelResponse(
-                parts=[
-                    ToolCallPart(
-                        tool_name="submit_findings",
-                        args={
-                            "proposals": [
-                                {
-                                    "semantics": {
-                                        "object": "F5-TTS",
-                                        "operation": "use",
-                                        "purpose": "dataset_generation",
-                                        "modification": "none",
-                                        "evaluation": None,
-                                        "scope": "SpeechEval",
-                                        "evidence_ids": [grouped_sid2, fig_cid2],
-                                        "limiting_evidence_ids": [],
-                                    },
-                                    "summary_zh": "使用 F5-TTS 生成语音。",
-                                    "sentence_ids": [grouped_sid2],
-                                    "reference_entry_ids": [f5_ref_id2],
-                                    "limiting_sentence_ids": [],
-                                    "subject": "Section 3.3",
-                                }
-                            ],
-                            "abstained": False,
-                            "stop_reason": "confirmed_after_verbatim_reload",
-                        },
-                    )
-                ]
+                turn3_seen_text.append(request.content.decode("utf-8"))
+            return _json_chat_response(
+                f"b{turn_b['n']}",
+                {
+                    "call": {
+                        "action": "submit",
+                        "version_id": doc2.version_id,
+                        "proposals": [
+                            {
+                                "subject": "Section 3.3",
+                                "text": "使用 F5-TTS 生成语音。",
+                                "sentence_ids": [grouped_sid2],
+                                "reference_entry_ids": [f5_ref_id2],
+                                "semantics": {
+                                    "object": "F5-TTS",
+                                    "operation": "use",
+                                    "purpose": "dataset_generation",
+                                    "modification": "none",
+                                    "scope": "SpeechEval",
+                                    "evidence_ids": [grouped_sid2, fig_cid2],
+                                },
+                            }
+                        ],
+                    }
+                },
             )
 
-        res_fu = await investigate_citation(
-            deps_fu,
-            initial_prompt="Eviction test with verbatim reload follow-up.",
-            explorer_model=FunctionModel(explorer_evicted_with_fu),
-            verifier_model=None,
-            request_limit=5,
-            enable_directed_gap_followup=True,
-        )
+        rec_b = AuditedTransportRecorder(inner_transport=httpx.MockTransport(handler_with_fu))
+        async with rec_b.build_httpx_client() as cli_h2:
+            cli2 = build_openai_client(api_key="sk-test", base_url="https://models.sjtu.edu.cn/api/v1", http_client=cli_h2)
+            try:
+                res_fu = await investigate_citation(
+                    deps_fu,
+                    initial_prompt="Eviction test with verbatim reload follow-up.",
+                    explorer_client=cli2,
+                    transport_recorder=rec_b,
+                    request_limit=5,
+                    enable_directed_gap_followup=True,
+                )
+            finally:
+                await cli2.close()
+
         self.assertEqual(len(turn3_seen_text), 1)
         self.assertIn("Reloaded verbatim text", turn3_seen_text[0])
         self.assertIn("Data collection pipeline using F5-TTS", turn3_seen_text[0])
         self.assertEqual(len(res_fu.proposals), 1)
 
-    def test_level_c_pdf_visual_region_publication_offline_rerender_audit_and_retraction(
+    async def test_level_c_pdf_visual_region_end_to_end_in_investigate_edge_audit_and_retraction(
         self,
     ) -> None:
-        """C2 Level C Gate: `pdf_visual_region` passes offline bit-exact re-render verification,
-        publishes cleanly in L5 DNF support sets, fails on hash tamper, and retracts cleanly.
+        """C2 & C4 Production Gate: `investigate_edge` executes `inspect_visual_region` via
+        `gateway.invoke_vision_text`, persists `tool_executions` & `visual_region` evidence,
+        passes offline bit-exact re-render verification, and retracts cleanly.
         """
+        contract = load_study_input("agent/config/sjtu.json")
         with TemporaryDirectory() as tmp:
             pdf_path = Path(tmp) / "speecheval_fig1.pdf"
             doc_pdf = pymupdf.open()
@@ -467,118 +528,178 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
             doc_pdf.close()
 
             pdf_sha = hashlib.sha256(pdf_path.read_bytes()).hexdigest()
-            _png, vis_loc = render_pdf_visual_region(
-                pdf_path,
-                page=1,
-                bbox=[20.123, 30.456, 360.789, 120.321],
-                dpi=150,
-                associated_caption="Figure 1",
+            doc, deps, grouped_sid, _limit_sid, fig_cid, f5_ref_id, _ = (
+                self._build_speecheval_fixture()
             )
-            vis_ev = Evidence(
-                evidence_id="ev:vis:W7166804802:p1",
-                kind="visual_region",
-                work_id="W7166804802",
-                version_id="acl:2026.acl-long.349",
-                locator=vis_loc,
-                quote="[Visual Region p.1]: F5-TTS -> Synthetic Audio Pool",
-                content_sha256=pdf_sha,
-                metadata={"visual_question": "Does Figure 1 list F5-TTS?"},
-            )
+            doc.content_sha256 = pdf_sha
 
-            # 1. Offline re-render verification passes with rounded bbox bit-exact match
+            store = StudyStore(Path(tmp) / "prod_vis.sqlite3")
+            sid = "study_c4_prod_vis"
+            store.init_or_load_study(sid, contract)
+
+            step = {"n": 0}
+            vis_id_seen: list[str] = []
+
+            def prod_handler(request: httpx.Request) -> httpx.Response:
+                body_txt = request.content.decode("utf-8")
+                req_obj = json.loads(body_txt)
+                if req_obj.get("model") == "qwen3.8-27b":
+                    return _json_chat_response(
+                        "vis_1",
+                        {"observation": "F5-TTS arrow points to Synthetic Audio Pool"},
+                        pt=800,
+                        ct=30,
+                    )
+                if "independent academic proposition falsifier" in body_txt:
+                    return _json_chat_response(
+                        "l4_vis",
+                        {
+                            "verdict": "SUPPORTED",
+                            "counterexample": None,
+                            "strongest_alternative_reading": None,
+                            "reason": "Supported jointly by Section 3.3, Figure 1 caption, and visual region.",
+                        },
+                    )
+                step["n"] += 1
+                if step["n"] == 1:
+                    return _json_chat_response(
+                        "e1",
+                        {
+                            "call": {
+                                "action": "inspect_visual_region",
+                                "version_id": doc.version_id,
+                                "page": 1,
+                                "bbox": [20.123, 30.456, 360.789, 120.321],
+                                "question": "Does Figure 1 show F5-TTS feeding the audio pool?",
+                            },
+                            "reason": "Inspect Figure 1 flowchart arrows.",
+                        },
+                    )
+                # Extract the generated `VIS_p1_...` ID from the wire prompt!
+                import re
+                m = re.search(r"VIS_p1_[0-9a-f]{10}", body_txt)
+                assert m is not None, f"VIS_p1_... missing in Round 2 prompt: {body_txt[:500]}"
+                vis_id = m.group(0)
+                vis_id_seen.append(vis_id)
+                return _json_chat_response(
+                    "e2",
+                    {
+                        "call": {
+                            "action": "submit",
+                            "version_id": doc.version_id,
+                            "proposals": [
+                                {
+                                    "subject": "Figure 1 & Section 3.3",
+                                    "text": "图 1 流程图与 3.3 节确认使用 F5-TTS 生成合成语音数据。",
+                                    "sentence_ids": [grouped_sid],
+                                    "reference_entry_ids": [f5_ref_id],
+                                    "semantics": {
+                                        "object": "F5-TTS generated synthetic speech",
+                                        "operation": "use",
+                                        "purpose": "dataset_generation",
+                                        "modification": "none",
+                                        "scope": "SpeechEval dataset generation",
+                                        "evidence_ids": [grouped_sid, fig_cid, vis_id],
+                                    },
+                                }
+                            ],
+                        }
+                    },
+                )
+
+            async with httpx.AsyncClient(transport=httpx.MockTransport(prod_handler)) as hcli:
+                oai_cli = build_openai_client(
+                    api_key="sk-test",
+                    base_url="https://models.sjtu.edu.cn/api/v1",
+                    http_client=hcli,
+                )
+                gw = OpenAICompatibleGateway(
+                    contract.model, store, client=oai_cli, retry_backoff_seconds=0.0
+                )
+                try:
+                    outcome = await investigate_edge(
+                        study_id=sid,
+                        edge=deps.edge.model_copy(
+                            update={"chronology": "strict_post_publication", "overlap": "no_overlap_found"}
+                        ),
+                        target_work=deps.target_work,
+                        citing_work=deps.citing_work,
+                        contributions=deps.contributions,
+                        target_evidences=[
+                            Evidence(
+                                evidence_id="ev:contrib:f5",
+                                kind="work_contribution",
+                                work_id="W4412945617",
+                                version_id="ver:f5:2024",
+                                locator=EvidenceLocator(kind="metadata_record", note="F5-TTS"),
+                                quote="F5-TTS flow matching TTS model",
+                            )
+                        ],
+                        registered_docs={doc.version_id: doc},
+                        registered_versions={
+                            doc.version_id: WorkVersion(
+                                version_id=doc.version_id,
+                                work_id="W7166804802",
+                                publication_stage="published",
+                                date_range=DateRange(date_from="2026-01-01", date_to="2026-01-01"),
+                            )
+                        },
+                        gateway=gw,
+                        store=store,
+                        enable_level_c_visual=True,
+                        pdf_paths_by_version={doc.version_id: pdf_path},
+                    )
+                finally:
+                    await gw.aclose()
+
+            self.assertEqual(len(outcome.publication.published_claim_ids), 1)
+            self.assertIsNotNone(outcome.claims[0].semantics)
+            vis_evs = [e for e in outcome.evidence if e.kind == "visual_region"]
+            self.assertEqual(len(vis_evs), 1)
+            vis_ev = vis_evs[0]
+
+            # Offline bit-exact re-render passes, and fails on tampered region_sha256!
             self.assertIsNone(verify_pdf_evidence_against_file(vis_ev, pdf_path))
-
-            # 2. Tampered region_sha256 explicitly fails with `visual_region_hash_mismatch`
-            tampered_loc = vis_loc.model_copy(update={"region_sha256": "0" * 64})
-            tampered_ev = vis_ev.model_copy(update={"locator": tampered_loc})
-            fail = verify_pdf_evidence_against_file(tampered_ev, pdf_path)
+            tampered = vis_ev.model_copy(
+                update={"locator": vis_ev.locator.model_copy(update={"region_sha256": "0" * 64})}
+            )
+            fail = verify_pdf_evidence_against_file(tampered, pdf_path)
             self.assertIsNotNone(fail)
             assert fail is not None
             self.assertEqual(fail.error_kind, "visual_region_hash_mismatch")
 
-            # 3. L5 publication & single-evidence retraction on `visual_region`
-            edge = CitationEdge(
-                edge_id="edge:W4412945617<-W7166804802",
-                target_work_id="W4412945617",
-                citing_work_id="W7166804802",
-                version_ids=["acl:2026.acl-long.349"],
-                access="ok",
-                binding="bound",
-                chronology="strict_post_publication",
-                overlap="no_overlap_found",
-            )
-            ver = WorkVersion(
-                version_id="acl:2026.acl-long.349",
-                work_id="W7166804802",
-                publication_stage="published",
-            )
-            contrib_ev = Evidence(
-                evidence_id="ev:contrib:f5",
-                kind="work_contribution",
-                work_id="W4412945617",
-                version_id="ver:f5:2024",
-                locator=EvidenceLocator(kind="metadata_record", note="F5-TTS"),
-                quote="F5-TTS flow matching TTS model",
-            )
-            ref_ev = Evidence(
-                evidence_id="ev:ref:f5",
-                kind="reference_entry",
-                work_id="W7166804802",
-                version_id="acl:2026.acl-long.349",
-                locator=EvidenceLocator(kind="pdf_page_note", page=3, note="ref"),
-                quote="Chen et al. 2024. F5-TTS.",
-            )
-            claim = Claim(
-                claim_id="claim:speecheval:1",
-                edge_id=edge.edge_id,
+            # Verify Tier-2 `tool_executions` recorded `inspect_visual_region` in StudyStore!
+            tools_stored = store.list_tool_executions(sid, edge_id=deps.edge.edge_id)
+            self.assertEqual(len(tools_stored), 1)
+            self.assertEqual(tools_stored[0].tool_name, "inspect_visual_region")
+
+            # Retracting `vis_ev` alongside text evidences withdraws claim cleanly when sole support
+            sole_vis_claim = Claim(
+                claim_id="claim:vis_only",
+                edge_id=outcome.edge.edge_id,
                 subject="Figure 1",
                 action="reuse_resource",
-                object="F5-TTS generated synthetic speech",
-                scope="SpeechEval dataset generation",
+                object="F5-TTS",
+                scope="SpeechEval",
                 sentiment="neutral",
-                text="图 1 流程使用 F5-TTS 生成合成语音数据。",
-                support_sets=[["ev:contrib:f5", "ev:ref:f5", "ev:vis:W7166804802:p1"]],
-                semantics=CitationSemantics(
-                    object="F5-TTS generated synthetic speech",
-                    operation="use",
-                    purpose="dataset_generation",
-                    modification="none",
-                    scope="SpeechEval dataset generation",
-                    evidence_ids=["ev:vis:W7166804802:p1"],
-                ),
+                text="图 1 使用 F5-TTS。",
+                support_sets=[["ev:contrib:f5", f"ev:ref:{deps.edge.edge_id}:{doc.version_id}:{f5_ref_id}", vis_ev.evidence_id]],
             )
-            pub_ok = evaluate_publication(
-                claims=[claim],
-                attributions=[],
-                report_items=[],
-                evidence=[contrib_ev, ref_ev, vis_ev],
-                edges=[edge],
-                versions=[ver],
-                policy=PublicationPolicy(),
+            pub_ret = evaluate_publication(
+                claims=[sole_vis_claim],
+                evidence=outcome.evidence,
+                edges=[outcome.edge],
+                removed_evidence_ids=[vis_ev.evidence_id],
             )
-            self.assertEqual(pub_ok.published_claim_ids, ["claim:speecheval:1"])
-            self.assertIsNotNone(pub_ok.claims[0].semantics)
-
-            # Retract `vis_ev` -> claim MUST immediately withdraw!
-            pub_retracted = evaluate_publication(
-                claims=pub_ok.claims,
-                attributions=[],
-                report_items=[],
-                evidence=[contrib_ev, ref_ev, vis_ev],
-                edges=[edge],
-                versions=[ver],
-                policy=PublicationPolicy(),
-                removed_evidence_ids=["ev:vis:W7166804802:p1"],
-            )
-            self.assertEqual(pub_retracted.published_claim_ids, [])
-            self.assertEqual(pub_retracted.claims[0].status, "withdrawn")
+            self.assertEqual(pub_ret.published_claim_ids, [])
+            self.assertEqual(pub_ret.claims[0].status, "withdrawn")
 
     async def test_c3_sqlite_three_tier_ledger_resume_429_and_shared_hard_budget(
         self,
     ) -> None:
-        """C3 Ledger & Budget Gate:
+        """C3 Ledger & Budget Gate on the Single Converged Runtime:
         1. HTTP requests, tool executions, and academic decisions persist in SQLite `StudyStore`
-           with exact foreign-key correlation (`source_request_key`, `source_request_ids`, `dependent_tool_call_ids`).
+           with exact foreign-key correlation.
         2. 429 rate-limit HTTP response is settled in `llm_requests` and retried cleanly.
         3. Checkpoint resume reuses `completed` rows with ZERO network hits and ZERO double-billing.
         4. Mid-flight crash leaves `in_flight` row on disk and isolates it as `needs_reconciliation`.
@@ -591,7 +712,7 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
             study_id = "study_c3_test"
             store.init_or_load_study(study_id, contract)
 
-            _doc, deps, grouped_sid, _limit_sid, fig_cid, f5_ref_id, _ = (
+            doc, deps, grouped_sid, _limit_sid, fig_cid, f5_ref_id, _ = (
                 self._build_speecheval_fixture()
             )
             deps.store = store
@@ -602,126 +723,62 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
             def mock_handler(request: httpx.Request) -> httpx.Response:
                 wire_calls["n"] += 1
                 n = wire_calls["n"]
-                # Call 1: Simulate SJTU 10-RPM 429 rate-limit on first HTTP attempt!
                 if n == 1:
                     return httpx.Response(
                         429,
                         json={"error": {"message": "Rate limit 10 RPM exceeded"}},
                     )
-                # Call 2 (retry_1 of Step 1): Explorer calls `read_passages(page=2)`
                 if n == 2:
-                    return httpx.Response(
-                        200,
-                        json={
-                            "id": "chatcmpl-1",
-                            "object": "chat.completion",
-                            "created": 1700000000,
-                            "model": "deepseek-chat",
-                            "choices": [
-                                {
-                                    "index": 0,
-                                    "finish_reason": "tool_calls",
-                                    "message": {
-                                        "role": "assistant",
-                                        "content": None,
-                                        "tool_calls": [
-                                            {
-                                                "id": "call_rp_1",
-                                                "type": "function",
-                                                "function": {
-                                                    "name": "read_passages",
-                                                    "arguments": json.dumps({"page": 2}),
-                                                },
-                                            }
-                                        ],
-                                    },
-                                }
-                            ],
-                            "usage": {"prompt_tokens": 310, "completion_tokens": 25, "total_tokens": 335},
+                    return _json_chat_response(
+                        "cmpl_1",
+                        {
+                            "call": {
+                                "action": "read_passages",
+                                "version_id": doc.version_id,
+                                "pages": [2],
+                            }
                         },
+                        pt=310,
+                        ct=25,
                     )
-                # Call 3 (Step 2): Explorer calls `submit_findings` citing grouped_sid + fig_cid
                 if n == 3:
-                    submit_args = {
-                        "proposals": [
-                            {
-                                "semantics": {
-                                    "object": "F5-TTS synthetic speech",
-                                    "operation": "use",
-                                    "purpose": "dataset_generation",
-                                    "modification": "none",
-                                    "evaluation": None,
-                                    "scope": "SpeechEval dataset generation",
-                                    "evidence_ids": [grouped_sid, fig_cid],
-                                    "limiting_evidence_ids": [],
-                                },
-                                "summary_zh": "使用 F5-TTS 生成合成语音数据。",
-                                "sentence_ids": [grouped_sid],
-                                "reference_entry_ids": [f5_ref_id],
-                                "limiting_sentence_ids": [],
-                                "subject": "Section 3.3 & Figure 1",
+                    return _json_chat_response(
+                        "cmpl_2",
+                        {
+                            "call": {
+                                "action": "submit",
+                                "version_id": doc.version_id,
+                                "proposals": [
+                                    {
+                                        "subject": "Section 3.3 & Figure 1",
+                                        "text": "使用 F5-TTS 生成合成语音数据。",
+                                        "sentence_ids": [grouped_sid],
+                                        "reference_entry_ids": [f5_ref_id],
+                                        "semantics": {
+                                            "object": "F5-TTS synthetic speech",
+                                            "operation": "use",
+                                            "purpose": "dataset_generation",
+                                            "modification": "none",
+                                            "scope": "SpeechEval dataset generation",
+                                            "evidence_ids": [grouped_sid, fig_cid],
+                                        },
+                                    }
+                                ],
                             }
-                        ],
-                        "abstained": False,
-                        "stop_reason": "done",
-                    }
-                    return httpx.Response(
-                        200,
-                        json={
-                            "id": "chatcmpl-2",
-                            "object": "chat.completion",
-                            "created": 1700000001,
-                            "model": "deepseek-chat",
-                            "choices": [
-                                {
-                                    "index": 0,
-                                    "finish_reason": "tool_calls",
-                                    "message": {
-                                        "role": "assistant",
-                                        "content": None,
-                                        "tool_calls": [
-                                            {
-                                                "id": "call_sub_1",
-                                                "type": "function",
-                                                "function": {
-                                                    "name": "submit_findings",
-                                                    "arguments": json.dumps(submit_args, ensure_ascii=False),
-                                                },
-                                            }
-                                        ],
-                                    },
-                                }
-                            ],
-                            "usage": {"prompt_tokens": 620, "completion_tokens": 90, "total_tokens": 710},
                         },
+                        pt=620,
+                        ct=90,
                     )
-                # Call 4 (L4 Verifier NativeOutput): returns SUPPORTED JSON
-                return httpx.Response(
-                    200,
-                    json={
-                        "id": "chatcmpl-3",
-                        "object": "chat.completion",
-                        "created": 1700000002,
-                        "model": "deepseek-chat",
-                        "choices": [
-                            {
-                                "index": 0,
-                                "finish_reason": "stop",
-                                "message": {
-                                    "role": "assistant",
-                                    "content": json.dumps(
-                                        {
-                                            "verdict": "SUPPORTED",
-                                            "counterexample": None,
-                                            "strongest_alternative_reading": None,
-                                            "reason": "Confirmed by Figure 1 caption and Section 3.3.",
-                                        }
-                                    ),
-                                },
-                            }
-                        ],
-                        "usage": {"prompt_tokens": 410, "completion_tokens": 40, "total_tokens": 450},
+                return _json_chat_response(
+                    "cmpl_3",
+                    {
+                        "verdict": "SUPPORTED",
+                        "counterexample": None,
+                        "strongest_alternative_reading": None,
+                        "reason": "Confirmed by Figure 1 caption and Section 3.3.",
                     },
+                    pt=410,
+                    ct=40,
                 )
 
             rec = AuditedTransportRecorder(
@@ -735,25 +792,26 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 max_rate_limit_retries=2,
             )
             async with rec.build_httpx_client() as http_cli:
-                chat_model = build_openai_chat_model(
-                    model_name="deepseek-chat",
+                cli = build_openai_client(
                     api_key="sk-secret-test-key-123456",
                     base_url="https://models.sjtu.edu.cn/api/v1",
                     http_client=http_cli,
                 )
-                res1 = await investigate_citation(
-                    deps,
-                    initial_prompt="Investigate SpeechEval citation of F5-TTS.",
-                    explorer_model=chat_model,
-                    verifier_model=chat_model,
-                    transport_recorder=rec,
-                    request_limit=4,
-                )
+                try:
+                    res1 = await investigate_citation(
+                        deps,
+                        initial_prompt="Investigate SpeechEval citation of F5-TTS.",
+                        explorer_client=cli,
+                        verifier_client=cli,
+                        transport_recorder=rec,
+                        request_limit=4,
+                    )
+                finally:
+                    await cli.close()
 
             self.assertEqual(len(res1.proposals), 1)
-            self.assertEqual(wire_calls["n"], 4)  # 1x 429 + 2x explorer + 1x L4
+            self.assertEqual(wire_calls["n"], 4)
 
-            # Verify Tier 1 (`llm_requests`), Tier 2 (`tool_executions`), Tier 3 (`events`) in SQLite!
             stored_reqs = store.list_llm_requests(study_id)
             self.assertEqual(len(stored_reqs), 4)
             self.assertEqual(stored_reqs[0].status, "failed_settled")
@@ -776,30 +834,20 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(stored_reqs[2].request_key, pass_ev.source_request_ids)
             self.assertIn(stored_reqs[3].request_key, pass_ev.source_request_ids)
             self.assertIn(stored_tools[0].tool_call_id, pass_ev.dependent_tool_call_ids)
+            self.assertEqual(store.get_budget_snapshot(study_id).used_input_tokens, 310 + 620 + 410)
 
-            budget_before_resume = store.get_budget_snapshot(study_id)
-            self.assertEqual(budget_before_resume.used_input_tokens, 310 + 620 + 410)
-
-            # 2. Checkpoint Resume: re-run Step 2+ on a clean retry_0 path where completed rows exist!
+            # 2. Checkpoint Resume with zero wire hits & zero double-billing
             study_resume = "study_c3_resume"
             store.init_or_load_study(study_resume, contract)
             _d2, deps2, *_ = self._build_speecheval_fixture()
             deps2.store = store
             deps2.study_id = study_resume
+            seq_ok = {"n": 1}
 
             def ok_only_handler(req: httpx.Request) -> httpx.Response:
-                # Directly replay calls 2, 3, 4 (no initial 429)
-                wire_calls["n"] += 1
-                idx = wire_calls["n"] - 4  # 1, 2, 3
-                if idx == 1:
-                    return mock_handler_step(2, req)
-                if idx == 2:
-                    return mock_handler_step(3, req)
-                return mock_handler_step(4, req)
-
-            def mock_handler_step(target_n: int, req: httpx.Request) -> httpx.Response:
+                seq_ok["n"] += 1
                 saved = wire_calls["n"]
-                wire_calls["n"] = target_n - 1
+                wire_calls["n"] = seq_ok["n"] - 1
                 try:
                     return mock_handler(req)
                 finally:
@@ -813,23 +861,20 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 rate_limit_backoff_seconds=0.0,
             )
             async with rec_first.build_httpx_client() as cli_a:
-                m_a = build_openai_chat_model(
-                    model_name="deepseek-chat",
-                    api_key="sk-test",
-                    base_url="https://models.sjtu.edu.cn/api/v1",
-                    http_client=cli_a,
-                )
-                await investigate_citation(
-                    deps2,
-                    initial_prompt="Resume test prompt.",
-                    explorer_model=m_a,
-                    verifier_model=m_a,
-                    transport_recorder=rec_first,
-                    request_limit=4,
-                )
+                c_a = build_openai_client(api_key="sk-test", base_url="https://models.sjtu.edu.cn/api/v1", http_client=cli_a)
+                try:
+                    await investigate_citation(
+                        deps2,
+                        initial_prompt="Resume test prompt.",
+                        explorer_client=c_a,
+                        verifier_client=c_a,
+                        transport_recorder=rec_first,
+                        request_limit=4,
+                    )
+                finally:
+                    await c_a.close()
             snap_after_first = store.get_budget_snapshot(study_resume)
 
-            # Now resume with a transport that explodes if ANY HTTP request hits the wire!
             def forbidden_wire(_req: httpx.Request) -> httpx.Response:
                 raise AssertionError("Resume hit network instead of reusing completed StudyStore rows!")
 
@@ -844,20 +889,18 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 rate_limit_backoff_seconds=0.0,
             )
             async with rec_resume.build_httpx_client() as cli_b:
-                m_b = build_openai_chat_model(
-                    model_name="deepseek-chat",
-                    api_key="sk-test",
-                    base_url="https://models.sjtu.edu.cn/api/v1",
-                    http_client=cli_b,
-                )
-                res_resumed = await investigate_citation(
-                    deps3,
-                    initial_prompt="Resume test prompt.",
-                    explorer_model=m_b,
-                    verifier_model=m_b,
-                    transport_recorder=rec_resume,
-                    request_limit=4,
-                )
+                c_b = build_openai_client(api_key="sk-test", base_url="https://models.sjtu.edu.cn/api/v1", http_client=cli_b)
+                try:
+                    res_resumed = await investigate_citation(
+                        deps3,
+                        initial_prompt="Resume test prompt.",
+                        explorer_client=c_b,
+                        verifier_client=c_b,
+                        transport_recorder=rec_resume,
+                        request_limit=4,
+                    )
+                finally:
+                    await c_b.close()
             self.assertEqual(len(res_resumed.proposals), 1)
             self.assertEqual(store.get_budget_snapshot(study_resume), snap_after_first)
 
@@ -878,25 +921,20 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 inner_transport=httpx.MockTransport(crash_handler),
             )
             async with rec_crash.build_httpx_client() as cli_c:
-                m_c = build_openai_chat_model(
-                    model_name="deepseek-chat",
-                    api_key="sk-test",
-                    base_url="https://models.sjtu.edu.cn/api/v1",
-                    http_client=cli_c,
-                )
-                with self.assertRaises(RuntimeError):
-                    await investigate_citation(
-                        deps_crash,
-                        initial_prompt="Crash test prompt.",
-                        explorer_model=m_c,
-                        transport_recorder=rec_crash,
-                        request_limit=3,
-                    )
-            crash_reqs = store.list_llm_requests(study_crash)
-            self.assertEqual(len(crash_reqs), 1)
-            self.assertEqual(crash_reqs[0].status, "in_flight")
+                c_c = build_openai_client(api_key="sk-test", base_url="https://models.sjtu.edu.cn/api/v1", http_client=cli_c)
+                try:
+                    with self.assertRaises(RuntimeError):
+                        await investigate_citation(
+                            deps_crash,
+                            initial_prompt="Crash test prompt.",
+                            explorer_client=c_c,
+                            transport_recorder=rec_crash,
+                            request_limit=3,
+                        )
+                finally:
+                    await c_c.close()
+            self.assertEqual(store.list_llm_requests(study_crash)[0].status, "in_flight")
 
-            # Subsequent attempt on same study_crash isolates `in_flight` -> `needs_reconciliation` and halts!
             _dc2, deps_crash2, *_ = self._build_speecheval_fixture()
             deps_crash2.store = store
             deps_crash2.study_id = study_crash
@@ -907,74 +945,80 @@ class P3PydanticAIRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 inner_transport=httpx.MockTransport(forbidden_wire),
             )
             async with rec_crash2.build_httpx_client() as cli_c2:
-                m_c2 = build_openai_chat_model(
-                    model_name="deepseek-chat",
-                    api_key="sk-test",
-                    base_url="https://models.sjtu.edu.cn/api/v1",
-                    http_client=cli_c2,
-                )
-                res_halted = await investigate_citation(
-                    deps_crash2,
-                    initial_prompt="Crash test prompt.",
-                    explorer_model=m_c2,
-                    transport_recorder=rec_crash2,
-                    request_limit=3,
-                )
+                c_c2 = build_openai_client(api_key="sk-test", base_url="https://models.sjtu.edu.cn/api/v1", http_client=cli_c2)
+                try:
+                    res_halted = await investigate_citation(
+                        deps_crash2,
+                        initial_prompt="Crash test prompt.",
+                        explorer_client=c_c2,
+                        transport_recorder=rec_crash2,
+                        request_limit=3,
+                    )
+                finally:
+                    await c_c2.close()
             self.assertTrue(res_halted.abstained)
             self.assertEqual(res_halted.stop_reason, "budget_exhausted")
             self.assertEqual(store.list_llm_requests(study_crash)[0].status, "needs_reconciliation")
 
-            # 4. Shared per-edge hard budget prevents follow-up budget refill (`request_limit=2` exhausted in Turn 1+2)
-            _db, deps_b, g_sid_b, _lb, _fc_b, ref_b, _ = self._build_speecheval_fixture()
+            # 4. Shared per-edge hard budget blocks follow-up budget refill (`request_limit=2` used in Turn 1+2)
+            doc_b, deps_b, g_sid_b, _lb, _fc_b, ref_b, _ = self._build_speecheval_fixture()
             calls_b = {"n": 0}
 
-            def exhausted_explorer(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+            def exhausted_handler(_req: httpx.Request) -> httpx.Response:
                 calls_b["n"] += 1
                 if calls_b["n"] == 1:
-                    return ModelResponse(
-                        parts=[ToolCallPart(tool_name="read_passages", args={"page": 2})]
+                    return _json_chat_response(
+                        "ex1",
+                        {
+                            "call": {
+                                "action": "read_passages",
+                                "version_id": doc_b.version_id,
+                                "pages": [2],
+                            }
+                        },
                     )
                 if calls_b["n"] == 2:
-                    # Submits ONLY grouped_sid (omitting observed fig_cid), which would trigger follow-up if budget remained!
-                    return ModelResponse(
-                        parts=[
-                            ToolCallPart(
-                                tool_name="submit_findings",
-                                args={
-                                    "proposals": [
-                                        {
-                                            "semantics": {
-                                                "object": "F5-TTS",
-                                                "operation": "use",
-                                                "purpose": "dataset_generation",
-                                                "modification": "none",
-                                                "evaluation": None,
-                                                "scope": "SpeechEval",
-                                                "evidence_ids": [g_sid_b],
-                                                "limiting_evidence_ids": [],
-                                            },
-                                            "summary_zh": "使用 F5-TTS。",
-                                            "sentence_ids": [g_sid_b],
-                                            "reference_entry_ids": [ref_b],
-                                            "limiting_sentence_ids": [],
-                                            "subject": "Section 3.3",
-                                        }
-                                    ],
-                                    "abstained": False,
-                                    "stop_reason": "submit_at_limit",
-                                },
-                            )
-                        ]
+                    return _json_chat_response(
+                        "ex2",
+                        {
+                            "call": {
+                                "action": "submit",
+                                "version_id": doc_b.version_id,
+                                "proposals": [
+                                    {
+                                        "subject": "Section 3.3",
+                                        "text": "使用 F5-TTS。",
+                                        "sentence_ids": [g_sid_b],
+                                        "reference_entry_ids": [ref_b],
+                                        "semantics": {
+                                            "object": "F5-TTS",
+                                            "operation": "use",
+                                            "purpose": "dataset_generation",
+                                            "modification": "none",
+                                            "scope": "SpeechEval",
+                                            "evidence_ids": [g_sid_b],
+                                        },
+                                    }
+                                ],
+                            }
+                        },
                     )
                 raise AssertionError("Follow-up refilled budget beyond request_limit=2!")
 
-            res_no_refill = await investigate_citation(
-                deps_b,
-                initial_prompt="No budget refill test.",
-                explorer_model=FunctionModel(exhausted_explorer),
-                request_limit=2,
-                enable_directed_gap_followup=True,
-            )
+            rec_ex = AuditedTransportRecorder(inner_transport=httpx.MockTransport(exhausted_handler))
+            async with rec_ex.build_httpx_client() as cli_ex_h:
+                c_ex = build_openai_client(api_key="sk-test", base_url="https://models.sjtu.edu.cn/api/v1", http_client=cli_ex_h)
+                try:
+                    await investigate_citation(
+                        deps_b,
+                        initial_prompt="No budget refill test.",
+                        explorer_client=c_ex,
+                        transport_recorder=rec_ex,
+                        request_limit=2,
+                        enable_directed_gap_followup=True,
+                    )
+                finally:
+                    await c_ex.close()
             self.assertEqual(calls_b["n"], 2)
             assert deps_b.budget_controller is not None
             self.assertEqual(deps_b.budget_controller.remaining_explorer_requests, 0)

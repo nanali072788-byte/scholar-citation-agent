@@ -1198,21 +1198,23 @@ def read(
         )
 
     if isinstance(action, SearchDocumentAction):
+        from .retrieval import DocumentSearchIndex
+
         hits: list[dict[str, Any]] = []
         observed: list[str] = []
+        seen_ids: set[str] = set()
         for raw_q in action.queries:
             q = raw_q.strip()
             if not q:
                 continue
             q_low = q.lower()
             q_dehyp = _dehyphen_lower(q)
-            q_hits = 0
             for sent in doc.sentences:
                 if q_low in sent.text.lower() or (
                     len(q_dehyp) >= 4 and q_dehyp in _dehyphen_lower(sent.text)
                 ):
-                    q_hits += 1
-                    if len(hits) < 40:
+                    if len(hits) < 30 and sent.sentence_id not in seen_ids:
+                        seen_ids.add(sent.sentence_id)
                         hits.append(
                             {
                                 "query": q,
@@ -1223,18 +1225,19 @@ def read(
                                 "char_start": sent.char_start,
                                 "char_end": sent.char_end,
                                 "text": sent.text,
+                                "match_kind": "exact",
                                 "is_grouped_citation": any(
                                     m.is_grouped for m in sent.mentions
                                 ),
                             }
                         )
-                        if sent.sentence_id not in observed:
-                            observed.append(sent.sentence_id)
+                        observed.append(sent.sentence_id)
             for cap in doc.captions:
                 if q_low in cap.text.lower() or (
                     len(q_dehyp) >= 4 and q_dehyp in _dehyphen_lower(cap.text)
                 ):
-                    if len(hits) < 40:
+                    if len(hits) < 30 and cap.caption_id not in seen_ids:
+                        seen_ids.add(cap.caption_id)
                         hits.append(
                             {
                                 "query": q,
@@ -1244,10 +1247,60 @@ def read(
                                 "char_start": cap.char_start,
                                 "char_end": cap.char_end,
                                 "text": cap.text,
+                                "match_kind": "exact",
                             }
                         )
-                        if cap.caption_id not in observed:
-                            observed.append(cap.caption_id)
+                        observed.append(cap.caption_id)
+
+        # Augment with section-aware Okapi BM25 ranking (up to token-bounded cap) when multi-term queries exist
+        if len(hits) < 25 and doc.sentences:
+            bm25_res = DocumentSearchIndex(doc).search(
+                action.queries,
+                max_items=25 - len(hits),
+                max_return_tokens=2200,
+            )
+            smap_bm = doc.sentence_map()
+            cmap_bm = doc.caption_map()
+            for bh in bm25_res.hits:
+                if bh.material_id in seen_ids or len(hits) >= 30:
+                    continue
+                seen_ids.add(bh.material_id)
+                if bh.material_id in smap_bm:
+                    s_obj = smap_bm[bh.material_id]
+                    hits.append(
+                        {
+                            "query": " ".join(action.queries)[:80],
+                            "sentence_id": s_obj.sentence_id,
+                            "paragraph_id": s_obj.paragraph_id,
+                            "page": s_obj.page,
+                            "section": s_obj.section,
+                            "char_start": s_obj.char_start,
+                            "char_end": s_obj.char_end,
+                            "text": s_obj.text,
+                            "match_kind": "bm25",
+                            "bm25_score": round(bh.score, 3),
+                            "is_grouped_citation": any(
+                                m.is_grouped for m in s_obj.mentions
+                            ),
+                        }
+                    )
+                    observed.append(s_obj.sentence_id)
+                elif bh.material_id in cmap_bm:
+                    c_obj = cmap_bm[bh.material_id]
+                    hits.append(
+                        {
+                            "query": " ".join(action.queries)[:80],
+                            "caption_id": c_obj.caption_id,
+                            "page": c_obj.page,
+                            "section": c_obj.section,
+                            "char_start": c_obj.char_start,
+                            "char_end": c_obj.char_end,
+                            "text": c_obj.text,
+                            "match_kind": "bm25",
+                            "bm25_score": round(bh.score, 3),
+                        }
+                    )
+                    observed.append(c_obj.caption_id)
 
         return ReadingActionResult(
             action="search_document",

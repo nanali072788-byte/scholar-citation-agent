@@ -27,7 +27,7 @@ import unicodedata
 
 from pydantic import Field, model_validator
 
-from backend.storage import ROOT as REPO_ROOT
+from backend.storage import CACHE, ROOT as REPO_ROOT
 
 from .biblio import (
     ReadingFindingsState,
@@ -37,6 +37,7 @@ from .biblio import (
 )
 from .context import (
     ContextAssembly,
+    MaterialLedger,
     ReadingContextBudget,
     ReadingTaskSpec,
     assemble_context,
@@ -56,6 +57,12 @@ from .reading import (
     locate_exact_quote,
     read,
 )
+from .retrieval import (
+    DEFAULT_TOKEN_ESTIMATOR,
+    LevelBLayoutOverlay,
+    extract_level_b_layout_overlay,
+    render_pdf_visual_region,
+)
 from .schemas import (
     AbstainAction,
     ActionSelection,
@@ -67,6 +74,7 @@ from .schemas import (
     EvidenceLocator,
     InspectOutlineAction,
     InspectReferenceAction,
+    InspectVisualRegionAction,
     PersonAttribution,
     ReadPassagesAction,
     ReportItem,
@@ -209,9 +217,9 @@ Allowed `call` shapes:
 7. {"action": "submit", "version_id": "<version_id>", "proposals": [
      {
        "contribution_id": "<contribution_id or null>",
-       "subject": "<specific system, section, or survey discussion in citing paper>",
+       "subject": "<specific system, section, figure, or survey discussion in citing paper>",
        "action": "adopt | extend | evaluate | compare | reuse_resource | background | critique | mention",
-       "object": "<specific target method/model/dataset/contribution>",
+       "object": "<concrete target method/formula/model/weights/dataset/contribution>",
        "scope": "<exact conditions, baseline setup, modifications, or metric scope>",
        "sentiment": "positive | neutral | negative | mixed | descriptive",
        "sentiment_target": "<explicit target of evaluation; required if sentiment is 'positive', else null>",
@@ -219,13 +227,25 @@ Allowed `call` shapes:
        "sentence_ids": ["S_p43_011"],
        "reference_entry_ids": ["REF_p87_261"],
        "limiting_sentence_ids": [],
+       "semantics": {
+         "object": "<concrete target object used/compared/discussed, e.g. 'F5-TTS duration formula' or 'F5-TTS generated speech'>",
+         "operation": "use | adapt | extend | compare | discuss | mention",
+         "purpose": "proposed_system_backbone | module_or_inference | experimental_baseline | dataset_generation | evaluation_protocol | literature_context | other",
+         "modification": "none | config_or_hyperparam | partial_component | structural_or_architectural | unknown | not_applicable",
+         "evaluation": null,
+         "scope": "<exact scope & conditions>",
+         "evidence_ids": ["S_p43_011"],
+         "limiting_evidence_ids": []
+       },
        "explanation": "<brief grounding note>"
      }
    ]}
 8. {"action": "abstain", "unresolved_gap": "<specific reason why evidence is insufficient>"}
+9. {"action": "inspect_visual_region", "version_id": "<version_id>", "page": 4, "bbox": [x0, y0, x1, y1], "question": "<specific visual relationship question>"} (ONLY when `level_c_visual_enabled` is true in context and a figure/table diagram region requires visual inspection!)
 
 STRICT ACADEMIC & DELIVERY-MODE RULES:
-- Cite ONLY `version_id`, `sentence_id`, `paragraph_id`, `caption_id`, and `entry_id` values actually delivered in your current context. NEVER guess or invent IDs, URLs, or file paths.
+- Cite ONLY `version_id`, `sentence_id`, `paragraph_id`, `caption_id`, `VIS_...`, and `entry_id` values actually delivered in your current context. NEVER guess or invent IDs, URLs, or file paths.
+- When `budget.remaining_rounds <= 1`, you are on your FINAL turn: do NOT call further exploration tools; output `submit` (with strictly observed evidence) or `abstain`.
 - DELIVERY-MODE ROUTING:
   * When `delivery_mode == "full_short_document"`: ALL body sentences (`full_sentences`), `captions`, `references`, and `explicit_anchor_sentence_ids` are ALREADY provided in full. Read `full_sentences` directly around `explicit_anchor_sentence_ids` and target-exclusive `aliases`, then call `submit` (or `abstain`) immediately in round 1.
   * When `delivery_mode == "structured_long_document"`: Only the outline, captions, and anchor previews are initially shown. If you see a grouped intro citation, `unread_explicit_anchor_ids`, or promising method/experiment/appendix sections, call `search_document` or `read_passages` before concluding!
@@ -274,6 +294,11 @@ class EdgeReviewState(StrictModel):
         default_factory=dict
     )
     version_date_ev_by_version: dict[str, str] = Field(default_factory=dict)
+    material_ledgers_by_version: dict[str, MaterialLedger] = Field(default_factory=dict)
+    visual_evidence_by_version: dict[str, dict[str, Evidence]] = Field(default_factory=dict)
+    layout_overlays_by_version: dict[str, LevelBLayoutOverlay] = Field(default_factory=dict)
+    tool_seq: int = 0
+    round_tool_call_ids: list[str] = Field(default_factory=list)
     action_history_signatures: list[str] = Field(default_factory=list)
     requested_person_checks: list[str] = Field(default_factory=list)
     pending_proposals: list[CandidateClaimProposal] = Field(default_factory=list)
@@ -298,7 +323,16 @@ class EdgeReviewState(StrictModel):
                     self.active_version_id
                 ]
             self.material_epoch_by_version.setdefault(self.active_version_id, 0)
+            self.material_ledgers_by_version.setdefault(
+                self.active_version_id, MaterialLedger(version_id=self.active_version_id)
+            )
         return self
+
+    def get_active_ledger(self) -> MaterialLedger:
+        vid = self.active_version_id or "none"
+        if vid not in self.material_ledgers_by_version:
+            self.material_ledgers_by_version[vid] = MaterialLedger(version_id=vid)
+        return self.material_ledgers_by_version[vid]
 
     def switch_active_version(self, new_version_id: str) -> ReadingFindingsState:
         """Switch `active_version_id` and swap `self.findings` to an isolated workspace."""
@@ -310,6 +344,9 @@ class EdgeReviewState(StrictModel):
         self.active_version_id = new_version_id
         self.findings = self.version_workspaces.get_or_create(new_version_id)
         self.material_epoch_by_version.setdefault(new_version_id, 0)
+        self.material_ledgers_by_version.setdefault(
+            new_version_id, MaterialLedger(version_id=new_version_id)
+        )
         return self.findings
 
     def current_epoch_key(self) -> str:
@@ -365,12 +402,19 @@ def _build_action_id_validator(
     active_version_id: str,
     *,
     allow_exploration_tools: bool = True,
+    enable_level_c_visual: bool = False,
+    layout_overlay: LevelBLayoutOverlay | None = None,
+    visual_evidence_map: dict[str, Evidence] | None = None,
 ):
     doc = registered_docs[active_version_id]
     valid_sids = {s.sentence_id for s in doc.sentences}
     valid_pids = {p.paragraph_id for p in doc.paragraphs}
     valid_cids = {c.caption_id for c in doc.captions}
+    valid_fids = {f.footnote_id for f in doc.footnotes}
+    valid_tids = {t.block_id for t in (layout_overlay.tables if layout_overlay else [])}
+    valid_vids = set((visual_evidence_map or {}).keys())
     valid_rids = {r.entry_id for r in doc.references}
+    valid_claim_mids = valid_sids | valid_cids | valid_fids | valid_tids | valid_vids
     all_passage_ids = valid_sids | valid_pids | valid_cids
     max_page = len(doc.pages)
 
@@ -383,6 +427,8 @@ def _build_action_id_validator(
                 f"Action {call.action!r} is disabled in static fixed-window mode; "
                 "you must output either 'submit' or 'abstain' from the provided window."
             )
+        if isinstance(call, InspectVisualRegionAction) and not enable_level_c_visual:
+            return "Action 'inspect_visual_region' is disabled when Level C visual verification is off."
         if isinstance(
             call,
             (
@@ -390,6 +436,7 @@ def _build_action_id_validator(
                 SearchDocumentAction,
                 ReadPassagesAction,
                 InspectReferenceAction,
+                InspectVisualRegionAction,
                 SubmitAction,
             ),
         ):
@@ -398,6 +445,11 @@ def _build_action_id_validator(
                     f"Action version_id {call.version_id!r} != active version {active_version_id!r}. "
                     "Use request_version first if switching to another registered version."
                 )
+        if isinstance(call, InspectVisualRegionAction):
+            if not (1 <= call.page <= max_page):
+                return f"Out-of-range visual page {call.page} (1..{max_page})"
+            if len(call.bbox) != 4 or call.bbox[2] <= call.bbox[0] or call.bbox[3] <= call.bbox[1]:
+                return f"Invalid visual bbox {call.bbox}: require [x0, y0, x1, y1] with x1>x0 and y1>y0"
         if isinstance(call, RequestVersionAction):
             if call.version_id not in registered_docs:
                 return (
@@ -419,16 +471,24 @@ def _build_action_id_validator(
                 return "read_passages requires non-empty passage_ids or pages"
         if isinstance(call, SubmitAction):
             for idx, prop in enumerate(call.proposals):
-                bad_s = [sid for sid in prop.sentence_ids if sid not in valid_sids]
+                bad_s = [sid for sid in prop.sentence_ids if sid not in valid_claim_mids]
                 if bad_s:
-                    return f"Proposal[{idx}] references unknown sentence_ids: {bad_s}"
+                    return f"Proposal[{idx}] references unknown sentence/material IDs: {bad_s}"
                 bad_ls = [
                     sid
                     for sid in prop.limiting_sentence_ids
-                    if sid not in valid_sids
+                    if sid not in valid_claim_mids
                 ]
                 if bad_ls:
                     return f"Proposal[{idx}] references unknown limiting_sentence_ids: {bad_ls}"
+                if prop.semantics is not None:
+                    bad_sem = [
+                        mid
+                        for mid in prop.semantics.evidence_ids
+                        if mid not in (valid_claim_mids | valid_rids)
+                    ]
+                    if bad_sem:
+                        return f"Proposal[{idx}] semantics.evidence_ids references unknown IDs: {bad_sem}"
                 bad_r = [
                     rid
                     for rid in prop.reference_entry_ids
@@ -1255,15 +1315,46 @@ async def explore_edge(
     static_equal_budget_tokens: int | None = None,
     allow_exploration_tools: bool = True,
     enable_l3_semantic_checks: bool = True,
+    enable_level_c_visual: bool = False,
+    vision_model_name: str = "qwen3.8-27b",
+    pdf_paths_by_version: dict[str, Path] | None = None,
 ) -> None:
-    """Run the bounded exploration & per-proposal L2/L3 submission loop."""
+    """Run the single converged declarative exploration & per-proposal L2/L3 submission loop."""
     current_max_rounds = 1 if not allow_exploration_tools else state.soft_rounds
+    resolved_pdf_paths: dict[str, Path] = dict(pdf_paths_by_version or {})
+    if enable_level_c_visual:
+        missing_shas = [
+            d.content_sha256
+            for vid, d in registered_docs.items()
+            if vid not in resolved_pdf_paths and d.content_sha256
+        ]
+        if missing_shas:
+            from .audit import index_pdf_cache_by_sha256
+
+            sha_idx = index_pdf_cache_by_sha256(CACHE)
+            for vid, d in registered_docs.items():
+                if vid not in resolved_pdf_paths and d.content_sha256 and d.content_sha256 in sha_idx:
+                    resolved_pdf_paths[vid] = sha_idx[d.content_sha256]
 
     while state.phase == "EXPLORE" and state.round_index < current_max_rounds:
         state.round_index += 1
         assert state.active_version_id is not None
         active_vid = state.active_version_id
         active_doc = registered_docs[active_vid]
+        ledger = state.get_active_ledger()
+        vis_map = state.visual_evidence_by_version.setdefault(active_vid, {})
+        active_overlay = state.layout_overlays_by_version.get(active_vid)
+        if (
+            enable_level_c_visual
+            and active_overlay is None
+            and active_vid in resolved_pdf_paths
+            and resolved_pdf_paths[active_vid].is_file()
+        ):
+            try:
+                active_overlay = extract_level_b_layout_overlay(resolved_pdf_paths[active_vid])
+                state.layout_overlays_by_version[active_vid] = active_overlay
+            except Exception:
+                active_overlay = None
 
         snap_budget = store.get_budget_snapshot(state.study_id)
         cfg_budget = store.get_budget_config(state.study_id)
@@ -1307,13 +1398,49 @@ async def explore_edge(
             ):
                 state.findings.read_sentence_ids.append(d_sid)
 
+        payload_for_wire = dict(ctx_asm.payload)
+        extra_visible_ids: list[str] = list(vis_map.keys())
+        if enable_level_c_visual and active_overlay is not None:
+            payload_for_wire["level_c_visual_enabled"] = True
+            payload_for_wire["level_b_layout_summary"] = {
+                "tables": [
+                    {"table_id": t.block_id, "page": t.page, "bbox": t.bbox, "preview": t.text[:240]}
+                    for t in active_overlay.tables[:12]
+                ],
+                "figure_regions": [
+                    {"figure_id": f.block_id, "page": f.page, "bbox": f.bbox}
+                    for f in active_overlay.figure_regions[:15]
+                ],
+            }
+            extra_visible_ids.extend(t.block_id for t in active_overlay.tables[:12])
+        if vis_map:
+            payload_for_wire["inspected_visual_regions"] = [
+                {
+                    "visual_evidence_id": ve.evidence_id,
+                    "page": ve.locator.page,
+                    "bbox": ve.locator.bbox,
+                    "quote": ve.quote,
+                }
+                for ve in vis_map.values()
+            ]
+
+        # Strictly synchronize `MaterialLedger`:
+        # - `observed_material_ids`: cumulative union ever delivered in `active_vid`
+        # - `visible_material_ids`: ONLY items actually serialized verbatim into THIS request!
+        exact_req_visible = list(
+            dict.fromkeys([*ctx_asm.currently_visible_material_ids, *extra_visible_ids])
+        )
+        ledger.record_delivered(exact_req_visible)
+        ledger.visible_material_ids = exact_req_visible
+        ledger.pin([*state.findings.supporting_sentence_ids, *state.findings.limiting_sentence_ids])
+
         sys_prompt = EXPLORER_SYSTEM_PROMPT
         if not allow_exploration_tools:
             sys_prompt += (
                 "\nSTATIC WINDOW EXPERIMENT MODE: Exploration tools (`search_document`, "
-                "`read_passages`, `inspect_outline`, `inspect_reference`, `request_version`) "
-                "are DISABLED. You MUST output ONLY `submit` or `abstain` based strictly on "
-                "the delivered sentences."
+                "`read_passages`, `inspect_outline`, `inspect_reference`, `request_version`, "
+                "`inspect_visual_region`) are DISABLED. You MUST output ONLY `submit` or `abstain` "
+                "based strictly on the delivered sentences."
             )
 
         messages = [
@@ -1324,7 +1451,7 @@ async def explore_edge(
                     "Review the academic citation context below and output ONLY one valid "
                     'ActionSelection JSON object (with required key "call"):\n\n'
                     + json.dumps(
-                        ctx_asm.payload,
+                        payload_for_wire,
                         ensure_ascii=False,
                         separators=(",", ":"),
                     )
@@ -1336,6 +1463,9 @@ async def explore_edge(
             registered_docs,
             active_vid,
             allow_exploration_tools=allow_exploration_tools,
+            enable_level_c_visual=(enable_level_c_visual and active_vid in resolved_pdf_paths),
+            layout_overlay=active_overlay,
+            visual_evidence_map=vis_map,
         )
         gw_res = await gateway.invoke_json(
             study_id=state.study_id,
@@ -1422,8 +1552,8 @@ async def explore_edge(
                 call.proposals,
                 doc=active_doc,
                 binding=state.findings.binding,
-                delivered_sentence_ids=set(state.findings.delivered_sentence_ids),
-                read_sentence_ids=set(state.findings.read_sentence_ids),
+                delivered_sentence_ids=set(ledger.visible_material_ids),
+                read_sentence_ids=set(ledger.observed_material_ids),
                 target_aliases=effective_aliases,
                 can_request_followup=can_follow_up,
                 failed_fingerprints_at_epoch=state.failed_fingerprints_by_version_epoch.get(
@@ -1431,7 +1561,26 @@ async def explore_edge(
                 ),
                 round_index=state.round_index,
                 enable_l3_semantic_checks=enable_l3_semantic_checks,
+                layout_overlay=active_overlay,
+                visual_evidence_map=vis_map,
             )
+
+            # Pin any observed-but-evicted sentence IDs cited in `NEEDS_EVIDENCE` proposals so
+            # the follow-up round's `assemble_context` re-serializes their verbatim text!
+            smap_pin = active_doc.sentence_map()
+            for ne_item in batch_adj.needs_evidence:
+                if any(
+                    r.check_name == "evicted_from_visible_context_guard"
+                    for r in ne_item.verification_records
+                ):
+                    for mid in [
+                        *ne_item.proposal.sentence_ids,
+                        *ne_item.proposal.limiting_sentence_ids,
+                        *(ne_item.proposal.semantics.evidence_ids if ne_item.proposal.semantics else []),
+                    ]:
+                        if mid in smap_pin and mid not in state.findings.supporting_sentence_ids:
+                            state.findings.supporting_sentence_ids.append(mid)
+                    state.bump_material_epoch()
 
             # 1. Bank passing / reviewable proposals immediately so they are NEVER lost!
             bank = state.banked_approved_by_version.setdefault(active_vid, [])
@@ -1492,6 +1641,8 @@ async def explore_edge(
                             "reused": gw_res.reused_from_store,
                         },
                         raw_output_ref=gw_res.request_key,
+                        source_request_ids=[gw_res.request_key],
+                        dependent_tool_call_ids=list(state.round_tool_call_ids),
                         edge_status="in_progress",
                         edge_round=state.round_index,
                         edge_state_payload={"open_gaps": gaps},
@@ -1527,6 +1678,8 @@ async def explore_edge(
                 },
                 stop_reason=state.stop_reason,
                 raw_output_ref=gw_res.request_key,
+                source_request_ids=[gw_res.request_key],
+                dependent_tool_call_ids=list(state.round_tool_call_ids),
                 edge_status="in_progress",
                 edge_round=state.round_index,
                 edge_state_payload={
@@ -1538,11 +1691,128 @@ async def explore_edge(
             state.phase = "VERIFY"
             break
 
-        # Non-submit action
+        # Non-submit action (including Level C `inspect_visual_region` and Tier-2 SQLite `tool_executions`)
         prev_ver = state.active_version_id
-        delta, new_ids = execute_action(
-            state, selection, registered_docs, task=task
-        )
+        tool_status: Literal["ok", "invalid_arg", "disabled", "error"] = "ok"
+        tool_err: str | None = None
+        if isinstance(call, InspectVisualRegionAction):
+            pdf_p = resolved_pdf_paths.get(active_vid)
+            if not enable_level_c_visual or pdf_p is None or not pdf_p.is_file():
+                tool_status = "disabled"
+                state.findings.latest_action_result = {
+                    "action": "inspect_visual_region",
+                    "status": "disabled",
+                    "note": "Level C visual verification is disabled or local PDF unavailable.",
+                }
+                delta, new_ids = "visual_check_disabled", []
+            else:
+                try:
+                    png_bytes, vis_loc = render_pdf_visual_region(
+                        pdf_p, page=call.page, bbox=call.bbox, dpi=150
+                    )
+                    v_call = await gateway.invoke_vision_text(
+                        study_id=state.study_id,
+                        edge_id=state.edge.edge_id,
+                        step_id=f"vis_r{state.round_index}_p{call.page}",
+                        question=call.question,
+                        png_bytes=png_bytes,
+                        vision_model_name=vision_model_name,
+                        max_tokens=320,
+                        isolation_meta={
+                            "version_id": active_doc.version_id,
+                            "region_sha256": vis_loc.region_sha256,
+                        },
+                    )
+                    if not v_call.ok:
+                        tool_status = "error"
+                        tool_err = v_call.diagnostic or v_call.outcome_kind
+                        state.findings.latest_action_result = {
+                            "action": "inspect_visual_region",
+                            "status": "error",
+                            "error": tool_err,
+                        }
+                        delta, new_ids = f"visual_check_failed:{v_call.outcome_kind}", []
+                    else:
+                        ans = str(v_call.parsed or "").strip()
+                        reg_id = f"VIS_p{call.page}_{(vis_loc.region_sha256 or '')[:10]}"
+                        vis_ev = Evidence(
+                            evidence_id=reg_id,
+                            kind="visual_region",
+                            work_id=citing_work.work_id,
+                            version_id=active_doc.version_id,
+                            source_url=(
+                                f"{active_doc.source_url}#page={call.page}"
+                                if active_doc.source_url and "#page=" not in active_doc.source_url
+                                else active_doc.source_url
+                            ),
+                            locator=vis_loc,
+                            quote=f"[Visual Region p.{call.page} bbox={vis_loc.bbox}]: {ans or 'inspected'}",
+                            content_sha256=active_doc.content_sha256,
+                            excerpt_only=False,
+                            verified=True,
+                            metadata={
+                                "visual_question": call.question,
+                                "raw_vlm_response": ans,
+                                "vlm_model": vision_model_name,
+                                "request_key": v_call.request_key,
+                            },
+                        )
+                        vis_map[reg_id] = vis_ev
+                        state.evidence_pool[reg_id] = vis_ev
+                        ledger.record_delivered([reg_id], pin=True)
+                        state.bump_material_epoch()
+                        state.findings.latest_action_result = {
+                            "action": "inspect_visual_region",
+                            "status": "ok",
+                            "visual_evidence_id": reg_id,
+                            "locator": vis_loc.model_dump(),
+                            "visual_observation": ans,
+                        }
+                        delta, new_ids = f"inspected_visual_region:{reg_id}", [reg_id]
+                except Exception as exc:
+                    tool_status = "invalid_arg"
+                    tool_err = f"{type(exc).__name__}: {exc}"
+                    state.findings.latest_action_result = {
+                        "action": "inspect_visual_region",
+                        "status": "invalid_arg",
+                        "error": tool_err,
+                    }
+                    delta, new_ids = "visual_check_invalid_arg", []
+        else:
+            delta, new_ids = execute_action(
+                state, selection, registered_docs, task=task
+            )
+            if isinstance(state.findings.latest_action_result, dict):
+                st_str = state.findings.latest_action_result.get("status")
+                if st_str in {"invalid_id", "version_mismatch"}:
+                    tool_status = "invalid_arg"
+
+        if not isinstance(call, AbstainAction):
+            state.tool_seq += 1
+            tc_id = (
+                f"{state.study_id}:{state.edge.edge_id}:{active_vid}:"
+                f"r{state.round_index}:tc{state.tool_seq:03d}"
+            )
+            state.round_tool_call_ids.append(tc_id)
+            call_args = {
+                k: v for k, v in call.model_dump(mode="json").items() if k != "action"
+            }
+            store.record_tool_execution(
+                tool_call_id=tc_id,
+                study_id=state.study_id,
+                edge_id=state.edge.edge_id,
+                version_id=active_vid,
+                source_request_key=gw_res.request_key,
+                tool_name=call.action,
+                arguments=call_args,
+                returned_material_ids=new_ids[:50],
+                estimated_tokens=DEFAULT_TOKEN_ESTIMATOR.estimate(
+                    state.findings.latest_action_result or {}
+                ),
+                status=tool_status,
+                error_text=tool_err,
+            )
+
         if (
             state.active_version_id != prev_ver
             and state.active_version_id is not None
@@ -1580,6 +1850,8 @@ async def explore_edge(
             },
             stop_reason=state.stop_reason,
             raw_output_ref=gw_res.request_key,
+            source_request_ids=[gw_res.request_key],
+            dependent_tool_call_ids=list(state.round_tool_call_ids[-1:]),
             edge_status="in_progress",
             edge_round=state.round_index,
             edge_state_payload={
@@ -1809,6 +2081,9 @@ async def investigate_edge(
     allow_exploration_tools: bool = True,
     enable_l3_semantic_checks: bool = True,
     enable_l4_verifier: bool = True,
+    enable_level_c_visual: bool = False,
+    vision_model_name: str = "qwen3.8-27b",
+    pdf_paths_by_version: dict[str, Path] | None = None,
 ) -> EdgeInvestigationOutcome:
     """Coordinate `prepare_edge` -> `explore_edge` -> `verify_proposals` -> `finalize_edge`."""
     state, task, target_aliases, target_generic_mechs, early_outcome = (
@@ -1844,6 +2119,9 @@ async def investigate_edge(
         static_equal_budget_tokens=static_equal_budget_tokens,
         allow_exploration_tools=allow_exploration_tools,
         enable_l3_semantic_checks=enable_l3_semantic_checks,
+        enable_level_c_visual=enable_level_c_visual,
+        vision_model_name=vision_model_name,
+        pdf_paths_by_version=pdf_paths_by_version,
     )
 
     await verify_proposals(
