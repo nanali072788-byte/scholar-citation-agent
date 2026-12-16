@@ -40,16 +40,24 @@ from .publication import PublicationPolicy, evaluate
 from .reading import ParsedDocumentIndex, index_normalized_document, index_raw_pages
 from .review import (
     DEFAULT_HONOR_REGISTRY,
+    EXPLORER_SYSTEM_PROMPT,
     EdgeInvestigationOutcome,
     HonorAuditRegistry,
+    L4_DEBIASED_SYSTEM_PROMPT,
+    prepare_edge,
+    explore_edge,
+    verify_proposals,
+    finalize_edge,
     investigate_edge,
     load_honor_registry,
 )
 from .schemas import (
     AccessRecord,
     AgentEvent,
+    CandidateClaimProposal,
     CitationEdge,
     Contribution,
+    DateRange,
     DocumentIdentityRecord,
     DocumentSnapshot,
     Evidence,
@@ -61,7 +69,13 @@ from .schemas import (
     WorkVersion,
 )
 from .selection import RepresentativeSelectionPlan, TargetCitationSamplingPlan
-from .store import BudgetSnapshot, StudyStore
+from .store import BudgetSnapshot, EdgeBudgetController, StudyStore
+from .verification import (
+    AdjudicatedProposal,
+    adjudicate_submitted_proposals,
+    materialize_non_published_claim,
+    verify_and_materialize_approved_proposal,
+)
 
 ExperimentMode = Literal[
     "fixed_window",
@@ -95,35 +109,35 @@ EXPERIMENT_MODE_SPECS: dict[ExperimentMode, ExperimentModeSpec] = {
     "fixed_window": ExperimentModeSpec(
         mode="fixed_window",
         group_code="A",
-        description="Static fixed initial anchor window (3 anchor previews, exploration tools disabled, L4 verifier active).",
+        description="Static fixed initial anchor window (3 anchor previews, exploration tools disabled, full_short_document disabled, L4 verifier active).",
         allow_exploration_tools=False,
         enable_l3_semantic_checks=True,
         enable_l4_verifier=True,
-        short_doc_char_threshold=1,
+        short_doc_char_threshold=0,
         max_anchor_previews_override=3,
         default_equal_budget_tokens=None,
         formal_report_eligible=False,
         changed_variables_vs_full_agent=[
             "allow_exploration_tools=False",
-            "short_doc_char_threshold=1",
+            "short_doc_char_threshold=0",
             "max_anchor_previews=3",
         ],
     ),
     "equal_budget_window": ExperimentModeSpec(
         mode="equal_budget_window",
         group_code="B",
-        description="Static expanded window matched to full_agent serialized Explorer input token budget (exploration tools disabled, L4 verifier active).",
+        description="Static expanded window calibrated to full_agent Explorer input token budget (accounting for system/wrapper overhead, exploration tools disabled, L4 verifier active).",
         allow_exploration_tools=False,
         enable_l3_semantic_checks=True,
         enable_l4_verifier=True,
-        short_doc_char_threshold=1,
+        short_doc_char_threshold=0,
         max_anchor_previews_override=12,
         default_equal_budget_tokens=10000,
         formal_report_eligible=False,
         changed_variables_vs_full_agent=[
             "allow_exploration_tools=False",
-            "short_doc_char_threshold=1",
-            "static_equal_budget_tokens=matched_to_D_or_configured",
+            "short_doc_char_threshold=0",
+            "static_equal_budget_tokens=calibrated_to_D_or_pre_frozen_cap",
         ],
     ),
     "autonomous_no_verifier": ExperimentModeSpec(
@@ -217,53 +231,135 @@ class PairedEdgeModeRecord(StrictModel):
     formal_report_eligible: bool
     changed_variables: list[str]
     static_equal_budget_tokens_applied: int | None = None
+    target_explorer_prompt_tokens: int | None = None
     rounds_executed: int
     stop_reason: str
     exploration_actions: list[str] = Field(default_factory=list)
+    exploration_tool_calls_count: int = 0
+    short_doc_full_delivery_triggered: bool = False
     published_claims: list[dict[str, Any]] = Field(default_factory=list)
     non_published_claims: list[dict[str, Any]] = Field(default_factory=list)
     published_attributions_count: int = 0
     budget_used: BudgetSnapshot
+    explorer_requests_count: int = 0
     explorer_prompt_tokens: int = 0
+    explorer_completion_tokens: int = 0
+    l4_requests_count: int = 0
     l4_prompt_tokens: int = 0
+    l4_completion_tokens: int = 0
+
+
+class PairedBudgetDeviationRecord(StrictModel):
+    edge_id: str
+    budget_matching_mode: Literal[
+        "pre_frozen_uniform_cap",
+        "post_hoc_matched_to_group_d_with_tolerance",
+    ]
+    declared_tolerance_ratio: float
+    target_explorer_prompt_tokens: int
+    calibrated_context_payload_budget_tokens: int
+    actual_b_explorer_prompt_tokens: int
+    actual_d_explorer_prompt_tokens: int | None = None
+    abs_deviation_tokens: int
+    relative_deviation_ratio: float
+    within_declared_tolerance: bool
+    deviation_reason: str
 
 
 class PairedAblationReport(StrictModel):
     experiment_id: str
     created_at: str
+    experiment_scope: Literal[
+        "development_paired_case_experiment",
+        "formal_paired_ablation_experiment",
+    ] = "development_paired_case_experiment"
     implementation_status: Literal["implemented_and_executed"] = "implemented_and_executed"
     independent_human_eval_status: Literal["awaiting_layer_c_blind_annotation"] = (
         "awaiting_layer_c_blind_annotation"
+    )
+    supported_conclusion_boundary: str = (
+        "Without independent adjudicated human gold, paired case outputs compare context efficiency, "
+        "tool-guided evidence discovery, and verification behavior on the tested edges; publication counts "
+        "alone do not establish overall semantic accuracy superiority."
     )
     model_name: str
     modes_compared: list[ExperimentMode]
     edges_evaluated: list[str]
     locked_controls: dict[str, Any]
+    per_edge_budget_comparison: dict[str, PairedBudgetDeviationRecord] = Field(default_factory=dict)
     per_edge_results: dict[str, dict[str, PairedEdgeModeRecord]]
     aggregate_by_mode: dict[str, dict[str, Any]]
 
 
-def _estimate_explorer_serialized_budget_from_store(
+_STATIC_WINDOW_SYS_SUFFIX = (
+    "\nSTATIC WINDOW EXPERIMENT MODE: Exploration tools (`search_document`, "
+    "`read_passages`, `inspect_outline`, `inspect_reference`, `request_version`, "
+    "`inspect_visual_region`) are DISABLED. You MUST output ONLY `submit` or `abstain` "
+    "based strictly on the delivered sentences."
+)
+_USER_WRAPPER_PREFIX = (
+    "Review the academic citation context below and output ONLY one valid "
+    'ActionSelection JSON object (with required key "call"):\n\n'
+)
+
+
+def _calibrate_group_b_context_budget(
     store: StudyStore,
     study_id: str,
     edge_id: str,
-) -> int:
-    """Measure total serialized user-context tokens delivered to `explorer` across rounds for `edge_id`."""
+    *,
+    pre_frozen_explorer_cap_tokens: int | None = None,
+) -> tuple[int, int]:
+    """Compute `(target_explorer_prompt_tokens, calibrated_user_context_estimator_tokens)` for Group B (F7.1).
+
+    Subtracts Group B's system-prompt + user-wrapper token overhead and applies the empirical
+    BPE-to-estimator scale observed on Group D's Explorer calls for the same edge & model, avoiding
+    the systematic +25%..+39% overshoot caused by passing raw total prompt_tokens into `assemble_context`.
+    """
+    b_overhead_est = estimate_serialized_tokens(
+        [
+            {"role": "system", "content": EXPLORER_SYSTEM_PROMPT + _STATIC_WINDOW_SYS_SUFFIX},
+            {"role": "user", "content": _USER_WRAPPER_PREFIX},
+        ]
+    )
     reqs = [
         r
         for r in store.list_llm_requests(study_id)
         if r.edge_id == edge_id and r.role == "explorer"
     ]
+    if pre_frozen_explorer_cap_tokens is not None and pre_frozen_explorer_cap_tokens > 0:
+        target_total = int(pre_frozen_explorer_cap_tokens)
+        emp_scale = 1.0
+        if reqs:
+            p_sum = sum(r.prompt_tokens for r in reqs if r.prompt_tokens > 0)
+            e_sum = sum(
+                estimate_serialized_tokens(r.redacted_request.get("messages") or [])
+                for r in reqs
+                if r.prompt_tokens > 0
+            )
+            if p_sum > 0 and e_sum > 0:
+                emp_scale = max(0.5, min(2.2, p_sum / e_sum))
+        ctx_target = max(256, int(round((target_total / emp_scale) - b_overhead_est)))
+        return target_total, ctx_target
+
     if not reqs:
-        return 6000
+        return 6000, max(256, 6000 - b_overhead_est)
+
     prompt_sum = sum(r.prompt_tokens for r in reqs if r.prompt_tokens > 0)
-    if prompt_sum > 0:
-        return max(512, prompt_sum)
-    est_sum = sum(
+    est_msgs_sum = sum(
         estimate_serialized_tokens(r.redacted_request.get("messages") or [])
         for r in reqs
     )
-    return max(512, est_sum)
+    if prompt_sum > 0 and est_msgs_sum > 0 and prompt_sum > int(b_overhead_est * 1.35):
+        emp_scale = max(0.5, min(2.2, prompt_sum / est_msgs_sum))
+        ctx_target = max(512, int(round((prompt_sum / emp_scale) - b_overhead_est)))
+        return prompt_sum, ctx_target
+    if prompt_sum > 0:
+        if prompt_sum > int(b_overhead_est * 1.35):
+            return prompt_sum, max(512, prompt_sum - b_overhead_est)
+        return prompt_sum, max(512, prompt_sum)
+    fallback_total = max(512, est_msgs_sum)
+    return fallback_total, max(512, fallback_total - b_overhead_est if fallback_total > int(b_overhead_est * 1.35) else fallback_total)
 
 
 async def run_paired_ablation_experiment(
@@ -280,6 +376,8 @@ async def run_paired_ablation_experiment(
     ),
     gateway_client_factory: Callable[[ExperimentMode, str], Any] | None = None,
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    pre_frozen_uniform_explorer_cap_tokens: int | None = None,
+    budget_match_tolerance_ratio: float = 0.15,
 ) -> PairedAblationReport:
     """Run controlled paired comparison across modes locking target, citing version, model, & policy.
 
@@ -304,10 +402,24 @@ async def run_paired_ablation_experiment(
     per_edge: dict[str, dict[str, PairedEdgeModeRecord]] = {
         c.edge.edge_id: {} for c in cases
     }
-    d_explorer_budget_by_edge: dict[str, int] = {}
+    d_explorer_target_by_edge: dict[str, tuple[int, int]] = {}
+    eq_toks_by_edge: dict[str, int] = {}
+    budget_comparisons: dict[str, PairedBudgetDeviationRecord] = {}
+    matching_mode: Literal[
+        "pre_frozen_uniform_cap",
+        "post_hoc_matched_to_group_d_with_tolerance",
+    ] = (
+        "pre_frozen_uniform_cap"
+        if (
+            pre_frozen_uniform_explorer_cap_tokens is not None
+            and pre_frozen_uniform_explorer_cap_tokens > 0
+        )
+        else "post_hoc_matched_to_group_d_with_tolerance"
+    )
 
     for case in cases:
         eid = case.edge.edge_id
+        d_store_for_cal: tuple[StudyStore, str] | None = None
         for mode in execution_order:
             mode_dir = out_root / f"group_{EXPERIMENT_MODE_SPECS[mode].group_code}_{mode}"
             mode_dir.mkdir(parents=True, exist_ok=True)
@@ -316,11 +428,20 @@ async def run_paired_ablation_experiment(
             run_sid = f"{experiment_id}:{mode}:{eid}"
             store.init_or_load_study(run_sid, contract)
 
-            eq_toks = (
-                d_explorer_budget_by_edge.get(eid)
-                if mode == "equal_budget_window"
-                else None
-            )
+            target_exp_toks: int | None = None
+            eq_toks: int | None = None
+            if mode == "equal_budget_window":
+                if eid in d_explorer_target_by_edge:
+                    target_exp_toks, eq_toks = d_explorer_target_by_edge[eid]
+                elif pre_frozen_uniform_explorer_cap_tokens is not None:
+                    target_exp_toks, eq_toks = _calibrate_group_b_context_budget(
+                        store,
+                        run_sid,
+                        eid,
+                        pre_frozen_explorer_cap_tokens=pre_frozen_uniform_explorer_cap_tokens,
+                    )
+                if eq_toks is not None:
+                    eq_toks_by_edge[eid] = eq_toks
             mkw = resolve_experiment_mode_kwargs(
                 mode, equal_budget_tokens=eq_toks
             )
@@ -364,10 +485,12 @@ async def run_paired_ablation_experiment(
                 await gw.aclose()
 
             if mode == "full_agent":
-                d_explorer_budget_by_edge[eid] = (
-                    _estimate_explorer_serialized_budget_from_store(
-                        store, run_sid, eid
-                    )
+                d_store_for_cal = (store, run_sid)
+                d_explorer_target_by_edge[eid] = _calibrate_group_b_context_budget(
+                    store,
+                    run_sid,
+                    eid,
+                    pre_frozen_explorer_cap_tokens=pre_frozen_uniform_explorer_cap_tokens,
                 )
 
             evs = store.list_events(run_sid)
@@ -378,12 +501,28 @@ async def run_paired_ablation_experiment(
                 if e.source == "model"
                 and not e.action.startswith("l4_falsification")
             ]
-            explorer_ptoks = sum(
-                r.prompt_tokens for r in reqs if r.role == "explorer"
+            non_terminal_tools = [
+                a for a in exp_actions if a not in {"submit", "abstain", "submit_needs_evidence"}
+            ]
+            exp_reqs = [r for r in reqs if r.role == "explorer"]
+            l4_reqs = [r for r in reqs if r.role == "l4_falsifier"]
+            explorer_ptoks = sum(r.prompt_tokens for r in exp_reqs)
+            explorer_ctoks = sum(r.completion_tokens for r in exp_reqs)
+            l4_ptoks = sum(r.prompt_tokens for r in l4_reqs)
+            l4_ctoks = sum(r.completion_tokens for r in l4_reqs)
+            if explorer_ptoks == 0 and exp_reqs:
+                explorer_ptoks = sum(
+                    estimate_serialized_tokens(r.redacted_request.get("messages") or [])
+                    for r in exp_reqs
+                )
+            short_doc_triggered = any(
+                '"full_text_already_delivered":true'
+                in json.dumps(r.redacted_request.get("messages") or [], separators=(",", ":"))
+                for r in exp_reqs
             )
-            l4_ptoks = sum(
-                r.prompt_tokens for r in reqs if r.role == "l4_falsifier"
-            )
+            if mode in {"fixed_window", "equal_budget_window"}:
+                assert not short_doc_triggered, f"{mode} must never trigger full_short_document!"
+                assert len(non_terminal_tools) == 0, f"{mode} must never execute exploration tools!"
 
             pub_claims = [
                 {
@@ -417,21 +556,65 @@ async def run_paired_ablation_experiment(
                 group_code=spec.group_code,
                 formal_report_eligible=spec.formal_report_eligible,
                 changed_variables=list(spec.changed_variables_vs_full_agent),
-                static_equal_budget_tokens_applied=mkw[
-                    "static_equal_budget_tokens"
-                ],
+                static_equal_budget_tokens_applied=(
+                    target_exp_toks
+                    if mode == "equal_budget_window" and target_exp_toks is not None
+                    else mkw["static_equal_budget_tokens"]
+                ),
+                target_explorer_prompt_tokens=target_exp_toks,
                 rounds_executed=outcome.rounds_executed,
                 stop_reason=outcome.stop_reason,
                 exploration_actions=exp_actions,
+                exploration_tool_calls_count=len(non_terminal_tools),
+                short_doc_full_delivery_triggered=short_doc_triggered,
                 published_claims=pub_claims,
                 non_published_claims=non_pub_claims,
                 published_attributions_count=len(
                     outcome.publication.published_attribution_ids
                 ),
                 budget_used=store.get_budget_snapshot(run_sid),
+                explorer_requests_count=len(exp_reqs),
                 explorer_prompt_tokens=explorer_ptoks,
+                explorer_completion_tokens=explorer_ctoks,
+                l4_requests_count=len(l4_reqs),
                 l4_prompt_tokens=l4_ptoks,
+                l4_completion_tokens=l4_ctoks,
             )
+
+        if "equal_budget_window" in per_edge[eid]:
+            b_rec = per_edge[eid]["equal_budget_window"]
+            d_rec = per_edge[eid].get("full_agent")
+            tgt_tok = (
+                b_rec.target_explorer_prompt_tokens
+                or (d_rec.explorer_prompt_tokens if d_rec is not None else b_rec.explorer_prompt_tokens)
+                or 1
+            )
+            cal_ctx_tok = eq_toks_by_edge.get(eid, tgt_tok)
+            b_actual = b_rec.explorer_prompt_tokens
+            abs_dev = abs(b_actual - tgt_tok)
+            rel_dev = round((b_actual - tgt_tok) / max(1, tgt_tok), 4)
+            within_tol = abs(rel_dev) <= budget_match_tolerance_ratio
+            first_doc = next(iter(case.registered_docs.values()))
+            if within_tol:
+                dev_reason = "within_declared_tolerance"
+            elif b_actual < tgt_tok and len(first_doc.sentences) <= 500:
+                dev_reason = "natural_document_ceiling_below_target_without_filler_padding"
+            else:
+                dev_reason = "sentence_granularity_or_bpe_residual_exceeds_tolerance"
+            budget_comparisons[eid] = PairedBudgetDeviationRecord(
+                edge_id=eid,
+                budget_matching_mode=matching_mode,
+                declared_tolerance_ratio=budget_match_tolerance_ratio,
+                target_explorer_prompt_tokens=tgt_tok,
+                calibrated_context_payload_budget_tokens=cal_ctx_tok,
+                actual_b_explorer_prompt_tokens=b_actual,
+                actual_d_explorer_prompt_tokens=(d_rec.explorer_prompt_tokens if d_rec else None),
+                abs_deviation_tokens=abs_dev,
+                relative_deviation_ratio=rel_dev,
+                within_declared_tolerance=within_tol,
+                deviation_reason=dev_reason,
+            )
+            _ = d_store_for_cal
 
     aggregate: dict[str, dict[str, Any]] = {}
     for mode in ordered_modes:
@@ -458,6 +641,24 @@ async def run_paired_ablation_experiment(
             "total_llm_requests": sum(
                 r.budget_used.used_requests for r in m_recs
             ),
+            "total_explorer_requests": sum(
+                r.explorer_requests_count for r in m_recs
+            ),
+            "total_explorer_prompt_tokens": sum(
+                r.explorer_prompt_tokens for r in m_recs
+            ),
+            "total_explorer_completion_tokens": sum(
+                r.explorer_completion_tokens for r in m_recs
+            ),
+            "total_l4_requests": sum(
+                r.l4_requests_count for r in m_recs
+            ),
+            "total_l4_prompt_tokens": sum(
+                r.l4_prompt_tokens for r in m_recs
+            ),
+            "total_l4_completion_tokens": sum(
+                r.l4_completion_tokens for r in m_recs
+            ),
             "total_input_tokens": sum(
                 r.budget_used.used_input_tokens for r in m_recs
             ),
@@ -467,9 +668,19 @@ async def run_paired_ablation_experiment(
             "total_rounds_executed": sum(r.rounds_executed for r in m_recs),
         }
 
+    exp_scope: Literal[
+        "development_paired_case_experiment",
+        "formal_paired_ablation_experiment",
+    ] = (
+        "development_paired_case_experiment"
+        if len(cases) <= 5
+        else "formal_paired_ablation_experiment"
+    )
+
     report = PairedAblationReport(
         experiment_id=experiment_id,
         created_at=datetime.now(timezone.utc).isoformat(),
+        experiment_scope=exp_scope,
         model_name=contract.model.model_name,
         modes_compared=ordered_modes,
         edges_evaluated=[c.edge.edge_id for c in cases],
@@ -481,8 +692,15 @@ async def run_paired_ablation_experiment(
             "same_model": contract.model.model_name,
             "same_temperature": contract.model.temperature,
             "same_max_rounds_budget": contract.budget.hard_max_rounds_per_edge,
+            "budget_matching_mode": matching_mode,
+            "declared_budget_tolerance_ratio": budget_match_tolerance_ratio,
+            "no_filler_padding_policy": True,
+            "group_a_full_short_doc_disabled": True,
+            "group_b_exploration_tools_disabled": True,
+            "group_d_forced_tools_disabled": True,
             "unverified_group_c_isolated_from_formal_reports": True,
         },
+        per_edge_budget_comparison=budget_comparisons,
         per_edge_results=per_edge,
         aggregate_by_mode=aggregate,
     )
@@ -585,6 +803,352 @@ async def run_harness_constraint_experiment(
 
 
 # ---------------------------------------------------------------------------
+# 2b. Fixed-Candidate Verifier Independent Value Experiment (`F7.3`)
+# ---------------------------------------------------------------------------
+
+VerifierConditionName = Literal[
+    "A_minimal_authenticity_only",
+    "B_full_verifier_no_followup",
+    "C_full_verifier_with_directed_followup",
+]
+
+
+class VerifierConditionOutcome(StrictModel):
+    condition: VerifierConditionName
+    frozen_raw_candidates_count: int
+    published_claims_count: int
+    rejected_candidates_count: int
+    abstained_candidates_count: int
+    scope_restricted_count: int
+    followup_recovered_count: int
+    followup_explorer_requests_added: int = 0
+    followup_explorer_prompt_tokens_added: int = 0
+    followup_explorer_completion_tokens_added: int = 0
+    l4_requests_used: int = 0
+    l4_prompt_tokens_used: int = 0
+    l4_completion_tokens_used: int = 0
+    published_claims: list[dict[str, Any]] = Field(default_factory=list)
+    non_published_claims: list[dict[str, Any]] = Field(default_factory=list)
+    gold_comparison: dict[str, Any] = Field(default_factory=dict)
+
+
+class FixedCandidateVerifierAblationReport(StrictModel):
+    experiment_id: str
+    created_at: str
+    edge_id: str
+    version_id: str
+    frozen_candidates_sha256: str
+    frozen_raw_candidates_count: int
+    human_gold_provided: bool
+    note: str = (
+        "All three Verifier conditions start from the identical frozen raw CandidateClaimProposal batch "
+        "and frozen visible/observed material state, eliminating Explorer sampling and trajectory variance. "
+        "When independent human gold is absent, L4 verdicts are NOT treated as ground-truth accuracy labels."
+    )
+    conditions: dict[VerifierConditionName, VerifierConditionOutcome]
+
+
+async def run_fixed_candidate_verifier_ablation(
+    *,
+    experiment_id: str,
+    case: PairedEdgeCaseInput,
+    frozen_proposals: Sequence[CandidateClaimProposal],
+    contract: StudyInputContract,
+    output_dir: Path | str,
+    frozen_visible_material_ids: Sequence[str] | None = None,
+    frozen_observed_material_ids: Sequence[str] | None = None,
+    adjudicated_gold_actions: Sequence[str] | None = None,
+    gateway_client_factory: Callable[[VerifierConditionName], Any] | None = None,
+    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+) -> FixedCandidateVerifierAblationReport:
+    """Evaluate Verifier value across Conditions A, B, and C from an IDENTICAL frozen candidate starting point (F7.3)."""
+    out_root = Path(output_dir)
+    out_root.mkdir(parents=True, exist_ok=True)
+    scholar_names = [
+        contract.disambiguation.primary_name,
+        *contract.disambiguation.english_names,
+    ]
+    active_vid, active_doc = next(iter(case.registered_docs.items()))
+    default_vis = (
+        set(frozen_visible_material_ids)
+        if frozen_visible_material_ids is not None
+        else ({s.sentence_id for s in active_doc.sentences} | {c.caption_id for c in active_doc.captions} | {r.entry_id for r in active_doc.references})
+    )
+    default_obs = (
+        set(frozen_observed_material_ids)
+        if frozen_observed_material_ids is not None
+        else set(default_vis)
+    )
+
+    frozen_dump = [p.model_dump(mode="json") for p in frozen_proposals]
+    frozen_sha = hashlib.sha256(
+        json.dumps(frozen_dump, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+    conditions_spec: list[tuple[VerifierConditionName, bool, bool, bool]] = [
+        ("A_minimal_authenticity_only", False, False, False),
+        ("B_full_verifier_no_followup", True, True, False),
+        ("C_full_verifier_with_directed_followup", True, True, True),
+    ]
+    cond_results: dict[VerifierConditionName, VerifierConditionOutcome] = {}
+
+    for cond_name, l3_on, l4_on, allow_fu in conditions_spec:
+        store = StudyStore(out_root / f"fixed_cand_{cond_name}.sqlite3")
+        sid = f"{experiment_id}:{cond_name}"
+        store.init_or_load_study(sid, contract)
+        client_obj = (
+            gateway_client_factory(cond_name)
+            if gateway_client_factory is not None
+            else None
+        )
+        gw = OpenAICompatibleGateway(
+            contract.model,
+            store,
+            client=client_obj,
+            retry_backoff_seconds=0.0 if client_obj is not None else 1.0,
+        )
+        try:
+            state, task, target_aliases, target_generic_mechs, early_out = prepare_edge(
+                study_id=sid,
+                edge=case.edge.model_copy(deep=True),
+                target_work=case.target_work,
+                citing_work=case.citing_work,
+                contributions=case.contributions,
+                target_evidences=case.target_evidences,
+                registered_docs=case.registered_docs,
+                registered_versions=case.registered_versions,
+                store=store,
+                soft_rounds=contract.budget.soft_exploration_rounds_per_edge,
+                hard_max_rounds=contract.budget.hard_max_rounds_per_edge,
+            )
+            assert early_out is None
+            ledger = state.get_active_ledger()
+            assert ledger is not None
+            ledger.record_delivered(sorted(default_obs))
+            ledger.visible_material_ids = sorted(default_vis)
+            state.findings.read_sentence_ids = sorted(
+                mid for mid in default_obs if mid in active_doc.sentence_map()
+            )
+            binding = state.findings.binding
+            assert binding is not None
+
+            # Adjudicate the IDENTICAL frozen proposal batch
+            props_copy = [p.model_copy(deep=True) for p in frozen_proposals]
+            batch_adj = adjudicate_submitted_proposals(
+                props_copy,
+                doc=active_doc,
+                binding=binding,
+                delivered_sentence_ids=set(default_vis),
+                read_sentence_ids=set(default_obs),
+                target_aliases=target_aliases,
+                can_request_followup=allow_fu,
+                round_index=1,
+                id_prefix="frozen_cand",
+                enable_l3_semantic_checks=l3_on,
+            )
+            pre_fu_approved_count = len(batch_adj.ready_for_l4)
+            state.banked_approved_by_version[active_vid] = list(batch_adj.ready_for_l4)
+            state.terminal_failed_by_version[active_vid] = list(batch_adj.terminal_failed)
+
+            if allow_fu and batch_adj.needs_evidence:
+                state.pending_needs_evidence_by_version[active_vid] = list(batch_adj.needs_evidence)
+                state.findings.open_gaps = [
+                    ne.gap_message or f"{ne.proposal_id}: NEEDS_EVIDENCE"
+                    for ne in batch_adj.needs_evidence
+                ]
+                state.findings.latest_action_result = {
+                    "action": "submit_verification_feedback",
+                    "verdict": "NEEDS_EVIDENCE",
+                    "missing_or_ambiguous_facts": list(state.findings.open_gaps),
+                }
+                state.phase = "EXPLORE"
+                await explore_edge(
+                    state=state,
+                    task=task,
+                    target_work=case.target_work,
+                    citing_work=case.citing_work,
+                    target_aliases=target_aliases,
+                    registered_docs=case.registered_docs,
+                    registered_versions=case.registered_versions,
+                    gateway=gw,
+                    store=store,
+                    allow_exploration_tools=True,
+                    enable_directed_gap_followup=True,
+                    enable_l3_semantic_checks=l3_on,
+                )
+            else:
+                state.terminal_failed_by_version[active_vid].extend(batch_adj.needs_evidence)
+                state.phase = "VERIFY"
+
+            if state.phase == "VERIFY":
+                await verify_proposals(
+                    state=state,
+                    task=task,
+                    target_evidences=case.target_evidences,
+                    target_aliases=target_aliases,
+                    target_generic_mechs=target_generic_mechs,
+                    registered_docs=case.registered_docs,
+                    gateway=gw,
+                    store=store,
+                    enable_l4_verifier=l4_on,
+                    enable_directed_gap_followup=allow_fu,
+                    allow_exploration_tools=allow_fu,
+                )
+                if state.phase == "EXPLORE" and allow_fu:
+                    await explore_edge(
+                        state=state,
+                        task=task,
+                        target_work=case.target_work,
+                        citing_work=case.citing_work,
+                        target_aliases=target_aliases,
+                        registered_docs=case.registered_docs,
+                        registered_versions=case.registered_versions,
+                        gateway=gw,
+                        store=store,
+                        allow_exploration_tools=True,
+                        enable_directed_gap_followup=False,
+                        enable_l3_semantic_checks=l3_on,
+                    )
+                    if state.phase == "VERIFY":
+                        await verify_proposals(
+                            state=state,
+                            task=task,
+                            target_evidences=case.target_evidences,
+                            target_aliases=target_aliases,
+                            target_generic_mechs=target_generic_mechs,
+                            registered_docs=case.registered_docs,
+                            gateway=gw,
+                            store=store,
+                            enable_l4_verifier=l4_on,
+                            enable_directed_gap_followup=False,
+                            allow_exploration_tools=False,
+                        )
+
+            if not l3_on or not l4_on:
+                for c_obj in state.candidate_claims:
+                    c_obj.experiment_unverified = True
+
+            outcome = finalize_edge(
+                state=state,
+                target_work=case.target_work,
+                citing_work=case.citing_work,
+                registered_docs=case.registered_docs,
+                registered_versions=case.registered_versions,
+                store=store,
+                honor_registry=honor_registry,
+                excluded_scholar_names=scholar_names,
+                enable_l4_verifier=l4_on,
+            )
+        finally:
+            await gw.aclose()
+
+        reqs = store.list_llm_requests(sid)
+        exp_reqs = [r for r in reqs if r.role == "explorer"]
+        l4_reqs = [r for r in reqs if r.role == "l4_falsifier"]
+
+        pub_list = [c for c in outcome.claims if c.status == "published"]
+        rej_list = [c for c in outcome.claims if c.status == "rejected"]
+        abs_list = [c for c in outcome.claims if c.status == "abstained"]
+        restricted_cnt = sum(
+            1
+            for c in pub_list
+            if any(r.verdict == "RESTRICT_SCOPE" for r in c.review)
+        )
+        recovered_cnt = (
+            max(0, len(pub_list) - pre_fu_approved_count) if allow_fu else 0
+        )
+
+        if adjudicated_gold_actions is not None:
+            gold_multiset = list(adjudicated_gold_actions)
+            raw_err = 0
+            temp_g = list(gold_multiset)
+            for p_raw in frozen_proposals:
+                if p_raw.action in temp_g:
+                    temp_g.remove(p_raw.action)
+                else:
+                    raw_err += 1
+            temp_g2 = list(gold_multiset)
+            tp_pub = 0
+            residual_err = 0
+            for cp in pub_list:
+                if cp.action in temp_g2:
+                    temp_g2.remove(cp.action)
+                    tp_pub += 1
+                else:
+                    residual_err += 1
+            raw_valid = len(frozen_proposals) - raw_err
+            gold_cmp: dict[str, Any] = {
+                "status": "evaluated_against_independent_gold",
+                "raw_erroneous_candidates": raw_err,
+                "correctly_rejected_errors": max(0, raw_err - residual_err),
+                "falsely_rejected_valid_candidates": max(0, raw_valid - tp_pub),
+                "valid_findings_recovered_by_followup": (
+                    recovered_cnt if (allow_fu and tp_pub > 0) else 0
+                ),
+                "conclusions_validated_via_scope_restriction": restricted_cnt,
+                "residual_erroneous_publications": residual_err,
+            }
+        else:
+            gold_cmp = {
+                "status": "awaiting_independent_human_gold",
+                "note": "L4 verdicts are not substituted for human ground truth.",
+            }
+
+        cond_results[cond_name] = VerifierConditionOutcome(
+            condition=cond_name,
+            frozen_raw_candidates_count=len(frozen_proposals),
+            published_claims_count=len(pub_list),
+            rejected_candidates_count=len(rej_list),
+            abstained_candidates_count=len(abs_list),
+            scope_restricted_count=restricted_cnt,
+            followup_recovered_count=recovered_cnt,
+            followup_explorer_requests_added=len(exp_reqs),
+            followup_explorer_prompt_tokens_added=sum(r.prompt_tokens for r in exp_reqs),
+            followup_explorer_completion_tokens_added=sum(r.completion_tokens for r in exp_reqs),
+            l4_requests_used=len(l4_reqs),
+            l4_prompt_tokens_used=sum(r.prompt_tokens for r in l4_reqs),
+            l4_completion_tokens_used=sum(r.completion_tokens for r in l4_reqs),
+            published_claims=[
+                {
+                    "claim_id": c.claim_id,
+                    "action": c.action,
+                    "scope": c.scope,
+                    "sentiment": c.sentiment,
+                    "text": c.text,
+                    "experiment_unverified": c.experiment_unverified,
+                }
+                for c in pub_list
+            ],
+            non_published_claims=[
+                {
+                    "claim_id": c.claim_id,
+                    "action": c.action,
+                    "status": c.status,
+                    "reason": c.reason,
+                }
+                for c in [*rej_list, *abs_list]
+            ],
+            gold_comparison=gold_cmp,
+        )
+
+    rep = FixedCandidateVerifierAblationReport(
+        experiment_id=experiment_id,
+        created_at=datetime.now(timezone.utc).isoformat(),
+        edge_id=case.edge.edge_id,
+        version_id=active_vid,
+        frozen_candidates_sha256=frozen_sha,
+        frozen_raw_candidates_count=len(frozen_proposals),
+        human_gold_provided=(adjudicated_gold_actions is not None),
+        conditions=cond_results,
+    )
+    (out_root / "fixed_candidate_verifier_ablation.json").write_text(
+        json.dumps(rep.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return rep
+
+
+# ---------------------------------------------------------------------------
 # 3. Deterministic Evidence Retraction Experiment (Zero LLM Calls)
 # ---------------------------------------------------------------------------
 
@@ -593,6 +1157,13 @@ class RetractionTransitionRecord(StrictModel):
     removed_evidence_id: str
     removed_display_id: str | None = None
     removed_kind: str
+    retraction_effect: Literal["withdrew_published_outputs", "non_withdrawn"] = "non_withdrawn"
+    non_withdrawal_reason: Literal[
+        "not_applicable_withdrawn",
+        "alternative_dnf_support_set_available",
+        "limiting_or_auxiliary_material_not_in_support_set",
+        "unreferenced_or_non_published_claim_material",
+    ] = "unreferenced_or_non_published_claim_material"
     withdrawn_claim_ids: list[str] = Field(default_factory=list)
     withdrawn_attribution_ids: list[str] = Field(default_factory=list)
     withdrawn_report_item_ids: list[str] = Field(default_factory=list)
@@ -610,6 +1181,11 @@ class DeterministicRetractionReport(StrictModel):
     study_id: str
     snapshot_id: str
     total_evidences_tested: int
+    interpretation_note: str = (
+        "Deterministic L5 evidence retraction verifies DNF dependency propagation and audit integrity; "
+        "claim reduction upon retraction is NOT a measure of semantic accuracy."
+    )
+    non_withdrawal_breakdown: dict[str, int] = Field(default_factory=dict)
     transitions: list[RetractionTransitionRecord]
 
 
@@ -677,6 +1253,17 @@ def run_deterministic_retraction_experiment(
     base_attrs_set = set(base_pub.published_attribution_ids)
     base_items_set = set(base_pub.published_report_item_ids)
 
+    pub_claims_by_id = {
+        c.claim_id: c for c in base_pub.claims if c.status == "published"
+    }
+    pub_attrs_by_id = {
+        a.attribution_id: a for a in base_pub.attributions if a.status == "published"
+    }
+    limiting_eids_on_pub_claims = {
+        leid for c in pub_claims_by_id.values() for leid in c.limiting_evidence_ids
+    }
+
+    non_withdrawn_counts: dict[str, int] = {}
     transitions: list[RetractionTransitionRecord] = []
     for eid in target_eids:
         ev_obj = ev_by_id[eid]
@@ -701,20 +1288,44 @@ def run_deterministic_retraction_experiment(
             publication=ret_pub,
             events=events,
         )
+        w_claims = sorted(base_claims_set - set(ret_pub.published_claim_ids))
+        w_attrs = sorted(base_attrs_set - set(ret_pub.published_attribution_ids))
+        w_items = sorted(base_items_set - set(ret_pub.published_report_item_ids))
+        if w_claims or w_attrs or w_items:
+            eff_kind: Literal["withdrew_published_outputs", "non_withdrawn"] = "withdrew_published_outputs"
+            nw_reason: Literal[
+                "not_applicable_withdrawn",
+                "alternative_dnf_support_set_available",
+                "limiting_or_auxiliary_material_not_in_support_set",
+                "unreferenced_or_non_published_claim_material",
+            ] = "not_applicable_withdrawn"
+        else:
+            eff_kind = "non_withdrawn"
+            in_any_pub_support = any(
+                any(eid in grp for grp in c.support_sets)
+                for c in pub_claims_by_id.values()
+            ) or any(
+                any(eid in grp for grp in a.support_sets)
+                for a in pub_attrs_by_id.values()
+            )
+            if in_any_pub_support:
+                nw_reason = "alternative_dnf_support_set_available"
+            elif eid in limiting_eids_on_pub_claims:
+                nw_reason = "limiting_or_auxiliary_material_not_in_support_set"
+            else:
+                nw_reason = "unreferenced_or_non_published_claim_material"
+            non_withdrawn_counts[nw_reason] = non_withdrawn_counts.get(nw_reason, 0) + 1
+
         transitions.append(
             RetractionTransitionRecord(
                 removed_evidence_id=eid,
                 removed_display_id=ev_obj.display_id,
                 removed_kind=ev_obj.kind,
-                withdrawn_claim_ids=sorted(
-                    base_claims_set - set(ret_pub.published_claim_ids)
-                ),
-                withdrawn_attribution_ids=sorted(
-                    base_attrs_set - set(ret_pub.published_attribution_ids)
-                ),
-                withdrawn_report_item_ids=sorted(
-                    base_items_set - set(ret_pub.published_report_item_ids)
-                ),
+                retraction_effect=eff_kind,
+                non_withdrawal_reason=nw_reason,
+                withdrawn_claim_ids=w_claims,
+                withdrawn_attribution_ids=w_attrs,
+                withdrawn_report_item_ids=w_items,
                 published_claims_before=len(base_pub.published_claim_ids),
                 published_claims_after=len(ret_pub.published_claim_ids),
                 published_attributions_before=len(
@@ -742,6 +1353,7 @@ def run_deterministic_retraction_experiment(
         study_id=ev_bundle.study_id,
         snapshot_id=ev_bundle.snapshot_id,
         total_evidences_tested=len(transitions),
+        non_withdrawal_breakdown=non_withdrawn_counts,
         transitions=transitions,
     )
     if output_path is not None:
@@ -764,6 +1376,11 @@ class RawMaterialMaskingSpec(StrictModel):
     mask_label: str
     masked_phrases: list[str] = Field(default_factory=list)
     masked_pages: list[int] = Field(default_factory=list)
+    mask_references: bool = False
+    mask_page1_byline: bool = False
+    mask_honors: bool = False
+    mask_version_dates: bool = False
+    mask_visual_regions: bool = False
     replacement_placeholder: str = "[MASKED_CLUE]"
 
 
@@ -792,11 +1409,21 @@ def build_masked_document_index(
 ) -> ParsedDocumentIndex:
     """Strip clue phrases/pages from raw pages and rebuild a fresh `ParsedDocumentIndex` from scratch."""
     masked_raw_pages: list[str] = []
+    ref_pages = {r.page for r in doc.references} if mask.mask_references else set()
     for p in doc.pages:
         txt = p.normalized_page_text
         if p.page_num in set(mask.masked_pages):
             txt = f"Page {p.page_num} content masked for raw-material masking experiment ({mask.mask_label})."
+        elif mask.mask_references and p.page_num in ref_pages:
+            for r in doc.references:
+                if r.page == p.page_num and r.text:
+                    txt = txt.replace(r.text, mask.replacement_placeholder)
         else:
+            if mask.mask_page1_byline and p.page_num == 1:
+                lines = txt.splitlines()
+                if len(lines) >= 2:
+                    lines[1] = mask.replacement_placeholder
+                    txt = "\n".join(lines)
             for phrase in mask.masked_phrases:
                 if phrase:
                     pat = re.compile(re.escape(phrase), re.IGNORECASE)
@@ -868,16 +1495,26 @@ async def run_raw_material_masking_experiment(
     # 2. Rebuild masked document & isolated version (clearing all derived indices & cached requests!)
     masked_doc = build_masked_document_index(orig_doc, mask)
     masked_vid = masked_doc.version_id
-    masked_ver = orig_ver.model_copy(
-        update={
-            "version_id": masked_vid,
-            "snapshot_ref": f"masked_snap:{masked_vid}",
-        }
+    ver_updates: dict[str, Any] = {
+        "version_id": masked_vid,
+        "snapshot_ref": f"masked_snap:{masked_vid}",
+    }
+    if mask.mask_version_dates:
+        ver_updates["date_range"] = DateRange(date_basis="unknown")
+    masked_ver = orig_ver.model_copy(update=ver_updates)
+    masked_citing_work = (
+        case.citing_work.model_copy(update={"year": None, "authors": [] if mask.mask_page1_byline else case.citing_work.authors})
+        if (mask.mask_version_dates or mask.mask_page1_byline)
+        else case.citing_work
     )
     masked_edge = case.edge.model_copy(
         deep=True,
-        update={"version_ids": [masked_vid]},
+        update={
+            "version_ids": [masked_vid],
+            "chronology": "undetermined" if mask.mask_version_dates else case.edge.chronology,
+        },
     )
+    eff_masked_honors = HonorAuditRegistry() if mask.mask_honors else honor_registry
 
     store_masked = StudyStore(out_root / "masked.sqlite3")
     sid_masked = f"{experiment_id}:masked:{mask.mask_label}"
@@ -893,15 +1530,16 @@ async def run_raw_material_masking_experiment(
             study_id=sid_masked,
             edge=masked_edge,
             target_work=case.target_work,
-            citing_work=case.citing_work,
+            citing_work=masked_citing_work,
             contributions=case.contributions,
             target_evidences=case.target_evidences,
             registered_docs={masked_vid: masked_doc},
             registered_versions={masked_vid: masked_ver},
             gateway=gw_m,
             store=store_masked,
-            honor_registry=honor_registry,
+            honor_registry=eff_masked_honors,
             excluded_scholar_names=scholar_names,
+            enable_level_c_visual=(not mask.mask_visual_regions),
         )
     finally:
         await gw_m.aclose()

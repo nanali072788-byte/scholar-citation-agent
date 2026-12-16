@@ -395,7 +395,6 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
             "240-char table preview was falsely accepted as full-table visible evidence!",
         )
 
-    @unittest.expectedFailure
     def test_issue_g_ablation_equal_budget_reports_deviation_and_verifier_fixed_candidates(self) -> None:
         """Issue G: `agent.experiments` must provide fixed-candidate Verifier ablation & explicit budget deviation reporting."""
         import agent.experiments as exp_mod
