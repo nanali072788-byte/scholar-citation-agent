@@ -222,28 +222,24 @@ Allowed `call` shapes:
      {
        "contribution_id": "<contribution_id or null>",
        "subject": "<specific system, section, figure, or survey discussion in citing paper>",
-       "action": "adopt | extend | evaluate | compare | reuse_resource | background | critique | mention",
-       "object": "<concrete target method/formula/model/weights/dataset/contribution>",
-       "scope": "<exact conditions, baseline setup, modifications, or metric scope>",
-       "sentiment": "positive | neutral | negative | mixed | descriptive",
-       "sentiment_target": "<explicit target of evaluation; required if sentiment is 'positive', else null>",
-       "text": "<concise Chinese (中文) factual summary strictly within what the selected sentences prove>",
+       "text": "<concise Simplified Chinese (简体中文) factual summary strictly within what the selected sentences prove>",
        "sentence_ids": ["S_p43_011"],
        "reference_entry_ids": ["REF_p87_261"],
        "limiting_sentence_ids": [],
        "semantics": {
-         "object": "<concrete target object used/compared/discussed, e.g. 'F5-TTS duration formula' or 'F5-TTS generated speech'>",
-         "operation": "use | adapt | extend | compare | discuss | mention",
-         "purpose": "proposed_system_backbone | module_or_inference | experimental_baseline | dataset_generation | evaluation_protocol | literature_context | other",
+         "object": "<concrete target method/formula/model/weights/dataset/contribution, e.g. 'F5-TTS duration formula' or 'F5-TTS generated speech'>",
+         "operation": "use | adapt | extend | compare | inspired_by | discuss | mention",
+         "purpose": "proposed_system_backbone | module_or_inference | experimental_baseline | dataset_generation | resource_or_weights_reuse | evaluation_protocol | conceptual_or_methodological_inspiration | literature_context | other",
          "modification": "none | config_or_hyperparam | partial_component | structural_or_architectural | unknown | not_applicable",
          "evaluation": null,
-         "scope": "<exact scope & conditions>",
+         "scope": "<exact conditions, baseline setup, modifications, joint-citation scope, or metric scope>",
          "evidence_ids": ["S_p43_011"],
          "limiting_evidence_ids": []
        },
        "explanation": "<brief grounding note>"
      }
    ]}
+   (Note on `semantics.evaluation`: leave `null` unless the raw text contains an explicit evaluative judgment; when evaluative, provide `{"polarity": "positive | negative | mixed", "target": "target_work | joint_cited_works | citing_own_system | general_paradigm | other", "basis": "<verbatim basis>"}`. Legacy compatibility fields `action`, `sentiment`, `sentiment_target` are derived deterministically from `semantics` — do NOT fill conflicting values!)
 8. {"action": "abstain", "unresolved_gap": "<specific reason why evidence is insufficient>"}
 9. {"action": "inspect_visual_region", "version_id": "<version_id>", "page": 4, "bbox": [x0, y0, x1, y1], "question": "<specific visual relationship question>"} (ONLY when `level_c_visual_enabled` is true in context and a figure/table diagram region requires visual inspection!)
 
@@ -2329,7 +2325,9 @@ def finalize_edge(
     )
 
     pub_policy = PublicationPolicy(
-        require_l4_for_strong_claims=enable_l4_verifier
+        require_l4_for_strong_claims=enable_l4_verifier,
+        enforce_semantics_projection_consistency=True,
+        require_authoritative_semantics=True,
     )
     pub_result = evaluate(
         state.candidate_claims,

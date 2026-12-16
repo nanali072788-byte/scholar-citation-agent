@@ -50,6 +50,7 @@ from .retrieval import LayoutBlockOverlay, LevelBLayoutOverlay
 from .schemas import (
     CandidateClaimProposal,
     CitationEdge,
+    CitationSemantics,
     Claim,
     Evidence,
     L4DebiasedProposition,
@@ -58,6 +59,9 @@ from .schemas import (
     StrictModel,
     VerificationRecord,
     Work,
+    check_claim_semantics_projection_consistency,
+    infer_semantics_from_legacy_fields,
+    project_semantics_to_legacy_action,
 )
 from .store import EdgeBudgetController, StudyStore
 
@@ -1259,6 +1263,20 @@ def adjudicate_single_proposal(
     """Adjudicate one `CandidateClaimProposal` independently through L2 and L3 checks."""
     fp = compute_proposal_fingerprint(doc.version_id, proposal)
     records: list[VerificationRecord] = []
+    if proposal.legacy_projection_reconciled:
+        records.append(
+            VerificationRecord(
+                target_object_id=proposal_id,
+                layer="L1_protocol",
+                check_name="semantics_legacy_projection_reconciled",
+                verdict="PASS",
+                reason=(
+                    proposal.legacy_projection_conflict_note
+                    or "Reconciled redundant legacy fields to authoritative CitationSemantics."
+                ),
+                round_index=round_index,
+            )
+        )
 
     # 0. Stagnant duplicate resubmission without new delivered material
     if prior_failed_verdict_at_same_epoch is not None:
@@ -1559,6 +1577,11 @@ def adjudicate_single_proposal(
 
     # 8. Calibrated grouped-citation & Tier-2 risk checks (respecting co-cited captions/tables/visuals!)
     l3_risks: list[str] = list(detect_claim_risk_signals(active_prop))
+    if active_prop.legacy_projection_reconciled and any(
+        tok in (active_prop.legacy_projection_conflict_note or "")
+        for tok in ("sentiment:positive->", "action:extend->", "action:adopt->")
+    ):
+        l3_risks.append("risk:reconciled_semantics_legacy_drift_requires_l4_review")
     specific_anchor_sids = [
         a.sentence_id
         for a in anchors
@@ -1760,7 +1783,7 @@ def narrow_proposal_scope_once(
     proposal: CandidateClaimProposal,
     l4_result: L4FalsificationResult,
 ) -> CandidateClaimProposal | None:
-    """Deterministic single-shot `RESTRICT_SCOPE` sanitizing over-claims when L4 flags ambiguity."""
+    """Deterministic single-shot `RESTRICT_SCOPE` updating authoritative `CitationSemantics` first."""
     qualifier = (
         l4_result.counterexample
         or l4_result.strongest_alternative_reading
@@ -1768,19 +1791,41 @@ def narrow_proposal_scope_once(
     ).strip()
     if not qualifier:
         return None
-    new_action = proposal.action
-    new_sentiment = proposal.sentiment
-    new_sentiment_target = proposal.sentiment_target
+
+    base_sem: CitationSemantics = proposal.semantics or infer_semantics_from_legacy_fields(
+        action=proposal.action,
+        object_text=proposal.object,
+        scope=proposal.scope,
+        sentiment=proposal.sentiment,
+        sentiment_target=proposal.sentiment_target,
+        evidence_ids=list(proposal.sentence_ids),
+        limiting_evidence_ids=list(proposal.limiting_sentence_ids),
+    )
     qual_low = qualifier.lower()
+    new_op = base_sem.operation
+    new_purpose = base_sem.purpose
+    new_eval = base_sem.evaluation
+
     if proposal.action == "adopt" and "baseline" in qual_low:
-        new_action = "compare"
+        new_op = "compare"
+        new_purpose = "experimental_baseline"
     elif proposal.action == "adopt" and ("dataset" in qual_low or "resource" in qual_low):
-        new_action = "reuse_resource"
+        new_op = "use"
+        new_purpose = "dataset_generation"
+    elif proposal.action == "extend" and ("inspired" in qual_low or "inspiration" in qual_low):
+        new_op = "inspired_by"
+        new_purpose = "conceptual_or_methodological_inspiration"
+
     if proposal.sentiment == "positive" and (
-        "causal" in qual_low or "praise" in qual_low or "descriptive" in qual_low
+        new_op != base_sem.operation
+        or new_purpose != base_sem.purpose
+        or "causal" in qual_low
+        or "praise" in qual_low
+        or "descriptive" in qual_low
+        or "joint" in qual_low
+        or "group" in qual_low
     ):
-        new_sentiment = "descriptive"
-        new_sentiment_target = None
+        new_eval = None
 
     cleaned_txt = proposal.text
     for phrase in (*_UNCONDITIONAL_EXPANSION_PHRASES, *_STRONG_PRAISE_PHRASES):
@@ -1789,19 +1834,24 @@ def narrow_proposal_scope_once(
     short_qual = qualifier[:140]
     narrowed_scope = f"{proposal.scope} [限定条件: {short_qual}]"
     narrowed_text = f"在限定范围（{proposal.scope}）内：{cleaned_txt}"
-    new_sem = (
-        proposal.semantics.model_copy(update={"scope": narrowed_scope})
-        if proposal.semantics is not None
-        else None
+    new_sem = base_sem.model_copy(
+        update={
+            "operation": new_op,
+            "purpose": new_purpose,
+            "evaluation": new_eval,
+            "scope": narrowed_scope,
+        }
     )
+    proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(new_sem)
     return proposal.model_copy(
         update={
-            "action": new_action,
-            "sentiment": new_sentiment,
-            "sentiment_target": new_sentiment_target,
+            "semantics": new_sem,
+            "action": proj_act,
+            "sentiment": proj_sent,
+            "sentiment_target": proj_tgt,
+            "object": new_sem.object,
             "scope": narrowed_scope,
             "text": narrowed_text,
-            "semantics": new_sem,
         }
     )
 
@@ -1943,16 +1993,26 @@ def materialize_non_published_claim(
         r.model_copy(update={"target_object_id": claim_id})
         for r in adj.verification_records
     ]
-    return Claim(
+    auth_sem = adj.proposal.semantics or infer_semantics_from_legacy_fields(
+        action=adj.proposal.action,
+        object_text=adj.proposal.object,
+        scope=adj.proposal.scope,
+        sentiment=adj.proposal.sentiment,
+        sentiment_target=adj.proposal.sentiment_target,
+        evidence_ids=list(adj.proposal.sentence_ids),
+        limiting_evidence_ids=list(adj.proposal.limiting_sentence_ids),
+    )
+    proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(auth_sem)
+    claim_out = Claim(
         claim_id=claim_id,
         edge_id=edge_id,
         contribution_id=adj.proposal.contribution_id,
         subject=adj.proposal.subject,
-        action=adj.proposal.action,
-        object=adj.proposal.object,
-        scope=adj.proposal.scope,
-        sentiment=adj.proposal.sentiment,
-        sentiment_target=adj.proposal.sentiment_target,
+        action=proj_act,
+        object=auth_sem.object,
+        scope=auth_sem.scope,
+        sentiment=proj_sent,
+        sentiment_target=proj_tgt,
         text=adj.proposal.text,
         support_sets=[],
         limiting_evidence_ids=[],
@@ -1961,8 +2021,10 @@ def materialize_non_published_claim(
         status=status,
         reason=adj.gap_message or f"halted_at_l2_l3:{adj.verdict}",
         raw_explanation=adj.proposal.explanation,
-        semantics=adj.proposal.semantics,
+        semantics=auth_sem,
     )
+    assert check_claim_semantics_projection_consistency(claim_out) is None
+    return claim_out
 
 
 async def verify_and_materialize_approved_proposal(
@@ -2163,16 +2225,35 @@ async def verify_and_materialize_approved_proposal(
         )
     )
 
+    auth_sem = active_prop.semantics or infer_semantics_from_legacy_fields(
+        action=active_prop.action,
+        object_text=active_prop.object,
+        scope=active_prop.scope,
+        sentiment=active_prop.sentiment,
+        sentiment_target=active_prop.sentiment_target,
+        evidence_ids=list(body_ev_ids or active_prop.sentence_ids),
+        limiting_evidence_ids=list(limiting_ev_ids or active_prop.limiting_sentence_ids),
+    )
+    auth_sem = auth_sem.model_copy(
+        update={
+            "object": active_prop.object,
+            "scope": active_prop.scope,
+            "evidence_ids": list(body_ev_ids or auth_sem.evidence_ids),
+            "limiting_evidence_ids": list(limiting_ev_ids),
+        }
+    )
+    proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(auth_sem)
+
     claim_obj = Claim(
         claim_id=claim_id,
         edge_id=edge.edge_id,
         contribution_id=active_prop.contribution_id,
         subject=active_prop.subject,
-        action=active_prop.action,
-        object=active_prop.object,
-        scope=active_prop.scope,
-        sentiment=active_prop.sentiment,
-        sentiment_target=active_prop.sentiment_target,
+        action=proj_act,
+        object=auth_sem.object,
+        scope=auth_sem.scope,
+        sentiment=proj_sent,
+        sentiment_target=proj_tgt,
         text=active_prop.text,
         support_sets=[support_set],
         limiting_evidence_ids=limiting_ev_ids,
@@ -2180,6 +2261,7 @@ async def verify_and_materialize_approved_proposal(
         review=review_records,
         raw_explanation=active_prop.explanation,
         experiment_unverified=(not enable_l4_verifier),
-        semantics=active_prop.semantics,
+        semantics=auth_sem,
     )
+    assert check_claim_semantics_projection_consistency(claim_obj) is None
     return claim_obj

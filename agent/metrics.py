@@ -127,6 +127,9 @@ class ClaimLocationFact(StrictModel):
     evidence_ids: list[str] = Field(default_factory=list)
     limiting_evidence_ids: list[str] = Field(default_factory=list)
     semantics: CitationSemantics | None = None
+    semantics_source: Literal["authoritative_model", "legacy_compat_inferred"] = (
+        "authoritative_model"
+    )
 
 
 class VerifiedHonorFact(StrictModel):
@@ -587,6 +590,9 @@ def build_edge_fact_row(
         act_lim = [eid for eid in cl.limiting_evidence_ids if eid in active_evidence_ids]
         active_lim.extend(act_lim)
 
+        sem_src: Literal["authoritative_model", "legacy_compat_inferred"] = (
+            "authoritative_model" if cl.semantics is not None else "legacy_compat_inferred"
+        )
         resolved_semantics = cl.semantics or infer_semantics_from_legacy_fields(
             action=cl.action,
             object_text=cl.object,
@@ -611,6 +617,7 @@ def build_edge_fact_row(
                 evidence_ids=chosen_support,
                 limiting_evidence_ids=act_lim,
                 semantics=resolved_semantics,
+                semantics_source=sem_src,
             )
         )
 

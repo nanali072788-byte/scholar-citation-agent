@@ -526,6 +526,7 @@ CitationOperation = Literal[
     "adapt",
     "extend",
     "compare",
+    "inspired_by",
     "discuss",
     "mention",
 ]
@@ -535,7 +536,9 @@ CitationPurpose = Literal[
     "module_or_inference",
     "experimental_baseline",
     "dataset_generation",
+    "resource_or_weights_reuse",
     "evaluation_protocol",
+    "conceptual_or_methodological_inspiration",
     "literature_context",
     "other",
 ]
@@ -557,6 +560,7 @@ EvaluationPolarity = Literal[
 
 EvaluationTarget = Literal[
     "target_work",
+    "joint_cited_works",
     "citing_own_system",
     "general_paradigm",
     "other",
@@ -587,16 +591,18 @@ class CitationSemantics(StrictModel):
 def project_semantics_to_legacy_action(
     semantics: CitationSemantics,
 ) -> tuple[ClaimActionKind, SentimentKind, str | None]:
-    """Deterministic (explicitly lossy) projection from orthogonal `CitationSemantics` to legacy B->C fields.
+    """Deterministic authoritative projection from orthogonal `CitationSemantics` to legacy B->C fields.
 
     Preserves backward compatibility with C's 8-class `action` and `sentiment` consumers while
-    retaining the full multi-dimensional `CitationSemantics` record on `Claim.semantics`.
+    retaining the full multi-dimensional `CitationSemantics` record as the sole semantic truth.
     """
     action: ClaimActionKind
-    if semantics.purpose == "dataset_generation" and semantics.operation in {
+    if semantics.purpose in {"dataset_generation", "resource_or_weights_reuse"} and semantics.operation in {
         "use",
         "adapt",
     }:
+        action = "reuse_resource"
+    elif semantics.purpose == "evaluation_protocol" and semantics.operation == "use":
         action = "reuse_resource"
     elif semantics.operation == "extend":
         action = "extend"
@@ -604,7 +610,7 @@ def project_semantics_to_legacy_action(
         action = "adopt"
     elif semantics.operation == "compare":
         action = "compare"
-    elif semantics.operation == "discuss":
+    elif semantics.operation in {"discuss", "inspired_by"}:
         if (
             semantics.evaluation is not None
             and semantics.evaluation.target == "target_work"
@@ -696,35 +702,77 @@ class CandidateClaimProposal(StrictModel):
     limiting_sentence_ids: list[str] = Field(default_factory=list)
     explanation: str | None = None
     semantics: CitationSemantics | None = None
+    legacy_projection_reconciled: bool = False
+    legacy_projection_conflict_note: str | None = None
 
     @model_validator(mode="before")
     @classmethod
     def _backfill_legacy_fields_from_semantics(cls, data: Any) -> Any:
-        if isinstance(data, dict) and isinstance(data.get("semantics"), (dict, CitationSemantics)):
+        if not isinstance(data, dict):
+            return data
+        out = dict(data)
+        if "summary_zh" in out:
+            sz = out.pop("summary_zh")
+            if not out.get("text") and sz:
+                out["text"] = sz
+        if not out.get("subject"):
+            out["subject"] = "cited_context"
+
+        if isinstance(out.get("semantics"), (dict, CitationSemantics)):
             sem_obj = (
-                data["semantics"]
-                if isinstance(data["semantics"], CitationSemantics)
-                else CitationSemantics.model_validate(data["semantics"])
+                out["semantics"]
+                if isinstance(out["semantics"], CitationSemantics)
+                else CitationSemantics.model_validate(out["semantics"])
             )
+            eff_scope = (
+                sem_obj.scope
+                if (sem_obj.scope and sem_obj.scope != "cited_context")
+                else (str(out.get("scope") or "").strip() or sem_obj.scope or "cited_context")
+            )
+            if sem_obj.scope != eff_scope:
+                sem_obj = sem_obj.model_copy(update={"scope": eff_scope})
+            out["semantics"] = sem_obj
+
+            if not out.get("sentence_ids") and sem_obj.evidence_ids:
+                out["sentence_ids"] = list(sem_obj.evidence_ids)
+            if not out.get("limiting_sentence_ids") and sem_obj.limiting_evidence_ids:
+                out["limiting_sentence_ids"] = list(sem_obj.limiting_evidence_ids)
+
             proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(sem_obj)
-            out = dict(data)
-            if not out.get("action"):
-                out["action"] = proj_act
-            if not out.get("object"):
-                out["object"] = sem_obj.object
-            if not out.get("scope") and sem_obj.scope:
-                out["scope"] = sem_obj.scope
-            if not out.get("sentiment"):
-                out["sentiment"] = proj_sent
-            if "sentiment_target" not in out or out.get("sentiment_target") is None:
-                if proj_tgt is not None:
-                    out["sentiment_target"] = proj_tgt
-            if not out.get("subject"):
-                out["subject"] = "cited_context"
-            if not out.get("text") and out.get("summary_zh"):
-                out["text"] = out.pop("summary_zh")
-            return out
-        return data
+
+            raw_act = out.get("action")
+            raw_sent = out.get("sentiment")
+            raw_tgt = out.get("sentiment_target")
+            raw_tgt_clean = str(raw_tgt).strip() if (raw_tgt is not None and str(raw_tgt).strip()) else None
+            raw_obj = str(out.get("object") or "").strip() or None
+
+            conflicts: list[str] = []
+            if raw_act is not None and raw_act != proj_act:
+                conflicts.append(f"action:{raw_act}->{proj_act}")
+            if raw_sent is not None and raw_sent != proj_sent:
+                if not (raw_sent == "descriptive" and proj_sent == "neutral"):
+                    conflicts.append(f"sentiment:{raw_sent}->{proj_sent}")
+            if "sentiment_target" in out and raw_tgt_clean != proj_tgt:
+                if not (raw_tgt_clean is None and proj_tgt is None):
+                    conflicts.append(f"sentiment_target:{raw_tgt_clean!r}->{proj_tgt!r}")
+            if raw_obj is not None and raw_obj != sem_obj.object:
+                conflicts.append(f"object:{raw_obj!r}->{sem_obj.object!r}")
+
+            if conflicts:
+                out["legacy_projection_reconciled"] = True
+                prev_note = out.get("legacy_projection_conflict_note")
+                new_note = "reconciled_legacy_drift(" + ", ".join(conflicts) + ")"
+                out["legacy_projection_conflict_note"] = (
+                    f"{prev_note}; {new_note}" if prev_note else new_note
+                )
+
+            # Authoritative projection: legacy fields are strictly derived from `semantics`!
+            out["action"] = proj_act
+            out["sentiment"] = proj_sent
+            out["sentiment_target"] = proj_tgt
+            out["object"] = sem_obj.object
+            out["scope"] = sem_obj.scope
+        return out
 
     @model_validator(mode="after")
     def _normalize_proposal_defaults(self) -> "CandidateClaimProposal":
@@ -743,15 +791,75 @@ class CandidateClaimProposal(StrictModel):
                 limiting_evidence_ids=list(self.limiting_sentence_ids),
             )
         else:
+            sem_updates: dict[str, Any] = {}
             if not self.semantics.evidence_ids and self.sentence_ids:
-                self.semantics = self.semantics.model_copy(
-                    update={"evidence_ids": list(self.sentence_ids)}
-                )
+                sem_updates["evidence_ids"] = list(self.sentence_ids)
             if not self.semantics.limiting_evidence_ids and self.limiting_sentence_ids:
-                self.semantics = self.semantics.model_copy(
-                    update={"limiting_evidence_ids": list(self.limiting_sentence_ids)}
-                )
+                sem_updates["limiting_evidence_ids"] = list(self.limiting_sentence_ids)
+            if self.semantics.scope != self.scope:
+                sem_updates["scope"] = self.scope
+            if self.semantics.object != self.object:
+                sem_updates["object"] = self.object
+            if sem_updates:
+                self.semantics = self.semantics.model_copy(update=sem_updates)
+
+        proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(self.semantics)
+        self.action = proj_act
+        self.sentiment = proj_sent
+        self.sentiment_target = proj_tgt
+        self.object = self.semantics.object
+        self.scope = self.semantics.scope
         return self
+
+    def model_copy(
+        self,
+        *,
+        update: dict[str, Any] | None = None,
+        deep: bool = False,
+    ) -> "CandidateClaimProposal":
+        """Guard against `model_copy(update=...)` bypassing `CitationSemantics` projection invariants."""
+        if not update:
+            return super().model_copy(deep=deep)
+        raw = self.model_dump(mode="python")
+        merged = {**raw, **update}
+        sem_current = merged.get("semantics")
+        if "semantics" not in update and isinstance(sem_current, (dict, CitationSemantics)):
+            sem_model = (
+                sem_current
+                if isinstance(sem_current, CitationSemantics)
+                else CitationSemantics.model_validate(sem_current)
+            )
+            sem_patch: dict[str, Any] = {}
+            if "scope" in update and update["scope"]:
+                sem_patch["scope"] = update["scope"]
+            if "object" in update and update["object"]:
+                sem_patch["object"] = update["object"]
+            if sem_patch:
+                sem_model = sem_model.model_copy(update=sem_patch)
+            if any(k in update for k in ("action", "sentiment", "sentiment_target")):
+                # If caller patched legacy fields without providing `semantics`, rebuild consistent semantics
+                inferred = infer_semantics_from_legacy_fields(
+                    action=merged["action"],
+                    object_text=sem_model.object,
+                    scope=sem_model.scope,
+                    sentiment=merged["sentiment"],
+                    sentiment_target=merged.get("sentiment_target"),
+                    evidence_ids=list(sem_model.evidence_ids or merged.get("sentence_ids") or []),
+                    limiting_evidence_ids=list(
+                        sem_model.limiting_evidence_ids or merged.get("limiting_sentence_ids") or []
+                    ),
+                )
+                sem_model = inferred
+            merged["semantics"] = sem_model
+            # Clear stale legacy fields before validation so authoritative projection applies cleanly without false drift flag
+            for k in ("action", "sentiment", "sentiment_target", "object", "scope"):
+                if k not in update:
+                    merged.pop(k, None)
+        elif "semantics" in update and isinstance(update["semantics"], (dict, CitationSemantics)):
+            for k in ("action", "sentiment", "sentiment_target", "object", "scope"):
+                if k not in update:
+                    merged.pop(k, None)
+        return CandidateClaimProposal.model_validate(merged)
 
 
 class SubmitAction(StrictModel):
@@ -1104,6 +1212,30 @@ class Claim(ExtensibleModel):
     raw_explanation: str | None = None
     experiment_unverified: bool = False
     semantics: CitationSemantics | None = None
+
+
+def check_claim_semantics_projection_consistency(claim: Claim) -> str | None:
+    """Verify F3.4 projection invariant on `claim` (`None` if consistent, else diagnostic)."""
+    if claim.semantics is None:
+        return f"claim {claim.claim_id} is missing authoritative CitationSemantics"
+    proj = project_semantics_to_legacy_action(claim.semantics)
+    actual = (claim.action, claim.sentiment, claim.sentiment_target)
+    if proj != actual:
+        return (
+            f"claim {claim.claim_id} violates semantics projection invariant: "
+            f"projected={proj} != actual={actual}"
+        )
+    if claim.object != claim.semantics.object:
+        return (
+            f"claim {claim.claim_id} object mismatch: "
+            f"claim.object={claim.object!r} != semantics.object={claim.semantics.object!r}"
+        )
+    if claim.scope != claim.semantics.scope:
+        return (
+            f"claim {claim.claim_id} scope mismatch: "
+            f"claim.scope={claim.scope!r} != semantics.scope={claim.semantics.scope!r}"
+        )
+    return None
 
 
 class PersonAttribution(ExtensibleModel):

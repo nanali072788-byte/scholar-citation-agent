@@ -879,7 +879,10 @@ async def synthesize_and_export(
             all_attrs.extend(out.attributions)
             all_report_items.extend(out.report_items)
 
-    pol = PublicationPolicy(require_l4_for_strong_claims=enable_l4_verifier)
+    pol = PublicationPolicy(
+        require_l4_for_strong_claims=enable_l4_verifier,
+        enforce_semantics_projection_consistency=True,
+    )
     interim_pub = evaluate(
         all_claims,
         list(all_evidences.values()),
@@ -1329,11 +1332,16 @@ def replay(
             if r.status in {"published", "fallback"}
         ]
 
-        # Recompute L5 publication from scratch offline
+        # Recompute L5 publication from scratch offline (enforcing F3 projection invariant on all post-F3 studies)
         recomputed_pub = evaluate(
             ev_bundle.claims,
             ev_bundle.evidence,
-            PublicationPolicy(require_l4_for_strong_claims=True),
+            PublicationPolicy(
+                require_l4_for_strong_claims=True,
+                enforce_semantics_projection_consistency=(
+                    study_id not in READONLY_HISTORICAL_STUDY_IDS
+                ),
+            ),
             attributions=ev_bundle.attributions,
             report_items=ev_bundle.report_items,
             edges=ev_bundle.edges,

@@ -174,7 +174,6 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
         )
         self.assertTrue(any(a.page == 29 for a in anchors))
 
-    @unittest.expectedFailure
     def test_issue_b_semantics_is_sole_authoritative_truth_without_drift(self) -> None:
         """Issue B: conflicting legacy fields vs CitationSemantics must never silently survive."""
         prop = CandidateClaimProposal(

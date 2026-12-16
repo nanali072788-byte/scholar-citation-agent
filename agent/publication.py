@@ -27,6 +27,7 @@ from .schemas import (
     StrictModel,
     VerificationRecord,
     WorkVersion,
+    check_claim_semantics_projection_consistency,
 )
 
 CITING_PAPER_EVIDENCE_KINDS: frozenset[str] = frozenset(
@@ -55,6 +56,8 @@ class PublicationPolicy(StrictModel):
     forbid_personal_endorsement_from_byline: bool = True
     forbid_invalid_chronology: bool = True
     exclude_self_citations_from_notable_positive: bool = True
+    enforce_semantics_projection_consistency: bool = False
+    require_authoritative_semantics: bool = False
 
 
 class SupportSetDiagnostic(StrictModel):
@@ -298,6 +301,24 @@ def _evaluate_claim(
 
     if prior_status == "rejected":
         return item, None
+
+    if policy.enforce_semantics_projection_consistency and (
+        item.semantics is not None or policy.require_authoritative_semantics
+    ):
+        sem_err = check_claim_semantics_projection_consistency(item)
+        if sem_err is not None:
+            item.status = "rejected"
+            item.reason = f"semantics_projection_drift:{sem_err}"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="semantics_projection_invariant_gate",
+                    verdict="REJECT",
+                    reason=item.reason,
+                )
+            )
+            return item, None
 
     # 0. Chronology gate: substantive claims on a genuine `invalid_order` edge cannot be published
     if (
