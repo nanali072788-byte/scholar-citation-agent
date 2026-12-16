@@ -1342,7 +1342,7 @@ def download_authorized_pdf(
             return dest, AcquisitionAttemptLog(
                 stage="download",
                 url=norm_url,
-                local_path=str(dest),
+                local_path=dest.name,
                 outcome="ok",
                 detail=f"Downloaded {len(raw_bytes)} bytes",
                 http_status=200,
@@ -1830,7 +1830,7 @@ def acquire_and_register_work_material(
                         AcquisitionAttemptLog(
                             stage=cand.stage,
                             url=cand.url,
-                            local_path=str(p),
+                            local_path=p.name,
                             outcome="cache_hit",
                             detail=cand.provenance_note,
                         )
@@ -1845,7 +1845,7 @@ def acquire_and_register_work_material(
                         AcquisitionAttemptLog(
                             stage=cand.stage,
                             url=cand.url,
-                            local_path=str(cached_p),
+                            local_path=cached_p.name,
                             outcome="cache_hit",
                             detail=cand.provenance_note,
                         )
@@ -1919,7 +1919,7 @@ def acquire_and_register_work_material(
                     AcquisitionAttemptLog(
                         stage=cand.stage,
                         url=resolved_u,
-                        local_path=str(pdf_file),
+                        local_path=pdf_file.name,
                         outcome="parse_failed",
                         detail=f"{type(exc).__name__}: {exc}",
                     )
@@ -1974,7 +1974,7 @@ def acquire_and_register_work_material(
                 AcquisitionAttemptLog(
                     stage=cand.stage,
                     url=resolved_u,
-                    local_path=str(pdf_file),
+                    local_path=pdf_file.name,
                     outcome=f"identity_{id_res.verdict}",
                     detail=id_res.explanation,
                     content_sha256=snap.content_sha256,

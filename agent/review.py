@@ -47,6 +47,7 @@ from .gateway import OpenAICompatibleGateway
 from .publication import (
     PublicationPolicy,
     PublicationResult,
+    derive_atomic_report_items,
     evaluate,
 )
 from .reading import (
@@ -1718,36 +1719,13 @@ def finalize_edge(
         state.evidence_pool[pev.evidence_id] = pev
     state.candidate_attributions.extend(person_attrs)
 
-    for c in state.candidate_claims:
-        if c.support_sets:
-            state.candidate_report_items.append(
-                ReportItem(
-                    item_id=f"item:{c.claim_id}",
-                    edge_id=state.edge.edge_id,
-                    target_work_id=target_work.work_id,
-                    citing_work_id=citing_work.work_id,
-                    kind="claim_statement",
-                    text=c.text,
-                    claim_ids=[c.claim_id],
-                    evidence_ids=list(c.support_sets[0]),
-                    support_sets=c.support_sets,
-                )
-            )
-    for a in state.candidate_attributions:
-        if a.text:
-            state.candidate_report_items.append(
-                ReportItem(
-                    item_id=f"item:{a.attribution_id}",
-                    edge_id=state.edge.edge_id,
-                    target_work_id=target_work.work_id,
-                    citing_work_id=citing_work.work_id,
-                    kind="attribution_statement",
-                    text=a.text,
-                    attribution_ids=[a.attribution_id],
-                    evidence_ids=list(a.evidence_ids),
-                    support_sets=a.support_sets,
-                )
-            )
+    state.candidate_report_items.extend(
+        derive_atomic_report_items(
+            state.candidate_claims,
+            state.candidate_attributions,
+            {state.edge.edge_id: state.edge},
+        )
+    )
 
     pub_policy = PublicationPolicy(
         require_l4_for_strong_claims=enable_l4_verifier

@@ -140,6 +140,11 @@ class ReplayVerificationSummary(StrictModel):
     pdf_audit: SnapshotPdfAuditResult | None = None
 
 
+READONLY_HISTORICAL_STUDY_IDS: frozenset[str] = frozenset(
+    {"sjtu_yukai_20261215"}
+)
+
+
 def _current_git_commit() -> str:
     try:
         out = subprocess.check_output(
@@ -151,6 +156,28 @@ def _current_git_commit() -> str:
         return out or "unknown"
     except Exception:
         return "unknown"
+
+
+def _current_git_dirty() -> bool:
+    """Return True if the working tree has any modified, staged, or untracked files (never faked!)."""
+    try:
+        out = subprocess.check_output(
+            ["git", "status", "--porcelain"],
+            cwd=str(REPO_ROOT),
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        return bool(out)
+    except Exception:
+        return False
+
+
+def _prompt_components_sha256() -> dict[str, str]:
+    return {
+        "explorer": hashlib.sha256(EXPLORER_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
+        "l4_falsifier": hashlib.sha256(L4_DEBIASED_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
+        "report_synthesizer": hashlib.sha256(SYNTHESIS_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
+    }
 
 
 def _prompt_bundle_sha256() -> str:
@@ -202,6 +229,797 @@ def _year_date_range(year: int | None) -> DateRange:
     return DateRange()
 
 
+class FrozenStudyPlan(StrictModel):
+    """Frozen study selection & sampling plan persisted at Stage 1 (`freeze_study_plan`)."""
+
+    study_id: str
+    contract: StudyInputContract
+    selection_plan: RepresentativeSelectionPlan
+    works_map: dict[str, Work] = Field(default_factory=dict)
+    versions_map: dict[str, WorkVersion] = Field(default_factory=dict)
+    contribs_by_target: dict[str, list[Contribution]] = Field(default_factory=dict)
+    target_evs_by_target: dict[str, list[Evidence]] = Field(default_factory=dict)
+    sampling_plans: dict[str, TargetCitationSamplingPlan] = Field(default_factory=dict)
+    citing_rows_by_target: dict[str, dict[str, dict[str, Any]]] = Field(
+        default_factory=dict
+    )
+    upstream_totals: dict[str, int] = Field(default_factory=dict)
+    upstream_run_ids: list[str] = Field(default_factory=list)
+
+
+class MaterialAcquisitionCoordinator:
+    """Per-work async lock & memoization preventing concurrent duplicate fulltext fetches & double billing."""
+
+    def __init__(self, *, cache_dir: Path = CACHE) -> None:
+        self.cache_dir = cache_dir
+        self.sha_cache_index: dict[str, Path] = index_pdf_cache_by_sha256(cache_dir)
+        self._work_locks: dict[str, asyncio.Lock] = {}
+        self._memo: dict[str, MaterialAcquisitionResult] = {}
+
+    async def acquire(
+        self,
+        work: Work,
+        *,
+        raw_row: dict[str, Any] | None,
+        allow_network: bool,
+        store: StudyStore,
+        study_id: str,
+        excluded_markers: Sequence[ExcludedMarker] = (),
+        session_get: Any | None = None,
+    ) -> MaterialAcquisitionResult:
+        lock = self._work_locks.setdefault(work.work_id, asyncio.Lock())
+        excl_sig = json.dumps(
+            [m.model_dump(mode="json") for m in excluded_markers],
+            sort_keys=True,
+        )
+        memo_key = f"{work.work_id}:{excl_sig}"
+        async with lock:
+            if memo_key in self._memo:
+                return self._memo[memo_key]
+            acq_res: MaterialAcquisitionResult = await asyncio.to_thread(
+                acquire_and_register_work_material,
+                work,
+                raw_row=raw_row,
+                allow_network=allow_network,
+                store=store,
+                study_id=study_id,
+                cache_dir=self.cache_dir,
+                sha_cache_index=self.sha_cache_index,
+                excluded_markers=list(excluded_markers),
+                source_run_id=study_id,
+                session_get=session_get,
+            )
+            if (
+                acq_res.local_pdf_path
+                and acq_res.snapshot is not None
+                and acq_res.snapshot.content_sha256
+            ):
+                p = Path(acq_res.local_pdf_path)
+                if p.is_file():
+                    self.sha_cache_index.setdefault(
+                        acq_res.snapshot.content_sha256, p
+                    )
+            self._memo[memo_key] = acq_res
+            return acq_res
+
+
+def freeze_study_plan(
+    *,
+    study_id: str,
+    contract: StudyInputContract,
+    store: StudyStore,
+    shared_dir: Path,
+    source_mode: Literal["offline", "auto", "online"],
+    allow_pdf_network: bool,
+    honor_registry: HonorAuditRegistry,
+    cache_dir: Path = CACHE,
+) -> FrozenStudyPlan:
+    """Stage 1 (`freeze_study_plan`): Load or deterministically freeze representative selection & initial sample."""
+    saved_plan_rows = store.list_records(study_id, "selection_plan")
+    works_map: dict[str, Work] = {
+        w["work_id"]: Work.model_validate(w)
+        for w in store.list_records(study_id, "work")
+    }
+    versions_map: dict[str, WorkVersion] = {
+        v["version_id"]: WorkVersion.model_validate(v)
+        for v in store.list_records(study_id, "version")
+    }
+    contribs_by_target: dict[str, list[Contribution]] = {}
+    target_evs_by_target: dict[str, list[Evidence]] = {}
+    sampling_plans: dict[str, TargetCitationSamplingPlan] = {}
+    citing_rows_by_target: dict[str, dict[str, dict[str, Any]]] = {}
+    upstream_totals: dict[str, int] = {}
+    upstream_run_ids: list[str] = ["git:c4584dc:data/shared/candidates.json"]
+
+    if saved_plan_rows:
+        selection_plan = RepresentativeSelectionPlan.model_validate(
+            saved_plan_rows[0]
+        )
+        for c_raw in store.list_records(study_id, "contribution"):
+            c_obj = Contribution.model_validate(c_raw)
+            contribs_by_target.setdefault(c_obj.work_id, []).append(c_obj)
+        for ev_raw in store.list_records(study_id, "target_evidence"):
+            ev_obj = Evidence.model_validate(ev_raw)
+            if ev_obj.work_id:
+                target_evs_by_target.setdefault(ev_obj.work_id, []).append(ev_obj)
+        for sp_raw in store.list_records(study_id, "sampling_plan"):
+            sp_obj = TargetCitationSamplingPlan.model_validate(sp_raw)
+            sampling_plans[sp_obj.target_work_id] = sp_obj
+        for cr_raw in store.list_records(study_id, "raw_citing_pool"):
+            tid = cr_raw["target_work_id"]
+            upstream_totals[tid] = int(cr_raw.get("index_total") or 0)
+            citing_rows_by_target[tid] = {r["id"]: r for r in cr_raw["rows"]}
+    else:
+        author_id = contract.scholar_seed.candidate_author_id
+        disc_tools = ScholarTools(
+            mode=source_mode, shared=shared_dir, pdf_limit=0
+        )
+        disc_adapter = ScholarToolsAdapter(
+            disc_tools,
+            shared_dir=shared_dir,
+            require_offline=(source_mode == "offline"),
+        )
+        auth_obs = disc_adapter.get_author_papers(author_id, limit=50)
+        if auth_obs.source == "online":
+            store.record_fulltext_or_external_usage(
+                study_id, external_query_delta=1
+            )
+
+        raw_candidates_by_id = {r["id"]: r for r in auth_obs.returned_works}
+        audited = audit_author_candidates(auth_obs.returned_works, contract)
+        selection_plan = select_representative_works(
+            audited,
+            contract,
+            index_total=auth_obs.index_total or len(audited),
+        )
+        store.upsert_record(
+            study_id,
+            "selection_plan",
+            "primary",
+            selection_plan.model_dump(mode="json"),
+        )
+        store.append_event_and_edge_state(
+            study_id,
+            source="rule",
+            action="freeze_representative_selection",
+            reason=(
+                f"Selected {len(selection_plan.selected_work_ids)} representative works across "
+                f"3 SJTU directions: {selection_plan.selected_work_ids}"
+            ),
+            result_ids=list(selection_plan.selected_work_ids),
+        )
+
+        per_seed_limit = min(
+            100, contract.citation_sampling.per_seed_query_limit
+        )
+        sha_cache_idx = index_pdf_cache_by_sha256(cache_dir)
+        for tid in selection_plan.selected_work_ids:
+            t_raw = raw_candidates_by_id[tid]
+            t_work = _paper_dict_to_work(t_raw, role="target")
+            works_map[tid] = t_work
+            store.upsert_record(
+                study_id, "work", tid, t_work.model_dump(mode="json")
+            )
+
+            t_acq: MaterialAcquisitionResult = acquire_and_register_work_material(
+                t_work,
+                raw_row=t_raw,
+                allow_network=allow_pdf_network,
+                store=store,
+                study_id=study_id,
+                cache_dir=cache_dir,
+                sha_cache_index=sha_cache_idx,
+                source_run_id=study_id,
+            )
+            t_doc: ParsedDocumentIndex | None = t_acq.doc_index
+            if t_acq.version is not None and t_acq.doc_index is not None:
+                versions_map[t_acq.version.version_id] = t_acq.version
+
+            contribs, t_evs = extract_work_contributions(
+                t_work,
+                doc=t_doc,
+                metadata_source_url=t_raw.get("pdf_url") or t_raw.get("source"),
+            )
+            contribs_by_target[tid] = contribs
+            target_evs_by_target[tid] = t_evs
+            for c_obj in contribs:
+                store.upsert_record(
+                    study_id,
+                    "contribution",
+                    c_obj.contribution_id,
+                    c_obj.model_dump(mode="json"),
+                )
+            for ev_obj in t_evs:
+                store.upsert_record(
+                    study_id,
+                    "target_evidence",
+                    ev_obj.evidence_id,
+                    ev_obj.model_dump(mode="json"),
+                )
+
+            seed_tools = ScholarTools(
+                mode=source_mode, shared=shared_dir, pdf_limit=0
+            )
+            seed_adapter = ScholarToolsAdapter(
+                seed_tools,
+                shared_dir=shared_dir,
+                require_offline=(source_mode == "offline"),
+            )
+            cit_obs = seed_adapter.get_citations(tid, limit=per_seed_limit)
+            if cit_obs.source == "online":
+                store.record_fulltext_or_external_usage(
+                    study_id, external_query_delta=1
+                )
+                upstream_run_ids.append(f"openalex_citations:{tid}")
+            elif (shared_dir / f"{tid}.json").is_file():
+                upstream_run_ids.append(f"git:c4584dc:data/shared/{tid}.json")
+
+            upstream_totals[tid] = cit_obs.index_total or len(
+                cit_obs.returned_citing
+            )
+            citing_rows_by_target[tid] = {
+                r["id"]: r for r in cit_obs.returned_citing
+            }
+            store.upsert_record(
+                study_id,
+                "raw_citing_pool",
+                tid,
+                {
+                    "target_work_id": tid,
+                    "index_total": upstream_totals[tid],
+                    "rows": cit_obs.returned_citing,
+                },
+            )
+
+            shared_snippets: dict[str, list[str]] = {}
+            if (shared_dir / f"{tid}.json").is_file():
+                for r_row in cit_obs.returned_citing:
+                    rcid = str(r_row.get("id") or "")
+                    if rcid.startswith("W") and rcid != tid:
+                        ctx_o = seed_adapter.get_citation_contexts(
+                            rcid, tid, expected_target_work_id=tid
+                        )
+                        if ctx_o.excerpts:
+                            shared_snippets[rcid] = [
+                                ex.snippet for ex in ctx_o.excerpts
+                            ]
+
+            abs_enrichment = enrich_citing_candidates_abstracts(
+                cit_obs.returned_citing,
+                allow_network=allow_pdf_network,
+                enabled=True,
+                cache_dir=cache_dir,
+                store=store,
+                study_id=study_id,
+                target_work_id=tid,
+                max_queries=2,
+            )
+
+            s_plan = sample_citations_for_target(
+                target_work=t_work,
+                contributions=contribs,
+                raw_citing_rows=cit_obs.returned_citing,
+                shared_snippets_by_citing=shared_snippets or None,
+                enriched_abstracts_by_citing=abs_enrichment.abstracts_by_citing,
+                abstract_enrichment_audit=abs_enrichment.model_dump(mode="json"),
+                contract=contract,
+                honor_registry=honor_registry,
+            )
+            sampling_plans[tid] = s_plan
+            store.upsert_record(
+                study_id,
+                "sampling_plan",
+                tid,
+                s_plan.model_dump(mode="json"),
+            )
+
+    return FrozenStudyPlan(
+        study_id=study_id,
+        contract=contract,
+        selection_plan=selection_plan,
+        works_map=works_map,
+        versions_map=versions_map,
+        contribs_by_target=contribs_by_target,
+        target_evs_by_target=target_evs_by_target,
+        sampling_plans=sampling_plans,
+        citing_rows_by_target=citing_rows_by_target,
+        upstream_totals=upstream_totals,
+        upstream_run_ids=upstream_run_ids,
+    )
+
+
+async def run_edge_batch(
+    *,
+    plan_state: FrozenStudyPlan,
+    pairs_to_run: Sequence[tuple[str, SampledCitationRow]],
+    store: StudyStore,
+    gateway: OpenAICompatibleGateway,
+    honor_registry: HonorAuditRegistry,
+    allow_pdf_network: bool,
+    acq_coordinator: MaterialAcquisitionCoordinator,
+    outcomes_by_edge: dict[str, EdgeInvestigationOutcome] | None = None,
+    short_doc_char_threshold: int = 75000,
+    max_anchor_previews_override: int | None = None,
+    allow_exploration_tools: bool = True,
+    enable_l4_verifier: bool = True,
+    session_get: Any | None = None,
+) -> dict[str, EdgeInvestigationOutcome]:
+    """Stage 2 (`run_edge_batch`): Resume-aware bounded-concurrency investigation with deduplicated fetching."""
+    study_id = plan_state.study_id
+    contract = plan_state.contract
+    sem = asyncio.Semaphore(contract.budget.concurrency)
+    outcomes = outcomes_by_edge if outcomes_by_edge is not None else {}
+    if not outcomes:
+        for saved_out in store.list_records(study_id, "edge_outcome"):
+            out_obj = EdgeInvestigationOutcome.model_validate(saved_out)
+            outcomes[out_obj.edge.edge_id] = out_obj
+
+    scholar_names = [
+        contract.disambiguation.primary_name,
+        *contract.disambiguation.english_names,
+    ]
+
+    async def _process_one(
+        tid: str, s_row: SampledCitationRow
+    ) -> EdgeInvestigationOutcome:
+        cid = s_row.citing_work_id
+        edge_id = f"edge:{tid}<-{cid}"
+        if edge_id in outcomes:
+            return outcomes[edge_id]
+
+        async with sem:
+            if edge_id in outcomes:
+                return outcomes[edge_id]
+            t_work = plan_state.works_map[tid]
+            raw_c = plan_state.citing_rows_by_target.get(tid, {}).get(cid) or {
+                "id": cid,
+                "title": s_row.title,
+                "authors": s_row.authors,
+                "year": s_row.year,
+                "pdf_url": s_row.pdf_url,
+                "checked_url": s_row.checked_url,
+                "status": s_row.upstream_status,
+            }
+            if cid not in plan_state.works_map:
+                c_work = _paper_dict_to_work(raw_c, role="citing")
+                plan_state.works_map[cid] = c_work
+                store.upsert_record(
+                    study_id, "work", cid, c_work.model_dump(mode="json")
+                )
+            else:
+                c_work = plan_state.works_map[cid]
+
+            t_vers_for_tid = [
+                v
+                for v in plan_state.versions_map.values()
+                if v.work_id == tid
+            ]
+            t_range = (
+                t_vers_for_tid[0].date_range
+                if t_vers_for_tid
+                else _year_date_range(t_work.year)
+            )
+            overlap = classify_author_overlap(t_work, c_work, scholar_names)
+
+            excluded = [
+                ExcludedMarker(
+                    id=it.get("id"),
+                    page=int(it["page"]),
+                    marker=it.get("marker"),
+                    reason=str(it["reason"]),
+                    expected=it.get("expected"),
+                    excluded_by="backend_rule",
+                )
+                for it in (raw_c.get("excluded") or [])
+            ]
+
+            c_acq = await acq_coordinator.acquire(
+                c_work,
+                raw_row=raw_c,
+                allow_network=allow_pdf_network,
+                store=store,
+                study_id=study_id,
+                excluded_markers=excluded,
+                session_get=session_get,
+            )
+
+            access_status = c_acq.access_status
+            stop_override = c_acq.stop_reason
+            c_range = (
+                c_acq.version.date_range
+                if c_acq.version is not None
+                else _year_date_range(c_work.year)
+            )
+
+            reg_docs: dict[str, ParsedDocumentIndex] = {}
+            reg_vers: dict[str, WorkVersion] = {}
+            bound_ref_texts: list[str] = []
+
+            if c_acq.doc_index is not None and c_acq.version is not None:
+                v_obj = c_acq.version
+                doc_idx = c_acq.doc_index
+                assert doc_idx.version_id == v_obj.version_id
+                t_bind_preview = bind_target_references(
+                    doc_idx, target_work=t_work
+                )
+                rmap_preview = doc_idx.reference_map()
+                bound_ref_texts = [
+                    rmap_preview[rid].text
+                    for rid in t_bind_preview.matched_entry_ids
+                    if rid in rmap_preview
+                ]
+                reg_docs[v_obj.version_id] = doc_idx
+                reg_vers[v_obj.version_id] = v_obj
+                plan_state.versions_map[v_obj.version_id] = v_obj
+
+            t_preprint_range = extract_preprint_date_range_from_texts(
+                [
+                    *t_work.source_ids.values(),
+                    *(v.source_url or "" for v in t_vers_for_tid),
+                    *bound_ref_texts,
+                ],
+                published_range=t_range,
+            )
+            chron = classify_chronology(
+                target_published_range=t_range,
+                target_preprint_range=t_preprint_range,
+                citing_range=c_range,
+            )
+
+            edge = CitationEdge(
+                edge_id=edge_id,
+                target_work_id=tid,
+                citing_work_id=cid,
+                version_ids=list(reg_vers.keys()),
+                sample_group=s_row.sample_group,
+                access=access_status,
+                chronology=chron,
+                overlap=overlap,
+                stop_reason=stop_override,
+                dev_contact_disclosed=s_row.dev_contact_disclosed,
+                blind_test_eligible=s_row.blind_test_eligible,
+                dev_contact_note=s_row.dev_contact_note,
+            )
+
+            outcome = await investigate_edge(
+                study_id=study_id,
+                edge=edge,
+                target_work=t_work,
+                citing_work=c_work,
+                contributions=plan_state.contribs_by_target.get(tid, []),
+                target_evidences=plan_state.target_evs_by_target.get(tid, []),
+                registered_docs=reg_docs,
+                registered_versions=reg_vers,
+                gateway=gateway,
+                store=store,
+                honor_registry=honor_registry,
+                excluded_scholar_names=scholar_names,
+                soft_rounds=contract.budget.soft_exploration_rounds_per_edge,
+                hard_max_rounds=contract.budget.hard_max_rounds_per_edge,
+                short_doc_char_threshold=short_doc_char_threshold,
+                max_anchor_previews_override=max_anchor_previews_override,
+                allow_exploration_tools=allow_exploration_tools,
+                enable_l4_verifier=enable_l4_verifier,
+            )
+            outcomes[edge_id] = outcome
+            store.upsert_record(
+                study_id,
+                "edge_outcome",
+                edge_id,
+                outcome.model_dump(mode="json"),
+            )
+            return outcome
+
+    if pairs_to_run:
+        await asyncio.gather(*(_process_one(tid, row) for tid, row in pairs_to_run))
+    return outcomes
+
+
+async def run_supplement_pass(
+    *,
+    plan_state: FrozenStudyPlan,
+    outcomes_by_edge: dict[str, EdgeInvestigationOutcome],
+    store: StudyStore,
+    gateway: OpenAICompatibleGateway,
+    honor_registry: HonorAuditRegistry,
+    allow_pdf_network: bool,
+    acq_coordinator: MaterialAcquisitionCoordinator,
+    short_doc_char_threshold: int = 75000,
+    max_anchor_previews_override: int | None = None,
+    allow_exploration_tools: bool = True,
+    enable_l4_verifier: bool = True,
+    session_get: Any | None = None,
+) -> dict[str, EdgeInvestigationOutcome]:
+    """Stage 3 (`run_supplement_pass`): Evaluate 1-round supplement diagnostic & execute supplement pairs."""
+    study_id = plan_state.study_id
+    contract = plan_state.contract
+    supp_pairs: list[tuple[str, SampledCitationRow]] = []
+
+    for tid in plan_state.selection_plan.selected_work_ids:
+        s_plan = plan_state.sampling_plans[tid]
+        if s_plan.supplement_reason is None:
+            init_fact_rows = []
+            for row in s_plan.initial_sample:
+                eid_init = f"edge:{tid}<-{row.citing_work_id}"
+                if eid_init not in outcomes_by_edge:
+                    continue
+                out_init = outcomes_by_edge[eid_init]
+                ev_init_map = {e.evidence_id: e for e in out_init.evidence}
+                init_fact_rows.append(
+                    build_edge_fact_row(
+                        out_init.edge,
+                        works_map=plan_state.works_map,
+                        versions_map=plan_state.versions_map,
+                        ev_map=ev_init_map,
+                        active_evidence_ids=set(
+                            out_init.publication.active_evidence_ids
+                        ),
+                        edge_claims=out_init.publication.claims,
+                        edge_attributions=out_init.publication.attributions,
+                    )
+                )
+            supp_diag = compute_supplement_diagnostic(tid, init_fact_rows)
+            b_snap_supp = store.get_budget_snapshot(study_id)
+            b_cfg_supp = store.get_budget_config(study_id)
+            rem_llm_supp = max(
+                0,
+                b_cfg_supp.max_llm_requests
+                - b_cfg_supp.reserved_report_synthesis_requests
+                - b_snap_supp.used_requests,
+            )
+            rem_fetch_supp = (
+                max(
+                    0,
+                    b_cfg_supp.max_fulltext_fetches
+                    - b_snap_supp.used_fulltext_fetches,
+                )
+                if allow_pdf_network
+                else None
+            )
+            updated_plan = decide_one_round_supplement(
+                s_plan,
+                attributable_verified_count=supp_diag.attributable_published_edges_count,
+                diagnostic=supp_diag,
+                remaining_llm_requests=rem_llm_supp,
+                remaining_fulltext_fetches=rem_fetch_supp,
+                max_supplement=contract.citation_sampling.max_supplement_pairs_per_work,
+            )
+            plan_state.sampling_plans[tid] = updated_plan
+            store.upsert_record(
+                study_id,
+                "sampling_plan",
+                tid,
+                updated_plan.model_dump(mode="json"),
+            )
+            store.append_event_and_edge_state(
+                study_id,
+                source="rule",
+                action="decide_one_round_supplement",
+                reason=f"Target {tid}: {updated_plan.supplement_reason}",
+                result_ids=[
+                    r.citing_work_id for r in updated_plan.supplement_sample
+                ],
+            )
+
+        for row in plan_state.sampling_plans[tid].supplement_sample:
+            supp_pairs.append((tid, row))
+
+    if supp_pairs:
+        await run_edge_batch(
+            plan_state=plan_state,
+            pairs_to_run=supp_pairs,
+            store=store,
+            gateway=gateway,
+            honor_registry=honor_registry,
+            allow_pdf_network=allow_pdf_network,
+            acq_coordinator=acq_coordinator,
+            outcomes_by_edge=outcomes_by_edge,
+            short_doc_char_threshold=short_doc_char_threshold,
+            max_anchor_previews_override=max_anchor_previews_override,
+            allow_exploration_tools=allow_exploration_tools,
+            enable_l4_verifier=enable_l4_verifier,
+            session_get=session_get,
+        )
+    return outcomes_by_edge
+
+
+async def synthesize_and_export(
+    *,
+    plan_state: FrozenStudyPlan,
+    outcomes_by_edge: dict[str, EdgeInvestigationOutcome],
+    output_root: Path,
+    store: StudyStore,
+    gateway: OpenAICompatibleGateway,
+    honor_registry: HonorAuditRegistry,
+    forbidden_secrets: Sequence[str] = (),
+    enable_l4_verifier: bool = True,
+    extra_manifest_meta: dict[str, Any] | None = None,
+) -> StudyRunSummary:
+    """Stage 4 (`synthesize_and_export`): Aggregate records, validate synthesis, & atomically export 7 files."""
+    study_id = plan_state.study_id
+    contract = plan_state.contract
+    selection_plan = plan_state.selection_plan
+
+    ordered_edges: list[CitationEdge] = []
+    all_evidences: dict[str, Evidence] = {}
+    all_claims: list[Claim] = []
+    all_attrs: list[PersonAttribution] = []
+    all_report_items: list[ReportItem] = []
+
+    for tid in selection_plan.selected_work_ids:
+        for ev in plan_state.target_evs_by_target.get(tid, []):
+            all_evidences[ev.evidence_id] = ev
+        s_plan = plan_state.sampling_plans[tid]
+        for s_row in [*s_plan.initial_sample, *s_plan.supplement_sample]:
+            eid = f"edge:{tid}<-{s_row.citing_work_id}"
+            out = outcomes_by_edge[eid]
+            ordered_edges.append(out.edge)
+            for ev in out.evidence:
+                all_evidences[ev.evidence_id] = ev
+            all_claims.extend(out.claims)
+            all_attrs.extend(out.attributions)
+            all_report_items.extend(out.report_items)
+
+    pol = PublicationPolicy(require_l4_for_strong_claims=enable_l4_verifier)
+    interim_pub = evaluate(
+        all_claims,
+        list(all_evidences.values()),
+        pol,
+        attributions=all_attrs,
+        edges=ordered_edges,
+        versions=list(plan_state.versions_map.values()),
+    )
+    pub_claims_by_tid: dict[str, list[Claim]] = {}
+    edge_to_tid = {e.edge_id: e.target_work_id for e in ordered_edges}
+    for c in interim_pub.claims:
+        if c.status == "published":
+            pub_claims_by_tid.setdefault(edge_to_tid[c.edge_id], []).append(c)
+
+    for tid in selection_plan.selected_work_ids:
+        t_work = plan_state.works_map[tid]
+        t_pub_claims = pub_claims_by_tid.get(tid, [])
+        fallback_txt = build_deterministic_fallback_synthesis(
+            t_work, t_pub_claims
+        )
+        if not t_pub_claims:
+            all_report_items.append(
+                ReportItem(
+                    item_id=f"item:synthesis:{tid}",
+                    target_work_id=tid,
+                    kind="limitation_notice",
+                    text=fallback_txt,
+                    evidence_ids=[
+                        ev.evidence_id
+                        for ev in plan_state.target_evs_by_target.get(tid, [])
+                    ],
+                    status="fallback",
+                    reason="no_published_claims_deterministic_notice",
+                )
+            )
+            continue
+
+        synth_payload = {
+            "representative_title": t_work.title,
+            "approved_claims_count": len(t_pub_claims),
+            "approved_claims": [
+                {
+                    "claim_id": c.claim_id,
+                    "action": c.action,
+                    "scope": c.scope,
+                    "sentiment": c.sentiment,
+                    "text": c.text,
+                }
+                for c in t_pub_claims
+            ],
+        }
+        syn_res = await gateway.invoke_json(
+            study_id=study_id,
+            step_id=f"synthesis:{tid}",
+            role="report_synthesizer",
+            messages=[
+                {"role": "system", "content": SYNTHESIS_SYSTEM_PROMPT},
+                {
+                    "role": "user",
+                    "content": (
+                        "Summarize ONLY the approved claims below in 1-2 concise Chinese sentences "
+                        "and return ONLY JSON {\"summary_zh\": \"...\"}:\n\n"
+                        + json.dumps(synth_payload, ensure_ascii=False, indent=2)
+                    ),
+                },
+            ],
+            response_model=_SynthesisDraft,
+            max_tokens=400,
+        )
+        chosen_text = fallback_txt
+        is_fallback = True
+        if syn_res.ok and syn_res.parsed is not None:
+            valid_syn, _why = validate_synthesis_observation(
+                syn_res.parsed.summary_zh, t_pub_claims
+            )
+            if valid_syn:
+                chosen_text = syn_res.parsed.summary_zh.strip()
+                is_fallback = False
+
+        all_report_items.append(
+            ReportItem(
+                item_id=f"item:synthesis:{tid}",
+                target_work_id=tid,
+                kind="synthesis_observation",
+                text=chosen_text,
+                claim_ids=[c.claim_id for c in t_pub_claims],
+                status="fallback" if is_fallback else "published",
+                reason=(
+                    "deterministic_fallback"
+                    if is_fallback
+                    else "validated_llm_synthesis"
+                ),
+            )
+        )
+
+    final_pub = evaluate(
+        all_claims,
+        list(all_evidences.values()),
+        pol,
+        attributions=all_attrs,
+        report_items=all_report_items,
+        edges=ordered_edges,
+        versions=list(plan_state.versions_map.values()),
+    )
+    fallback_ids = {
+        ri.item_id for ri in all_report_items if ri.status == "fallback"
+    }
+    for ri in final_pub.report_items:
+        if ri.item_id in fallback_ids and ri.status == "published":
+            ri.status = "fallback"
+
+    snapshot_id = datetime.now(timezone.utc).strftime("snap_%Y%m%dT%H%M%SZ")
+    events_all = store.list_events(study_id)
+    budget_snap = store.get_budget_snapshot(study_id)
+
+    snap_dir = export_frozen_snapshot(
+        output_root=output_root,
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        git_commit=_current_git_commit(),
+        git_dirty=_current_git_dirty(),
+        upstream_run_ids=plan_state.upstream_run_ids,
+        prompt_sha256=_prompt_bundle_sha256(),
+        prompt_components_sha256=_prompt_components_sha256(),
+        contract=contract,
+        selection_plan=selection_plan,
+        contributions=[
+            c
+            for tid in selection_plan.selected_work_ids
+            for c in plan_state.contribs_by_target.get(tid, [])
+        ],
+        sampling_plans=plan_state.sampling_plans,
+        upstream_index_totals=plan_state.upstream_totals,
+        works=list(plan_state.works_map.values()),
+        versions=list(plan_state.versions_map.values()),
+        edges=ordered_edges,
+        evidences=list(all_evidences.values()),
+        publication=final_pub,
+        events=events_all,
+        budget_used=budget_snap,
+        honor_registry=honor_registry,
+        forbidden_secrets=forbidden_secrets,
+        identity_audits_by_edge={
+            eid: out.identity_audit for eid, out in outcomes_by_edge.items()
+        },
+        extra_manifest_meta=extra_manifest_meta,
+    )
+
+    return StudyRunSummary(
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        snapshot_dir=str(snap_dir),
+        selected_work_ids=list(selection_plan.selected_work_ids),
+        total_edges=len(ordered_edges),
+        published_claims=len(final_pub.published_claim_ids),
+        published_attributions=len(final_pub.published_attribution_ids),
+    )
+
+
 async def _run_study_pipeline(
     *,
     study_id: str,
@@ -212,7 +1030,16 @@ async def _run_study_pipeline(
     allow_pdf_network: bool,
     gateway_client: Any | None = None,
     honor_registry: HonorAuditRegistry | None = None,
+    short_doc_char_threshold: int = 75000,
+    max_anchor_previews_override: int | None = None,
+    allow_exploration_tools: bool = True,
+    enable_l4_verifier: bool = True,
+    extra_manifest_meta: dict[str, Any] | None = None,
 ) -> StudyRunSummary:
+    if study_id in READONLY_HISTORICAL_STUDY_IDS:
+        raise PermissionError(
+            f"Historical study_id {study_id!r} is permanently read-only and must never be overwritten."
+        )
     active_honor_registry = honor_registry or load_honor_registry(
         contract.notable_scholar_policy.honor_registry_path
     )
@@ -221,7 +1048,8 @@ async def _run_study_pipeline(
     store = StudyStore(study_dir / "study.sqlite3")
     store.init_or_load_study(study_id, contract)
 
-    load_dotenv(REPO_ROOT / ".env", interpolate=False)
+    if os.getenv("PYTHON_DOTENV_DISABLED") != "1" and os.getenv("AGENT_OFFLINE_ONLY") != "1":
+        load_dotenv(REPO_ROOT / ".env", interpolate=False)
     api_key_val = os.getenv(contract.model.api_key_env, "")
     forbidden_secrets = (api_key_val,) if api_key_val else ()
 
@@ -229,640 +1057,57 @@ async def _run_study_pipeline(
         contract.model, store, client=gateway_client
     )
     try:
-        # ------------------------------------------------------------------
-        # Step 1: Load or Freeze Selection Plan, Contributions, & Initial Sample
-        # ------------------------------------------------------------------
-        saved_plan_rows = store.list_records(study_id, "selection_plan")
-        works_map: dict[str, Work] = {
-            w["work_id"]: Work.model_validate(w)
-            for w in store.list_records(study_id, "work")
-        }
-        versions_map: dict[str, WorkVersion] = {
-            v["version_id"]: WorkVersion.model_validate(v)
-            for v in store.list_records(study_id, "version")
-        }
-        contribs_by_target: dict[str, list[Contribution]] = {}
-        target_evs_by_target: dict[str, list[Evidence]] = {}
-        sampling_plans: dict[str, TargetCitationSamplingPlan] = {}
-        citing_rows_by_target: dict[str, dict[str, dict[str, Any]]] = {}
-        upstream_totals: dict[str, int] = {}
-        upstream_run_ids: list[str] = [
-            f"git:c4584dc:data/shared/candidates.json"
-        ]
-
-        if saved_plan_rows:
-            selection_plan = RepresentativeSelectionPlan.model_validate(
-                saved_plan_rows[0]
-            )
-            for c_raw in store.list_records(study_id, "contribution"):
-                c_obj = Contribution.model_validate(c_raw)
-                contribs_by_target.setdefault(c_obj.work_id, []).append(c_obj)
-            for ev_raw in store.list_records(study_id, "target_evidence"):
-                ev_obj = Evidence.model_validate(ev_raw)
-                if ev_obj.work_id:
-                    target_evs_by_target.setdefault(ev_obj.work_id, []).append(ev_obj)
-            for sp_raw in store.list_records(study_id, "sampling_plan"):
-                sp_obj = TargetCitationSamplingPlan.model_validate(sp_raw)
-                sampling_plans[sp_obj.target_work_id] = sp_obj
-            for cr_raw in store.list_records(study_id, "raw_citing_pool"):
-                tid = cr_raw["target_work_id"]
-                upstream_totals[tid] = int(cr_raw.get("index_total") or 0)
-                citing_rows_by_target[tid] = {
-                    r["id"]: r for r in cr_raw["rows"]
-                }
-        else:
-            author_id = contract.scholar_seed.candidate_author_id
-            disc_tools = ScholarTools(
-                mode=source_mode, shared=shared_dir, pdf_limit=0
-            )
-            disc_adapter = ScholarToolsAdapter(
-                disc_tools,
-                shared_dir=shared_dir,
-                require_offline=(source_mode == "offline"),
-            )
-            auth_obs = disc_adapter.get_author_papers(author_id, limit=50)
-            if auth_obs.source == "online":
-                store.record_fulltext_or_external_usage(
-                    study_id, external_query_delta=1
-                )
-
-            raw_candidates_by_id = {
-                r["id"]: r for r in auth_obs.returned_works
-            }
-            audited = audit_author_candidates(auth_obs.returned_works, contract)
-            selection_plan = select_representative_works(
-                audited,
-                contract,
-                index_total=auth_obs.index_total or len(audited),
-            )
-            store.upsert_record(
-                study_id,
-                "selection_plan",
-                "primary",
-                selection_plan.model_dump(mode="json"),
-            )
-            store.append_event_and_edge_state(
-                study_id,
-                source="rule",
-                action="freeze_representative_selection",
-                reason=(
-                    f"Selected {len(selection_plan.selected_work_ids)} representative works across "
-                    f"3 SJTU directions: {selection_plan.selected_work_ids}"
-                ),
-                result_ids=list(selection_plan.selected_work_ids),
-            )
-
-            # Extract contributions & recall citations per representative work (seed-isolated ScholarTools!)
-            per_seed_limit = min(
-                100, contract.citation_sampling.per_seed_query_limit
-            )
-            sha_cache_idx = index_pdf_cache_by_sha256(CACHE)
-            for tid in selection_plan.selected_work_ids:
-                t_raw = raw_candidates_by_id[tid]
-                t_work = _paper_dict_to_work(t_raw, role="target")
-                works_map[tid] = t_work
-                store.upsert_record(
-                    study_id, "work", tid, t_work.model_dump(mode="json")
-                )
-
-                t_acq: MaterialAcquisitionResult = acquire_and_register_work_material(
-                    t_work,
-                    raw_row=t_raw,
-                    allow_network=allow_pdf_network,
-                    store=store,
-                    study_id=study_id,
-                    cache_dir=CACHE,
-                    sha_cache_index=sha_cache_idx,
-                    source_run_id=study_id,
-                )
-                t_doc: ParsedDocumentIndex | None = t_acq.doc_index
-                if t_acq.version is not None and t_acq.doc_index is not None:
-                    versions_map[t_acq.version.version_id] = t_acq.version
-
-                contribs, t_evs = extract_work_contributions(
-                    t_work,
-                    doc=t_doc,
-                    metadata_source_url=t_raw.get("pdf_url") or t_raw.get("source"),
-                )
-                contribs_by_target[tid] = contribs
-                target_evs_by_target[tid] = t_evs
-                for c_obj in contribs:
-                    store.upsert_record(
-                        study_id,
-                        "contribution",
-                        c_obj.contribution_id,
-                        c_obj.model_dump(mode="json"),
-                    )
-                for ev_obj in t_evs:
-                    store.upsert_record(
-                        study_id,
-                        "target_evidence",
-                        ev_obj.evidence_id,
-                        ev_obj.model_dump(mode="json"),
-                    )
-
-                # Seed-isolated ScholarTools instance with pdf_limit=0 (`用 pdf_limit=0 先抓元数据，冻结后定向取文`)
-                seed_tools = ScholarTools(
-                    mode=source_mode, shared=shared_dir, pdf_limit=0
-                )
-                seed_adapter = ScholarToolsAdapter(
-                    seed_tools,
-                    shared_dir=shared_dir,
-                    require_offline=(source_mode == "offline"),
-                )
-                cit_obs = seed_adapter.get_citations(tid, limit=per_seed_limit)
-                if cit_obs.source == "online":
-                    store.record_fulltext_or_external_usage(
-                        study_id, external_query_delta=1
-                    )
-                    upstream_run_ids.append(f"openalex_citations:{tid}")
-                elif (shared_dir / f"{tid}.json").is_file():
-                    upstream_run_ids.append(
-                        f"git:c4584dc:data/shared/{tid}.json"
-                    )
-
-                upstream_totals[tid] = cit_obs.index_total or len(
-                    cit_obs.returned_citing
-                )
-                citing_rows_by_target[tid] = {
-                    r["id"]: r for r in cit_obs.returned_citing
-                }
-                store.upsert_record(
-                    study_id,
-                    "raw_citing_pool",
-                    tid,
-                    {
-                        "target_work_id": tid,
-                        "index_total": upstream_totals[tid],
-                        "rows": cit_obs.returned_citing,
-                    },
-                )
-
-                shared_snippets: dict[str, list[str]] = {}
-                if (shared_dir / f"{tid}.json").is_file():
-                    for r_row in cit_obs.returned_citing:
-                        rcid = str(r_row.get("id") or "")
-                        if rcid.startswith("W") and rcid != tid:
-                            ctx_o = seed_adapter.get_citation_contexts(
-                                rcid, tid, expected_target_work_id=tid
-                            )
-                            if ctx_o.excerpts:
-                                shared_snippets[rcid] = [
-                                    ex.snippet for ex in ctx_o.excerpts
-                                ]
-
-                abs_enrichment = enrich_citing_candidates_abstracts(
-                    cit_obs.returned_citing,
-                    allow_network=allow_pdf_network,
-                    enabled=True,
-                    cache_dir=CACHE,
-                    store=store,
-                    study_id=study_id,
-                    target_work_id=tid,
-                    max_queries=2,
-                )
-
-                s_plan = sample_citations_for_target(
-                    target_work=t_work,
-                    contributions=contribs,
-                    raw_citing_rows=cit_obs.returned_citing,
-                    shared_snippets_by_citing=shared_snippets or None,
-                    enriched_abstracts_by_citing=abs_enrichment.abstracts_by_citing,
-                    abstract_enrichment_audit=abs_enrichment.model_dump(mode="json"),
-                    contract=contract,
-                    honor_registry=active_honor_registry,
-                )
-                sampling_plans[tid] = s_plan
-                store.upsert_record(
-                    study_id,
-                    "sampling_plan",
-                    tid,
-                    s_plan.model_dump(mode="json"),
-                )
-
-        # ------------------------------------------------------------------
-        # Step 2: Helper to Investigate a Sampled Pair (Resume-Aware + Bounded Concurrency)
-        # ------------------------------------------------------------------
-        sem = asyncio.Semaphore(contract.budget.concurrency)
-        outcomes_by_edge: dict[str, EdgeInvestigationOutcome] = {}
-        for saved_out in store.list_records(study_id, "edge_outcome"):
-            out_obj = EdgeInvestigationOutcome.model_validate(saved_out)
-            outcomes_by_edge[out_obj.edge.edge_id] = out_obj
-
-        scholar_names = [
-            contract.disambiguation.primary_name,
-            *contract.disambiguation.english_names,
-        ]
-
-        sha_cache_runtime = index_pdf_cache_by_sha256(CACHE)
-
-        async def _process_sampled_row(
-            tid: str, s_row: SampledCitationRow
-        ) -> EdgeInvestigationOutcome:
-            cid = s_row.citing_work_id
-            edge_id = f"edge:{tid}<-{cid}"
-            if edge_id in outcomes_by_edge:
-                return outcomes_by_edge[edge_id]
-
-            async with sem:
-                t_work = works_map[tid]
-                raw_c = citing_rows_by_target.get(tid, {}).get(cid) or {
-                    "id": cid,
-                    "title": s_row.title,
-                    "authors": s_row.authors,
-                    "year": s_row.year,
-                    "pdf_url": s_row.pdf_url,
-                    "checked_url": s_row.checked_url,
-                    "status": s_row.upstream_status,
-                }
-                if cid not in works_map:
-                    c_work = _paper_dict_to_work(raw_c, role="citing")
-                    works_map[cid] = c_work
-                    store.upsert_record(
-                        study_id, "work", cid, c_work.model_dump(mode="json")
-                    )
-                else:
-                    c_work = works_map[cid]
-
-                t_vers_for_tid = [
-                    v for v in versions_map.values() if v.work_id == tid
-                ]
-                t_range = (
-                    t_vers_for_tid[0].date_range
-                    if t_vers_for_tid
-                    else _year_date_range(t_work.year)
-                )
-                overlap = classify_author_overlap(t_work, c_work, scholar_names)
-
-                excluded = [
-                    ExcludedMarker(
-                        id=it.get("id"),
-                        page=int(it["page"]),
-                        marker=it.get("marker"),
-                        reason=str(it["reason"]),
-                        expected=it.get("expected"),
-                        excluded_by="backend_rule",
-                    )
-                    for it in (raw_c.get("excluded") or [])
-                ]
-
-                c_acq: MaterialAcquisitionResult = await asyncio.to_thread(
-                    acquire_and_register_work_material,
-                    c_work,
-                    raw_row=raw_c,
-                    allow_network=allow_pdf_network,
-                    store=store,
-                    study_id=study_id,
-                    cache_dir=CACHE,
-                    sha_cache_index=sha_cache_runtime,
-                    excluded_markers=excluded,
-                    source_run_id=study_id,
-                )
-
-                access_status = c_acq.access_status
-                stop_override = c_acq.stop_reason
-                c_range = (
-                    c_acq.version.date_range
-                    if c_acq.version is not None
-                    else _year_date_range(c_work.year)
-                )
-
-                reg_docs: dict[str, ParsedDocumentIndex] = {}
-                reg_vers: dict[str, WorkVersion] = {}
-                bound_ref_texts: list[str] = []
-
-                if c_acq.doc_index is not None and c_acq.version is not None:
-                    v_obj = c_acq.version
-                    doc_idx = c_acq.doc_index
-                    assert doc_idx.version_id == v_obj.version_id
-                    t_bind_preview = bind_target_references(
-                        doc_idx, target_work=t_work
-                    )
-                    rmap_preview = doc_idx.reference_map()
-                    bound_ref_texts = [
-                        rmap_preview[rid].text
-                        for rid in t_bind_preview.matched_entry_ids
-                        if rid in rmap_preview
-                    ]
-                    reg_docs[v_obj.version_id] = doc_idx
-                    reg_vers[v_obj.version_id] = v_obj
-                    versions_map[v_obj.version_id] = v_obj
-
-                t_preprint_range = extract_preprint_date_range_from_texts(
-                    [
-                        *t_work.source_ids.values(),
-                        *(v.source_url or "" for v in t_vers_for_tid),
-                        *bound_ref_texts,
-                    ],
-                    published_range=t_range,
-                )
-                chron = classify_chronology(
-                    target_published_range=t_range,
-                    target_preprint_range=t_preprint_range,
-                    citing_range=c_range,
-                )
-
-                edge = CitationEdge(
-                    edge_id=edge_id,
-                    target_work_id=tid,
-                    citing_work_id=cid,
-                    version_ids=list(reg_vers.keys()),
-                    sample_group=s_row.sample_group,
-                    access=access_status,
-                    chronology=chron,
-                    overlap=overlap,
-                    stop_reason=stop_override,
-                    dev_contact_disclosed=s_row.dev_contact_disclosed,
-                    blind_test_eligible=s_row.blind_test_eligible,
-                    dev_contact_note=s_row.dev_contact_note,
-                )
-
-                outcome = await investigate_edge(
-                    study_id=study_id,
-                    edge=edge,
-                    target_work=t_work,
-                    citing_work=c_work,
-                    contributions=contribs_by_target.get(tid, []),
-                    target_evidences=target_evs_by_target.get(tid, []),
-                    registered_docs=reg_docs,
-                    registered_versions=reg_vers,
-                    gateway=gateway,
-                    store=store,
-                    honor_registry=active_honor_registry,
-                    excluded_scholar_names=scholar_names,
-                    soft_rounds=contract.budget.soft_exploration_rounds_per_edge,
-                    hard_max_rounds=contract.budget.hard_max_rounds_per_edge,
-                )
-                outcomes_by_edge[edge_id] = outcome
-                store.upsert_record(
-                    study_id,
-                    "edge_outcome",
-                    edge_id,
-                    outcome.model_dump(mode="json"),
-                )
-                return outcome
-
-        # Execute initial sample for each representative work
-        for tid in selection_plan.selected_work_ids:
-            s_plan = sampling_plans[tid]
-            await asyncio.gather(
-                *(_process_sampled_row(tid, row) for row in s_plan.initial_sample)
-            )
-
-        # ------------------------------------------------------------------
-        # Step 3: Coverage Audit & Recorded 1-Round Supplement (`<= 3` pairs/work)
-        # ------------------------------------------------------------------
-        for tid in selection_plan.selected_work_ids:
-            s_plan = sampling_plans[tid]
-            if s_plan.supplement_reason is None:
-                init_fact_rows = []
-                for row in s_plan.initial_sample:
-                    eid_init = f"edge:{tid}<-{row.citing_work_id}"
-                    if eid_init not in outcomes_by_edge:
-                        continue
-                    out_init = outcomes_by_edge[eid_init]
-                    ev_init_map = {e.evidence_id: e for e in out_init.evidence}
-                    init_fact_rows.append(
-                        build_edge_fact_row(
-                            out_init.edge,
-                            works_map=works_map,
-                            versions_map=versions_map,
-                            ev_map=ev_init_map,
-                            active_evidence_ids=set(
-                                out_init.publication.active_evidence_ids
-                            ),
-                            edge_claims=out_init.publication.claims,
-                            edge_attributions=out_init.publication.attributions,
-                        )
-                    )
-                supp_diag = compute_supplement_diagnostic(tid, init_fact_rows)
-                b_snap_supp = store.get_budget_snapshot(study_id)
-                b_cfg_supp = store.get_budget_config(study_id)
-                rem_llm_supp = max(
-                    0,
-                    b_cfg_supp.max_llm_requests
-                    - b_cfg_supp.reserved_report_synthesis_requests
-                    - b_snap_supp.used_requests,
-                )
-                rem_fetch_supp = (
-                    max(0, b_cfg_supp.max_fulltext_fetches - b_snap_supp.used_fulltext_fetches)
-                    if allow_pdf_network
-                    else None
-                )
-                updated_plan = decide_one_round_supplement(
-                    s_plan,
-                    attributable_verified_count=supp_diag.attributable_published_edges_count,
-                    diagnostic=supp_diag,
-                    remaining_llm_requests=rem_llm_supp,
-                    remaining_fulltext_fetches=rem_fetch_supp,
-                    max_supplement=contract.citation_sampling.max_supplement_pairs_per_work,
-                )
-                sampling_plans[tid] = updated_plan
-                store.upsert_record(
-                    study_id,
-                    "sampling_plan",
-                    tid,
-                    updated_plan.model_dump(mode="json"),
-                )
-                store.append_event_and_edge_state(
-                    study_id,
-                    source="rule",
-                    action="decide_one_round_supplement",
-                    reason=f"Target {tid}: {updated_plan.supplement_reason}",
-                    result_ids=[
-                        r.citing_work_id for r in updated_plan.supplement_sample
-                    ],
-                )
-
-            if sampling_plans[tid].supplement_sample:
-                await asyncio.gather(
-                    *(
-                        _process_sampled_row(tid, row)
-                        for row in sampling_plans[tid].supplement_sample
-                    )
-                )
-
-        # ------------------------------------------------------------------
-        # Step 4: Aggregate All Records, Generate Validated Synthesis, & Export Snapshot
-        # ------------------------------------------------------------------
-        ordered_edges: list[CitationEdge] = []
-        all_evidences: dict[str, Evidence] = {}
-        all_claims: list[Claim] = []
-        all_attrs: list[PersonAttribution] = []
-        all_report_items: list[ReportItem] = []
-
-        for tid in selection_plan.selected_work_ids:
-            for ev in target_evs_by_target.get(tid, []):
-                all_evidences[ev.evidence_id] = ev
-            s_plan = sampling_plans[tid]
-            for s_row in [*s_plan.initial_sample, *s_plan.supplement_sample]:
-                eid = f"edge:{tid}<-{s_row.citing_work_id}"
-                out = outcomes_by_edge[eid]
-                ordered_edges.append(out.edge)
-                for ev in out.evidence:
-                    all_evidences[ev.evidence_id] = ev
-                all_claims.extend(out.claims)
-                all_attrs.extend(out.attributions)
-                all_report_items.extend(out.report_items)
-
-        # Pre-evaluate claims & attributions so synthesis only references published claims
-        pol = PublicationPolicy(require_l4_for_strong_claims=True)
-        interim_pub = evaluate(
-            all_claims,
-            list(all_evidences.values()),
-            pol,
-            attributions=all_attrs,
-            edges=ordered_edges,
-            versions=list(versions_map.values()),
-        )
-        pub_claims_by_tid: dict[str, list[Claim]] = {}
-        edge_to_tid = {e.edge_id: e.target_work_id for e in ordered_edges}
-        for c in interim_pub.claims:
-            if c.status == "published":
-                pub_claims_by_tid.setdefault(edge_to_tid[c.edge_id], []).append(c)
-
-        for tid in selection_plan.selected_work_ids:
-            t_work = works_map[tid]
-            t_pub_claims = pub_claims_by_tid.get(tid, [])
-            fallback_txt = build_deterministic_fallback_synthesis(
-                t_work, t_pub_claims
-            )
-            if not t_pub_claims:
-                all_report_items.append(
-                    ReportItem(
-                        item_id=f"item:synthesis:{tid}",
-                        target_work_id=tid,
-                        kind="limitation_notice",
-                        text=fallback_txt,
-                        evidence_ids=[
-                            ev.evidence_id
-                            for ev in target_evs_by_target.get(tid, [])
-                        ],
-                        status="fallback",
-                        reason="no_published_claims_deterministic_notice",
-                    )
-                )
-                continue
-
-            synth_payload = {
-                "representative_title": t_work.title,
-                "approved_claims_count": len(t_pub_claims),
-                "approved_claims": [
-                    {
-                        "claim_id": c.claim_id,
-                        "action": c.action,
-                        "scope": c.scope,
-                        "sentiment": c.sentiment,
-                        "text": c.text,
-                    }
-                    for c in t_pub_claims
-                ],
-            }
-            syn_res = await gateway.invoke_json(
-                study_id=study_id,
-                step_id=f"synthesis:{tid}",
-                role="report_synthesizer",
-                messages=[
-                    {"role": "system", "content": SYNTHESIS_SYSTEM_PROMPT},
-                    {
-                        "role": "user",
-                        "content": (
-                            "Summarize ONLY the approved claims below in 1-2 concise Chinese sentences "
-                            "and return ONLY JSON {\"summary_zh\": \"...\"}:\n\n"
-                            + json.dumps(
-                                synth_payload, ensure_ascii=False, indent=2
-                            )
-                        ),
-                    },
-                ],
-                response_model=_SynthesisDraft,
-                max_tokens=400,
-            )
-            chosen_text = fallback_txt
-            is_fallback = True
-            if syn_res.ok and syn_res.parsed is not None:
-                valid_syn, _why = validate_synthesis_observation(
-                    syn_res.parsed.summary_zh, t_pub_claims
-                )
-                if valid_syn:
-                    chosen_text = syn_res.parsed.summary_zh.strip()
-                    is_fallback = False
-
-            all_report_items.append(
-                ReportItem(
-                    item_id=f"item:synthesis:{tid}",
-                    target_work_id=tid,
-                    kind="synthesis_observation",
-                    text=chosen_text,
-                    claim_ids=[c.claim_id for c in t_pub_claims],
-                    status="fallback" if is_fallback else "published",
-                    reason=(
-                        "deterministic_fallback"
-                        if is_fallback
-                        else "validated_llm_synthesis"
-                    ),
-                )
-            )
-
-        final_pub = evaluate(
-            all_claims,
-            list(all_evidences.values()),
-            pol,
-            attributions=all_attrs,
-            report_items=all_report_items,
-            edges=ordered_edges,
-            versions=list(versions_map.values()),
-        )
-        # Keep deterministic fallback status marker on fallback items that passed dependency checks
-        fallback_ids = {
-            ri.item_id for ri in all_report_items if ri.status == "fallback"
-        }
-        for ri in final_pub.report_items:
-            if ri.item_id in fallback_ids and ri.status == "published":
-                ri.status = "fallback"
-
-        snapshot_id = datetime.now(timezone.utc).strftime("snap_%Y%m%dT%H%M%SZ")
-        events_all = store.list_events(study_id)
-        budget_snap = store.get_budget_snapshot(study_id)
-
-        snap_dir = export_frozen_snapshot(
-            output_root=output_root,
+        plan_state = freeze_study_plan(
             study_id=study_id,
-            snapshot_id=snapshot_id,
-            git_commit=_current_git_commit(),
-            upstream_run_ids=upstream_run_ids,
-            prompt_sha256=_prompt_bundle_sha256(),
             contract=contract,
-            selection_plan=selection_plan,
-            contributions=[
-                c
-                for tid in selection_plan.selected_work_ids
-                for c in contribs_by_target.get(tid, [])
-            ],
-            sampling_plans=sampling_plans,
-            upstream_index_totals=upstream_totals,
-            works=list(works_map.values()),
-            versions=list(versions_map.values()),
-            edges=ordered_edges,
-            evidences=list(all_evidences.values()),
-            publication=final_pub,
-            events=events_all,
-            budget_used=budget_snap,
+            store=store,
+            shared_dir=shared_dir,
+            source_mode=source_mode,
+            allow_pdf_network=allow_pdf_network,
+            honor_registry=active_honor_registry,
+        )
+        acq_coordinator = MaterialAcquisitionCoordinator(cache_dir=CACHE)
+        initial_pairs = [
+            (tid, row)
+            for tid in plan_state.selection_plan.selected_work_ids
+            for row in plan_state.sampling_plans[tid].initial_sample
+        ]
+        outcomes_by_edge = await run_edge_batch(
+            plan_state=plan_state,
+            pairs_to_run=initial_pairs,
+            store=store,
+            gateway=gateway,
+            honor_registry=active_honor_registry,
+            allow_pdf_network=allow_pdf_network,
+            acq_coordinator=acq_coordinator,
+            short_doc_char_threshold=short_doc_char_threshold,
+            max_anchor_previews_override=max_anchor_previews_override,
+            allow_exploration_tools=allow_exploration_tools,
+            enable_l4_verifier=enable_l4_verifier,
+        )
+        await run_supplement_pass(
+            plan_state=plan_state,
+            outcomes_by_edge=outcomes_by_edge,
+            store=store,
+            gateway=gateway,
+            honor_registry=active_honor_registry,
+            allow_pdf_network=allow_pdf_network,
+            acq_coordinator=acq_coordinator,
+            short_doc_char_threshold=short_doc_char_threshold,
+            max_anchor_previews_override=max_anchor_previews_override,
+            allow_exploration_tools=allow_exploration_tools,
+            enable_l4_verifier=enable_l4_verifier,
+        )
+        return await synthesize_and_export(
+            plan_state=plan_state,
+            outcomes_by_edge=outcomes_by_edge,
+            output_root=output_root,
+            store=store,
+            gateway=gateway,
             honor_registry=active_honor_registry,
             forbidden_secrets=forbidden_secrets,
-            identity_audits_by_edge={
-                eid: out.identity_audit for eid, out in outcomes_by_edge.items()
-            },
-        )
-
-        return StudyRunSummary(
-            study_id=study_id,
-            snapshot_id=snapshot_id,
-            snapshot_dir=str(snap_dir),
-            selected_work_ids=list(selection_plan.selected_work_ids),
-            total_edges=len(ordered_edges),
-            published_claims=len(final_pub.published_claim_ids),
-            published_attributions=len(final_pub.published_attribution_ids),
+            enable_l4_verifier=enable_l4_verifier,
+            extra_manifest_meta=extra_manifest_meta,
         )
     finally:
         await gateway.aclose()
@@ -907,6 +1152,10 @@ def resume(
     gateway_client: Any | None = None,
 ) -> StudyRunSummary:
     """Resume an existing `study_id` from its persisted SQLite contract & completed edge states."""
+    if study_id in READONLY_HISTORICAL_STUDY_IDS:
+        raise PermissionError(
+            f"Historical study_id {study_id!r} is permanently read-only and must never be resumed/overwritten."
+        )
     db_path = Path(output_root) / study_id / "study.sqlite3"
     if not db_path.is_file():
         raise FileNotFoundError(f"Study database not found: {db_path}")

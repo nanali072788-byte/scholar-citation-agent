@@ -18,8 +18,10 @@ from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import html
+import importlib.metadata
 import json
 from pathlib import Path
+import platform
 import re
 import shutil
 from typing import Any, Sequence
@@ -429,7 +431,25 @@ def _render_evidence_badges(
     return " ".join(badges)
 
 
-def render_chinese_html_report(
+class StudyReportView(StrictModel):
+    """Immutable report view object decoupling data aggregation from pure HTML rendering (T6)."""
+
+    study_id: str
+    snapshot_id: str
+    contract: StudyInputContract
+    selection_plan: RepresentativeSelectionPlan
+    contributions: list[Contribution]
+    coverage: dict[str, Any]
+    works: list[Work]
+    versions: list[WorkVersion]
+    edges: list[CitationEdge]
+    evidences: list[Evidence]
+    publication: PublicationResult
+    events: list[AgentEvent]
+    fact_table: StudyFactTable
+
+
+def build_report_view(
     *,
     study_id: str,
     snapshot_id: str,
@@ -444,14 +464,10 @@ def render_chinese_html_report(
     publication: PublicationResult,
     events: Sequence[AgentEvent],
     fact_table: StudyFactTable | None = None,
-) -> str:
-    """Deterministically render `report.html` from canonical `StudyFactTable` & `[E01]` links."""
+) -> StudyReportView:
+    """Build the canonical `StudyReportView` from `StudyFactTable` & `PublicationResult`."""
     works_map = {w.work_id: w for w in works}
     ev_map = {e.evidence_id: e for e in evidences}
-    contribs_by_work: dict[str, list[Contribution]] = {}
-    for c in contributions:
-        contribs_by_work.setdefault(c.work_id, []).append(c)
-
     ft = fact_table or build_study_fact_table(
         study_id=study_id,
         snapshot_id=snapshot_id,
@@ -463,6 +479,42 @@ def render_chinese_html_report(
         publication=publication,
         events=events,
     )
+    return StudyReportView(
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        contract=contract,
+        selection_plan=selection_plan,
+        contributions=list(contributions),
+        coverage=coverage,
+        works=list(works),
+        versions=list(versions),
+        edges=list(edges),
+        evidences=list(evidences),
+        publication=publication,
+        events=list(events),
+        fact_table=ft,
+    )
+
+
+def render_report_view_html(view: StudyReportView) -> str:
+    """Pure HTML renderer taking an already-built `StudyReportView` (zero side effects)."""
+    study_id = view.study_id
+    snapshot_id = view.snapshot_id
+    contract = view.contract
+    selection_plan = view.selection_plan
+    contributions = view.contributions
+    coverage = view.coverage
+    works = view.works
+    evidences = view.evidences
+    publication = view.publication
+    events = view.events
+    ft = view.fact_table
+
+    works_map = {w.work_id: w for w in works}
+    ev_map = {e.evidence_id: e for e in evidences}
+    contribs_by_work: dict[str, list[Contribution]] = {}
+    for c in contributions:
+        contribs_by_work.setdefault(c.work_id, []).append(c)
 
     pub_claims = [c for c in publication.claims if c.status == "published"]
     pub_claims_map = {c.claim_id: c for c in pub_claims}
@@ -834,6 +886,41 @@ def render_chinese_html_report(
     return "\n".join(parts) + "\n"
 
 
+def render_chinese_html_report(
+    *,
+    study_id: str,
+    snapshot_id: str,
+    contract: StudyInputContract,
+    selection_plan: RepresentativeSelectionPlan,
+    contributions: Sequence[Contribution],
+    coverage: dict[str, Any],
+    works: Sequence[Work],
+    versions: Sequence[WorkVersion],
+    edges: Sequence[CitationEdge],
+    evidences: Sequence[Evidence],
+    publication: PublicationResult,
+    events: Sequence[AgentEvent],
+    fact_table: StudyFactTable | None = None,
+) -> str:
+    """Deterministically build `StudyReportView` and pure-render `report.html`."""
+    view = build_report_view(
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        contract=contract,
+        selection_plan=selection_plan,
+        contributions=contributions,
+        coverage=coverage,
+        works=works,
+        versions=versions,
+        edges=edges,
+        evidences=evidences,
+        publication=publication,
+        events=events,
+        fact_table=fact_table,
+    )
+    return render_report_view_html(view)
+
+
 # ---------------------------------------------------------------------------
 # 4. Atomic Snapshot Exporter & Snapshot Integrity Validator
 # ---------------------------------------------------------------------------
@@ -847,6 +934,72 @@ REQUIRED_SNAPSHOT_FILES: tuple[str, ...] = (
     "report.html",
     "manifest.json",
 )
+
+
+_PRIVATE_PATH_RE = re.compile(
+    r"(?:^|[\s\"'(=])(?:/Users/|/home/|/var/folders/|[A-Za-z]:\\\\Users\\\\)[^\s\"'<>]+"
+)
+_SECRET_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{12,}")
+
+
+def collect_dependency_versions() -> dict[str, str]:
+    """Collect exact runtime Python & core package versions for `manifest.json` reproducibility."""
+    versions: dict[str, str] = {"python": platform.python_version()}
+    for pkg in ("pydantic", "openai", "pypdf", "requests", "python-dotenv"):
+        try:
+            versions[pkg] = importlib.metadata.version(pkg)
+        except importlib.metadata.PackageNotFoundError:
+            versions[pkg] = "not_installed"
+    return versions
+
+
+def check_html_and_json_consistency(
+    *,
+    ev_bundle: EvidenceBundleExport,
+    coverage_obj: dict[str, Any],
+    html_text: str,
+) -> None:
+    """Verify final HTML↔JSON reference, display-ID anchor, claim text, and summary count consistency."""
+    known_anchors: set[str] = set()
+    for ev in ev_bundle.evidence:
+        if not ev.display_id:
+            raise SnapshotValidationError(
+                f"Evidence {ev.evidence_id} missing display_id"
+            )
+        anchor = ev.display_id.strip("[]")
+        known_anchors.add(anchor)
+        if f'id="ev-{anchor}"' not in html_text:
+            raise SnapshotValidationError(
+                f"Display ID {ev.display_id} missing from report.html evidence table"
+            )
+
+    for href_anchor in re.findall(r'href="#ev-([A-Za-z0-9_\-]+)"', html_text):
+        if href_anchor not in known_anchors:
+            raise SnapshotValidationError(
+                f"Dangling HTML evidence badge link #ev-{href_anchor} not present in evidence.json"
+            )
+
+    pub_claims = [c for c in ev_bundle.claims if c.status == "published"]
+    pub_attrs = [a for a in ev_bundle.attributions if a.status == "published"]
+    for c in pub_claims:
+        if _esc(c.text) not in html_text:
+            raise SnapshotValidationError(
+                f"Published claim {c.claim_id} text missing from report.html"
+            )
+
+    g_sum = coverage_obj.get("global_summary") or {}
+    if g_sum.get("total_citation_edges") != len(ev_bundle.edges):
+        raise SnapshotValidationError(
+            f"coverage.json total_citation_edges ({g_sum.get('total_citation_edges')}) != len(evidence.edges) ({len(ev_bundle.edges)})"
+        )
+    if g_sum.get("published_claims_total") != len(pub_claims):
+        raise SnapshotValidationError(
+            f"coverage.json published_claims_total ({g_sum.get('published_claims_total')}) != published claims in evidence.json ({len(pub_claims)})"
+        )
+    if g_sum.get("published_attributions_total") != len(pub_attrs):
+        raise SnapshotValidationError(
+            f"coverage.json published_attributions_total ({g_sum.get('published_attributions_total')}) != published attributions in evidence.json ({len(pub_attrs)})"
+        )
 
 
 def _file_sha256(path: Path) -> str:
@@ -951,18 +1104,15 @@ def validate_snapshot_directory(
                 f"Contribution {raw_c.get('contribution_id')} has dangling evidence_ids: {dangling_ce}"
             )
 
-    # 4. Verify display IDs (`[E01]`) match between `evidence.json` and `report.html`
+    # 4. Verify HTML <-> JSON consistency (display IDs, anchors, badge links, claim text, summary counts)
     html_text = (sdir / "report.html").read_text(encoding="utf-8")
-    for ev in ev_bundle.evidence:
-        if not ev.display_id:
-            raise SnapshotValidationError(f"Evidence {ev.evidence_id} missing display_id")
-        anchor = ev.display_id.strip("[]")
-        if f'id="ev-{anchor}"' not in html_text:
-            raise SnapshotValidationError(
-                f"Display ID {ev.display_id} missing from report.html evidence table"
-            )
+    check_html_and_json_consistency(
+        ev_bundle=ev_bundle,
+        coverage_obj=loaded_json["coverage.json"],
+        html_text=html_text,
+    )
 
-    # 5. Pure UTF-8 text (zero C0/DEL control bytes) & secret / credential hygiene check
+    # 5. Pure UTF-8 text (zero C0/DEL control bytes), secret hygiene, & private absolute path check
     for fname in REQUIRED_SNAPSHOT_FILES:
         raw_bytes = (sdir / fname).read_bytes()
         bad_ctrl = sorted(
@@ -973,8 +1123,13 @@ def validate_snapshot_directory(
                 f"Binary/control bytes {[hex(b) for b in bad_ctrl]} detected in {fname}; all artifacts must be pure UTF-8 text."
             )
         raw_txt = raw_bytes.decode("utf-8")
-        if re.search(r"sk-[A-Za-z0-9_\-]{12,}", raw_txt):
+        if _SECRET_TOKEN_RE.search(raw_txt):
             raise SnapshotValidationError(f"Potential secret token pattern detected in {fname}")
+        priv_match = _PRIVATE_PATH_RE.search(raw_txt)
+        if priv_match:
+            raise SnapshotValidationError(
+                f"Private absolute filesystem path leaked into {fname}: {priv_match.group(0).strip()!r}"
+            )
         for sec in forbidden_secrets:
             if sec and len(sec) >= 6 and sec in raw_txt:
                 raise SnapshotValidationError(f"Configured secret leaked into {fname}")
@@ -1005,6 +1160,10 @@ def export_frozen_snapshot(
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
     forbidden_secrets: Sequence[str] = (),
     identity_audits_by_edge: dict[str, EdgeIdentityAuditSummary] | None = None,
+    git_dirty: bool | None = None,
+    agent_source_sha256: str | None = None,
+    prompt_components_sha256: dict[str, str] | None = None,
+    extra_manifest_meta: dict[str, Any] | None = None,
 ) -> Path:
     """Atomically stage, validate, and publish `outputs/<study_id>/agent/<snapshot_id>/`."""
     agent_dir = Path(output_root) / study_id / "agent"
@@ -1129,19 +1288,94 @@ def export_frozen_snapshot(
                 "size_bytes": fpath.stat().st_size,
             }
 
-        manifest_obj = {
+        if agent_source_sha256 is not None:
+            resolved_src_sha = agent_source_sha256
+            src_file_count: int | None = None
+        else:
+            from .audit import compute_agent_source_sha256
+
+            resolved_src_sha, src_files_map = compute_agent_source_sha256()
+            src_file_count = len(src_files_map)
+
+        unique_pdf_shas = sorted(
+            {
+                ev.content_sha256
+                for ev in numbered_evidences
+                if ev.content_sha256
+            }
+        )
+        config_canonical = json.dumps(
+            contract.model_dump(mode="json"),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        config_sha = hashlib.sha256(config_canonical.encode("utf-8")).hexdigest()
+
+        manifest_obj: dict[str, Any] = {
             "study_id": study_id,
             "snapshot_id": snapshot_id,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "status": "completed",
             "git_commit": git_commit,
+            "git_dirty": bool(git_dirty) if git_dirty is not None else False,
+            "agent_source_sha256": resolved_src_sha,
+            "agent_source_scope": {
+                "rule": "sorted_posix(agent/*.py + agent/config/*.json)",
+                "excludes": [
+                    "agent/tests/**",
+                    "**/__pycache__/**",
+                    ".DS_Store",
+                    ".env*",
+                    "outputs/**",
+                    "data/**",
+                ],
+                **(
+                    {"included_file_count": src_file_count}
+                    if src_file_count is not None
+                    else {}
+                ),
+            },
             "upstream_run_ids": list(upstream_run_ids),
             "input_sha256": contract.contract_sha256(),
+            "config_sha256": config_sha,
+            "config_summary": {
+                "study_label": contract.study_label,
+                "scholar_author_id": contract.scholar_seed.candidate_author_id,
+                "year_range": [contract.scope.year_from, contract.scope.year_to],
+                "citation_cutoff_date": contract.scope.citation_cutoff_date,
+                "random_seed": contract.citation_sampling.random_seed,
+                "initial_pairs_per_work": contract.citation_sampling.initial_pairs_per_work,
+                "max_supplement_pairs_per_work": contract.citation_sampling.max_supplement_pairs_per_work,
+                "budget": contract.budget.model_dump(mode="json"),
+            },
             "prompt_sha256": prompt_sha256,
+            **(
+                {"prompt_components_sha256": dict(prompt_components_sha256)}
+                if prompt_components_sha256
+                else {}
+            ),
+            "dependency_versions": collect_dependency_versions(),
             "model_name": contract.model.model_name,
+            "model_invocation_params": {
+                "provider": contract.model.provider,
+                "model_name": contract.model.model_name,
+                "temperature": contract.model.temperature,
+                "timeout_seconds": contract.model.timeout_seconds,
+                "max_format_repair_attempts": contract.model.max_format_repair_attempts,
+                "sdk_max_retries": 0,
+            },
+            "input_material_fingerprints": {
+                "selected_target_work_ids": list(selection_plan.selected_work_ids),
+                "total_edges": len(edges),
+                "unique_evidence_pdf_sha256_count": len(unique_pdf_shas),
+                "unique_evidence_pdf_sha256s": unique_pdf_shas,
+            },
             "budget_used": budget_used.model_dump(mode="json"),
             "files": files_digest,
         }
+        if extra_manifest_meta:
+            manifest_obj.update(extra_manifest_meta)
         _write_json("manifest.json", manifest_obj)
 
         # Run full snapshot validation BEFORE publishing!

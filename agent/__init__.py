@@ -44,8 +44,20 @@ from .metrics import (
     summarize_agent_events,
     summarize_fact_rows,
 )
-from .publication import PublicationPolicy, PublicationResult, evaluate
+from .publication import (
+    PublicationPolicy,
+    PublicationResult,
+    derive_atomic_report_items,
+    evaluate,
+)
 from .reading import build_context, read
+from .report import (
+    StudyReportView,
+    build_report_view,
+    check_html_and_json_consistency,
+    collect_dependency_versions,
+    render_report_view_html,
+)
 from .review import (
     EdgeIdentityAuditSummary,
     audit_person_attributions_for_version,
@@ -58,7 +70,17 @@ from .review import (
     step,
     verify_proposals,
 )
-from .run import execute, replay, resume
+from .run import (
+    FrozenStudyPlan,
+    MaterialAcquisitionCoordinator,
+    execute,
+    freeze_study_plan,
+    replay,
+    resume,
+    run_edge_batch,
+    run_supplement_pass,
+    synthesize_and_export,
+)
 from .selection import (
     AbstractEnrichmentResult,
     CandidateFeatures,
@@ -91,7 +113,9 @@ __all__ = [
     "EdgeFactRow",
     "EdgeIdentityAuditSummary",
     "EventBreakdownSummary",
+    "FrozenStudyPlan",
     "IdentityVerificationResult",
+    "MaterialAcquisitionCoordinator",
     "MaterialAcquisitionResult",
     "ObservationBatch",
     "ObservationRequest",
@@ -110,6 +134,7 @@ __all__ = [
     "SnapshotPdfAuditResult",
     "StratifiedFactCounts",
     "StudyFactTable",
+    "StudyReportView",
     "TargetReferenceBinding",
     "VersionWorkspaceRegistry",
     "acquire_and_register_work_material",
@@ -120,16 +145,21 @@ __all__ = [
     "bind_target_references_from_list",
     "build_context",
     "build_edge_fact_row",
+    "build_report_view",
     "build_study_fact_table",
     "check_blind_test_isolation",
+    "check_html_and_json_consistency",
+    "collect_dependency_versions",
     "compute_agent_source_sha256",
     "decide_one_round_supplement",
+    "derive_atomic_report_items",
     "enrich_citing_candidates_abstracts",
     "evaluate",
     "execute",
     "execute_action",
     "explore_edge",
     "finalize_edge",
+    "freeze_study_plan",
     "generate_candidate_sources",
     "ingest_pdf_with_strict_identity",
     "investigate_edge",
@@ -138,13 +168,17 @@ __all__ = [
     "plan",
     "prepare_edge",
     "read",
+    "render_report_view_html",
     "replay",
     "resolve_evidence_gaps",
     "resume",
+    "run_edge_batch",
+    "run_supplement_pass",
     "segment_reference_blocks",
     "step",
     "summarize_agent_events",
     "summarize_fact_rows",
+    "synthesize_and_export",
     "verify_document_identity",
     "verify_proposals",
     "verify_snapshot_pdf_slices",

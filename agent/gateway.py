@@ -307,6 +307,20 @@ class OpenAICompatibleGateway:
         )
         est_in = estimate_messages_tokens(messages)
 
+        # Phase 1 (`pending`): stage request record before reservation or network dispatch
+        self.store.stage_pending_llm_request(
+            request_key=request_key,
+            study_id=study_id,
+            edge_id=edge_id,
+            step_id=step_id,
+            role=role,
+            attempt_kind=attempt_kind,
+            model_name=self.config.model_name,
+            params=params,
+            redacted_request=redacted_req,
+        )
+
+        # Phase 2 (`pending -> in_flight` or reuse `completed` / settle `response_archived`)
         reservation = self.store.reserve_llm_request(
             request_key=request_key,
             study_id=study_id,
@@ -339,14 +353,14 @@ class OpenAICompatibleGateway:
                 reservation.reason,
             )
 
-        if reservation.action == "reuse_completed":
+        if reservation.action in {"reuse_completed", "reuse_failed_settled"}:
             assert reservation.existing_record is not None
             inspected = inspect_chat_completion_payload(
                 reservation.existing_record.raw_response or {}
             )
-            return request_key, "reused", inspected, None, None
+            return request_key, "reused", inspected, None, inspected.diagnostic
 
-        # Outside SQLite transaction: execute async network request
+        # Outside SQLite transaction: execute async network request (ZERO DB lock held during HTTP wait!)
         try:
             create_kwargs: dict[str, Any] = {
                 "model": self.config.model_name,
@@ -362,6 +376,17 @@ class OpenAICompatibleGateway:
             redacted_raw = redact_sensitive_obj(
                 inspected.raw_dict, extra_secrets=self._secrets
             )
+            # Phase 3 (`in_flight -> response_archived`): archive raw response immediately before settlement
+            self.store.archive_llm_response(
+                request_key=request_key,
+                outcome_kind=inspected.outcome_kind,
+                finish_reason=inspected.finish_reason,
+                raw_response=redacted_raw,
+                prompt_tokens=inspected.prompt_tokens,
+                completion_tokens=inspected.completion_tokens,
+                error_text=inspected.diagnostic,
+            )
+            # Phase 4 (`response_archived -> completed | failed_settled`): settle local budget atomically
             self.store.settle_llm_request(
                 request_key=request_key,
                 study_id=study_id,

@@ -25,8 +25,8 @@ from pydantic import Field
 from .schemas import AgentEvent, BudgetConfig, StrictModel, StudyInputContract
 
 _SECRET_PATTERNS = [
-    re.compile(r"sk-[A-Za-z0-9_\-]{8,}"),
-    re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{8,}"),
+    re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{12,}"),
+    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}"),
 ]
 
 
@@ -114,7 +114,9 @@ AttemptKind = Literal[
 ]
 
 LedgerStatus = Literal[
+    "pending",
     "in_flight",
+    "response_archived",
     "completed",
     "failed_settled",
     "needs_reconciliation",
@@ -156,6 +158,7 @@ class ReservationOutcome(StrictModel):
     action: Literal[
         "proceed",
         "reuse_completed",
+        "reuse_failed_settled",
         "halt_unknown_in_flight",
         "budget_exhausted",
     ]
@@ -370,6 +373,124 @@ class StudyStore:
             - cfg.reserved_report_synthesis_requests,
         )
 
+    def stage_pending_llm_request(
+        self,
+        *,
+        request_key: str,
+        study_id: str,
+        edge_id: str | None,
+        step_id: str,
+        role: RequestRole,
+        attempt_kind: AttemptKind,
+        model_name: str,
+        params: dict[str, Any],
+        redacted_request: dict[str, Any],
+    ) -> bool:
+        """State 1 (`pending` / 尚未发出): stage request record before reservation or network dispatch."""
+        now = utc_now_iso()
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            existing = conn.execute(
+                "SELECT request_key FROM llm_requests WHERE request_key = ?",
+                (request_key,),
+            ).fetchone()
+            if existing is not None:
+                conn.execute("COMMIT;")
+                return False
+            conn.execute(
+                """
+                INSERT INTO llm_requests (
+                    request_key, study_id, edge_id, step_id, role, attempt_kind, status,
+                    model_name, params_json, redacted_request_json,
+                    reserved_req_units, reserved_in_tokens, reserved_out_tokens,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 0, 0, 0, ?, ?)
+                """,
+                (
+                    request_key,
+                    study_id,
+                    edge_id,
+                    step_id,
+                    role,
+                    attempt_kind,
+                    model_name,
+                    json.dumps(params, ensure_ascii=False),
+                    json.dumps(redacted_request, ensure_ascii=False),
+                    now,
+                    now,
+                ),
+            )
+            conn.execute("COMMIT;")
+            return True
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    def archive_llm_response(
+        self,
+        *,
+        request_key: str,
+        outcome_kind: str,
+        finish_reason: str | None = None,
+        raw_response: dict[str, Any] | None = None,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        error_text: str | None = None,
+    ) -> None:
+        """State 3 (`response_archived` / 响应已归档但尚未结算): persist raw response prior to budget settlement."""
+        now = utc_now_iso()
+        total_tokens = prompt_tokens + completion_tokens
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            existing = conn.execute(
+                "SELECT status FROM llm_requests WHERE request_key = ?",
+                (request_key,),
+            ).fetchone()
+            if existing is None:
+                conn.execute("ROLLBACK;")
+                raise KeyError(f"Unknown request_key: {request_key}")
+            if existing["status"] in {"completed", "failed_settled"}:
+                conn.execute("COMMIT;")
+                return
+            conn.execute(
+                """
+                UPDATE llm_requests
+                SET status = 'response_archived',
+                    raw_response_json = ?,
+                    outcome_kind = ?,
+                    finish_reason = ?,
+                    prompt_tokens = ?,
+                    completion_tokens = ?,
+                    total_tokens = ?,
+                    error_text = ?,
+                    updated_at = ?
+                WHERE request_key = ?
+                """,
+                (
+                    json.dumps(raw_response, ensure_ascii=False)
+                    if raw_response is not None
+                    else None,
+                    outcome_kind,
+                    finish_reason,
+                    prompt_tokens,
+                    completion_tokens,
+                    total_tokens,
+                    error_text,
+                    now,
+                    request_key,
+                ),
+            )
+            conn.execute("COMMIT;")
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
     def reserve_llm_request(
         self,
         *,
@@ -385,7 +506,7 @@ class StudyStore:
         estimated_input_tokens: int,
         estimated_output_tokens: int = 512,
     ) -> ReservationOutcome:
-        """Short Tx 1: reuse completed, halt on unknown in-flight, or pre-deduct budget."""
+        """Short Tx 1: settle & reuse `response_archived`, reuse `completed`, isolate unknown `in_flight`, or reserve `pending -> in_flight`."""
         now = utc_now_iso()
         conn = self._connect()
         try:
@@ -400,6 +521,56 @@ class StudyStore:
                     return ReservationOutcome(
                         action="reuse_completed",
                         request_key=request_key,
+                        existing_record=stored,
+                    )
+                if stored.status == "response_archived":
+                    # Settle archived response atomically ONCE without re-sending or double-billing!
+                    succeeded_arch = stored.outcome_kind == "candidate_text"
+                    settled_status: LedgerStatus = (
+                        "completed" if succeeded_arch else "failed_settled"
+                    )
+                    conn.execute(
+                        """
+                        UPDATE budget_ledger
+                        SET reserved_requests = MAX(0, reserved_requests - ?),
+                            reserved_input_tokens = MAX(0, reserved_input_tokens - ?),
+                            reserved_output_tokens = MAX(0, reserved_output_tokens - ?),
+                            used_requests = used_requests + 1,
+                            used_input_tokens = used_input_tokens + ?,
+                            used_output_tokens = used_output_tokens + ?
+                        WHERE study_id = ?
+                        """,
+                        (
+                            existing["reserved_req_units"],
+                            existing["reserved_in_tokens"],
+                            existing["reserved_out_tokens"],
+                            stored.prompt_tokens,
+                            stored.completion_tokens,
+                            study_id,
+                        ),
+                    )
+                    conn.execute(
+                        """
+                        UPDATE llm_requests
+                        SET status = ?,
+                            reserved_req_units = 0,
+                            reserved_in_tokens = 0,
+                            reserved_out_tokens = 0,
+                            updated_at = ?
+                        WHERE request_key = ?
+                        """,
+                        (settled_status, now, request_key),
+                    )
+                    stored.status = settled_status
+                    conn.execute("COMMIT;")
+                    return ReservationOutcome(
+                        action=(
+                            "reuse_completed"
+                            if succeeded_arch
+                            else "reuse_failed_settled"
+                        ),
+                        request_key=request_key,
+                        reason="settled_from_response_archived_on_resume",
                         existing_record=stored,
                     )
                 if stored.status in {"in_flight", "needs_reconciliation"}:
@@ -560,6 +731,10 @@ class StudyStore:
             if existing is None:
                 conn.execute("ROLLBACK;")
                 raise KeyError(f"Unknown request_key: {request_key}")
+            if existing["status"] in {"completed", "failed_settled"}:
+                # Idempotent guard: never double-settle local budget!
+                conn.execute("COMMIT;")
+                return
 
             res_req = existing["reserved_req_units"]
             res_in = existing["reserved_in_tokens"]

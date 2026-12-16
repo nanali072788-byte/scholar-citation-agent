@@ -680,6 +680,50 @@ def _evaluate_attribution(
     return item
 
 
+def derive_atomic_report_items(
+    claims: Sequence[Claim],
+    attributions: Sequence[PersonAttribution],
+    edges_map: dict[str, CitationEdge],
+) -> list[ReportItem]:
+    """Derive 1-to-1 atomic `ReportItem`s directly from `Claim` and `PersonAttribution` (zero dual-text maintenance)."""
+    items: list[ReportItem] = []
+    for c in claims:
+        if not c.support_sets:
+            continue
+        e_obj = edges_map.get(c.edge_id)
+        items.append(
+            ReportItem(
+                item_id=f"item:{c.claim_id}",
+                edge_id=c.edge_id,
+                target_work_id=e_obj.target_work_id if e_obj else None,
+                citing_work_id=e_obj.citing_work_id if e_obj else None,
+                kind="claim_statement",
+                text=c.text,
+                claim_ids=[c.claim_id],
+                evidence_ids=list(c.support_sets[0]),
+                support_sets=c.support_sets,
+            )
+        )
+    for a in attributions:
+        if not a.text:
+            continue
+        e_obj = edges_map.get(a.edge_id or "") if a.edge_id else None
+        items.append(
+            ReportItem(
+                item_id=f"item:{a.attribution_id}",
+                edge_id=a.edge_id,
+                target_work_id=e_obj.target_work_id if e_obj else None,
+                citing_work_id=e_obj.citing_work_id if e_obj else None,
+                kind="attribution_statement",
+                text=a.text,
+                attribution_ids=[a.attribution_id],
+                evidence_ids=list(a.evidence_ids),
+                support_sets=a.support_sets,
+            )
+        )
+    return items
+
+
 def _evaluate_report_item(
     report_item: ReportItem,
     published_claims: dict[str, Claim],
@@ -688,6 +732,30 @@ def _evaluate_report_item(
     policy: PublicationPolicy,
 ) -> ReportItem:
     item = report_item.model_copy(deep=True)
+    # Single-source text synchronization: 1-to-1 atomic items always mirror their canonical Claim / PersonAttribution
+    if (
+        item.kind == "claim_statement"
+        and len(item.claim_ids) == 1
+        and not item.attribution_ids
+        and item.claim_ids[0] in published_claims
+    ):
+        src_c = published_claims[item.claim_ids[0]]
+        item.text = src_c.text
+        item.support_sets = [list(g) for g in src_c.support_sets]
+        if src_c.support_sets:
+            item.evidence_ids = list(src_c.support_sets[0])
+    elif (
+        item.kind == "attribution_statement"
+        and len(item.attribution_ids) == 1
+        and not item.claim_ids
+        and item.attribution_ids[0] in published_attributions
+    ):
+        src_a = published_attributions[item.attribution_ids[0]]
+        if src_a.text:
+            item.text = src_a.text
+        item.support_sets = [list(g) for g in src_a.support_sets]
+        item.evidence_ids = list(src_a.evidence_ids)
+
     missing_deps: list[str] = []
 
     for cid in item.claim_ids:
