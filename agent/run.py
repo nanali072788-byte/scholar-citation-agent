@@ -32,6 +32,10 @@ from backend.storage import CACHE, ROOT as REPO_ROOT, RUNS as DEFAULT_OUTPUTS_DI
 from backend.tools.pdf import public_url
 from backend.tools.scholar import ScholarTools
 
+from .audit import (
+    SnapshotPdfAuditResult,
+    verify_snapshot_pdf_slices,
+)
 from .gateway import OpenAICompatibleGateway
 from .publication import PublicationPolicy, PublicationResult, evaluate
 from .reading import (
@@ -119,6 +123,7 @@ class ReplayVerificationSummary(StrictModel):
     published_attribution_ids: list[str]
     published_report_item_ids: list[str]
     coverage_matches_snapshot: bool
+    pdf_audit: SnapshotPdfAuditResult | None = None
 
 
 def _current_git_commit() -> str:
@@ -1058,6 +1063,8 @@ def replay(
     offline: bool = True,
     output_root: Path | str = DEFAULT_OUTPUTS_DIR,
     honor_registry: HonorAuditRegistry | None = None,
+    verify_pdf_slices: bool = False,
+    cache_dir: Path | str = CACHE,
 ) -> ReplayVerificationSummary:
     """Strictly offline replay (`python -m agent replay --study ... --snapshot ... --offline`).
 
@@ -1166,6 +1173,17 @@ def replay(
         if not cov_match:
             raise ValueError("Recomputed coverage.json differs from archived snapshot")
 
+        pdf_audit_res: SnapshotPdfAuditResult | None = None
+        if verify_pdf_slices:
+            pdf_audit_res = verify_snapshot_pdf_slices(
+                study_id,
+                snapshot_id,
+                output_root=output_root,
+                cache_dir=cache_dir,
+                strict=True,
+                offline=offline,
+            )
+
         return ReplayVerificationSummary(
             study_id=study_id,
             snapshot_id=snapshot_id,
@@ -1175,6 +1193,7 @@ def replay(
             published_attribution_ids=recomputed_pub.published_attribution_ids,
             published_report_item_ids=recomputed_pub.published_report_item_ids,
             coverage_matches_snapshot=cov_match,
+            pdf_audit=pdf_audit_res,
         )
     finally:
         if offline:

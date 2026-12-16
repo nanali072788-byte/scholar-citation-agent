@@ -1,0 +1,649 @@
+{
+  "schema_version": 1,
+  "frozen_at": "2026-12-16",
+  "isolation_policy": "Partition strictly by canonical citing work (including DOI, arXiv base ID, ACL/ISCA ID, and normalized title) so alternate versions (e.g. preprint v1 vs v3 vs camera-ready) of any development-contacted citing work never cross into C's independent blind evaluation set.",
+  "mandatory_blind_exclusions": [
+    {
+      "isolation_id": "DEV_FIXTURE_STATENET_SURVEY",
+      "category": "contract_fixture",
+      "citing_work_ids": [
+        "W4205671217"
+      ],
+      "target_work_ids": [
+        "W2963641152"
+      ],
+      "title": "Neural Approaches to Conversational AI",
+      "identifiers": [
+        "1809.08267",
+        "arXiv:1809.08267v1",
+        "arXiv:1809.08267v3",
+        "10.1561/1500000074"
+      ],
+      "reason": "StateNet B/C contract fixture & live regression sample; all versions (v1..v3 & FnTIR journal) excluded from blind evaluation."
+    },
+    {
+      "isolation_id": "DEV_CASE_CAPSPEECH",
+      "category": "dev_regression_case",
+      "citing_work_ids": [
+        "W7164819714",
+        "W880000001"
+      ],
+      "target_work_ids": [
+        "W4412945617"
+      ],
+      "title": "CapSpeech: Enabling Downstream Applications in Style-Captioned Text-to-Speech",
+      "identifiers": [
+        "2506.02863",
+        "arXiv:2506.02863v1",
+        "arXiv:2506.02863v2"
+      ],
+      "reason": "F5-TTS development regression case DEV-CAP (modified NAR baseline & IEEE Fellow co-author attribution)."
+    },
+    {
+      "isolation_id": "DEV_CASE_EMPHASIS_F5",
+      "category": "dev_regression_case",
+      "citing_work_ids": [
+        "W880000002"
+      ],
+      "target_work_ids": [
+        "W4412945617"
+      ],
+      "title": "Controllable Emphasis Speech Synthesis Extending F5-TTS",
+      "identifiers": [
+        "ye26b_interspeech",
+        "10.21437/interspeech.2026-2284",
+        "2026-2284"
+      ],
+      "reason": "F5-TTS development regression case DEV-EMPH (dual-role extension + baseline comparison)."
+    },
+    {
+      "isolation_id": "DEV_CASE_IN_F5",
+      "category": "dev_regression_case",
+      "citing_work_ids": [
+        "W880000003",
+        "W9000000001"
+      ],
+      "target_work_ids": [
+        "W4412945617"
+      ],
+      "title": "IN-F5: Adapting F5-TTS for Indian Languages",
+      "identifiers": [
+        "varadhan26_interspeech",
+        "ni26_interspeech",
+        "10.21437/interspeech.2026-3366",
+        "2026-3366"
+      ],
+      "reason": "F5-TTS development regression case DEV-IN5 (grouped intro citation + cross-section adaptation)."
+    },
+    {
+      "isolation_id": "DEV_DEBUG_NBT",
+      "category": "debug_and_unit_regression",
+      "citing_work_ids": [
+        "W2432549722"
+      ],
+      "target_work_ids": [
+        "W2243491634"
+      ],
+      "title": "Neural Belief Tracker: Data-Driven Dialogue State Tracking",
+      "identifiers": [
+        "p17-1163",
+        "10.18653/v1/p17-1163",
+        "1606.03777"
+      ],
+      "reason": "Live ambiguous grouped-citation regression test sample in test_review."
+    },
+    {
+      "isolation_id": "DEV_DEBUG_STEP_AUDIO_EDITX",
+      "category": "debug_and_unit_regression",
+      "citing_work_ids": [
+        "W4416020101"
+      ],
+      "target_work_ids": [
+        "W4412945617"
+      ],
+      "title": "Step-Audio-EditX",
+      "identifiers": [
+        "2511.03601",
+        "arXiv:2511.03601"
+      ],
+      "reason": "Generic-mechanism (DiT / Flow Matching) false-attribution regression sample."
+    },
+    {
+      "isolation_id": "DEV_DEBUG_UNIRPG",
+      "category": "debug_and_unit_regression",
+      "citing_work_ids": [
+        "W4385574242"
+      ],
+      "target_work_ids": [
+        "W3175488485"
+      ],
+      "title": "UniRPG: Unified Discrete Semantic-to-Program Generation",
+      "identifiers": [
+        "2022.emnlp-main.508",
+        "10.18653/v1/2022.emnlp-main.508"
+      ],
+      "reason": "Author-year surname anchor & kerning split regression sample."
+    },
+    {
+      "isolation_id": "DEV_DEBUG_UNIAVGEN",
+      "category": "debug_and_unit_regression",
+      "citing_work_ids": [
+        "W4416019625"
+      ],
+      "target_work_ids": [
+        "W4412945617"
+      ],
+      "title": "UniAVGen: Unified Audio and Video Generation",
+      "identifiers": [
+        "2511.03334",
+        "cvpr:2026-uniavgen"
+      ],
+      "reason": "Numeric citation vs same-surname year suffix regression sample."
+    },
+    {
+      "isolation_id": "DEV_ACQUISITION_AUDIT_CASES",
+      "category": "acquisition_audit_regression",
+      "citing_work_ids": [
+        "W2798914047",
+        "W4399175046",
+        "W7128009734"
+      ],
+      "target_work_ids": [
+        "W2115101920",
+        "W3175488485",
+        "W4412945617"
+      ],
+      "title": "T2 Acquisition & Identity Audit Regression Triad",
+      "identifiers": [
+        "w2798914047",
+        "w4399175046",
+        "w7128009734"
+      ],
+      "reason": "Inspected during architecture review for ACL DOI link resolution, unsupported host, and title mismatch."
+    }
+  ],
+  "historical_dev_run_snapshot": {
+    "study_id": "sjtu_yukai_20261215",
+    "snapshot_id": "snap_20261215T160540Z",
+    "note": "All 41 citing works from the pre-refactor historical run inspected during architecture review. C's strict blind set (`strict_exclude_historical_run=true`) excludes these works in addition to mandatory_blind_exclusions.",
+    "citing_works": [
+      {
+        "citing_work_id": "W4412944803",
+        "target_work_id": "W4412945617",
+        "title": "QualiSpeech: A Speech Quality Assessment Dataset with Natural Language Reasoning and Descriptions",
+        "year": 2025,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.18653/v1/2025.acl-long.1150",
+          "https://openalex.org/W4412944803",
+          "acl:2025.acl-long.1150"
+        ]
+      },
+      {
+        "citing_work_id": "W7166889682",
+        "target_work_id": "W4412945617",
+        "title": "S2S-Arena: Evaluating Paralinguistic Instruction Following in Speech-to-Speech Models",
+        "year": 2026,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.18653/v1/2026.acl-long.1615",
+          "https://openalex.org/W7166889682",
+          "acl:2026.acl-long.1615"
+        ]
+      },
+      {
+        "citing_work_id": "W7164819714",
+        "target_work_id": "W4412945617",
+        "title": "CapSpeech: Enabling Downstream Applications in Style-Captioned Text-to-Speech",
+        "year": 2026,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.1109/taslpro.2026.3703247",
+          "https://openalex.org/W7164819714",
+          "arXiv:2506.02863v2"
+        ]
+      },
+      {
+        "citing_work_id": "W7128009734",
+        "target_work_id": "W4412945617",
+        "title": "Bagpiper: Solving Open-Ended Audio Tasks via Rich Captions",
+        "year": 2026,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.48550/arxiv.2602.05220",
+          "https://openalex.org/W7128009734"
+        ]
+      },
+      {
+        "citing_work_id": "W4414973390",
+        "target_work_id": "W4412945617",
+        "title": "Paper2Video: Automatic Video Generation from Scientific Papers",
+        "year": 2025,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.48550/arxiv.2510.05096",
+          "https://openalex.org/W4414973390",
+          "arXiv:2510.05096v2"
+        ]
+      },
+      {
+        "citing_work_id": "W4417100266",
+        "target_work_id": "W4412945617",
+        "title": "MRSAudio: A Large-Scale Multimodal Recorded Spatial Audio Dataset with Refined Annotations",
+        "year": 2025,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.52202/085713-4882",
+          "https://openalex.org/W4417100266",
+          "ver:W4417100266:2025"
+        ]
+      },
+      {
+        "citing_work_id": "W4416020101",
+        "target_work_id": "W4412945617",
+        "title": "Step-Audio-EditX Technical Report",
+        "year": 2025,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.48550/arxiv.2511.03601",
+          "https://openalex.org/W4416020101",
+          "arXiv:2511.03601v2"
+        ]
+      },
+      {
+        "citing_work_id": "W4417305271",
+        "target_work_id": "W4412945617",
+        "title": "Recent Advances in Discrete Speech Tokens: A Review",
+        "year": 2025,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1109/tpami.2025.3643619",
+          "https://openalex.org/W4417305271",
+          "arXiv:2502.06490v4"
+        ]
+      },
+      {
+        "citing_work_id": "W4415536718",
+        "target_work_id": "W4412945617",
+        "title": "AlignDiT: Multimodal Aligned Diffusion Transformer for Synchronized Speech Generation",
+        "year": 2025,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1145/3746027.3754577",
+          "https://openalex.org/W4415536718"
+        ]
+      },
+      {
+        "citing_work_id": "W4405355498",
+        "target_work_id": "W4412945617",
+        "title": "InternLM-XComposer2.5-OmniLive: A Comprehensive Multimodal System for Long-term Streaming Video and Audio Interactions",
+        "year": 2024,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.48550/arxiv.2412.09596",
+          "https://openalex.org/W4405355498",
+          "arXiv:2412.09596v1"
+        ]
+      },
+      {
+        "citing_work_id": "W4415255153",
+        "target_work_id": "W4412945617",
+        "title": "Qwen3-Omni Technical Report",
+        "year": 2025,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.48550/arxiv.2509.17765",
+          "https://openalex.org/W4415255153",
+          "arXiv:2509.17765v1"
+        ]
+      },
+      {
+        "citing_work_id": "W4416036034",
+        "target_work_id": "W4412945617",
+        "title": "Koel-TTS: Enhancing LLM based Speech Generation with Preference Alignment and Classifier Free Guidance",
+        "year": 2025,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.18653/v1/2025.emnlp-main.1076",
+          "https://openalex.org/W4416036034",
+          "acl:2025.emnlp-main.1076"
+        ]
+      },
+      {
+        "citing_work_id": "W4409363101",
+        "target_work_id": "W4412945617",
+        "title": "SongEditor: Adapting Zero-Shot Song Generation Language Model as a Multi-Task Editor",
+        "year": 2025,
+        "sample_group": "supplement",
+        "identifiers": [
+          "10.1609/aaai.v39i24.34750",
+          "https://openalex.org/W4409363101"
+        ]
+      },
+      {
+        "citing_work_id": "W7117158752",
+        "target_work_id": "W4412945617",
+        "title": "JoyVoice: Long-Context Conditioning for Anthropomorphic Multi-Speaker Conversational Synthesis",
+        "year": 2025,
+        "sample_group": "supplement",
+        "identifiers": [
+          "10.48550/arxiv.2512.19090",
+          "https://openalex.org/W7117158752",
+          "arXiv:2512.19090v1"
+        ]
+      },
+      {
+        "citing_work_id": "W2963167310",
+        "target_work_id": "W2115101920",
+        "title": "Deep Reinforcement Learning for Dialogue Generation",
+        "year": 2016,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.18653/v1/d16-1127",
+          "https://openalex.org/W2963167310",
+          "acl:D16-1127"
+        ]
+      },
+      {
+        "citing_work_id": "W1518951372",
+        "target_work_id": "W2115101920",
+        "title": "A Neural Network Approach to Context-Sensitive Generation of Conversational Responses",
+        "year": 2015,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.3115/v1/n15-1020",
+          "https://openalex.org/W1518951372",
+          "acl:N15-1020"
+        ]
+      },
+      {
+        "citing_work_id": "W4210972068",
+        "target_work_id": "W2115101920",
+        "title": "Transfer Learning",
+        "year": 2020,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.1017/9781139061773",
+          "https://openalex.org/W4210972068"
+        ]
+      },
+      {
+        "citing_work_id": "W3101652466",
+        "target_work_id": "W2115101920",
+        "title": "PlotMachines: Outline-Conditioned Generation with Dynamic Plot State Tracking",
+        "year": 2020,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.18653/v1/2020.emnlp-main.349",
+          "https://openalex.org/W3101652466",
+          "acl:2020.emnlp-main.349"
+        ]
+      },
+      {
+        "citing_work_id": "W2798914047",
+        "target_work_id": "W2115101920",
+        "title": "Sequicity: Simplifying Task-oriented Dialogue Systems with Single Sequence-to-Sequence Architectures",
+        "year": 2018,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.18653/v1/p18-1133",
+          "https://openalex.org/W2798914047"
+        ]
+      },
+      {
+        "citing_work_id": "W2963641152",
+        "target_work_id": "W2115101920",
+        "title": "Towards Universal Dialogue State Tracking",
+        "year": 2018,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.18653/v1/d18-1299",
+          "https://openalex.org/W2963641152",
+          "acl:D18-1299"
+        ]
+      },
+      {
+        "citing_work_id": "W2251235149",
+        "target_work_id": "W2115101920",
+        "title": "The Dialog State Tracking Challenge",
+        "year": 2013,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "https://openalex.org/W2251235149"
+        ]
+      },
+      {
+        "citing_work_id": "W2962738716",
+        "target_work_id": "W2115101920",
+        "title": "XL-NBT: A Cross-lingual Neural Belief Tracking Framework",
+        "year": 2018,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.18653/v1/d18-1038",
+          "https://openalex.org/W2962738716",
+          "acl:D18-1038"
+        ]
+      },
+      {
+        "citing_work_id": "W2944069152",
+        "target_work_id": "W2115101920",
+        "title": "Survey on evaluation methods for dialogue systems",
+        "year": 2020,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1007/s10462-020-09866-x",
+          "https://openalex.org/W2944069152"
+        ]
+      },
+      {
+        "citing_work_id": "W1985992429",
+        "target_work_id": "W2115101920",
+        "title": "Incremental partition recombination for efficient tracking of multiple dialog states",
+        "year": 2010,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1109/icassp.2010.5494939",
+          "https://openalex.org/W1985992429"
+        ]
+      },
+      {
+        "citing_work_id": "W1997714051",
+        "target_work_id": "W2115101920",
+        "title": "Let’s talk! speaking virtual counselor offers you a brief intervention",
+        "year": 2014,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1007/s12193-014-0169-9",
+          "https://openalex.org/W1997714051"
+        ]
+      },
+      {
+        "citing_work_id": "W3161207330",
+        "target_work_id": "W2115101920",
+        "title": "Recent advances in deep learning based dialogue systems: a systematic survey",
+        "year": 2022,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1007/s10462-022-10248-8",
+          "https://openalex.org/W3161207330",
+          "arXiv:2105.04387v5"
+        ]
+      },
+      {
+        "citing_work_id": "W2963206148",
+        "target_work_id": "W2115101920",
+        "title": "A Diversity-Promoting Objective Function for Neural Conversation Models",
+        "year": 2016,
+        "sample_group": "supplement",
+        "identifiers": [
+          "10.18653/v1/n16-1014",
+          "https://openalex.org/W2963206148",
+          "acl:N16-1014"
+        ]
+      },
+      {
+        "citing_work_id": "W2964352131",
+        "target_work_id": "W2115101920",
+        "title": "A Persona-Based Neural Conversation Model",
+        "year": 2016,
+        "sample_group": "supplement",
+        "identifiers": [
+          "10.18653/v1/p16-1094",
+          "https://openalex.org/W2964352131",
+          "acl:P16-1094"
+        ]
+      },
+      {
+        "citing_work_id": "W1975244201",
+        "target_work_id": "W2115101920",
+        "title": "POMDP-Based Statistical Spoken Dialog Systems: A Review",
+        "year": 2013,
+        "sample_group": "supplement",
+        "identifiers": [
+          "10.1109/jproc.2012.2225812",
+          "https://openalex.org/W1975244201"
+        ]
+      },
+      {
+        "citing_work_id": "W4385574242",
+        "target_work_id": "W3175488485",
+        "title": "UniRPG: Unified Discrete Reasoning over Table and Text as Program Generation",
+        "year": 2022,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.18653/v1/2022.emnlp-main.508",
+          "https://openalex.org/W4385574242",
+          "acl:2022.emnlp-main.508"
+        ]
+      },
+      {
+        "citing_work_id": "W4416034261",
+        "target_work_id": "W3175488485",
+        "title": "Evaluating NL2SQL via SQL2NL",
+        "year": 2025,
+        "sample_group": "honor_lead",
+        "identifiers": [
+          "10.18653/v1/2025.findings-emnlp.1031",
+          "https://openalex.org/W4416034261",
+          "acl:2025.findings-emnlp.1031"
+        ]
+      },
+      {
+        "citing_work_id": "W4399175046",
+        "target_work_id": "W3175488485",
+        "title": "CodeS: Towards Building Open-source Language Models for Text-to-SQL",
+        "year": 2024,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1145/3654930",
+          "https://openalex.org/W4399175046"
+        ]
+      },
+      {
+        "citing_work_id": "W4404782579",
+        "target_work_id": "W3175488485",
+        "title": "DTS-SQL: Decomposed Text-to-SQL with Small Large Language Models",
+        "year": 2024,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.18653/v1/2024.findings-emnlp.481",
+          "https://openalex.org/W4404782579",
+          "acl:2024.findings-emnlp.481"
+        ]
+      },
+      {
+        "citing_work_id": "W4385571380",
+        "target_work_id": "W3175488485",
+        "title": "Importance of Synthesizing High-quality Data for Text-to-SQL Parsing",
+        "year": 2023,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.18653/v1/2023.findings-acl.86",
+          "https://openalex.org/W4385571380",
+          "acl:2023.findings-acl.86"
+        ]
+      },
+      {
+        "citing_work_id": "W4293819888",
+        "target_work_id": "W3175488485",
+        "title": "A Survey on Text-to-SQL Parsing: Concepts, Methods, and Future Directions",
+        "year": 2022,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.48550/arxiv.2208.13629",
+          "https://openalex.org/W4293819888",
+          "arXiv:2208.13629v1"
+        ]
+      },
+      {
+        "citing_work_id": "W4398234583",
+        "target_work_id": "W3175488485",
+        "title": "FinSQL: Model-Agnostic LLMs-based Text-to-SQL Framework for Financial Analysis",
+        "year": 2024,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1145/3626246.3653375",
+          "https://openalex.org/W4398234583",
+          "arXiv:2401.10506v1"
+        ]
+      },
+      {
+        "citing_work_id": "W4399416839",
+        "target_work_id": "W3175488485",
+        "title": "UniOQA: A Unified Framework for Knowledge Graph Question Answering with Large Language Models",
+        "year": 2024,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.48550/arxiv.2406.02110",
+          "https://openalex.org/W4399416839",
+          "arXiv:2406.02110v1"
+        ]
+      },
+      {
+        "citing_work_id": "W4402281163",
+        "target_work_id": "W3175488485",
+        "title": "Robust Text-to-Cypher Using Combination of BERT, GraphSAGE, and Transformer (CoBGT) Model",
+        "year": 2024,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.3390/app14177881",
+          "https://openalex.org/W4402281163"
+        ]
+      },
+      {
+        "citing_work_id": "W4389495228",
+        "target_work_id": "W3175488485",
+        "title": "LI-EMRSQL: Linking Information Enhanced Text2SQL Parsing on Complex Electronic Medical Records",
+        "year": 2023,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1109/tr.2023.3336330",
+          "https://openalex.org/W4389495228"
+        ]
+      },
+      {
+        "citing_work_id": "W4318563515",
+        "target_work_id": "W3175488485",
+        "title": "EGC2: Enhanced graph classification with easy graph compression",
+        "year": 2023,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1016/j.ins.2023.01.114",
+          "https://openalex.org/W4318563515",
+          "arXiv:2107.07737v2"
+        ]
+      },
+      {
+        "citing_work_id": "W7128445291",
+        "target_work_id": "W3175488485",
+        "title": "A robust natural language text-to-SQL generation framework with dynamic strategies based on LLMs",
+        "year": 2026,
+        "sample_group": "remainder_random",
+        "identifiers": [
+          "10.1038/s41598-026-39128-9",
+          "https://openalex.org/W7128445291"
+        ]
+      }
+    ]
+  }
+}

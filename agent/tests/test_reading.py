@@ -31,6 +31,9 @@ from agent.schemas import (
     Work,
 )
 from agent.sources import ObservationRequest, observe
+from agent.tests._offline_guard import install_offline_network_guard
+
+install_offline_network_guard()
 
 
 class ReadingAndSlicingTests(unittest.TestCase):

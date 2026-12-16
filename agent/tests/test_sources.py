@@ -20,6 +20,9 @@ from agent.sources import (
     load_study_input,
     observe,
 )
+from agent.tests._offline_guard import install_offline_network_guard
+
+install_offline_network_guard()
 
 
 class SourcesContractTests(unittest.TestCase):

@@ -11,6 +11,10 @@ import argparse
 import sys
 from pathlib import Path
 
+from backend.storage import CACHE
+
+from .audit import PdfSliceVerificationError, verify_snapshot_pdf_slices
+from .report import SnapshotValidationError
 from .run import execute, replay, resume
 from .sources import load_study_input
 
@@ -62,6 +66,31 @@ def build_parser() -> argparse.ArgumentParser:
         default=True,
         help="强制断网离线回放",
     )
+    replay_p.add_argument(
+        "--verify-pdf-slices",
+        action="store_true",
+        default=False,
+        help="同时从缓存 PDF 按整篇顺序解析复验全部 pdf_char_range 页哈希与字符切片",
+    )
+    replay_p.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=CACHE,
+        help="本地 PDF 缓存目录（默认 data/cache）",
+    )
+
+    audit_p = sub.add_parser(
+        "audit-snapshot",
+        help="离线回放快照并按 content_sha256 整篇解析缓存 PDF 逐条复验全部证据切片",
+    )
+    audit_p.add_argument("--study", required=True, help="Study ID")
+    audit_p.add_argument("--snapshot", required=True, help="Snapshot ID")
+    audit_p.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=CACHE,
+        help="本地 PDF 缓存目录（默认 data/cache）",
+    )
 
     return parser
 
@@ -105,12 +134,54 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "replay":
-        res = replay(args.study, args.snapshot, offline=bool(args.offline))
-        print(
+        res = replay(
+            args.study,
+            args.snapshot,
+            offline=bool(args.offline),
+            verify_pdf_slices=bool(args.verify_pdf_slices),
+            cache_dir=args.cache_dir,
+        )
+        msg = (
             f"study_id={res.study_id} snapshot_id={res.snapshot_id} "
             f"offline={res.offline_enforced} manifest_valid={res.manifest_valid} "
             f"coverage_match={res.coverage_matches_snapshot} "
             f"published_claims={len(res.published_claim_ids)}"
+        )
+        if res.pdf_audit is not None:
+            msg += (
+                f" pdf_slices={res.pdf_audit.verified_pdf_evidences}/{res.pdf_audit.total_pdf_evidences} "
+                f"pdf_pages={res.pdf_audit.total_pages_parsed}"
+            )
+        print(msg)
+        return 0
+
+    if args.command == "audit-snapshot":
+        try:
+            rep = replay(
+                args.study,
+                args.snapshot,
+                offline=True,
+                verify_pdf_slices=True,
+                cache_dir=args.cache_dir,
+            )
+        except (
+            SnapshotValidationError,
+            PdfSliceVerificationError,
+            FileNotFoundError,
+            ValueError,
+        ) as exc:
+            print(f"AUDIT_FAILED: {exc}", file=sys.stderr)
+            return 2
+        assert rep.pdf_audit is not None
+        pa = rep.pdf_audit
+        print(
+            f"study_id={rep.study_id} snapshot_id={rep.snapshot_id} "
+            f"manifest_valid={rep.manifest_valid} coverage_match={rep.coverage_matches_snapshot} "
+            f"published_claims={len(rep.published_claim_ids)} "
+            f"unique_pdfs={pa.unique_pdfs_verified}/{pa.unique_pdfs_referenced} "
+            f"pages_parsed={pa.total_pages_parsed} "
+            f"pdf_slices={pa.verified_pdf_evidences}/{pa.total_pdf_evidences} "
+            f"by_kind={pa.verified_by_kind}"
         )
         return 0
 

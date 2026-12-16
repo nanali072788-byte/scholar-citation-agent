@@ -205,9 +205,14 @@ class OpenAICompatibleGateway:
         self.max_transport_retries = max_transport_retries
         self.retry_backoff_seconds = retry_backoff_seconds
 
-        load_dotenv(REPO_ROOT / ".env", interpolate=False)
-        api_key = os.getenv(config.api_key_env, "")
-        base_url = os.getenv(config.base_url_env) or None
+        if (
+            client is None
+            and os.getenv("PYTHON_DOTENV_DISABLED") != "1"
+            and os.getenv("AGENT_OFFLINE_ONLY") != "1"
+        ):
+            load_dotenv(REPO_ROOT / ".env", interpolate=False)
+        api_key = os.getenv(config.api_key_env, "") if client is None else ""
+        base_url = (os.getenv(config.base_url_env) or None) if client is None else None
         self._secrets: tuple[str, ...] = tuple(s for s in (api_key,) if s)
 
         if client is not None:

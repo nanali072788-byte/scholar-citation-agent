@@ -1,22 +1,24 @@
-"""Unit & live-probe tests: AsyncOpenAI gateway, protocol classification, budget ledger, crash safety."""
+"""Offline deterministic unit tests: AsyncOpenAI gateway, protocol classification, budget ledger, crash safety.
+
+Live gateway smoke probe is isolated in `agent/tests/live/test_live_gateway.py`.
+"""
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock
 
-from dotenv import load_dotenv
 import httpx
 import openai
-
-from backend.storage import ROOT
 
 from agent.gateway import OpenAICompatibleGateway
 from agent.schemas import ActionSelection, StrictModel
 from agent.sources import load_study_input
 from agent.store import StudyStore, make_request_key
+from agent.tests._offline_guard import install_offline_network_guard
+
+install_offline_network_guard()
 
 
 class _ProbeAnswer(StrictModel):
@@ -402,42 +404,6 @@ class GatewayAndLedgerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(snap.reserved_requests, 0)
         rows = self.store.list_llm_requests(self.study_id)
         self.assertEqual(rows[0].status, "needs_reconciliation")
-
-    async def test_live_sjtu_model_gateway_smoke_probe(self) -> None:
-        load_dotenv(ROOT / ".env", interpolate=False)
-        api_key = os.getenv(self.contract.model.api_key_env, "")
-        if not api_key:
-            self.skipTest("LLM_API_KEY not configured in .env")
-
-        gw = OpenAICompatibleGateway(self.contract.model, self.store)
-        try:
-            res = await gw.invoke_json(
-                study_id=self.study_id,
-                step_id="live_smoke_probe",
-                role="gateway_probe",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "Return ONLY a JSON object with keys `status` ('ok') and `answer` (integer).",
-                    },
-                    {
-                        "role": "user",
-                        "content": "What is 19 + 23? Reply in JSON.",
-                    },
-                ],
-                response_model=_ProbeAnswer,
-                max_tokens=128,
-            )
-        finally:
-            await gw.aclose()
-        self.assertTrue(res.ok, f"Live gateway failed: {res.outcome_kind} {res.diagnostic}")
-        self.assertEqual(res.parsed.answer, 42)
-        self.assertGreater(res.prompt_tokens, 0)
-        self.assertGreater(res.completion_tokens, 0)
-
-        # Ensure live API key never leaked into SQLite database file
-        db_text = self.db_path.read_text(encoding="utf-8", errors="ignore")
-        self.assertNotIn(api_key, db_text)
 
 
 if __name__ == "__main__":

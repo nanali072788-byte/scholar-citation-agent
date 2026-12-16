@@ -11,6 +11,9 @@ from pydantic import ValidationError
 
 import agent.publication as publication_module
 from agent.publication import PublicationPolicy, evaluate
+from agent.tests._offline_guard import install_offline_network_guard
+
+install_offline_network_guard()
 from agent.schemas import (
     AccessRecord,
     CitationEdge,

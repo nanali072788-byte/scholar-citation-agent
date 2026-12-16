@@ -36,6 +36,9 @@ from agent.selection import (
 )
 from agent.sources import ScholarToolsAdapter, load_study_input
 from agent.store import BudgetSnapshot
+from agent.tests._offline_guard import install_offline_network_guard
+
+install_offline_network_guard()
 
 
 def _mock_gateway_client() -> tuple[object, AsyncMock]:
