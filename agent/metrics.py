@@ -35,6 +35,7 @@ from .publication import POSITIVE_SUBSTANTIVE_ACTIONS, PublicationResult
 from .schemas import (
     AgentEvent,
     CitationEdge,
+    CitationSemantics,
     Claim,
     ClaimActionKind,
     Evidence,
@@ -44,6 +45,7 @@ from .schemas import (
     StrictModel,
     Work,
     WorkVersion,
+    infer_semantics_from_legacy_fields,
 )
 
 SUBSTANTIVE_USAGE_ACTIONS: frozenset[str] = frozenset({"adopt", "extend"})
@@ -124,6 +126,7 @@ class ClaimLocationFact(StrictModel):
     sentence_ids: list[str] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
     limiting_evidence_ids: list[str] = Field(default_factory=list)
+    semantics: CitationSemantics | None = None
 
 
 class VerifiedHonorFact(StrictModel):
@@ -584,6 +587,15 @@ def build_edge_fact_row(
         act_lim = [eid for eid in cl.limiting_evidence_ids if eid in active_evidence_ids]
         active_lim.extend(act_lim)
 
+        resolved_semantics = cl.semantics or infer_semantics_from_legacy_fields(
+            action=cl.action,
+            object_text=cl.object,
+            scope=cl.scope,
+            sentiment=cl.sentiment,
+            sentiment_target=cl.sentiment_target,
+            evidence_ids=chosen_support,
+            limiting_evidence_ids=act_lim,
+        )
         claim_locations.append(
             ClaimLocationFact(
                 claim_id=cl.claim_id,
@@ -598,6 +610,7 @@ def build_edge_fact_row(
                 sentence_ids=_ordered_unique(sids),
                 evidence_ids=chosen_support,
                 limiting_evidence_ids=act_lim,
+                semantics=resolved_semantics,
             )
         )
 

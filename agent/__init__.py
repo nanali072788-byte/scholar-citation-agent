@@ -100,6 +100,12 @@ from .run import (
     run_supplement_pass,
     synthesize_and_export,
 )
+from .schemas import (
+    CitationEvaluation,
+    CitationSemantics,
+    infer_semantics_from_legacy_fields,
+    project_semantics_to_legacy_action,
+)
 from .selection import (
     AbstractEnrichmentResult,
     CandidateFeatures,
@@ -128,6 +134,10 @@ __all__ = [
     "CEvaluationHandoffSummary",
     "CandidateFeatures",
     "CandidateMaterialSource",
+    "CitationEvaluation",
+    "CitationSemantics",
+    "infer_semantics_from_legacy_fields",
+    "project_semantics_to_legacy_action",
     "CitationMention",
     "ContextAssembly",
     "DeterministicRetractionReport",

@@ -513,6 +513,167 @@ SentimentKind = Literal[
 ]
 
 
+CitationOperation = Literal[
+    "use",
+    "adapt",
+    "extend",
+    "compare",
+    "discuss",
+    "mention",
+]
+
+CitationPurpose = Literal[
+    "proposed_system_backbone",
+    "module_or_inference",
+    "experimental_baseline",
+    "dataset_generation",
+    "evaluation_protocol",
+    "literature_context",
+    "other",
+]
+
+ModificationLevel = Literal[
+    "none",
+    "config_or_hyperparam",
+    "partial_component",
+    "structural_or_architectural",
+    "unknown",
+    "not_applicable",
+]
+
+EvaluationPolarity = Literal[
+    "positive",
+    "negative",
+    "mixed",
+]
+
+EvaluationTarget = Literal[
+    "target_work",
+    "citing_own_system",
+    "general_paradigm",
+    "other",
+]
+
+
+class CitationEvaluation(StrictModel):
+    """Explicit evaluative stance separated from operational citation usage."""
+
+    polarity: EvaluationPolarity
+    target: EvaluationTarget = "target_work"
+    basis: str | None = None
+
+
+class CitationSemantics(StrictModel):
+    """Orthogonal scholarly citation semantics independent of any Agent Runtime."""
+
+    object: str = Field(min_length=1)
+    operation: CitationOperation
+    purpose: CitationPurpose
+    modification: ModificationLevel = "unknown"
+    evaluation: CitationEvaluation | None = None
+    scope: str = "cited_context"
+    evidence_ids: list[str] = Field(default_factory=list)
+    limiting_evidence_ids: list[str] = Field(default_factory=list)
+
+
+def project_semantics_to_legacy_action(
+    semantics: CitationSemantics,
+) -> tuple[ClaimActionKind, SentimentKind, str | None]:
+    """Deterministic (explicitly lossy) projection from orthogonal `CitationSemantics` to legacy B->C fields.
+
+    Preserves backward compatibility with C's 8-class `action` and `sentiment` consumers while
+    retaining the full multi-dimensional `CitationSemantics` record on `Claim.semantics`.
+    """
+    action: ClaimActionKind
+    if semantics.purpose == "dataset_generation" and semantics.operation in {
+        "use",
+        "adapt",
+    }:
+        action = "reuse_resource"
+    elif semantics.operation == "extend":
+        action = "extend"
+    elif semantics.operation in {"use", "adapt"}:
+        action = "adopt"
+    elif semantics.operation == "compare":
+        action = "compare"
+    elif semantics.operation == "discuss":
+        if (
+            semantics.evaluation is not None
+            and semantics.evaluation.target == "target_work"
+        ):
+            if semantics.evaluation.polarity == "negative":
+                action = "critique"
+            elif semantics.evaluation.polarity == "positive":
+                action = "evaluate"
+            else:
+                action = "background"
+        else:
+            action = "background"
+    else:
+        action = "mention"
+
+    if (
+        semantics.evaluation is not None
+        and semantics.evaluation.target == "target_work"
+    ):
+        sentiment: SentimentKind = semantics.evaluation.polarity
+        sentiment_target: str | None = semantics.object
+    else:
+        sentiment = "neutral"
+        sentiment_target = None
+
+    return action, sentiment, sentiment_target
+
+
+def infer_semantics_from_legacy_fields(
+    *,
+    action: ClaimActionKind,
+    object_text: str,
+    scope: str,
+    sentiment: SentimentKind,
+    sentiment_target: str | None = None,
+    evidence_ids: list[str] | None = None,
+    limiting_evidence_ids: list[str] | None = None,
+) -> CitationSemantics:
+    """Reconstruct a conservative `CitationSemantics` view for historical legacy claims."""
+    op_purpose_mod: dict[
+        ClaimActionKind, tuple[CitationOperation, CitationPurpose, ModificationLevel]
+    ] = {
+        "adopt": ("use", "proposed_system_backbone", "unknown"),
+        "extend": ("extend", "proposed_system_backbone", "structural_or_architectural"),
+        "reuse_resource": ("use", "dataset_generation", "none"),
+        "compare": ("compare", "experimental_baseline", "not_applicable"),
+        "evaluate": ("discuss", "literature_context", "not_applicable"),
+        "critique": ("discuss", "literature_context", "not_applicable"),
+        "background": ("discuss", "literature_context", "not_applicable"),
+        "mention": ("mention", "literature_context", "not_applicable"),
+    }
+    op, purpose, mod = op_purpose_mod[action]
+    eval_obj: CitationEvaluation | None = None
+    if sentiment in {"positive", "negative", "mixed"}:
+        eval_obj = CitationEvaluation(
+            polarity=sentiment,  # type: ignore[arg-type]
+            target="target_work",
+            basis=sentiment_target,
+        )
+    elif action == "critique":
+        eval_obj = CitationEvaluation(
+            polarity="negative",
+            target="target_work",
+            basis=sentiment_target,
+        )
+    return CitationSemantics(
+        object=object_text or "target_work",
+        operation=op,
+        purpose=purpose,
+        modification=mod,
+        evaluation=eval_obj,
+        scope=scope or "cited_context",
+        evidence_ids=list(evidence_ids or []),
+        limiting_evidence_ids=list(limiting_evidence_ids or []),
+    )
+
+
 class CandidateClaimProposal(StrictModel):
     contribution_id: str | None = None
     subject: str = Field(min_length=1)
@@ -526,6 +687,7 @@ class CandidateClaimProposal(StrictModel):
     reference_entry_ids: list[str] = Field(default_factory=list)
     limiting_sentence_ids: list[str] = Field(default_factory=list)
     explanation: str | None = None
+    semantics: CitationSemantics | None = None
 
     @model_validator(mode="after")
     def _normalize_proposal_defaults(self) -> "CandidateClaimProposal":
@@ -749,6 +911,7 @@ class CitationEdge(ExtensibleModel):
 class EvidenceLocator(ExtensibleModel):
     kind: Literal[
         "pdf_char_range",
+        "pdf_visual_region",
         "pdf_page_note",
         "web_snapshot",
         "metadata_record",
@@ -761,6 +924,10 @@ class EvidenceLocator(ExtensibleModel):
     char_end: int | None = Field(default=None, ge=0)
     normalizer_version: str | None = None
     page_text_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    bbox: list[float] | None = None
+    render_dpi: int | None = Field(default=None, ge=72, le=600)
+    region_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    associated_caption: str | None = None
     note: str | None = None
 
     @model_validator(mode="after")
@@ -770,6 +937,9 @@ class EvidenceLocator(ExtensibleModel):
         if self.char_start is not None and self.char_end is not None:
             if self.char_end <= self.char_start:
                 raise ValueError("Half-open slice [char_start, char_end) requires char_end > char_start")
+        if self.kind == "pdf_visual_region":
+            if self.page is None or not self.bbox or len(self.bbox) != 4:
+                raise ValueError("pdf_visual_region requires 1-based page and 4-element bbox [x0, y0, x1, y1]")
         return self
 
 
@@ -779,6 +949,9 @@ EvidenceKind = Literal[
     "reference_entry",
     "body",
     "caption",
+    "table",
+    "footnote",
+    "visual_region",
     "byline",
     "honor",
     "identity_link",
@@ -873,6 +1046,7 @@ class Claim(ExtensibleModel):
     reason: str | None = None
     raw_explanation: str | None = None
     experiment_unverified: bool = False
+    semantics: CitationSemantics | None = None
 
 
 class PersonAttribution(ExtensibleModel):
