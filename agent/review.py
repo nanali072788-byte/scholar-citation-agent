@@ -63,6 +63,7 @@ from .retrieval import (
     DEFAULT_TOKEN_ESTIMATOR,
     LevelBLayoutOverlay,
     extract_level_b_layout_overlay,
+    get_pymupdf_renderer_metadata,
     render_pdf_visual_region,
 )
 from .schemas import (
@@ -505,7 +506,7 @@ def _build_action_id_validator(
     valid_vids = set((visual_evidence_map or {}).keys())
     valid_rids = {r.entry_id for r in doc.references}
     valid_claim_mids = valid_sids | valid_cids | valid_fids | valid_tids | valid_vids
-    all_passage_ids = valid_sids | valid_pids | valid_cids
+    all_passage_ids = valid_sids | valid_pids | valid_cids | valid_tids | valid_fids
     max_page = len(doc.pages)
 
     def _validate(selection: ActionSelection) -> str | None:
@@ -627,7 +628,46 @@ def execute_action(
         ),
     )
     res = read(call, doc)
-    state.findings.latest_action_result = res.model_dump()
+    res_dump = res.model_dump()
+
+    # Support full reading of Level B tables (`LVB_TBL_...`) via `read_passages` (F5.2)
+    active_overlay = state.layout_overlays_by_version.get(state.active_version_id)
+    tmap = (
+        {t.block_id: t for t in active_overlay.tables}
+        if active_overlay is not None
+        else {}
+    )
+    read_tables_full: list[dict[str, Any]] = []
+    if isinstance(call, ReadPassagesAction) and tmap:
+        for pid in call.passage_ids:
+            if pid in tmap:
+                t_obj = tmap[pid]
+                read_tables_full.append(
+                    {
+                        "table_id": t_obj.block_id,
+                        "page": t_obj.page,
+                        "bbox": t_obj.bbox,
+                        "text": t_obj.text,
+                    }
+                )
+                if pid not in state.findings.read_table_ids:
+                    state.findings.read_table_ids.append(pid)
+        if read_tables_full:
+            pl_dict = dict(res_dump.get("payload") or {})
+            rem_unknown = [
+                u for u in (pl_dict.get("unknown_ids") or []) if u not in tmap
+            ]
+            pl_dict["unknown_ids"] = rem_unknown
+            pl_dict["tables"] = read_tables_full
+            res_dump["payload"] = pl_dict
+            res_dump["status"] = "ok"
+            obs_list = list(res_dump.get("observed_ids") or [])
+            for t_d in read_tables_full:
+                if t_d["table_id"] not in obs_list:
+                    obs_list.append(t_d["table_id"])
+            res_dump["observed_ids"] = obs_list
+
+    state.findings.latest_action_result = res_dump
 
     new_ids: list[str] = []
     valid_sids = {s.sentence_id for s in doc.sentences}
@@ -638,7 +678,7 @@ def execute_action(
     cids_added: list[str] = []
     rids_added: list[str] = []
 
-    for oid in res.observed_ids:
+    for oid in res_dump.get("observed_ids") or []:
         if oid in valid_sids:
             sids_added.append(oid)
             if oid not in state.findings.read_sentence_ids:
@@ -1561,12 +1601,19 @@ async def explore_edge(
                     state.findings.read_sentence_ids.append(d_sid)
 
             payload_for_wire = dict(ctx_asm.payload)
-            extra_visible_ids: list[str] = list(vis_map.keys())
             if (enable_level_c_visual or active_overlay is not None) and active_overlay is not None:
                 payload_for_wire["level_c_visual_enabled"] = bool(enable_level_c_visual)
+                full_tbl_set = set(state.findings.read_table_ids)
                 payload_for_wire["level_b_layout_summary"] = {
                     "tables": [
-                        {"table_id": t.block_id, "page": t.page, "bbox": t.bbox, "preview": t.text[:240]}
+                        {
+                            "table_id": t.block_id,
+                            "page": t.page,
+                            "bbox": t.bbox,
+                            "preview": t.text[:240],
+                            "is_truncated_preview": len(t.text) > 240,
+                            "total_char_length": len(t.text),
+                        }
                         for t in active_overlay.tables[:12]
                     ],
                     "figure_regions": [
@@ -1574,7 +1621,17 @@ async def explore_edge(
                         for f in active_overlay.figure_regions[:15]
                     ],
                 }
-                extra_visible_ids.extend(t.block_id for t in active_overlay.tables[:12])
+                if full_tbl_set:
+                    payload_for_wire["full_read_tables"] = [
+                        {
+                            "table_id": t.block_id,
+                            "page": t.page,
+                            "bbox": t.bbox,
+                            "text": t.text,
+                        }
+                        for t in active_overlay.tables
+                        if t.block_id in full_tbl_set
+                    ]
             if vis_map:
                 payload_for_wire["inspected_visual_regions"] = [
                     {
@@ -1586,23 +1643,28 @@ async def explore_edge(
                     for ve in vis_map.values()
                 ]
 
-            # Strictly synchronize `MaterialLedger`:
-            # - `observed_material_ids`: cumulative union ever delivered in `active_vid`
-            # - `visible_material_ids`: ONLY items actually serialized verbatim into THIS request!
-            exact_req_visible = list(
-                dict.fromkeys([*ctx_asm.currently_visible_material_ids, *extra_visible_ids])
+            wire_json = json.dumps(
+                payload_for_wire,
+                ensure_ascii=False,
+                separators=(",", ":"),
             )
-            ledger.record_delivered(exact_req_visible)
-            ledger.visible_material_ids = exact_req_visible
-            ledger.pin([*state.findings.supporting_sentence_ids, *state.findings.limiting_sentence_ids])
+            # Strictly synchronize `MaterialLedger` from the final serialized wire payload (F5.2):
+            # - `visible_material_ids`: ONLY items whose full verbatim content is in THIS wire request!
+            # - `preview_or_partial_visible_ids`: 240-char table previews & metadata-only blocks!
+            ledger.sync_from_wire_payload(
+                payload_for_wire,
+                doc=active_doc,
+                layout_overlay=active_overlay,
+                visual_evidence_map=vis_map,
+                pin_ids=[
+                    *state.findings.supporting_sentence_ids,
+                    *state.findings.limiting_sentence_ids,
+                ],
+            )
             user_content = (
                 "Review the academic citation context below and output ONLY one valid "
                 'ActionSelection JSON object (with required key "call"):\n\n'
-                + json.dumps(
-                    payload_for_wire,
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                )
+                + wire_json
             )
 
         sys_prompt = EXPLORER_SYSTEM_PROMPT
@@ -1937,9 +1999,19 @@ async def explore_edge(
                 delta, new_ids = "visual_check_disabled", []
             else:
                 try:
+                    same_page_caps = [
+                        c for c in active_doc.captions if c.page == call.page
+                    ]
+                    assoc_cap_text = same_page_caps[0].text if same_page_caps else None
+                    assoc_cap_ids = [c.caption_id for c in same_page_caps]
                     png_bytes, vis_loc = render_pdf_visual_region(
-                        pdf_p, page=call.page, bbox=call.bbox, dpi=150
+                        pdf_p,
+                        page=call.page,
+                        bbox=call.bbox,
+                        dpi=150,
+                        associated_caption=assoc_cap_text,
                     )
+                    renderer_meta = get_pymupdf_renderer_metadata()
                     v_call = await gateway.invoke_vision_text(
                         study_id=state.study_id,
                         edge_id=state.edge.edge_id,
@@ -1986,6 +2058,20 @@ async def explore_edge(
                                 "raw_vlm_response": ans,
                                 "vlm_model": vision_model_name,
                                 "request_key": v_call.request_key,
+                                "renderer": renderer_meta["renderer"],
+                                "renderer_version": renderer_meta["renderer_version"],
+                                "render_dpi": vis_loc.render_dpi,
+                                "region_sha256": vis_loc.region_sha256,
+                                "associated_caption_ids": assoc_cap_ids,
+                                "text_evidence_relation": (
+                                    f"cropped_visual_region_corroborated_with_captions:{assoc_cap_ids}"
+                                    if assoc_cap_ids
+                                    else "standalone_cropped_visual_region_observation_requires_body_or_ref_binding"
+                                ),
+                                "authenticity_note": (
+                                    "VLM observation is model-interpreted visual evidence; physical crop integrity "
+                                    "is independently audited via content_sha256 + bbox + render_dpi + region_sha256."
+                                ),
                             },
                         )
                         vis_map[reg_id] = vis_ev

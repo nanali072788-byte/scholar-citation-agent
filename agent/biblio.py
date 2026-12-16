@@ -1632,6 +1632,7 @@ class ReadingFindingsState(StrictModel):
     delivered_caption_ids: list[str] = Field(default_factory=list)
     delivered_reference_ids: list[str] = Field(default_factory=list)
     read_sentence_ids: list[str] = Field(default_factory=list)
+    read_table_ids: list[str] = Field(default_factory=list)
     supporting_sentence_ids: list[str] = Field(default_factory=list)
     limiting_sentence_ids: list[str] = Field(default_factory=list)
     counterexample_sentence_ids: list[str] = Field(default_factory=list)

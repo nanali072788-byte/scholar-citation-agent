@@ -267,13 +267,20 @@ def build_initial_academic_briefing(
         role="explorer",
     )
 
-    extra_visible: list[str] = list(deps.visual_evidence_map.keys())
     payload = dict(ctx_asm.payload)
     if deps.layout_overlay is not None:
         payload["level_c_visual_enabled"] = bool(deps.enable_level_c_visual)
+        full_tbl_set = set(active_findings.read_table_ids)
         payload["level_b_layout_summary"] = {
             "tables": [
-                {"table_id": t.block_id, "page": t.page, "bbox": t.bbox, "preview": t.text[:240]}
+                {
+                    "table_id": t.block_id,
+                    "page": t.page,
+                    "bbox": t.bbox,
+                    "preview": t.text[:240],
+                    "is_truncated_preview": len(t.text) > 240,
+                    "total_char_length": len(t.text),
+                }
                 for t in deps.layout_overlay.tables[:12]
             ],
             "figure_regions": [
@@ -281,7 +288,17 @@ def build_initial_academic_briefing(
                 for f in deps.layout_overlay.figure_regions[:15]
             ],
         }
-        extra_visible.extend(t.block_id for t in deps.layout_overlay.tables[:12])
+        if full_tbl_set:
+            payload["full_read_tables"] = [
+                {
+                    "table_id": t.block_id,
+                    "page": t.page,
+                    "bbox": t.bbox,
+                    "text": t.text,
+                }
+                for t in deps.layout_overlay.tables
+                if t.block_id in full_tbl_set
+            ]
     if deps.visual_evidence_map:
         payload["inspected_visual_regions"] = [
             {
@@ -293,16 +310,19 @@ def build_initial_academic_briefing(
             for ve in deps.visual_evidence_map.values()
         ]
 
-    req_visible = list(
-        dict.fromkeys([*ctx_asm.currently_visible_material_ids, *extra_visible])
+    wire_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    deps.material_ledger.sync_from_wire_payload(
+        payload,
+        doc=deps.doc,
+        layout_overlay=deps.layout_overlay,
+        visual_evidence_map=deps.visual_evidence_map,
+        pin_ids=[*active_findings.supporting_sentence_ids, *active_findings.limiting_sentence_ids],
     )
-    deps.material_ledger.record_delivered(req_visible)
-    deps.material_ledger.visible_material_ids = req_visible
 
     prompt = (
         "Review the academic citation context below and output ONLY one valid "
         'ActionSelection JSON object (with required key "call"):\n\n'
-        + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        + wire_json
     )
     return prompt, ctx_asm
 

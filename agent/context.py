@@ -17,6 +17,7 @@ Responsibilities (T4.2):
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import Any, Literal, Sequence
 
@@ -43,30 +44,85 @@ from .schemas import (
 )
 
 
-class MaterialLedger(StrictModel):
-    """Per-version three-state material visibility ledger (`observed` / `visible` / `pinned`).
+MaterialGranularity = Literal["metadata_only", "preview", "partial", "full"]
 
-    Prevents faded-summary citations after history compaction:
-    - `observed_material_ids`: ever delivered verbatim in this version session.
-    - `visible_material_ids`: verbatim text actually present in the current model request.
+
+class MaterialDeliveryRecord(StrictModel):
+    """Per-material delivery provenance and granularity record (F5.1 & F5.2)."""
+
+    version_id: str
+    material_id: str
+    granularity: MaterialGranularity = "full"
+    delivered_char_start: int = 0
+    delivered_char_end: int | None = None
+    total_char_length: int | None = None
+    content_sha256: str | None = None
+    currently_in_wire_request: bool = True
+
+
+class MaterialLedger(StrictModel):
+    """Per-version granular material visibility ledger (`observed` / `visible` / `preview` / `pinned`).
+
+    Prevents faded-summary and truncated-preview citations:
+    - `observed_material_ids`: ever observed (`preview` / `partial` / `full`) in this version session.
+    - `visible_material_ids`: ONLY items whose **full** verbatim content is serialized in the current wire request.
+    - `preview_or_partial_visible_ids`: items present in the current wire request only as `metadata_only`,
+      `preview` (e.g. 240-char table preview), or `partial` slices — citing these triggers a full-read gap!
     - `pinned_material_ids`: critical supporting/limiting/counterexample materials retained across compaction.
     """
 
     version_id: str
     observed_material_ids: list[str] = Field(default_factory=list)
     visible_material_ids: list[str] = Field(default_factory=list)
+    preview_or_partial_visible_ids: list[str] = Field(default_factory=list)
     pinned_material_ids: list[str] = Field(default_factory=list)
+    delivery_records: dict[str, MaterialDeliveryRecord] = Field(default_factory=dict)
 
-    def record_delivered(self, material_ids: Sequence[str], *, pin: bool = False) -> None:
+    def record_delivered(
+        self,
+        material_ids: Sequence[str],
+        *,
+        pin: bool = False,
+        granularity: MaterialGranularity = "full",
+        delivered_char_start: int = 0,
+        delivered_char_end: int | None = None,
+        total_char_length: int | None = None,
+        content_sha256: str | None = None,
+    ) -> None:
         for mid in material_ids:
             if not mid:
                 continue
-            if mid not in self.observed_material_ids:
+            if granularity != "metadata_only" and mid not in self.observed_material_ids:
                 self.observed_material_ids.append(mid)
-            if mid not in self.visible_material_ids:
-                self.visible_material_ids.append(mid)
+            if granularity == "full":
+                if mid not in self.visible_material_ids:
+                    self.visible_material_ids.append(mid)
+                if mid in self.preview_or_partial_visible_ids:
+                    self.preview_or_partial_visible_ids.remove(mid)
+            else:
+                if mid not in self.visible_material_ids and mid not in self.preview_or_partial_visible_ids:
+                    self.preview_or_partial_visible_ids.append(mid)
             if pin and mid not in self.pinned_material_ids:
                 self.pinned_material_ids.append(mid)
+            prev = self.delivery_records.get(mid)
+            if prev is not None and prev.granularity == "full" and granularity != "full" and mid in self.visible_material_ids:
+                continue
+            self.delivery_records[mid] = MaterialDeliveryRecord(
+                version_id=self.version_id,
+                material_id=mid,
+                granularity=granularity,
+                delivered_char_start=delivered_char_start,
+                delivered_char_end=delivered_char_end,
+                total_char_length=total_char_length,
+                content_sha256=content_sha256,
+                currently_in_wire_request=True,
+            )
+
+    def get_visible_granularity(self, material_id: str) -> MaterialGranularity | None:
+        rec = self.delivery_records.get(material_id)
+        if rec is None or not rec.currently_in_wire_request:
+            return None
+        return rec.granularity
 
     def pin(self, material_ids: Sequence[str]) -> None:
         for mid in material_ids:
@@ -78,17 +134,219 @@ class MaterialLedger(StrictModel):
         keep = set(self.pinned_material_ids) | set(keep_recent_ids)
         evicted = [mid for mid in self.visible_material_ids if mid not in keep]
         self.visible_material_ids = [mid for mid in self.visible_material_ids if mid in keep]
+        for mid in evicted:
+            if mid in self.delivery_records:
+                self.delivery_records[mid].currently_in_wire_request = False
         return evicted
 
     def needs_verbatim_reload(self, material_id: str) -> bool:
-        """True whenever `material_id` is NOT currently verbatim in `visible_material_ids`."""
+        """True whenever `material_id` is NOT currently `full` verbatim in `visible_material_ids`."""
         return material_id not in set(self.visible_material_ids)
 
     def evicted_cited_ids(self, cited_ids: Sequence[str]) -> list[str]:
-        """Return cited IDs that were observed earlier but evicted from current `visible_material_ids`."""
+        """Return cited IDs that were observed earlier (or only previewed) and are not `full` visible."""
         obs = set(self.observed_material_ids)
         vis = set(self.visible_material_ids)
         return [mid for mid in cited_ids if mid in obs and mid not in vis]
+
+    def sync_from_wire_payload(
+        self,
+        payload_for_wire: dict[str, Any],
+        *,
+        doc: ParsedDocumentIndex,
+        layout_overlay: Any | None = None,
+        visual_evidence_map: dict[str, Any] | None = None,
+        pin_ids: Sequence[str] = (),
+    ) -> None:
+        """Verify and synchronize `visible_material_ids` strictly from the final serialized wire payload (F5.2)."""
+        for rec in self.delivery_records.values():
+            rec.currently_in_wire_request = False
+
+        smap = doc.sentence_map()
+        cmap = doc.caption_map()
+        fmap = doc.footnote_map()
+        rmap = doc.reference_map()
+        tmap = (
+            {t.block_id: t for t in getattr(layout_overlay, "tables", [])}
+            if layout_overlay is not None
+            else {}
+        )
+        figmap = (
+            {f.block_id: f for f in getattr(layout_overlay, "figure_regions", [])}
+            if layout_overlay is not None
+            else {}
+        )
+        vmap = dict(visual_evidence_map or {})
+        doc_sha = doc.content_sha256 or doc.text_sha256
+
+        full_ids: list[str] = []
+        preview_items: list[tuple[str, MaterialGranularity, int, int, str | None]] = []
+
+        def _mark_full(mid: str, full_txt: str, sha: str | None = doc_sha) -> None:
+            if not mid:
+                return
+            if mid not in full_ids:
+                full_ids.append(mid)
+            self.record_delivered(
+                [mid],
+                granularity="full",
+                delivered_char_start=0,
+                delivered_char_end=len(full_txt),
+                total_char_length=len(full_txt),
+                content_sha256=sha or hashlib.sha256(full_txt.encode("utf-8")).hexdigest(),
+            )
+
+        def _check_text_item(mid: str, delivered_txt: Any, expected_full: str, sha: str | None = doc_sha) -> None:
+            if not isinstance(delivered_txt, str) or not delivered_txt:
+                preview_items.append((mid, "metadata_only", 0, len(expected_full), sha))
+                return
+            if delivered_txt.startswith("[ALREADY_VISIBLE_IN_CURRENT_CONTEXT:"):
+                return
+            if delivered_txt == expected_full:
+                _mark_full(mid, expected_full, sha)
+            else:
+                gran: MaterialGranularity = "preview" if len(delivered_txt) <= 240 else "partial"
+                preview_items.append((mid, gran, len(delivered_txt), len(expected_full), sha))
+
+        # 1. Inspect sentence lists in `payload_for_wire`
+        for key in (
+            "full_sentences",
+            "supporting_sentences",
+            "read_passages",
+            "explicit_anchor_previews",
+            "static_expanded_window_sentences",
+        ):
+            for entry in payload_for_wire.get(key) or []:
+                if isinstance(entry, dict) and entry.get("sentence_id") in smap:
+                    sid = str(entry["sentence_id"])
+                    if "text" in entry:
+                        _check_text_item(sid, entry.get("text"), smap[sid].text)
+
+        cl_block = payload_for_wire.get("counter_or_limiting_sentences")
+        if isinstance(cl_block, dict):
+            for entry in cl_block.get("items") or []:
+                if isinstance(entry, dict) and entry.get("sentence_id") in smap and "text" in entry:
+                    sid = str(entry["sentence_id"])
+                    _check_text_item(sid, entry.get("text"), smap[sid].text)
+
+        # 2. Captions, footnotes, references
+        for entry in payload_for_wire.get("captions") or []:
+            if isinstance(entry, dict) and entry.get("caption_id") in cmap and "text" in entry:
+                cid = str(entry["caption_id"])
+                _check_text_item(cid, entry.get("text"), cmap[cid].text)
+
+        for fn_key in ("footnotes", "footnotes_preview"):
+            for entry in payload_for_wire.get(fn_key) or []:
+                if isinstance(entry, dict) and entry.get("footnote_id") in fmap and "text" in entry:
+                    fid = str(entry["footnote_id"])
+                    _check_text_item(fid, entry.get("text"), fmap[fid].text)
+
+        for ref_key in ("references", "matched_references"):
+            for entry in payload_for_wire.get(ref_key) or []:
+                if isinstance(entry, dict) and entry.get("entry_id") in rmap and "text" in entry:
+                    rid = str(entry["entry_id"])
+                    _check_text_item(rid, entry.get("text"), rmap[rid].effective_text)
+
+        # 3. Full-read tables (`full_read_tables`) vs 240-char table previews (`level_b_layout_summary.tables`)
+        for entry in payload_for_wire.get("full_read_tables") or []:
+            if isinstance(entry, dict) and entry.get("table_id") in tmap and "text" in entry:
+                tid = str(entry["table_id"])
+                t_obj = tmap[tid]
+                t_sha = hashlib.sha256(t_obj.text.encode("utf-8")).hexdigest()
+                _check_text_item(tid, entry.get("text"), t_obj.text, t_sha)
+
+        lvb = payload_for_wire.get("level_b_layout_summary")
+        if isinstance(lvb, dict):
+            for entry in lvb.get("tables") or []:
+                if isinstance(entry, dict) and entry.get("table_id") in tmap:
+                    tid = str(entry["table_id"])
+                    if tid in full_ids:
+                        continue
+                    t_obj = tmap[tid]
+                    t_sha = hashlib.sha256(t_obj.text.encode("utf-8")).hexdigest()
+                    prev_str = entry.get("preview")
+                    _check_text_item(tid, prev_str, t_obj.text, t_sha)
+            for entry in lvb.get("figure_regions") or []:
+                if isinstance(entry, dict) and entry.get("figure_id") in figmap:
+                    fid = str(entry["figure_id"])
+                    preview_items.append((fid, "metadata_only", 0, len(figmap[fid].text), doc_sha))
+
+        # 4. Inspected visual regions
+        for entry in payload_for_wire.get("inspected_visual_regions") or []:
+            if isinstance(entry, dict) and entry.get("visual_evidence_id") in vmap:
+                vid = str(entry["visual_evidence_id"])
+                vev = vmap[vid]
+                _check_text_item(vid, entry.get("quote"), vev.quote, vev.locator.region_sha256 or doc_sha)
+
+        # 5. Latest tool result (`search_document`, `read_passages`, `inspect_reference`, `inspect_visual_region`)
+        ltr = payload_for_wire.get("latest_tool_result")
+        if isinstance(ltr, dict):
+            if ltr.get("action") == "inspect_visual_region" and ltr.get("visual_evidence_id") in vmap:
+                vid = str(ltr["visual_evidence_id"])
+                vev = vmap[vid]
+                if ltr.get("visual_observation"):
+                    _mark_full(vid, vev.quote, vev.locator.region_sha256 or doc_sha)
+            for rblk in ltr.get("reloaded_verbatim_materials") or []:
+                if isinstance(rblk, dict) and rblk.get("id") and isinstance(rblk.get("text"), str):
+                    rid0 = str(rblk["id"])
+                    if rid0 in smap:
+                        _check_text_item(rid0, rblk["text"], smap[rid0].text)
+                    elif rid0 in cmap:
+                        _check_text_item(rid0, rblk["text"], cmap[rid0].text)
+                    elif rid0 in tmap:
+                        _check_text_item(rid0, rblk["text"], tmap[rid0].text)
+            pl = ltr.get("payload")
+            if isinstance(pl, dict):
+                for s_it in pl.get("sentences") or []:
+                    if isinstance(s_it, dict) and s_it.get("sentence_id") in smap and "text" in s_it:
+                        sid = str(s_it["sentence_id"])
+                        _check_text_item(sid, s_it["text"], smap[sid].text)
+                for c_it in pl.get("captions") or []:
+                    if isinstance(c_it, dict) and c_it.get("caption_id") in cmap and "text" in c_it:
+                        cid = str(c_it["caption_id"])
+                        _check_text_item(cid, c_it["text"], cmap[cid].text)
+                for t_it in pl.get("tables") or []:
+                    if isinstance(t_it, dict) and t_it.get("table_id") in tmap and "text" in t_it:
+                        tid = str(t_it["table_id"])
+                        t_obj = tmap[tid]
+                        _check_text_item(
+                            tid,
+                            t_it["text"],
+                            t_obj.text,
+                            hashlib.sha256(t_obj.text.encode("utf-8")).hexdigest(),
+                        )
+                for r_it in pl.get("references") or []:
+                    if isinstance(r_it, dict) and r_it.get("entry_id") in rmap and "text" in r_it:
+                        rid = str(r_it["entry_id"])
+                        _check_text_item(rid, r_it["text"], rmap[rid].effective_text)
+                for h_it in pl.get("hits") or []:
+                    if isinstance(h_it, dict) and "text" in h_it:
+                        if h_it.get("sentence_id") in smap:
+                            sid = str(h_it["sentence_id"])
+                            _check_text_item(sid, h_it["text"], smap[sid].text)
+                        elif h_it.get("caption_id") in cmap:
+                            cid = str(h_it["caption_id"])
+                            _check_text_item(cid, h_it["text"], cmap[cid].text)
+
+        self.visible_material_ids = list(dict.fromkeys(full_ids))
+        full_set = set(self.visible_material_ids)
+        prev_ids_out: list[str] = []
+        for mid, gran, d_end, tot_len, sha in preview_items:
+            if mid in full_set:
+                continue
+            if mid not in prev_ids_out:
+                prev_ids_out.append(mid)
+            self.record_delivered(
+                [mid],
+                granularity=gran,
+                delivered_char_start=0,
+                delivered_char_end=d_end,
+                total_char_length=tot_len,
+                content_sha256=sha,
+            )
+        self.preview_or_partial_visible_ids = prev_ids_out
+        if pin_ids:
+            self.pin(pin_ids)
 
 
 class ReadingTaskSpec(StrictModel):
@@ -260,6 +518,8 @@ def assemble_context(
                 "CONTRADICTED",
                 "AMBIGUOUS",
                 "INSUFFICIENT_CONTEXT",
+                "NEEDS_EVIDENCE",
+                "RESTRICT_SCOPE",
             ],
             "counterexample_optional": True,
         }
@@ -402,36 +662,31 @@ def assemble_context(
         and approx_full_doc_tokens <= usable_token_ceiling
     )
 
-    # Deduplicate `latest_tool_result` vs `read_passages`: strip verbatim sentence bodies already
-    # serialized in `read_view` so long `read_passages` calls never double-deliver 400+ sentences!
-    read_view_id_set = {item["sentence_id"] for item in read_view}
-    sanitized_latest_tool = findings.latest_action_result
-    if isinstance(findings.latest_action_result, dict) and isinstance(
-        findings.latest_action_result.get("payload"), dict
-    ):
-        raw_pl = findings.latest_action_result["payload"]
-        if isinstance(raw_pl.get("sentences"), list) and read_view_id_set:
-            dedup_pl = {
-                k: v for k, v in raw_pl.items() if k != "sentences"
-            }
-            dedup_pl["sentence_ids_delivered_in_read_passages"] = [
-                str(s.get("sentence_id"))
-                for s in raw_pl["sentences"]
-                if isinstance(s, dict) and s.get("sentence_id")
-            ]
-            sanitized_latest_tool = {
-                **findings.latest_action_result,
-                "payload": dedup_pl,
-            }
+    # Bound `read_view` to the usable token ceiling while avoiding duplicate copies of `supporting_view`
+    # and `counter_batch` (which are already serialized in `supporting_sentences` / `counter_or_limiting_sentences`)!
+    emitted_sids: set[str] = {item["sentence_id"] for item in supporting_view}
+    dedup_counter_batch: list[dict[str, Any]] = []
+    for c_it in counter_batch:
+        if c_it["sentence_id"] in emitted_sids:
+            dedup_counter_batch.append(
+                {
+                    "sentence_id": c_it["sentence_id"],
+                    "page": c_it["page"],
+                    "section": c_it["section"],
+                    "verbatim_in": "supporting_sentences",
+                }
+            )
+        else:
+            dedup_counter_batch.append(c_it)
+            emitted_sids.add(c_it["sentence_id"])
+    counter_batch = dedup_counter_batch
 
-    # Bound `read_view` to the usable token ceiling while always preserving pinned/supporting/limiting items
     pinned_ids = set(findings.supporting_sentence_ids) | set(merged_counter_limiting)
     bounded_read_view: list[dict[str, Any]] = []
     read_tok_budget = max(2000, usable_token_ceiling - 6000)
     used_read_toks = 0
-    # Prioritize pinned sentences first, then most recently read sentences
-    prioritized_read = [r for r in read_view if r["sentence_id"] in pinned_ids] + [
-        r for r in reversed(read_view) if r["sentence_id"] not in pinned_ids
+    prioritized_read = [
+        r for r in reversed(read_view) if r["sentence_id"] not in emitted_sids
     ]
     for r_item in prioritized_read:
         item_toks = estimate_serialized_tokens(r_item) + 4
@@ -442,8 +697,83 @@ def assemble_context(
         ):
             continue
         bounded_read_view.append(r_item)
+        emitted_sids.add(r_item["sentence_id"])
         used_read_toks += item_toks
     read_view = bounded_read_view
+
+    def _sanitize_tool_result_against_emitted(
+        raw_ltr: dict[str, Any] | None,
+        *,
+        already_sids: set[str],
+        already_cids: set[str],
+        already_rids: set[str],
+    ) -> dict[str, Any] | None:
+        if not isinstance(raw_ltr, dict) or not isinstance(raw_ltr.get("payload"), dict):
+            return raw_ltr
+        raw_pl = raw_ltr["payload"]
+        dedup_pl = dict(raw_pl)
+        if isinstance(raw_pl.get("sentences"), list) and already_sids:
+            rem_sents = [
+                s
+                for s in raw_pl["sentences"]
+                if isinstance(s, dict) and str(s.get("sentence_id") or "") not in already_sids
+            ]
+            delivered_in_rp = [
+                str(s.get("sentence_id"))
+                for s in raw_pl["sentences"]
+                if isinstance(s, dict) and str(s.get("sentence_id") or "") in already_sids
+            ]
+            if delivered_in_rp:
+                dedup_pl["sentence_ids_delivered_in_read_passages"] = delivered_in_rp
+            if rem_sents:
+                dedup_pl["sentences"] = rem_sents
+            else:
+                dedup_pl.pop("sentences", None)
+        if isinstance(raw_pl.get("captions"), list) and already_cids:
+            new_caps = []
+            for c_it in raw_pl["captions"]:
+                if isinstance(c_it, dict) and str(c_it.get("caption_id") or "") in already_cids:
+                    new_caps.append(
+                        {
+                            "caption_id": c_it["caption_id"],
+                            "page": c_it.get("page"),
+                            "verbatim_in": "captions",
+                        }
+                    )
+                else:
+                    new_caps.append(c_it)
+            dedup_pl["captions"] = new_caps
+        if isinstance(raw_pl.get("references"), list) and already_rids:
+            new_refs = []
+            for r_it in raw_pl["references"]:
+                if isinstance(r_it, dict) and str(r_it.get("entry_id") or "") in already_rids:
+                    new_refs.append(
+                        {
+                            "entry_id": r_it["entry_id"],
+                            "ref_number": r_it.get("ref_number"),
+                            "verbatim_in": "matched_references",
+                        }
+                    )
+                else:
+                    new_refs.append(r_it)
+            dedup_pl["references"] = new_refs
+        if isinstance(raw_pl.get("hits"), list):
+            new_hits = []
+            for h_it in raw_pl["hits"]:
+                if not isinstance(h_it, dict):
+                    continue
+                h_sid = str(h_it.get("sentence_id") or "")
+                h_cid = str(h_it.get("caption_id") or "")
+                if (h_sid and h_sid in already_sids) or (h_cid and h_cid in already_cids):
+                    stripped_h = {k: v for k, v in h_it.items() if k != "text"}
+                    stripped_h["verbatim_in_context"] = True
+                    new_hits.append(stripped_h)
+                else:
+                    new_hits.append(h_it)
+            dedup_pl["hits"] = new_hits
+        return {**raw_ltr, "payload": dedup_pl}
+
+    sanitized_latest_tool = findings.latest_action_result
 
     base_ctx: dict[str, Any] = {
         "role": role,
@@ -494,6 +824,26 @@ def assemble_context(
             "`search_document`, `read_passages`, `inspect_outline`, or `inspect_reference` on an already "
             "complete `full_short_document`."
         )
+        # In `full_short_document` mode, `full_sentences`, `captions`, and `references` already carry
+        # every verbatim string once; replace secondary copies with lightweight ID pointers (F5.3)!
+        base_ctx["supporting_sentences"] = [
+            {
+                "sentence_id": s["sentence_id"],
+                "page": s["page"],
+                "section": s["section"],
+                "verbatim_in": "full_sentences",
+            }
+            for s in supporting_view
+        ]
+        base_ctx["counter_or_limiting_sentences"]["items"] = [
+            {
+                "sentence_id": c["sentence_id"],
+                "page": c["page"],
+                "section": c["section"],
+                "verbatim_in": "full_sentences",
+            }
+            for c in counter_batch
+        ]
         base_ctx["explicit_anchor_sentence_ids"] = [a.sentence_id for a in anchors]
         base_ctx["explicit_anchor_previews"] = [
             {
@@ -511,7 +861,7 @@ def assemble_context(
                 "ref_number": r.ref_number,
                 "year_label": r.year_label,
                 "page": r.page,
-                "text": r.effective_text,
+                "verbatim_in": "references",
             }
             for r in document.references
             if r.entry_id in set(binding.matched_entry_ids)
@@ -552,6 +902,12 @@ def assemble_context(
         delivered_sids = [s.sentence_id for s in document.sentences]
         delivered_cids = [c.caption_id for c in document.captions]
         delivered_rids = [r.entry_id for r in document.references]
+        base_ctx["latest_tool_result"] = _sanitize_tool_result_against_emitted(
+            findings.latest_action_result,
+            already_sids=set(delivered_sids),
+            already_cids=set(delivered_cids),
+            already_rids=set(delivered_rids),
+        )
         currently_visible_ids = list(
             dict.fromkeys(
                 [
@@ -610,19 +966,42 @@ def assemble_context(
         base_ctx["alias_and_anchor_distribution"] = alias_dist
         base_ctx["explicit_anchors_total"] = len(anchors)
         base_ctx["unread_explicit_anchor_ids"] = unread_anchor_sids
-        base_ctx["explicit_anchor_previews"] = [
-            {
-                "sentence_id": a.sentence_id,
-                "paragraph_id": a.paragraph_id,
-                "page": a.page,
-                "section": a.section,
-                "text": a.text,
-                "is_grouped_citation": any(m.is_grouped for m in a.mentions),
-            }
-            for a in shown_anchors
-        ]
+        anchor_previews_dedup: list[dict[str, Any]] = []
+        for a in shown_anchors:
+            if a.sentence_id in emitted_sids:
+                anchor_previews_dedup.append(
+                    {
+                        "sentence_id": a.sentence_id,
+                        "paragraph_id": a.paragraph_id,
+                        "page": a.page,
+                        "section": a.section,
+                        "is_grouped_citation": any(m.is_grouped for m in a.mentions),
+                        "verbatim_in": "read_or_supporting",
+                    }
+                )
+            else:
+                anchor_previews_dedup.append(
+                    {
+                        "sentence_id": a.sentence_id,
+                        "paragraph_id": a.paragraph_id,
+                        "page": a.page,
+                        "section": a.section,
+                        "text": a.text,
+                        "is_grouped_citation": any(m.is_grouped for m in a.mentions),
+                    }
+                )
+                emitted_sids.add(a.sentence_id)
+
+        base_ctx["explicit_anchor_previews"] = anchor_previews_dedup
         base_ctx["matched_references"] = [r.model_dump() for r in matched_refs]
         base_ctx["read_passages"] = read_view
+        sanitized_latest_tool = _sanitize_tool_result_against_emitted(
+            findings.latest_action_result,
+            already_sids=set(emitted_sids),
+            already_cids={c.caption_id for c in shown_captions},
+            already_rids={r.entry_id for r in matched_refs},
+        )
+        base_ctx["latest_tool_result"] = sanitized_latest_tool
 
         # Equal-budget static window expansion (`B: equal_budget_window`):
         # Expand symmetric contiguous neighborhoods around anchors (then sequential document sentences)

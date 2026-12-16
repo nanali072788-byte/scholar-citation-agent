@@ -305,7 +305,19 @@ class LevelBLayoutOverlay(StrictModel):
     figure_regions: list[LayoutBlockOverlay] = Field(default_factory=list)
 
 
-def extract_level_b_layout_overlay(pdf_path: Path | str) -> LevelBLayoutOverlay:
+def get_pymupdf_renderer_metadata() -> dict[str, str]:
+    """Return deterministic PyMuPDF renderer name and version metadata for visual evidence auditing."""
+    import pymupdf
+
+    ver = str(getattr(pymupdf, "__version__", None) or getattr(pymupdf, "VersionBind", "unknown"))
+    return {"renderer": "pymupdf", "renderer_version": ver}
+
+
+def extract_level_b_layout_overlay(
+    pdf_path: Path | str,
+    *,
+    max_table_scan_pages: int = 40,
+) -> LevelBLayoutOverlay:
     """Extract auxiliary Level B bounding-box blocks (captions, tables, footnotes, figures) via PyMuPDF.
 
     Strictly read-only overlay; never alters Level A `norm-v2` page text or character offsets.
@@ -373,27 +385,28 @@ def extract_level_b_layout_overlay(pdf_path: Path | str) -> LevelBLayoutOverlay:
                         )
 
             # Lightweight deterministic table finder when supported by PyMuPDF
-            try:
-                finder = page.find_tables()
-                for t_idx, tbl in enumerate(finder.tables or []):
-                    tb = list(tbl.bbox)
-                    rows = tbl.extract() or []
-                    flat = " | ".join(
-                        " ; ".join(str(cell or "").strip() for cell in row)
-                        for row in rows[:8]
-                    )
-                    if flat.strip():
-                        tables.append(
-                            LayoutBlockOverlay(
-                                block_id=f"LVB_TBL_p{p_num}_{t_idx}",
-                                page=p_num,
-                                kind="table",
-                                bbox=[round(float(v), 2) for v in tb],
-                                text=re.sub(r"\s+", " ", flat)[:800],
-                            )
+            if p_num <= max_table_scan_pages:
+                try:
+                    finder = page.find_tables()
+                    for t_idx, tbl in enumerate(finder.tables or []):
+                        tb = list(tbl.bbox)
+                        rows = tbl.extract() or []
+                        flat = " | ".join(
+                            " ; ".join(str(cell or "").strip() for cell in row)
+                            for row in rows[:8]
                         )
-            except Exception:
-                pass
+                        if flat.strip():
+                            tables.append(
+                                LayoutBlockOverlay(
+                                    block_id=f"LVB_TBL_p{p_num}_{t_idx}",
+                                    page=p_num,
+                                    kind="table",
+                                    bbox=[round(float(v), 2) for v in tb],
+                                    text=re.sub(r"\s+", " ", flat)[:800],
+                                )
+                            )
+                except Exception:
+                    pass
     finally:
         doc.close()
 

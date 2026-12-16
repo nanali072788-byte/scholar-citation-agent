@@ -54,6 +54,7 @@ from .schemas import (
     CitationSemantics,
     Claim,
     Evidence,
+    EvidenceLocator,
     L4DebiasedProposition,
     L4FalsificationResult,
     NumberedRawSentence,
@@ -1013,15 +1014,29 @@ def resolve_proposal_evidence_bundle(
         )
         return "REJECT", None, [], records, msg
 
-    # 2. Strict request-serialized visibility check (`visible_material_ids` vs compacted `observed_material_ids`)
+    # 2. Strict request-serialized visibility check (`visible_material_ids` vs preview/compacted `observed_material_ids`)
     non_visible_ids = [mid for mid in all_content_ids if mid not in visible_material_ids]
     if non_visible_ids:
-        evicted_ids = [mid for mid in non_visible_ids if mid in observed_material_ids]
+        preview_tbl_ids = [
+            mid for mid in non_visible_ids if mid in tmap and mid in observed_material_ids
+        ]
+        evicted_ids = [
+            mid
+            for mid in non_visible_ids
+            if mid in observed_material_ids and mid not in preview_tbl_ids
+        ]
         never_seen_ids = [mid for mid in non_visible_ids if mid not in observed_material_ids]
         verdict_u: ProposalAdjudicationVerdict = (
             "NEEDS_EVIDENCE" if can_request_followup else "ABSTAIN"
         )
-        if never_seen_ids:
+        if preview_tbl_ids:
+            check_nm = "preview_only_material_requires_full_read"
+            msg = (
+                f"{proposal_id}: Table/block material(s) {preview_tbl_ids} were only delivered as a 240-char "
+                f"preview in {doc.version_id}; call read_passages with passage_ids={preview_tbl_ids} "
+                "(or inspect_visual_region) to inspect full table content before citing."
+            )
+        elif never_seen_ids:
             check_nm = "undelivered_evidence_guard"
             msg = (
                 f"{proposal_id}: Material(s) {never_seen_ids} exist in document {doc.version_id} "
@@ -2372,6 +2387,15 @@ def _evidence_slice_dedup_key(ev: Evidence) -> tuple[Any, ...] | None:
             loc.region_sha256 or "",
             ev.content_sha256 or "",
         )
+    if ev.kind == "table" and loc.page is not None:
+        return (
+            ev.version_id or "",
+            "table",
+            loc.page,
+            loc.note or "",
+            hashlib.sha256(ev.quote.encode("utf-8")).hexdigest(),
+            ev.content_sha256 or "",
+        )
     return None
 
 
@@ -2515,6 +2539,33 @@ async def verify_and_materialize_approved_proposal(
             evidence_id_prefix=fn_ev_prefix,
         ):
             eid = _upsert_dedup_evidence(evidence_pool, fev)
+            if eid not in body_ev_ids:
+                body_ev_ids.append(eid)
+
+    if bundle is not None and bundle.table_regions:
+        for t_idx, t_blk in enumerate(bundle.table_regions, 1):
+            tev = Evidence(
+                evidence_id=f"ev:tbl:{edge.edge_id}:{claim_index}:{t_idx}",
+                kind="table",
+                work_id=edge.citing_work_id,
+                version_id=doc.version_id,
+                source_url=(
+                    f"{doc.source_url}#page={t_blk.page}"
+                    if doc.source_url and "#page=" not in doc.source_url
+                    else doc.source_url
+                ),
+                locator=EvidenceLocator(
+                    kind="pdf_page_note",
+                    page=t_blk.page,
+                    bbox=list(t_blk.bbox),
+                    note=f"level_b_table:{t_blk.block_id}",
+                ),
+                quote=t_blk.text,
+                content_sha256=doc.content_sha256,
+                verified=True,
+                metadata={"table_block_id": t_blk.block_id},
+            )
+            eid = _upsert_dedup_evidence(evidence_pool, tev)
             if eid not in body_ev_ids:
                 body_ev_ids.append(eid)
 

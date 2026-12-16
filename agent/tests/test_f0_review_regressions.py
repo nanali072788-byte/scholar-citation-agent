@@ -328,7 +328,6 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
         )
         self.assertIn("investigate_edge(", rt_src)
 
-    @unittest.expectedFailure
     def test_issue_f_table_240_char_preview_not_registered_as_full_visible(self) -> None:
         """Issue F: a 240-char table preview must not allow citing unseen characters 241+ as full-table evidence."""
         from agent.schemas import CitationEdge
