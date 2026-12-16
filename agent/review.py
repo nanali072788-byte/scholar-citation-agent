@@ -29,10 +29,11 @@ import re
 from typing import Any, Literal, Sequence
 import unicodedata
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from backend.storage import ROOT as REPO_ROOT
 
+from .biblio import VersionWorkspaceRegistry
 from .gateway import OpenAICompatibleGateway
 from .publication import (
     POSITIVE_SUBSTANTIVE_ACTIONS,
@@ -270,6 +271,9 @@ class EdgeReviewState(StrictModel):
     soft_rounds: int = 3
     hard_max_rounds: int = 6
     findings: ReadingFindingsState = Field(default_factory=ReadingFindingsState)
+    version_workspaces: VersionWorkspaceRegistry = Field(
+        default_factory=VersionWorkspaceRegistry
+    )
     action_history_signatures: list[str] = Field(default_factory=list)
     requested_person_checks: list[str] = Field(default_factory=list)
     pending_proposals: list[CandidateClaimProposal] = Field(default_factory=list)
@@ -280,6 +284,31 @@ class EdgeReviewState(StrictModel):
     l3_retry_used: bool = False
     l4_scope_restrict_used: bool = False
     stop_reason: str | None = None
+
+    @model_validator(mode="after")
+    def _sync_initial_version_workspace(self) -> "EdgeReviewState":
+        if self.active_version_id:
+            if self.active_version_id not in self.version_workspaces.workspaces:
+                self.findings.version_id = self.active_version_id
+                self.version_workspaces.workspaces[self.active_version_id] = (
+                    self.findings
+                )
+            else:
+                self.findings = self.version_workspaces.workspaces[
+                    self.active_version_id
+                ]
+        return self
+
+    def switch_active_version(self, new_version_id: str) -> ReadingFindingsState:
+        """Switch `active_version_id` and swap `self.findings` to an isolated workspace."""
+        if self.active_version_id:
+            self.findings.version_id = self.active_version_id
+            self.version_workspaces.workspaces[self.active_version_id] = (
+                self.findings
+            )
+        self.active_version_id = new_version_id
+        self.findings = self.version_workspaces.get_or_create(new_version_id)
+        return self.findings
 
 
 class EdgeInvestigationOutcome(StrictModel):
@@ -1257,7 +1286,7 @@ def step_reading_action(
     call = selection.call
     if isinstance(call, RequestVersionAction):
         prev = state.active_version_id
-        state.active_version_id = call.version_id
+        state.switch_active_version(call.version_id)
         doc = registered_docs[call.version_id]
         state.findings.latest_action_result = {
             "action": "request_version",
@@ -1398,18 +1427,23 @@ async def investigate_edge(
 
     # Bind references on initial version & seed anchor sentence IDs if short doc
     def _refresh_version_artifacts(ver_id: str) -> tuple[ParsedDocumentIndex, TargetReferenceBinding, str | None]:
+        state.switch_active_version(ver_id)
         doc_obj = registered_docs[ver_id]
         bind = bind_target_references(doc_obj, target_work=target_work)
         state.findings.binding = bind
         state.edge.binding = (
             "bound"
             if bind.status == "bound"
-            else ("suffix_excluded" if doc_obj.excluded_markers else "unbound")
+            else (
+                "ambiguous"
+                if bind.status == "ambiguous"
+                else ("suffix_excluded" if doc_obj.excluded_markers else "unbound")
+            )
         )
         if ver_id not in state.edge.version_ids:
             state.edge.version_ids.append(ver_id)
 
-        # Register reference entry Evidence records for bound entries
+        # Register reference entry Evidence records for bound entries (recorded in active version's workspace)
         rmap = doc_obj.reference_map()
         for entry_id in bind.matched_entry_ids:
             ref_entry = rmap[entry_id]
@@ -1430,6 +1464,8 @@ async def investigate_edge(
                 verified=True,
                 semantic_target_id=target_work.work_id,
             )
+            if ev_id not in state.findings.version_evidence_ids:
+                state.findings.version_evidence_ids.append(ev_id)
 
         # Register version date evidence if version metadata is available
         ver_meta = registered_versions.get(ver_id)

@@ -24,13 +24,27 @@ import pypdf
 from pypdf import PdfReader
 from pydantic import Field
 
+from .biblio import (
+    CitationMention,
+    ReadingFindingsState,
+    ReferenceEntry,
+    ReferenceEntryBindingDiagnostic,
+    SentenceAttributionReport,
+    TargetReferenceBinding,
+    VersionWorkspaceRegistry,
+    attribute_sentence_to_target,
+    bind_target_references_from_list,
+    expand_numeric_citation_text,
+    extract_sentence_mentions,
+    parse_reference_entry_metadata,
+    segment_reference_blocks,
+    text_mentions_any_alias,
+)
 from .pdf_norm import (
     NORMALIZER_VERSION,
     NormalizedDocumentPages,
     PageNormalizationState,
     RawPageBlock,
-    _SPRINGER_AUTHOR_YEAR_REF_START_RE,
-    _YEAR_WITH_SUFFIX_RE,
     extract_raw_pages_from_pdf,
     join_wrapped_lines as _join_wrapped_lines,
     normalize_document_pages,
@@ -107,21 +121,6 @@ class SectionSpan(StrictModel):
     heading_char_end: int | None = None
 
 
-class CitationMention(StrictModel):
-    mention_id: str
-    sentence_id: str
-    page: int = Field(ge=1)
-    char_start: int = Field(ge=0)
-    char_end: int = Field(ge=0)
-    raw_text: str
-    style: Literal["numeric", "author_year"]
-    ref_keys: list[str] = Field(default_factory=list)
-    year_label: str | None = None
-    author_surname: str | None = None
-    is_grouped: bool = False
-    is_range: bool = False
-
-
 class IndexedSentence(StrictModel):
     sentence_id: str
     paragraph_id: str
@@ -169,32 +168,6 @@ class IndexedCaption(StrictModel):
     page_text_sha256: str
 
 
-class ReferenceEntry(StrictModel):
-    entry_id: str
-    ref_number: str | None = None
-    authors_prefix: str | None = None
-    year_label: str | None = None
-    author_year_keys: list[str] = Field(default_factory=list)
-    page: int = Field(ge=1)
-    char_start: int = Field(ge=0)
-    char_end: int = Field(ge=0)
-    text: str
-    normalizer_version: str = NORMALIZER_VERSION
-    page_text_sha256: str
-
-    def to_locator(self) -> EvidenceLocator:
-        return EvidenceLocator(
-            kind="pdf_char_range",
-            page=self.page,
-            section="References",
-            char_start=self.char_start,
-            char_end=self.char_end,
-            normalizer_version=self.normalizer_version,
-            page_text_sha256=self.page_text_sha256,
-            note=f"ref_entry={self.entry_id}",
-        )
-
-
 class FootnoteEntry(StrictModel):
     footnote_id: str
     footnote_number: str
@@ -202,19 +175,6 @@ class FootnoteEntry(StrictModel):
     char_start: int = Field(ge=0)
     char_end: int = Field(ge=0)
     text: str
-
-
-class TargetReferenceBinding(StrictModel):
-    target_work_id: str
-    status: Literal["bound", "ambiguous", "unbound"]
-    matched_entry_ids: list[str] = Field(default_factory=list)
-    matched_ref_numbers: list[str] = Field(default_factory=list)
-    matched_year_labels: list[str] = Field(default_factory=list)
-    matched_author_year_keys: list[str] = Field(default_factory=list)
-    conflicting_entry_ids: list[str] = Field(default_factory=list)
-    conflicting_year_labels: list[str] = Field(default_factory=list)
-    conflicting_author_year_keys: list[str] = Field(default_factory=list)
-    notes: list[str] = Field(default_factory=list)
 
 
 class ParsedDocumentIndex(StrictModel):
@@ -333,227 +293,8 @@ def _split_paragraph_sentences(
 # Citation Mention Extraction (Numeric, Ranges, Groups, Author-Year + Suffix)
 # ---------------------------------------------------------------------------
 
-# Matches `[8]`, `[11, 12, 2]`, `[7]-[9]`, `[7]–[9]`, `[7–9]`, `[2, 5-7]`
-_NUMERIC_CITATION_RE = re.compile(
-    r"\[\s*\d{1,3}\s*\]\s*[–—\-]{1,2}\s*\[\s*\d{1,3}\s*\]"
-    r"|\[\s*\d{1,3}(?:\s*[–—\-]{1,2}\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[–—\-]{1,2}\s*\d{1,3})?)*\s*\]"
-)
-
-# Parenthetical multi- or single-author-year citations: `(Wen et al., 2017b; Ren et al., 2018; ...)`
-_PAREN_AUTHOR_YEAR_GROUP_RE = re.compile(
-    r"\(([^()]{4,220}?(?:19|20)\d{2}[a-z]?[^()]{0,120})\)"
-)
-
-# Narrative author-year citation: `Ren et al. (2018b)` or `Sun and Yu (2016a)`
-_NARRATIVE_AUTHOR_YEAR_RE = re.compile(
-    r"\b([A-Z][A-Za-z'’\-]+)(?:\s+et\s+al\.?|\s+(?:and|&)\s+[A-Z][A-Za-z'’\-]+)?\s*\(((?:19|20)\d{2}[a-z]?)(?:\s*,\s*((?:19|20)\d{2}[a-z]?))*\)"
-)
-
-_PAREN_ITEM_AUTHOR_YEAR_RE = re.compile(
-    r"([A-Z][A-Za-z'’\-]+)(?:\s+et\s+al\.?|\s+(?:and|&)\s+[A-Z][A-Za-z'’\-]+)?,?\s*((?:19|20)\d{2}[a-z]?)\b"
-)
-
-
-def expand_numeric_citation_text(raw: str) -> tuple[list[str], bool, bool]:
-    """Parse `[8]`, `[7]–[9]`, `[11, 12, 2]`, `[2, 5-7]` -> `(ref_keys, is_grouped, is_range)`."""
-    cross_bracket = re.fullmatch(
-        r"\[\s*(\d{1,3})\s*\]\s*[–—\-]{1,2}\s*\[\s*(\d{1,3})\s*\]",
-        raw.strip(),
-    )
-    if cross_bracket:
-        lo, hi = int(cross_bracket.group(1)), int(cross_bracket.group(2))
-        if 1 <= lo <= hi <= 500 and (hi - lo) <= 50:
-            keys = [str(k) for k in range(lo, hi + 1)]
-            return keys, len(keys) > 1, True
-        return [], False, False
-
-    inner = raw.strip()[1:-1]
-    parts = [p.strip() for p in inner.split(",") if p.strip()]
-    keys: list[str] = []
-    has_range = False
-    for part in parts:
-        rm = re.fullmatch(r"(\d{1,3})\s*[–—\-]{1,2}\s*(\d{1,3})", part)
-        if rm:
-            lo, hi = int(rm.group(1)), int(rm.group(2))
-            if lo == 0 or lo > hi or (hi - lo) > 50:
-                return [], False, False
-            has_range = True
-            for k in range(lo, hi + 1):
-                sk = str(k)
-                if sk not in keys:
-                    keys.append(sk)
-        elif part.isdigit():
-            val = int(part)
-            if val == 0 or val > 500:
-                return [], False, False
-            sk = str(val)
-            if sk not in keys:
-                keys.append(sk)
-        else:
-            return [], False, False
-    return keys, (len(keys) > 1 or has_range), has_range
-
-
-def extract_sentence_mentions(
-    sentence_text: str,
-    *,
-    sentence_id: str,
-    page: int,
-    sent_char_start: int,
-) -> list[CitationMention]:
-    mentions: list[CitationMention] = []
-    m_counter = 0
-    occupied_spans: list[tuple[int, int]] = []
-
-    # 1. Numeric bracketed citations (including `[7]–[9]` and `[11, 12, 2]`)
-    for hit in _NUMERIC_CITATION_RE.finditer(sentence_text):
-        keys, is_grouped, is_range = expand_numeric_citation_text(hit.group(0))
-        if not keys:
-            continue
-        m_counter += 1
-        s_off = sent_char_start + hit.start()
-        e_off = sent_char_start + hit.end()
-        occupied_spans.append((hit.start(), hit.end()))
-        mentions.append(
-            CitationMention(
-                mention_id=f"{sentence_id}:M{m_counter}",
-                sentence_id=sentence_id,
-                page=page,
-                char_start=s_off,
-                char_end=e_off,
-                raw_text=hit.group(0),
-                style="numeric",
-                ref_keys=keys,
-                is_grouped=is_grouped,
-                is_range=is_range,
-            )
-        )
-
-    # 2. Parenthetical author-year citations (single or semicolon-grouped)
-    for hit in _PAREN_AUTHOR_YEAR_GROUP_RE.finditer(sentence_text):
-        inner = hit.group(1)
-        # Skip pure narrative `(2018b)` which has no author inside parens
-        sub_hits = list(_PAREN_ITEM_AUTHOR_YEAR_RE.finditer(inner))
-        if not sub_hits:
-            continue
-        is_group = len(sub_hits) > 1 or ";" in inner
-        occupied_spans.append((hit.start(), hit.end()))
-        for sh in sub_hits:
-            surname = sh.group(1)
-            ylabel = sh.group(2)
-            key = f"{surname.lower()}_{ylabel.lower()}"
-            m_counter += 1
-            mentions.append(
-                CitationMention(
-                    mention_id=f"{sentence_id}:M{m_counter}",
-                    sentence_id=sentence_id,
-                    page=page,
-                    char_start=sent_char_start + hit.start() + 1 + sh.start(),
-                    char_end=sent_char_start + hit.start() + 1 + sh.end(),
-                    raw_text=sh.group(0),
-                    style="author_year",
-                    ref_keys=[key],
-                    year_label=ylabel.lower(),
-                    author_surname=surname,
-                    is_grouped=is_group,
-                    is_range=False,
-                )
-            )
-
-    # 3. Narrative author-year citations: `Ren et al. (2018b)`
-    for hit in _NARRATIVE_AUTHOR_YEAR_RE.finditer(sentence_text):
-        if any(not (hit.end() <= os_s or hit.start() >= os_e) for os_s, os_e in occupied_spans):
-            continue
-        surname = hit.group(1)
-        years_in_paren = _YEAR_WITH_SUFFIX_RE.findall(
-            sentence_text[hit.find("(") if hasattr(hit, "find") else sentence_text.find("(", hit.start()) : hit.end()]
-        )
-        if not years_in_paren:
-            years_in_paren = [hit.group(2)]
-        is_group = len(years_in_paren) > 1
-        for ylabel in years_in_paren:
-            key = f"{surname.lower()}_{ylabel.lower()}"
-            m_counter += 1
-            mentions.append(
-                CitationMention(
-                    mention_id=f"{sentence_id}:M{m_counter}",
-                    sentence_id=sentence_id,
-                    page=page,
-                    char_start=sent_char_start + hit.start(),
-                    char_end=sent_char_start + hit.end(),
-                    raw_text=hit.group(0),
-                    style="author_year",
-                    ref_keys=[key],
-                    year_label=ylabel.lower(),
-                    author_surname=surname,
-                    is_grouped=is_group,
-                    is_range=False,
-                )
-            )
-
-    return mentions
-
-
-def _parse_reference_entry_metadata(
-    entry_id: str,
-    page: int,
-    char_start: int,
-    char_end: int,
-    text: str,
-    ref_number: str | None,
-    page_sha256: str,
-    normalizer_version: str,
-) -> ReferenceEntry:
-    # Extract first-author surname & year label (including 2018a / 2018b!)
-    body = re.sub(r"^(?:\[\d{1,3}\]|\d{1,3}\.)\s*", "", text).strip()
-    years = _YEAR_WITH_SUFFIX_RE.findall(body)
-    # Prefer year with letter suffix (e.g. 2018a/2018b) if present, else first year
-    suffixed = [y.lower() for y in years if y[-1].isalpha()]
-    year_label = suffixed[0] if suffixed else (years[0].lower() if years else None)
-
-    surname: str | None = None
-    # Forms: `Ren, L., ...` or `L. Ren, ...` or Springer `Young S, ...` or `Liliang Ren, ...` / `Y ushen Chen, ...`
-    springer_first = _SPRINGER_AUTHOR_YEAR_REF_START_RE.match(body)
-    comma_first = re.match(r"^([A-Z]\s?[A-Za-z'’\-]+),", body)
-    init_first = re.match(r"^(?:[A-Z]\.\s*)+([A-Z]\s?[A-Za-z'’\-]+)\b", body)
-    given_first = re.match(
-        r"^[A-Z]\s?[a-z]+\s+(?:[A-Z]\.\s*)?([A-Z]\s?[A-Za-z'’\-]+)\b", body
-    )
-    if init_first:
-        surname = re.sub(r"\s+", "", init_first.group(1))
-    elif springer_first:
-        surname = re.sub(r"\s+", "", springer_first.group(1))
-    elif comma_first and len(re.sub(r"\s+", "", comma_first.group(1))) > 1:
-        # Distinguish `Ren, L.` (surname=Ren) vs `Liliang Ren, Kaige Xie` (given_first matches!)
-        after_comma = body[comma_first.end() :].lstrip()
-        if re.match(r"^[A-Z](?:\.|\b\s*(?:and|&|,))", after_comma):
-            surname = re.sub(r"\s+", "", comma_first.group(1))
-        elif given_first:
-            surname = re.sub(r"\s+", "", given_first.group(1))
-        else:
-            surname = re.sub(r"\s+", "", comma_first.group(1))
-    elif given_first:
-        surname = re.sub(r"\s+", "", given_first.group(1))
-
-    ay_keys: list[str] = []
-    if surname and year_label:
-        ay_keys.append(f"{surname.lower()}_{year_label}")
-        if year_label[-1].isalpha():
-            ay_keys.append(f"{surname.lower()}_{year_label[:-1]}")
-
-    return ReferenceEntry(
-        entry_id=entry_id,
-        ref_number=ref_number,
-        authors_prefix=body[:80],
-        year_label=year_label,
-        author_year_keys=ay_keys,
-        page=page,
-        char_start=char_start,
-        char_end=char_end,
-        text=text,
-        normalizer_version=normalizer_version,
-        page_text_sha256=page_sha256,
-    )
+# Citation mention & reference entry helpers delegated to `agent.biblio`
+_parse_reference_entry_metadata = parse_reference_entry_metadata
 
 
 # ---------------------------------------------------------------------------
@@ -577,11 +318,14 @@ def index_normalized_document(
     paragraphs: list[IndexedParagraph] = []
     sentences: list[IndexedSentence] = []
     captions: list[IndexedCaption] = []
-    references: list[ReferenceEntry] = []
+    references: list[ReferenceEntry] = segment_reference_blocks(
+        norm_doc.pages,
+        norm_doc.page_blocks,
+        normalizer_version=normalizer_version,
+    )
     footnotes: list[FootnoteEntry] = []
 
     current_section = "Front Matter"
-    ref_counter = 0
 
     for snap, blocks in zip(norm_doc.pages, norm_doc.page_blocks):
         page_num = snap.page_num
@@ -635,26 +379,7 @@ def index_normalized_document(
                     )
                 )
             elif blk.kind == "reference":
-                ref_counter += 1
-                ref_num = blk.meta.get("ref_number")
-                entry_id = (
-                    f"REF_{ref_num}"
-                    if ref_num
-                    and not any(r.entry_id == f"REF_{ref_num}" for r in references)
-                    else f"REF_p{page_num}_{ref_counter:03d}"
-                )
-                references.append(
-                    _parse_reference_entry_metadata(
-                        entry_id=entry_id,
-                        page=page_num,
-                        char_start=blk.char_start,
-                        char_end=blk.char_end,
-                        text=blk.text,
-                        ref_number=ref_num,
-                        page_sha256=snap.text_sha256,
-                        normalizer_version=normalizer_version,
-                    )
-                )
+                continue
             elif blk.kind == "paragraph":
                 para_idx += 1
                 pid = f"P_p{page_num}_{para_idx:03d}"
@@ -1091,182 +816,18 @@ def extract_preprint_date_range_from_texts(
 # ---------------------------------------------------------------------------
 
 
-def _alnum_compact(text: str) -> str:
-    return "".join(re.findall(r"[a-z0-9]+", text.lower()))
-
-
-def text_mentions_any_alias(text: str, aliases: Sequence[str]) -> bool:
-    """Match target-exclusive names/aliases with strict token boundaries.
-
-    - Prevents substring leaks like `'DiT'` matching `'conditions'` or `'HIS'` matching `'this'/'his'`.
-    - Short (`<= 4` alnum chars) all-caps acronyms (e.g. `HIS`, `NBT`) match case-sensitively.
-    - Hyphenated/digit model names (e.g. `F5-TTS`) also match compact variants (`F5TTS`).
-    """
-    if not text or not aliases:
-        return False
-    for raw_al in aliases:
-        al = raw_al.strip()
-        al_alnum = re.sub(r"[^A-Za-z0-9]+", "", al)
-        if len(al_alnum) < 3:
-            continue
-        parts = [re.escape(p) for p in re.split(r"[\s\-]+", al) if p]
-        if not parts:
-            continue
-        joiner = r"[\s\-]*" if ("-" in al or any(ch.isdigit() for ch in al)) else r"[\s\-]+"
-        pat_str = r"(?<![A-Za-z0-9])" + joiner.join(parts) + r"(?![A-Za-z0-9])"
-        is_short_upper = len(al_alnum) <= 4 and al_alnum.isalpha() and al == al.upper()
-        flags = 0 if is_short_upper else re.IGNORECASE
-        if re.search(pat_str, text, flags):
-            return True
-    return False
-
-
 def bind_target_references(
     doc: ParsedDocumentIndex,
     *,
     target_work: Work,
     extra_identifiers: Sequence[str] = (),
 ) -> TargetReferenceBinding:
-    """Bind `doc.references` entries to `target_work` while isolating same-year suffix conflicts."""
-    target_title_compact = _alnum_compact(target_work.title)
-    # Also handle short main title before colon (e.g. "F5-TTS: A Fairytaler..." -> full title first)
-    short_title = target_work.title.split(":", 1)[0].strip()
-    short_compact = _alnum_compact(short_title) if len(short_title) >= 10 else ""
-    distinctive_acronym = (
-        _alnum_compact(short_title)
-        if (
-            ":" in target_work.title
-            and 5 <= len(_alnum_compact(short_title)) < 10
-            and (
-                any(c.isdigit() for c in short_title)
-                or sum(c.isupper() for c in short_title) >= 3
-            )
-        )
-        else ""
-    )
-
-    id_needles: list[str] = []
-    for val in [*target_work.source_ids.values(), *extra_identifiers]:
-        cleaned = val.strip().lower()
-        for prefix in ("https://doi.org/", "http://doi.org/", "https://arxiv.org/abs/", "https://aclanthology.org/"):
-            if cleaned.startswith(prefix):
-                cleaned = cleaned[len(prefix) :].rstrip("/")
-        if cleaned and not cleaned.startswith("w") and len(cleaned) >= 6:
-            id_needles.append(cleaned)
-
-    first_author_surname = (
-        target_work.authors[0].split()[-1].lower()
-        if target_work.authors and target_work.authors[0].strip()
-        else None
-    )
-    target_year_str = str(target_work.year) if target_work.year else None
-
-    matched_entries: list[ReferenceEntry] = []
-    for ref in doc.references:
-        ref_lower = ref.text.lower()
-        ref_compact = _alnum_compact(ref.text)
-        title_hit = bool(
-            target_title_compact and target_title_compact in ref_compact
-        ) or bool(short_compact and short_compact in ref_compact)
-        acronym_author_hit = bool(
-            distinctive_acronym
-            and first_author_surname
-            and distinctive_acronym in ref_compact
-            and first_author_surname in ref_lower
-            and (
-                target_work.year is None
-                or any(
-                    str(y) in ref_lower
-                    for y in (
-                        target_work.year - 1,
-                        target_work.year,
-                        target_work.year + 1,
-                    )
-                )
-            )
-        )
-        id_hit = any(needle in ref_lower for needle in id_needles)
-        if title_hit or acronym_author_hit or id_hit:
-            matched_entries.append(ref)
-
-    # Identify conflicting same-surname, same-base-year entries for author-year ambiguity
-    # (e.g. Ren 2018a vs Ren 2018b). Numbered bibliography entries (`[3]` vs `[27]`) are disambiguated
-    # by their bracket number unless the bibliography lacks numbers or carries explicit a/b year suffixes.
-    conflicting_entries: list[ReferenceEntry] = []
-    if first_author_surname and target_year_str:
-        matched_ids = {r.entry_id for r in matched_entries}
-        matched_are_unnumbered = any(r.ref_number is None for r in matched_entries)
-        for ref in doc.references:
-            if ref.entry_id in matched_ids:
-                continue
-            has_letter_suffix = bool(ref.year_label and ref.year_label[-1].isalpha())
-            if not matched_are_unnumbered and ref.ref_number is not None and not has_letter_suffix:
-                continue
-            if ref.year_label and ref.year_label.startswith(target_year_str):
-                if any(k.startswith(f"{first_author_surname}_") for k in ref.author_year_keys):
-                    conflicting_entries.append(ref)
-
-    if len(matched_entries) == 1:
-        status: Literal["bound", "ambiguous", "unbound"] = "bound"
-    elif len(matched_entries) > 1:
-        # Multiple entries could be legitimate dual citation (preprint + published) or ambiguous
-        status = "bound"
-    else:
-        status = "unbound"
-
-    notes: list[str] = []
-    if conflicting_entries:
-        notes.append(
-            "same_surname_year_conflict_entries:"
-            + ",".join(
-                f"{r.entry_id}({r.year_label})" for r in conflicting_entries
-            )
-        )
-
-    conflicting_ay_keys: list[str] = []
-    for ref in conflicting_entries:
-        for k in ref.author_year_keys:
-            # Keep only exact year_label keys on conflicts (e.g. `ren_2018a`, not base `ren_2018`)
-            if ref.year_label and k.endswith(f"_{ref.year_label}") and k not in conflicting_ay_keys:
-                conflicting_ay_keys.append(k)
-
-    matched_ay_keys: list[str] = []
-    has_conflict = len(conflicting_entries) > 0
-    for ref in matched_entries:
-        if ref.author_year_keys:
-            for k in ref.author_year_keys:
-                # If a same-year suffix conflict exists (e.g. 2018a vs 2018b), do not bind bare `ren_2018`
-                if (
-                    has_conflict
-                    and ref.year_label
-                    and ref.year_label[-1].isalpha()
-                    and not k.endswith(f"_{ref.year_label}")
-                ):
-                    continue
-                if k not in matched_ay_keys:
-                    matched_ay_keys.append(k)
-        elif first_author_surname and ref.year_label and first_author_surname in ref.text.lower():
-            fallback_key = f"{first_author_surname}_{ref.year_label}"
-            if fallback_key not in matched_ay_keys:
-                matched_ay_keys.append(fallback_key)
-
-    return TargetReferenceBinding(
-        target_work_id=target_work.work_id,
-        status=status,
-        matched_entry_ids=[r.entry_id for r in matched_entries],
-        matched_ref_numbers=[
-            r.ref_number for r in matched_entries if r.ref_number is not None
-        ],
-        matched_year_labels=[
-            r.year_label for r in matched_entries if r.year_label is not None
-        ],
-        matched_author_year_keys=matched_ay_keys,
-        conflicting_entry_ids=[r.entry_id for r in conflicting_entries],
-        conflicting_year_labels=[
-            r.year_label for r in conflicting_entries if r.year_label is not None
-        ],
-        conflicting_author_year_keys=conflicting_ay_keys,
-        notes=notes,
+    """Bind `doc.references` entries to `target_work` via `agent.biblio` multi-signal binder."""
+    return bind_target_references_from_list(
+        doc.references,
+        target_work=target_work,
+        excluded_markers=doc.excluded_markers,
+        extra_identifiers=extra_identifiers,
     )
 
 
@@ -1771,17 +1332,6 @@ class ReadingTaskSpec(StrictModel):
     target_work: Work
     contributions: list[Contribution] = Field(default_factory=list)
     available_versions: list[str] = Field(default_factory=list)
-
-
-class ReadingFindingsState(StrictModel):
-    binding: TargetReferenceBinding | None = None
-    read_sentence_ids: list[str] = Field(default_factory=list)
-    supporting_sentence_ids: list[str] = Field(default_factory=list)
-    counter_or_limiting_sentence_ids: list[str] = Field(default_factory=list)
-    open_gaps: list[str] = Field(default_factory=list)
-    history_summary: list[str] = Field(default_factory=list)
-    latest_action_result: dict[str, Any] | None = None
-    l4_proposition: L4DebiasedProposition | None = None
 
 
 class ReadingContextBudget(StrictModel):
