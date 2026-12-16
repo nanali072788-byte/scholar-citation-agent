@@ -70,7 +70,6 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
                 f"Locked blind artifact {fname} was modified!",
             )
 
-    @unittest.expectedFailure
     def test_issue_a_synthetic_cross_page_monograph_biblio_and_tight_kerning_anchor(self) -> None:
         """Issue A (offline synthetic): running headers/footers + tight comma/et-al kerning must not misbind."""
         raw_pages = [
@@ -142,7 +141,6 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
             f"Expected page-1 `Younget al., 2010` anchor sentence, got {[a.text for a in anchors]}",
         )
 
-    @unittest.expectedFailure
     def test_issue_a_real_cached_246_page_his_monograph(self) -> None:
         """Issue A (real cached PDF): W4399631598 must bind p.243 Young et al. (2010) and find p.29 citation."""
         sha_idx = index_pdf_cache_by_sha256(CACHE)

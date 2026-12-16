@@ -31,8 +31,10 @@ from backend.storage import CACHE, ROOT as REPO_ROOT
 
 from .biblio import (
     ReadingFindingsState,
+    ReferenceReverseVerificationReport,
     TargetReferenceBinding,
     VersionWorkspaceRegistry,
+    diagnose_and_recover_reference_binding,
     text_mentions_any_alias,
 )
 from .context import (
@@ -1133,9 +1135,11 @@ def _register_version_artifacts(
     citing_work: Work,
     registered_docs: dict[str, ParsedDocumentIndex],
     registered_versions: dict[str, WorkVersion],
+    target_aliases: Sequence[str] = (),
+    store: StudyStore | None = None,
     prebound_references_by_version: dict[str, TargetReferenceBinding] | None = None,
 ) -> tuple[ParsedDocumentIndex, TargetReferenceBinding, str | None]:
-    """Bind target references and register reference/date `Evidence` strictly in `ver_id`'s workspace."""
+    """Bind target references, run F2.4 reverse conflict recovery, and register `Evidence` in `ver_id`'s workspace."""
     state.switch_active_version(ver_id)
     doc_obj = registered_docs[ver_id]
     bind = (
@@ -1143,6 +1147,32 @@ def _register_version_artifacts(
         if (prebound_references_by_version and ver_id in prebound_references_by_version)
         else bind_target_references(doc_obj, target_work=target_work)
     )
+    bind, rev_report = diagnose_and_recover_reference_binding(
+        doc_obj,
+        bind,
+        target_work=target_work,
+        target_aliases=target_aliases,
+    )
+    if rev_report.triggered and store is not None:
+        store.append_event_and_edge_state(
+            state.study_id,
+            source="rule",
+            edge_id=state.edge.edge_id,
+            observed_ids=rev_report.inspected_raw_material_ids,
+            gap="; ".join(rev_report.detected_conflicts),
+            action="reverse_reference_verification",
+            reason=(
+                f"{rev_report.recheck_reason} | observed={rev_report.observed_signals} | "
+                f"impact={rev_report.impact_summary}"
+            ),
+            result_ids=list(bind.matched_entry_ids),
+            judgment_delta=rev_report.rebinding_outcome,
+            edge_status="in_progress",
+            edge_round=state.round_index,
+            edge_state_payload={
+                "reverse_reference_verification": rev_report.model_dump(mode="json")
+            },
+        )
     state.findings.binding = bind
     state.edge.binding = (
         "bound"
@@ -1329,6 +1359,8 @@ def prepare_edge(
         citing_work=citing_work,
         registered_docs=registered_docs,
         registered_versions=registered_versions,
+        target_aliases=target_aliases,
+        store=store,
         prebound_references_by_version=prebound_references_by_version,
     )
     state.phase = "EXPLORE"
@@ -2019,6 +2051,8 @@ async def explore_edge(
                 citing_work=citing_work,
                 registered_docs=registered_docs,
                 registered_versions=registered_versions,
+                target_aliases=target_aliases,
+                store=store,
                 prebound_references_by_version=prebound_references_by_version,
             )
 
