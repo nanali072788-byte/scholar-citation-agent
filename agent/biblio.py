@@ -228,6 +228,38 @@ class SentenceAttributionReport(StrictModel):
 # ---------------------------------------------------------------------------
 
 
+_NON_AUTHOR_SURNAME_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "proceedings",
+        "proc",
+        "arxiv",
+        "preprint",
+        "journal",
+        "transactions",
+        "workshop",
+        "conference",
+        "volume",
+        "pages",
+        "ieee",
+        "acm",
+        "acl",
+        "emnlp",
+        "naacl",
+        "icassp",
+        "interspeech",
+        "sigdial",
+        "findings",
+        "advances",
+        "international",
+        "annual",
+        "association",
+        "university",
+        "department",
+        "press",
+    }
+)
+
+
 def parse_reference_entry_metadata(
     *,
     entry_id: str,
@@ -253,11 +285,14 @@ def parse_reference_entry_metadata(
 
     surname: str | None = None
     body_ascii = _fold_ascii(body)
-    springer_first = _SPRINGER_AUTHOR_YEAR_REF_START_RE.match(body_ascii)
+    springer_first = re.match(
+        r"^([A-Z][A-Za-z'’\-]+)\s+(?:[A-Z]{1,3}|Jr\.?|Sr\.?)(?:,\s*[A-Z]|\s*\((?:19|20)\d{2}[a-z]?\))",
+        body_ascii,
+    )
     comma_first = re.match(r"^([A-Z]\s?[A-Za-z'’\-]+),", body_ascii)
     init_first = re.match(r"^(?:[A-Z]\.\s*)+([A-Z]\s?[A-Za-z'’\-]+)\b", body_ascii)
     given_first = re.match(
-        r"^[A-Z]\s?[a-z]+\s+(?:[A-Z]\.\s*)?([A-Z]\s?[A-Za-z'’\-]+)\b",
+        r"^[A-Z]\s?[a-z'’]+(?:-[A-Z]\s?[a-z'’]+)?\s+(?:[A-Z]\.\s*){0,2}([A-Z]\s?[A-Za-z'’\-]+)\b",
         body_ascii,
     )
     if init_first:
@@ -274,6 +309,9 @@ def parse_reference_entry_metadata(
             surname = re.sub(r"\s+", "", comma_first.group(1))
     elif given_first:
         surname = re.sub(r"\s+", "", given_first.group(1))
+
+    if surname and surname.lower() in _NON_AUTHOR_SURNAME_STOPWORDS:
+        surname = None
 
     ay_keys: list[str] = []
     if surname and year_label:
@@ -318,12 +356,28 @@ _RUNNING_REF_PAGE_FOOTER_RE = re.compile(
     re.IGNORECASE,
 )
 
+_NON_GIVEN_WORD_LOOKAHEAD = (
+    r"(?!(?:In|On|At|By|Of|To|For|From|With|The|An|Proceedings|Journal|"
+    r"Transactions|Workshop|Conference|Advances|Findings|International|Annual|"
+    r"Association|Computational|Computer|Dialogue|Dialog|Natural|Spoken|Speech|"
+    r"Machine|Learning|Neural|Artificial|Intelligence|Volume|Pages)\b)"
+)
+_GIVEN_NAME_TOKEN_PAT = (
+    _NON_GIVEN_WORD_LOOKAHEAD + r"[A-Z][a-z'’]{1,18}(?:-[A-Z][a-z'’]{1,18})?"
+)
+_SURNAME_TOKEN_PAT = (
+    r"(?:(?:Van|Von|De|Del|Della|Di|Le|La)\s+(?:der\s+|den\s+)?)?"
+    r"[A-Z][A-Za-z'’\-]{1,25}"
+)
+
 _FLEX_AUTHOR_YEAR_ENTRY_HEAD_RE = re.compile(
     r"^(?:"
     r"(?:(?:Van|Von|De|Del|Della|Di|Le|La)\s+(?:der\s+|den\s+)?)?[A-Z]\s?[A-Za-z'’\-]{1,28},\s*(?:[A-Z](?:\.|[\-\s][A-Z]\.)|[A-Z][a-z]{1,18})"
     r"|[A-Z][A-Za-z'’\-]{1,25}\s+[A-Z]{1,3}[a-z]?(?:,\s*[A-Z]|\s*\((?:19|20)\d{2}[a-z]?\))"
-    r"|(?:[A-Z]\.\s*){1,2}[A-Z][a-z'’\-]{1,25}\s*(?:,|\band\b|\()"
-    r"|[A-Z][a-z]{1,18}\s+(?:[A-Z]\.\s*)?[A-Z][a-z'’\-]{1,25},"
+    r"|(?:[A-Z]\.\s*){1,3}[A-Z][a-z'’\-]{1,25}\s*(?:,|\band\b|\(|\.\s*\(?(?:19|20)\d{2}[a-z]?\)?)"
+    rf"|{_GIVEN_NAME_TOKEN_PAT}\s+(?:[A-Z]\.\s*){{0,2}}{_SURNAME_TOKEN_PAT},"
+    rf"|{_GIVEN_NAME_TOKEN_PAT}\s+(?:[A-Z]\.\s*){{0,2}}{_SURNAME_TOKEN_PAT}\s+(?:and|&)\s+(?:[A-Z]\.\s*|{_GIVEN_NAME_TOKEN_PAT}\s+){{1,3}}{_SURNAME_TOKEN_PAT}\.?\s*\(?(?:19|20)\d{{2}}[a-z]?\)?"
+    rf"|{_GIVEN_NAME_TOKEN_PAT}\s+(?:[A-Z]\.\s*){{0,2}}{_SURNAME_TOKEN_PAT}\.\s*\(?(?:19|20)\d{{2}}[a-z]?\)?[\.,)]"
     r")"
 )
 
@@ -374,18 +428,57 @@ def _trim_running_header_footer_offsets(
     return rel_s, rel_e
 
 
-def _subsplit_merged_reference_span(span_text: str) -> list[tuple[int, int]]:
+def _is_spurious_bare_ref_number(
+    raw_text: str,
+    prev_entries: Sequence[ReferenceEntry],
+) -> bool:
+    """Detect bare `N.` line wraps inside unnumbered bibliographies (e.g. `Challenge\\n2. In Proceedings...`)."""
+    stripped = raw_text.lstrip()
+    if stripped.startswith("["):
+        return False
+    m = re.match(r"^(\d{1,3})\.\s+", stripped)
+    if not m:
+        return False
+    after_num = _fold_ascii(stripped[m.end() :].strip())
+    if _CONTINUATION_TAIL_START_RE.match(after_num):
+        return True
+    non_tail_prev = [r for r in prev_entries if not r.is_cross_page_continuation_tail]
+    if (
+        len(non_tail_prev) >= 3
+        and all(r.ref_number is None for r in non_tail_prev[-3:])
+        and not prev_entries[-1].text.rstrip().endswith((".", ")"))
+    ):
+        return True
+    return False
+
+
+def _subsplit_merged_reference_span(
+    span_text: str,
+    *,
+    allow_leading_continuation_tail: bool = False,
+) -> list[tuple[int, int]]:
     """Split a merged unnumbered multi-entry block into relative `[sub_s, sub_e)` entry spans."""
     spans: list[tuple[int, int]] = []
     cur = 0
     for m in re.finditer(r"\.\s+(?=[A-Z])", span_text):
         cand_end = m.start() + 1  # include terminating `.`
         left = span_text[cur:cand_end]
-        if len(left) < 40:
-            continue
-        left_no_doi = _REF_DOI_RE.sub("", left)
-        if not _YEAR_WITH_SUFFIX_RE.search(left_no_doi):
-            continue
+        left_body = re.sub(r"^\s*\d{1,3}\.\s+", "", left.strip())
+        is_leading_tail = (
+            cur == 0
+            and allow_leading_continuation_tail
+            and not _looks_like_standalone_new_ref_entry_start(left)
+            and (
+                bool(_CONTINUATION_TAIL_START_RE.match(_fold_ascii(left_body)))
+                or len(left.strip()) < 140
+            )
+        )
+        if not is_leading_tail:
+            if len(left) < 40:
+                continue
+            left_no_doi = _REF_DOI_RE.sub("", left)
+            if not _YEAR_WITH_SUFFIX_RE.search(left_no_doi):
+                continue
         if _SINGLE_INITIAL_END_RE.search(left) or _NON_ENTRY_END_ABBREV_RE.search(left):
             continue
         right_start = m.end()
@@ -464,6 +557,8 @@ def segment_reference_blocks(
         for b_idx in ref_indices:
             blk = blocks[b_idx]
             ref_num = blk.meta.get("ref_number")
+            if ref_num is not None and _is_spurious_bare_ref_number(blk.text, references):
+                ref_num = None
             rel_s, rel_e = _trim_running_header_footer_offsets(
                 blk.text,
                 is_first_ref_on_page=(b_idx == first_ref_idx),
@@ -471,10 +566,23 @@ def segment_reference_blocks(
                 has_ref_number=(ref_num is not None),
             )
             trimmed = blk.text[rel_s:rel_e]
+            prev_unclosed_unnumbered = bool(
+                references
+                and references[-1].ref_number is None
+                and (
+                    not references[-1].text.rstrip().endswith((".", ")"))
+                    or _CONTINUATION_TAIL_START_RE.match(
+                        _fold_ascii(re.sub(r"^\s*\d{1,3}\.\s+", "", trimmed.strip()))
+                    )
+                )
+            )
             sub_spans = (
                 [(0, len(trimmed))]
                 if ref_num is not None
-                else _subsplit_merged_reference_span(trimmed)
+                else _subsplit_merged_reference_span(
+                    trimmed,
+                    allow_leading_continuation_tail=prev_unclosed_unnumbered,
+                )
             )
 
             for sub_idx, (sub_s, sub_e) in enumerate(sub_spans):
@@ -500,8 +608,19 @@ def segment_reference_blocks(
                     )
                 ):
                     is_cont = True
+                elif (
+                    sub_idx == 0
+                    and sub_ref_num is None
+                    and prev_unclosed_unnumbered
+                    and references
+                    and page_num == references[-1].page
+                    and not _looks_like_standalone_new_ref_entry_start(sub_text)
+                ):
+                    is_cont = True
+
+                if is_cont:
                     prev = references[-1]
-                    merged_text = f"{prev.text} {sub_text}"
+                    merged_text = f"{prev.effective_text} {sub_text}"
                     references[-1] = parse_reference_entry_metadata(
                         entry_id=prev.entry_id,
                         page=prev.page,
@@ -515,7 +634,7 @@ def segment_reference_blocks(
                         continuation_page=page_num,
                         continuation_char_start=abs_start,
                         continuation_char_end=abs_end,
-                        is_cross_page_continuation_tail=False,
+                        is_cross_page_continuation_tail=prev.is_cross_page_continuation_tail,
                     )
 
                 first_ref_on_page = False
@@ -845,11 +964,13 @@ def bind_target_references_from_list(
                     or (len(head_surname) >= 4 and len(ts) >= 4 and (head_surname.startswith(ts[:4]) or ts.startswith(head_surname[:4])))
                     for ts in target_surnames
                 )
-                if (
-                    not head_surname_matches_any_target
-                    and target_year is not None
-                    and head_yr is not None
-                    and abs(head_yr - target_year) > 2
+                if not head_surname_matches_any_target and (
+                    not has_id_match
+                    or (
+                        target_year is not None
+                        and head_yr is not None
+                        and abs(head_yr - target_year) > 2
+                    )
                 ):
                     conflicts.append(
                         f"head_author_year_conflict:{head_key}!=target({first_surname}_{target_year})"
@@ -946,8 +1067,22 @@ def bind_target_references_from_list(
     matched_ay_keys: list[str] = []
     has_conflict = len(conflicting_entries) > 0
     for ref in matched_entries:
+        added_for_ref = False
         if ref.author_year_keys:
             for k in ref.author_year_keys:
+                k_surname = k.rsplit("_", 1)[0] if "_" in k else ""
+                if k_surname in _NON_AUTHOR_SURNAME_STOPWORDS:
+                    continue
+                if target_surnames and not any(
+                    k_surname == ts
+                    or (
+                        len(k_surname) >= 4
+                        and len(ts) >= 4
+                        and (k_surname.startswith(ts[:4]) or ts.startswith(k_surname[:4]))
+                    )
+                    for ts in target_surnames
+                ):
+                    continue
                 if (
                     has_conflict
                     and ref.year_label
@@ -957,8 +1092,10 @@ def bind_target_references_from_list(
                     continue
                 if k not in matched_ay_keys:
                     matched_ay_keys.append(k)
-        elif (
-            first_surname
+                added_for_ref = True
+        if (
+            not added_for_ref
+            and first_surname
             and ref.year_label
             and _ref_contains_surname(_fold_ascii(ref.effective_text).lower(), first_surname)
         ):

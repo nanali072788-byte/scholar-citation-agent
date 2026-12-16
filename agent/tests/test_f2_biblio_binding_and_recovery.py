@@ -162,6 +162,51 @@ class F2BiblioBindingAndRecoveryTests(unittest.TestCase):
             self.assertIn("bound_author_year_metadata_conflict", rev_events[0].gap)
             self.assertIn("target_identifier_outside_bound_entry", rev_events[0].gap)
 
+    def test_unnumbered_acl_spurious_line_wrap_number_and_two_author_subsplit(
+        self,
+    ) -> None:
+        pages = [
+            "1 Introduction\n"
+            "Neural dialogue state tracking models (Henderson et al., 2014; Perez, 2016; Sun et al., 2016) "
+            "improve spoken understanding.",
+            "References\n"
+            "Matthew Henderson, Blaise Thomson, and Steve Young. 2014. Word-Based Dialog State Tracking. In Proceedings of SIGDIAL.\n"
+            "Yoon Kim. 2014. Convolutional Neural Networks for Sentence Classification. In Proceedings of EMNLP.\n"
+            "Julien Perez. 2016. Spectral decomposition method of dialog state tracking. Dialogue & Discourse.\n"
+            "Pei-Hao Su, Milica Gasic, and Steve Young. 2016a. Continuously learning neural dialogue management. In arXiv preprint.\n"
+            "Kai Sun, Lu Chen, Su Zhu, and Kai Yu. 2014. The SJTU System for Dialog State Tracking Challenge\n"
+            "2. In Proceedings of SIGDIAL. Kai Sun, Qizhe Xie, and Kai Yu. 2016. Recurrent Polynomial Network "
+            "for Dialogue State Tracking. Dialogue & Discourse 7(3):65-88. Blaise Thomson and Steve Young. 2010. "
+            "Bayesian update of dialogue state: A POMDP framework. Computer Speech and Language.",
+        ]
+        doc = index_raw_pages(
+            pages, version_id="v_acl_wrap", work_id="W9200002", content_sha256="d" * 64
+        )
+        for r in doc.references:
+            self.assertEqual(doc.verify_slice(r.page, r.char_start, r.char_end), r.text)
+
+        # Hyphenated given name `Pei-Hao Su` must yield `su_2016a`, never `pei-hao_2016a`
+        all_ay = [k for r in doc.references for k in r.author_year_keys]
+        self.assertIn("su_2016a", all_ay)
+        self.assertNotIn("pei-hao_2016a", all_ay)
+        self.assertNotIn("proceedings_2016", all_ay)
+
+        target = Work(
+            work_id="W2243491634",
+            title="Recurrent Polynomial Network for Dialogue State Tracking",
+            authors=["Kai Sun", "Qizhe Xie", "Kai Yu"],
+            year=2016,
+            role="target",
+        )
+        binding = bind_target_references_from_list(doc.references, target_work=target)
+        self.assertEqual(binding.status, "bound")
+        self.assertEqual(binding.matched_ref_numbers, [])
+        self.assertEqual(binding.matched_author_year_keys, ["sun_2016"])
+        self.assertEqual(len(binding.matched_entry_ids), 1)
+        matched_ref = doc.reference_map()[binding.matched_entry_ids[0]]
+        self.assertTrue(matched_ref.text.startswith("Kai Sun, Qizhe Xie, and Kai Yu. 2016."))
+        self.assertNotIn("Blaise Thomson", matched_ref.text)
+
 
 if __name__ == "__main__":
     unittest.main()
