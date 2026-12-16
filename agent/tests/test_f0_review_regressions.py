@@ -285,7 +285,6 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
         ]
         self.assertEqual(ext_pos_ready, [])
 
-    @unittest.expectedFailure
     def test_issue_d_cli_supports_predict_locked_and_evaluate_locked(self) -> None:
         """Issue D: CLI must expose `predict-locked` and `evaluate-locked` for locked 27-paper blind pool."""
         parser = build_parser()

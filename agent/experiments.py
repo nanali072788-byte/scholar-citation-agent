@@ -1294,9 +1294,24 @@ def export_c_evaluation_bundle(
         blind_wids & set(dev_contaminated_citing_wids.keys())
     ), "Dev-contacted citing work leaked into blind set!"
 
+    is_exp_snapshot = bool(
+        manifest_json.get("experiment_mode")
+        and manifest_json.get("experiment_mode") != "full_agent"
+    )
+    handoff_partition = (
+        "development_predictions" if is_exp_snapshot else "formal_study_predictions"
+    )
+
     blind_manifest = {
         "study_id": ev_bundle.study_id,
         "snapshot_id": ev_bundle.snapshot_id,
+        "prediction_partition": handoff_partition,
+        "not_paired_with_locked_blind_27": True,
+        "partition_warning": (
+            "This bundle exports edges sampled inside a formal/development study snapshot. "
+            "Do NOT pair these predictions with outputs/p2_semantics/blind_material_lock_27.json; "
+            "use `python -m agent predict-locked` and `evaluate-locked` for the independent 27-paper blind pool."
+        ),
         "random_seed": contract.citation_sampling.random_seed,
         "isolation_policy": "citing_work_id_level_across_all_versions",
         "coverage_loss_policy": "missing_or_unreadable_fulltext_counted_in_coverage_loss_never_as_semantic_negative",
@@ -1318,6 +1333,8 @@ def export_c_evaluation_bundle(
     preds_doc = {
         "study_id": ev_bundle.study_id,
         "snapshot_id": ev_bundle.snapshot_id,
+        "prediction_partition": handoff_partition,
+        "not_paired_with_locked_blind_27": True,
         "model_name": manifest_json.get("model_name"),
         "study_budget_used": manifest_json.get("budget_used"),
         "edges": predictions,

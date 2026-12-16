@@ -16,6 +16,7 @@ from pathlib import Path
 from backend.storage import CACHE, ROOT as REPO_ROOT
 
 from .audit import PdfSliceVerificationError, verify_snapshot_pdf_slices
+from .blind_eval import evaluate_locked_predictions, predict_locked_blind_set
 from .experiments import (
     EXPERIMENT_MODE_SPECS,
     export_c_evaluation_bundle,
@@ -207,6 +208,63 @@ def build_parser() -> argparse.ArgumentParser:
         help="消融实验输出目录（默认 outputs/experiments/ablation_<timestamp>）",
     )
 
+    pred_lock_p = sub.add_parser(
+        "predict-locked",
+        help="对独立锁定的 27 篇盲测材料清单执行一次性冻结预测（不读取任何人工标注表）",
+    )
+    pred_lock_p.add_argument(
+        "--lock",
+        type=Path,
+        required=True,
+        help="独立盲测物理锁定清单路径（例如 outputs/p2_semantics/blind_material_lock_27.json）",
+    )
+    pred_lock_p.add_argument(
+        "--study",
+        required=True,
+        help="独立盲测预测运行 study_id",
+    )
+    pred_lock_p.add_argument(
+        "--config",
+        type=Path,
+        default=Path("agent/config/sjtu.json"),
+        help="调查配置文件路径",
+    )
+    pred_lock_p.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="冻结预测输出目录（默认 outputs/blind_predictions/<study>）",
+    )
+    pred_lock_p.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=CACHE,
+        help="本地 PDF 缓存目录（默认 data/cache）",
+    )
+
+    eval_lock_p = sub.add_parser(
+        "evaluate-locked",
+        help="将冻结盲测预测与仲裁完成的独立人工真值按稳定键严格配对并计算指标",
+    )
+    eval_lock_p.add_argument(
+        "--predictions",
+        type=Path,
+        required=True,
+        help="predict-locked 产出的 frozen_locked_predictions.json 路径",
+    )
+    eval_lock_p.add_argument(
+        "--gold",
+        type=Path,
+        required=True,
+        help="C 层双盲标注并仲裁完成后的 adjudicated gold JSON 路径",
+    )
+    eval_lock_p.add_argument(
+        "--out-file",
+        type=Path,
+        default=None,
+        help="可选评测报告 JSON 输出路径",
+    )
+
     return parser
 
 
@@ -368,6 +426,45 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"experiment_id={rep_abl.experiment_id} edges={len(rep_abl.edges_evaluated)} "
             f"modes={rep_abl.modes_compared} out_dir={out_dir}"
+        )
+        return 0
+
+    if args.command == "predict-locked":
+        try:
+            res_pl = predict_locked_blind_set(
+                lock_path=args.lock,
+                study_id=args.study,
+                config_path=args.config,
+                output_dir=args.out_dir,
+                cache_dir=args.cache_dir,
+            )
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"PREDICT_LOCKED_FAILED: {exc}", file=sys.stderr)
+            return 2
+        print(
+            f"study_id={res_pl.study_id} partition={res_pl.prediction_partition} "
+            f"total={res_pl.total_locked_items} readable={res_pl.readable_evaluated_items} "
+            f"coverage_loss={res_pl.coverage_loss_items} published_claims={res_pl.published_claims_total} "
+            f"predictions_file={res_pl.predictions_file}"
+        )
+        return 0
+
+    if args.command == "evaluate-locked":
+        try:
+            rep_el = evaluate_locked_predictions(
+                predictions_path=args.predictions,
+                gold_path=args.gold,
+                output_path=args.out_file,
+            )
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"EVALUATE_LOCKED_FAILED: {exc}", file=sys.stderr)
+            return 2
+        m = rep_el.overall_action_metrics
+        print(
+            f"study_id={rep_el.study_id} partition={rep_el.prediction_partition} "
+            f"readable={rep_el.readable_evaluated_items}/{rep_el.total_locked_items} "
+            f"coverage_loss={rep_el.coverage_loss_items} "
+            f"precision={m['precision']} recall={m['recall']} f1={m['f1']}"
         )
         return 0
 
