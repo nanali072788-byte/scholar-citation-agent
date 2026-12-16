@@ -97,6 +97,7 @@ from .selection import (
     classify_author_overlap,
     classify_chronology,
     decide_one_round_supplement,
+    enrich_citing_candidates_abstracts,
     extract_work_contributions,
     sample_citations_for_target,
     select_representative_works,
@@ -410,11 +411,24 @@ async def _run_study_pipeline(
                                     ex.snippet for ex in ctx_o.excerpts
                                 ]
 
+                abs_enrichment = enrich_citing_candidates_abstracts(
+                    cit_obs.returned_citing,
+                    allow_network=allow_pdf_network,
+                    enabled=True,
+                    cache_dir=CACHE,
+                    store=store,
+                    study_id=study_id,
+                    target_work_id=tid,
+                    max_queries=2,
+                )
+
                 s_plan = sample_citations_for_target(
                     target_work=t_work,
                     contributions=contribs,
                     raw_citing_rows=cit_obs.returned_citing,
                     shared_snippets_by_citing=shared_snippets or None,
+                    enriched_abstracts_by_citing=abs_enrichment.abstracts_by_citing,
+                    abstract_enrichment_audit=abs_enrichment.model_dump(mode="json"),
                     contract=contract,
                     honor_registry=active_honor_registry,
                 )
@@ -622,9 +636,25 @@ async def _run_study_pipeline(
                         )
                     )
                 supp_diag = compute_supplement_diagnostic(tid, init_fact_rows)
+                b_snap_supp = store.get_budget_snapshot(study_id)
+                b_cfg_supp = store.get_budget_config(study_id)
+                rem_llm_supp = max(
+                    0,
+                    b_cfg_supp.max_llm_requests
+                    - b_cfg_supp.reserved_report_synthesis_requests
+                    - b_snap_supp.used_requests,
+                )
+                rem_fetch_supp = (
+                    max(0, b_cfg_supp.max_fulltext_fetches - b_snap_supp.used_fulltext_fetches)
+                    if allow_pdf_network
+                    else None
+                )
                 updated_plan = decide_one_round_supplement(
                     s_plan,
                     attributable_verified_count=supp_diag.attributable_published_edges_count,
+                    diagnostic=supp_diag,
+                    remaining_llm_requests=rem_llm_supp,
+                    remaining_fulltext_fetches=rem_fetch_supp,
                     max_supplement=contract.citation_sampling.max_supplement_pairs_per_work,
                 )
                 sampling_plans[tid] = updated_plan
@@ -820,6 +850,9 @@ async def _run_study_pipeline(
             budget_used=budget_snap,
             honor_registry=active_honor_registry,
             forbidden_secrets=forbidden_secrets,
+            identity_audits_by_edge={
+                eid: out.identity_audit for eid, out in outcomes_by_edge.items()
+            },
         )
 
         return StudyRunSummary(

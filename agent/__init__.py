@@ -47,6 +47,8 @@ from .metrics import (
 from .publication import PublicationPolicy, PublicationResult, evaluate
 from .reading import build_context, read
 from .review import (
+    EdgeIdentityAuditSummary,
+    audit_person_attributions_for_version,
     execute_action,
     explore_edge,
     finalize_edge,
@@ -57,7 +59,13 @@ from .review import (
     verify_proposals,
 )
 from .run import execute, replay, resume
-from .selection import plan
+from .selection import (
+    AbstractEnrichmentResult,
+    CandidateFeatures,
+    decide_one_round_supplement,
+    enrich_citing_candidates_abstracts,
+    plan,
+)
 from .sources import (
     ObservationBatch,
     ObservationRequest,
@@ -74,11 +82,14 @@ from .verification import (
 
 __all__ = [
     "AdjudicatedProposal",
+    "AbstractEnrichmentResult",
     "BatchAdjudicationResult",
+    "CandidateFeatures",
     "CandidateMaterialSource",
     "CitationMention",
     "ContextAssembly",
     "EdgeFactRow",
+    "EdgeIdentityAuditSummary",
     "EventBreakdownSummary",
     "IdentityVerificationResult",
     "MaterialAcquisitionResult",
@@ -105,12 +116,15 @@ __all__ = [
     "adjudicate_submitted_proposals",
     "assemble_context",
     "attribute_sentence_to_target",
+    "audit_person_attributions_for_version",
     "bind_target_references_from_list",
     "build_context",
     "build_edge_fact_row",
     "build_study_fact_table",
     "check_blind_test_isolation",
     "compute_agent_source_sha256",
+    "decide_one_round_supplement",
+    "enrich_citing_candidates_abstracts",
     "evaluate",
     "execute",
     "execute_action",

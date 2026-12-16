@@ -32,7 +32,7 @@ from .metrics import (
     build_study_fact_table,
 )
 from .publication import POSITIVE_SUBSTANTIVE_ACTIONS, PublicationResult
-from .review import DEFAULT_HONOR_REGISTRY, HonorAuditRegistry
+from .review import DEFAULT_HONOR_REGISTRY, EdgeIdentityAuditSummary, HonorAuditRegistry
 from .schemas import (
     AgentEvent,
     CitationEdge,
@@ -77,6 +77,7 @@ def compute_coverage_summary(
     fact_table: StudyFactTable | None = None,
     include_extended_metrics: bool = True,
     checked_catalogs_override: list[dict[str, Any]] | None = None,
+    identity_audits_by_edge: dict[str, EdgeIdentityAuditSummary] | None = None,
 ) -> dict[str, Any]:
     """Compute per-target and global coverage strictly from canonical `StudyFactTable` (`agent/metrics`)."""
     ft = fact_table or build_study_fact_table(
@@ -199,6 +200,73 @@ def compute_coverage_summary(
         }
         if include_extended_metrics:
             target_entry["stratified_summary"] = t_strat.model_dump(mode="json")
+            if s_plan is not None:
+                if s_plan.feature_hit_counts:
+                    target_entry["candidate_feature_hit_counts"] = dict(
+                        s_plan.feature_hit_counts
+                    )
+                if s_plan.abstract_enrichment_audit:
+                    target_entry["abstract_enrichment_audit"] = dict(
+                        s_plan.abstract_enrichment_audit
+                    )
+            eff_audits: dict[str, EdgeIdentityAuditSummary] = dict(
+                identity_audits_by_edge or {}
+            )
+            for e_obj in edges:
+                if (
+                    e_obj.target_work_id == tid
+                    and e_obj.edge_id not in eff_audits
+                    and isinstance(e_obj.identity_audit, dict)
+                ):
+                    eff_audits[e_obj.edge_id] = EdgeIdentityAuditSummary.model_validate(
+                        e_obj.identity_audit
+                    )
+            if eff_audits:
+                t_audits = [
+                    eff_audits[r.edge_id]
+                    for r in t_rows
+                    if r.edge_id in eff_audits
+                ]
+                if t_audits:
+                    target_entry["identity_verification"].update(
+                        {
+                            "total_byline_author_slots": sum(
+                                a.total_byline_author_slots for a in t_audits
+                            ),
+                            "checked_non_target_author_slots": sum(
+                                a.checked_non_target_author_slots for a in t_audits
+                            ),
+                            "candidate_matched_count": sum(
+                                a.candidate_matched_count for a in t_audits
+                            ),
+                            "pdf_byline_located_count": sum(
+                                a.pdf_byline_located_count for a in t_audits
+                            ),
+                            "verified_identity_count": sum(
+                                a.verified_identity_count for a in t_audits
+                            ),
+                            "verified_honor_count": sum(
+                                a.verified_honor_count for a in t_audits
+                            ),
+                            "homonym_or_affiliation_ambiguities": [
+                                amb
+                                for a in t_audits
+                                for amb in a.homonym_or_affiliation_ambiguities
+                            ],
+                            "verified_sources_and_dates": [
+                                src
+                                for a in t_audits
+                                for src in a.verified_sources_and_dates
+                            ],
+                            "uncovered_scope_notes": list(
+                                dict.fromkeys(
+                                    note
+                                    for a in t_audits
+                                    for note in a.uncovered_scope_notes
+                                )
+                            ),
+                        }
+                    )
         per_target.append(target_entry)
 
     all_rows = ft.rows
@@ -936,6 +1004,7 @@ def export_frozen_snapshot(
     budget_used: BudgetSnapshot,
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
     forbidden_secrets: Sequence[str] = (),
+    identity_audits_by_edge: dict[str, EdgeIdentityAuditSummary] | None = None,
 ) -> Path:
     """Atomically stage, validate, and publish `outputs/<study_id>/agent/<snapshot_id>/`."""
     agent_dir = Path(output_root) / study_id / "agent"
@@ -976,6 +1045,7 @@ def export_frozen_snapshot(
             evidences=numbered_evidences,
             events=events,
             fact_table=fact_table,
+            identity_audits_by_edge=identity_audits_by_edge,
         )
 
         input_obj = {

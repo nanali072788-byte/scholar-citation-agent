@@ -743,6 +743,7 @@ class CitationEdge(ExtensibleModel):
     dev_contact_disclosed: bool = False
     blind_test_eligible: bool = True
     dev_contact_note: str | None = None
+    identity_audit: dict[str, Any] | None = None
 
 
 class EvidenceLocator(ExtensibleModel):

@@ -322,6 +322,24 @@ class EdgeReviewState(StrictModel):
             self.material_epoch_by_version[self.active_version_id] = cur + 1
 
 
+class EdgeIdentityAuditSummary(StrictModel):
+    """Candidate-byline-driven authoritative honor & identity audit record for one edge (T5)."""
+
+    total_byline_author_slots: int = 0
+    checked_non_target_author_slots: int = 0
+    candidate_matched_count: int = 0
+    pdf_byline_located_count: int = 0
+    verified_identity_count: int = 0
+    verified_honor_count: int = 0
+    homonym_or_affiliation_ambiguities: list[dict[str, Any]] = Field(
+        default_factory=list
+    )
+    verified_sources_and_dates: list[dict[str, Any]] = Field(
+        default_factory=list
+    )
+    uncovered_scope_notes: list[str] = Field(default_factory=list)
+
+
 class EdgeInvestigationOutcome(StrictModel):
     edge: CitationEdge
     evidence: list[Evidence]
@@ -331,6 +349,9 @@ class EdgeInvestigationOutcome(StrictModel):
     publication: PublicationResult
     rounds_executed: int
     stop_reason: str
+    identity_audit: EdgeIdentityAuditSummary = Field(
+        default_factory=EdgeIdentityAuditSummary
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -563,7 +584,7 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "item"
 
 
-def verify_person_attributions_for_version(
+def audit_person_attributions_for_version(
     *,
     edge: CitationEdge,
     citing_work: Work,
@@ -573,10 +594,18 @@ def verify_person_attributions_for_version(
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
     extra_Requested_names: Sequence[str] = (),
     excluded_scholar_names: Sequence[str] = (),
-) -> tuple[list[Evidence], list[PersonAttribution]]:
-    """Independently verify citing author bylines & honors on `doc` (isolated from content review)."""
+) -> tuple[list[Evidence], list[PersonAttribution], EdgeIdentityAuditSummary]:
+    """Independently verify citing author bylines & honors on `doc` with full T5 audit accounting."""
+    total_slots = len(citing_work.authors)
     if not doc.pages:
-        return [], []
+        return (
+            [],
+            [],
+            EdgeIdentityAuditSummary(
+                total_byline_author_slots=total_slots,
+                uncovered_scope_notes=["Document has 0 normalized pages; PDF page-1 byline unreadable."],
+            ),
+        )
 
     p1 = doc.pages[0]
     p1_text = p1.normalized_page_text
@@ -617,8 +646,14 @@ def verify_person_attributions_for_version(
 
     new_evidences: list[Evidence] = []
     attributions: list[PersonAttribution] = []
+    candidate_matched_cnt = 0
+    pdf_located_cnt = 0
+    verified_identity_cnt = 0
+    ambiguities: list[dict[str, Any]] = []
+    verified_sources: list[dict[str, Any]] = []
 
     for idx, author_name in enumerate(candidate_names):
+        honor_matches = honor_registry.lookup_candidates(author_name)
         loc = locate_exact_quote(doc, author_name, page=1)
         matched_span: tuple[int, int] | None = None
         if (
@@ -659,9 +694,21 @@ def verify_person_attributions_for_version(
                     matched_span = (m.start(), m.end())
 
         if matched_span is None:
+            if honor_matches:
+                candidate_matched_cnt += 1
+                ambiguities.append(
+                    {
+                        "author_name": author_name,
+                        "reason": "metadata_name_matched_roster_but_absent_from_pdf_page1_byline",
+                        "candidate_honors": [r.honor for r in honor_matches],
+                        "expected_affiliations": [
+                            kw for r in honor_matches for kw in r.affiliation_keywords
+                        ],
+                    }
+                )
             continue
 
-        honor_matches = honor_registry.lookup_candidates(author_name)
+        pdf_located_cnt += 1
         after_author = p1_text[matched_span[1] : matched_span[1] + 45]
         in_paper_ieee_fellow = bool(
             re.match(
@@ -670,6 +717,8 @@ def verify_person_attributions_for_version(
                 re.IGNORECASE,
             )
         )
+        if honor_matches or in_paper_ieee_fellow:
+            candidate_matched_cnt += 1
 
         verified_record: AuthoritativeHonorRecord | None = None
         for rec in honor_matches:
@@ -684,10 +733,23 @@ def verify_person_attributions_for_version(
                 verified_record = rec
                 break
 
+        if honor_matches and verified_record is None and not in_paper_ieee_fellow:
+            ambiguities.append(
+                {
+                    "author_name": author_name,
+                    "reason": "homonym_or_uncorroborated_affiliation_on_pdf_page1",
+                    "candidate_honors": [r.honor for r in honor_matches],
+                    "expected_affiliations": [
+                        kw for r in honor_matches for kw in r.affiliation_keywords
+                    ],
+                }
+            )
+
         if verified_record is None and not in_paper_ieee_fellow:
             if author_name not in extra_Requested_names:
                 continue
 
+        verified_identity_cnt += 1
         cs, ce = matched_span
         line_start = p1_text.rfind("\n", 0, cs) + 1
         line_end = p1_text.find("\n", ce)
@@ -761,6 +823,11 @@ def verify_person_attributions_for_version(
             role_cn = (
                 "第一作者" if role in {"first_author", "single_author"} else "共同作者"
             )
+            temp_byline: Literal["prior_or_concurrent", "unknown_award_date"] = (
+                "prior_or_concurrent"
+                if version_year is not None
+                else "unknown_award_date"
+            )
             attributions.append(
                 PersonAttribution(
                     attribution_id=f"attr:{edge.edge_id}:{idx}",
@@ -771,14 +838,20 @@ def verify_person_attributions_for_version(
                     role=role,
                     honor="IEEE Fellow",
                     awarded_at=str(version_year) if version_year else None,
-                    temporal_relation=(
-                        "prior_or_concurrent"
-                        if version_year is not None
-                        else "unknown_award_date"
-                    ),
+                    temporal_relation=temp_byline,
                     text=f"该版施引论文{role_cn} {author_name} 署名标注为 IEEE Fellow（共同署名不自动代表个人推荐）。",
                     support_sets=[support_group],
                 )
+            )
+            verified_sources.append(
+                {
+                    "person_name": author_name,
+                    "honor": "IEEE Fellow",
+                    "awarded_at": str(version_year) if version_year else None,
+                    "temporal_relation": temp_byline,
+                    "source_url": doc.source_url,
+                    "checked_at": "in_paper_byline",
+                }
             )
             continue
 
@@ -865,8 +938,62 @@ def verify_person_attributions_for_version(
                     support_sets=[support_group],
                 )
             )
+            verified_sources.append(
+                {
+                    "person_name": verified_record.canonical_name,
+                    "honor": verified_record.honor,
+                    "awarded_at": verified_record.awarded_at,
+                    "temporal_relation": temp_rel,
+                    "source_url": verified_record.source_url,
+                    "checked_at": verified_record.checked_at,
+                }
+            )
 
-    return new_evidences, attributions
+    uncovered_notes: list[str] = [
+        "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable."
+    ]
+    if pdf_located_cnt < len(candidate_names):
+        uncovered_notes.append(
+            f"{len(candidate_names) - pdf_located_cnt} metadata author(s) were not matched verbatim on PDF page 1."
+        )
+
+    audit_summary = EdgeIdentityAuditSummary(
+        total_byline_author_slots=total_slots,
+        checked_non_target_author_slots=len(candidate_names),
+        candidate_matched_count=candidate_matched_cnt,
+        pdf_byline_located_count=pdf_located_cnt,
+        verified_identity_count=verified_identity_cnt,
+        verified_honor_count=len(attributions),
+        homonym_or_affiliation_ambiguities=ambiguities,
+        verified_sources_and_dates=verified_sources,
+        uncovered_scope_notes=uncovered_notes,
+    )
+    return new_evidences, attributions, audit_summary
+
+
+def verify_person_attributions_for_version(
+    *,
+    edge: CitationEdge,
+    citing_work: Work,
+    citing_version: WorkVersion,
+    doc: ParsedDocumentIndex,
+    version_date_evidence_id: str | None,
+    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    extra_Requested_names: Sequence[str] = (),
+    excluded_scholar_names: Sequence[str] = (),
+) -> tuple[list[Evidence], list[PersonAttribution]]:
+    """Backwards-compatible wrapper returning `(evidences, attributions)`."""
+    evs, attrs, _audit = audit_person_attributions_for_version(
+        edge=edge,
+        citing_work=citing_work,
+        citing_version=citing_version,
+        doc=doc,
+        version_date_evidence_id=version_date_evidence_id,
+        honor_registry=honor_registry,
+        extra_Requested_names=extra_Requested_names,
+        excluded_scholar_names=excluded_scholar_names,
+    )
+    return evs, attrs
 
 
 # ---------------------------------------------------------------------------
@@ -1022,6 +1149,13 @@ def prepare_edge(
         empty_pub = evaluate(
             [], list(state.evidence_pool.values()), edges=[state.edge]
         )
+        early_id_audit = EdgeIdentityAuditSummary(
+            total_byline_author_slots=len(citing_work.authors),
+            uncovered_scope_notes=[
+                f"Readable fulltext unavailable (access={edge.access}); PDF page-1 byline & affiliation not verified."
+            ],
+        )
+        state.edge.identity_audit = early_id_audit.model_dump(mode="json")
         early_outcome = EdgeInvestigationOutcome(
             edge=state.edge,
             evidence=list(state.evidence_pool.values()),
@@ -1031,6 +1165,7 @@ def prepare_edge(
             publication=empty_pub,
             rounds_executed=0,
             stop_reason=stop,
+            identity_audit=early_id_audit,
         )
         return state, task, target_aliases, target_generic_mechs, early_outcome
 
@@ -1569,7 +1704,7 @@ def finalize_edge(
         active_vid,
         WorkVersion(version_id=active_vid, work_id=citing_work.work_id),
     )
-    person_evs, person_attrs = verify_person_attributions_for_version(
+    person_evs, person_attrs, identity_audit = audit_person_attributions_for_version(
         edge=state.edge,
         citing_work=citing_work,
         citing_version=citing_ver_obj,
@@ -1655,6 +1790,8 @@ def finalize_edge(
         },
     )
 
+    identity_audit.verified_honor_count = len(pub_result.published_attribution_ids)
+    state.edge.identity_audit = identity_audit.model_dump(mode="json")
     return EdgeInvestigationOutcome(
         edge=state.edge,
         evidence=list(state.evidence_pool.values()),
@@ -1664,6 +1801,7 @@ def finalize_edge(
         publication=pub_result,
         rounds_executed=state.round_index,
         stop_reason=final_stop,
+        identity_audit=identity_audit,
     )
 
 
