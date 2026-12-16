@@ -3,6 +3,7 @@ import os
 import re
 
 from ..storage import event, save
+from .pdf import public_url
 
 
 def paper(row):
@@ -10,11 +11,25 @@ def paper(row):
     work = row["id"].split("/")[-1]
     if not re.fullmatch(r"W[0-9]+", work):
         raise ValueError("OpenAlex 作品 ID 格式异常")
-    return dict(id=work, doi=row.get("doi"), title=row.get("title") or "",
-                year=row.get("publication_year"),
-                authors=[a["author"].get("display_name") or "" for a in row["authorships"]],
-                cited_by_count=row.get("cited_by_count"), pdf_url=oa.get("pdf_url"),
-                source=row["id"])
+    urls = []
+    for location in [oa, *(row.get("locations") or [])]:
+        url = public_url(location.get("pdf_url"))
+        if url and url not in urls:
+            urls.append(url)
+    raw_url = oa.get("pdf_url")
+    result = dict(id=work, doi=row.get("doi"), title=row.get("title") or "",
+                  year=row.get("publication_year"),
+                  authors=[a["author"].get("display_name") or "" for a in row["authorships"]],
+                  cited_by_count=row.get("cited_by_count"),
+                  pdf_url=urls[0] if urls else raw_url, source=row["id"])
+    if urls and raw_url and raw_url != urls[0]:
+        result["index_pdf_url"] = raw_url
+    if len(urls) > 1:
+        result["alternate_pdf_urls"] = urls[1:]
+    arxiv = arxiv_id(row)
+    if arxiv:
+        result["arxiv_id"] = arxiv
+    return result
 
 
 def identity(row, scholar):
@@ -26,6 +41,24 @@ def identity(row, scholar):
     target = scholar["affiliation"].casefold()
     return dict(author_id_match=bool(matches), affiliations=affiliations,
                 affiliation_match=any(target in s.casefold() for s in affiliations))
+
+
+def arxiv_id(row):
+    for url in [(row.get("ids") or {}).get("arxiv")] + [
+            loc.get(key) for loc in row.get("locations") or []
+            for key in ("landing_page_url", "pdf_url")]:
+        match = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})", url or "", re.IGNORECASE)
+        if match:
+            return match.group(1)
+    return None
+
+
+def arxiv_year(arxiv):
+    """Preprint year from the YYMM prefix of a new-style arXiv identifier."""
+    if not arxiv:
+        return None
+    yy = int(arxiv[:2])
+    return 2000 + yy if yy < 90 else 1900 + yy
 
 
 def unique(rows):
@@ -68,5 +101,9 @@ class OpenAlex:
         if not checks["author_id_match"]:
             raise ValueError("目标论文未命中候选作者 ID")
         seed = dict(**paper(raw), identity=checks)
+        if seed.get("arxiv_id"):
+            preprint_year = arxiv_year(seed["arxiv_id"])
+            if preprint_year and preprint_year != seed["year"]:
+                seed["alternate_years"] = [preprint_year]
         total, rows = self.works("citations", "cites:" + seed["id"], limit)
         return seed, total, [paper(row) for row in rows]
