@@ -1,81 +1,104 @@
-# Agent 设计说明（B 部分）
+# Agent 设计与运行说明（B 部分）
 
-B 部分负责代表作筛选、施引论文全文核查、证据校验发布与报告导出。代码位于 `agent/` 目录，数据读取复用 `backend/tools` 的本地接口。
+B 部分负责目标学者归属审核、三方向代表作筛选、多源材料获取与多信号身份核验、施引文献按版本隔离的有界自主调查、逐项五层验证与离线 DNF 发布/撤证、统一事实统计与七文件快照封存，以及受控对照实验与 C 层独立评测导出。全部代码位于 `agent/` 目录，`backend/` 保持零改动只读复用。
 
-## 技术选型
+## 技术选型与运行底座
 
-- **执行控制**：Python `asyncio` 异步批处理 + 面向单条引用关系的**有界状态机**，由代码显式控制并发、步数上限与状态流转。
-- **模型调用**：`AsyncOpenAI` SDK（接入 `deepseek-chat` 长上下文接口），关闭 SDK 自动重试（`max_retries=0`），在调用层区分正常 JSON、输出截断、空响应、限流与超时；遇到格式错误最多执行 1 次结构修复。
-- **数据模型与状态存储**：使用 **Pydantic v2** 定义数据结构与状态机动作协议；使用 **SQLite** 记录每次调用的 Token 预算与执行状态，支持中断后从断点恢复运行，已完成步骤不重复调用模型。
-- **文本定位**：对 PDF 每页生成带版本号与 `text_sha256` 校验值的规范化文本（`normalized_page_text`，同时保留原始页文本 `raw_page`），统一使用页内半开字符区间 `[char_start, char_end)` 精确对应原文片段。
+- **执行控制**：Python `asyncio` 有界并发批处理 + 面向单条引用关系的显式调查循环（`prepare_edge` → `explore_edge` → `verify_proposals` → `finalize_edge`），不引入 LangGraph、Agno、MCP、PaperQA2 等外部运行框架。
+- **模型调用**：`AsyncOpenAI` SDK（默认对接上海交大模型网关 `deepseek-chat`，显式设置 `max_retries=0` 禁用隐式重试），严格区分完整 JSON、长度截断、空响应、意外工具调用、拒答、限流与超时；L1 协议错误最多执行 1 次结构修复。
+- **数据模型与四态请求账本**：基于 **Pydantic v2** 定义领域对象与判别联合动作协议；使用 **SQLite**（`StudyStore`）维护 `pending`（未发出）→ `in_flight`（已发出结果未知，中断后隔离为 `needs_reconciliation` 防止静默重复计费）→ `response_archived`（响应已归档未结算，恢复时零重发单次结算）→ `completed / failed_settled`（幂等提交）四态请求账本，SQLite 事务内零网络等待。
+- **PDF 规范化与精确坐标定位**：独立 `pdf_norm.py` 实现 `norm-v2` 整篇顺序规范化并显式传递跨页 `in_references` 状态，保留页级 `text_sha256` 与半开字符区间 `[char_start, char_end)`，支持通过 `audit-snapshot` 按 `content_sha256` 回查缓存 PDF 逐条复验全部切片。
 
-## 系统架构
+## 模块结构与数据所有权
 
-整体设计把**确定性的程序控制**（文本索引、状态流转、证据校验、报告渲染）与**大模型的语义判断**分开，核心由三部分组成：
+```text
+agent/
+├── schemas.py        # Pydantic v2 领域模型、8 动作判别联合协议与 B→C 七文件契约
+├── store.py          # SQLite 四态请求账本、预算预扣与幂等结算、事件与记录存储、凭据词边界脱敏
+├── gateway.py        # AsyncOpenAI(max_retries=0) 网关适配、响应分类与单次格式修复
+├── sources.py        # A 层 ScholarTools 离线/在线只读适配与输入契约加载
+├── acquisition.py    # 统一材料获取（缓存→可信链接→确定性 DOI 映射→受控查询→预印本回退）与五信号三态身份核验
+├── pdf_norm.py       # norm-v2 整篇顺序页面规范化与跨页状态机
+├── biblio.py         # 参考文献条目切分、多信号确定性绑定、句级归因与跨版本工作区隔离（VersionWorkspaceRegistry）
+├── selection.py      # 机构履历消歧、三方向代表作筛选、多标签 CandidateFeatures、受预算控制摘要富化与一轮补样
+├── reading.py        # 结构化文档索引（章节/段落/编号句/图表标题/脚注/参考条目）与精确切片提取
+├── context.py        # 基于实际序列化 JSON Token 预算的上下文组装与每版 delivered_sentence_ids 追踪
+├── verification.py   # 候选主张逐项 L2/L3 裁决、同批通过/失败隔离、未交付句拦截、结构与中文陈述语义对齐、L4 七维去偏复核
+├── review.py         # 单边调查编排（prepare/explore/execute_action/resolve_evidence_gaps/verify/finalize）与 8 维署名荣誉核查
+├── publication.py    # L5 纯离线 DNF 支持集判定、跨版本混拼阻断、单源文本同步与确定性撤证传播
+├── metrics.py        # 单一事实源 EdgeFactRow / StudyFactTable、时间×重叠×用途正交分层统计与六类事件分解
+├── report.py         # StudyReportView 构建、受校验综合观察、中文 HTML 纯渲染、HTML↔JSON/悬空/私有路径校验与原子导出
+├── audit.py          # 整篇 PDF 坐标切片自动化复验、源码确定性摘要与开发接触样本盲测隔离检查
+├── experiments.py    # A/B/C/D 四组配对消融、Harness 三档强度对照、确定性撤证实验、原始材料遮蔽（E03）与 C 层盲测导出
+├── run.py            # 四阶段运行编排（freeze_study_plan / run_edge_batch / run_supplement_pass / synthesize_and_export）与并发取文去重
+├── config/           # sjtu.json 调查配置、honor_registry.json 权威荣誉名录、dev_isolation_manifest.json 开发样本隔离清单
+└── tests/            # 零网络确定性测试集（_offline_guard 强制拦截联网）与 tests/live/ 真实网关集成测试集
+```
 
-1. **代表作筛选与分层抽样（`selection.py`）**
-   - **同名作者消歧**：结合机构经历时间段与合作者关系核验候选论文归属，不写死论文名单。
-   - **三方向代表作选取**：对照交大教师主页列出的三个研究方向——**语音处理（ASR/TTS）、口语对话系统、自然语言理解与评测**——筛选代表作并整理核心贡献。
-   - **分层抽样与补充抽样**：区分同组自引与外部团队独立引用，兼顾不同发表年份与高引论文；当某篇代表作可获取的全文过少时，自动补充抽样一轮（每篇最多补 3 条）。
+## 单边动作空间与五层验证发布（L1–L5）
 
-2. **全文结构化索引与有界状态机（`reading.py`、`review.py`）**
-   - **按篇幅选择阅读方式**：PDF 统一解析为章节、段落、编号句、图表标题、脚注和参考文献条目索引。常规长度的单篇论文（`≤ 75,000` 字符）直接输入完整结构化正文；数十页的长综述则按“目录 + 引用位置预览 + 按需读取”的方式分步阅读。
-   - **固定动作空间**：每对引用关系 `(target_work, citing_work)` 独立运行状态机，模型每一步只能从 8 个预定义动作中选择：`inspect_anchor`、`read_section`、`read_paragraphs`、`inspect_figure_or_table`、`inspect_footnote`、`rebind_reference`、`submit`、`abstain`。
+每条引用关系在独立版本工作区内运行，模型每轮从 8 个类型化动作中选择一项：`inspect_outline`、`search_document`（支持文内动态别名发现）、`read_passages`、`inspect_reference`、`request_version`（严格切换隔离版本工作区）、`verify_person`、`submit`、`abstain`。
 
-3. **引用结论、作者头衔与报告条目分离建模（`schemas.py`）**
-   - 将**学术引用主张（`Claim`）**、**施引作者头衔信息（`PersonAttribution`）**和**报告条目（`ReportItem`）**拆分为独立对象存储。
-   - 若某位施引作者的头衔信息未能通过核验，仅取消其头衔展示，不影响该篇论文客观引用结论的保留与发布。
-
-## 分层验证与形式化发布（L1–L5）
-
-模型提交的候选结论不会直接写入报告，需依次经过五层检查，最后由纯离线模块判定是否满足发布条件：
-
-| 层级 | 检查内容 | 具体规则 |
+| 层级 | 模块 | 核心验证规则 |
 | :--- | :--- | :--- |
-| **L1 结构与定位核对** | Pydantic 类型校验与编号存在性检查 | 结论引用的所有 `sentence_id`、`reference_id` 必须真实存在于当前文档索引中，防止模型编造引用位置 |
-| **L2 来源版本与引用样式** | 文件哈希校验与同年同姓区分 | 核对 PDF `content_sha256`；区分数字编号引用与作者年份引用中的 `2018a/2018b` 后缀冲突；仅获取检索短摘录（`excerpt_only`）时不输出确定性评价 |
-| **L3 并列引用风险检查** | 多篇文献并列引用与泛泛提及检查 | 多篇文献并列引用且句内未出现目标论文名称或别名时，若还有未读引用位置则要求继续补读，全部读完后标记风险并交由 L4 复核 |
-| **L4 独立语义证伪与年份核对** | 隐藏初审信息的二次复核 | 不向复核模型提供初审理由与作者头衔，仅输入**中性命题 + 原文编号句**，在 `SUPPORTED / CONTRADICTED / AMBIGUOUS / INSUFFICIENT_CONTEXT` 中给出判断；作者头衔单独检查 `awarded_year <= citing_year` |
-| **L5 离线支持集判定** | DNF 完整支持集检查与撤回重算 | 纯离线确定性执行（不调用模型、不联网），只有满足完整证据支持集并通过 L4 的结论才进入正式发布状态 |
+| **L1 协议与存在性** | `gateway.py` / `review.py` | Pydantic 严格模式与当前版本注册 ID 校验；格式错误最多 1 次修复，伪造 ID 直接拒绝 |
+| **L2 来源、版本与已交付材料** | `acquisition.py` / `biblio.py` / `verification.py` | 校验 `confirmed / ambiguous / mismatch` 身份三态与 `undelivered_evidence_guard`（句号须实际交付给模型上下文）；显式错误参考条目绝不静默回退；未填条目仅在唯一无冲突绑定时确定性补全并留痕 |
+| **L3 归因、多提案隔离与语义对齐** | `verification.py` | 逐条隔离裁决同批多提案；拦截通用机制（DiT/POMDP/GNN）冒充专属贡献、同年同姓 `a/b` 冲突、未读锚点下全篇判背景，以及弱结构字段在中文 `text` 中的语义扩张；停滞重提与补证耗尽转入非发布 `abstained / rejected` |
+| **L4 七维独立去偏复核** | `verification.py` | 独立上下文隐藏初审解释与作者声望，同时对结构化命题与最终中文陈述核查对象、行为（严格区分采用/扩展/资源复用/基线比较/评价/批评）、条件、时间、评价对象、范围与限制反例；歧义最多触发 1 次 `RESTRICT_SCOPE` 重核 |
+| **L5 离线 DNF 发布与撤证** | `publication.py` | 零联网确定性校验最小支持集相容性（禁止甲版参考条目与乙版正文混拼）、L2/L3/L4 记录门禁与头衔授予时序（禁止未来头衔前推，共同署名绝不等同个人背书）；撤除任意证据自动级联更新主张、报告项与覆盖统计 |
 
-### 基于 DNF 支持集的离线发布与自动撤回（`publication.py`）
+## 运行、审计与实验命令
 
-- **析取范式（DNF）证据表示**：每条 `Claim` 的支撑证据表示为 `support_sets: List[List[evidence_id]]`，即一组最小完整支持集的逻辑“或”（任意一组完整成立即可支撑该结论）。
-- **单一支持集的有效条件**：同一个最小支持集内的所有证据必须均处于有效状态、来自**同一份文档快照（`snapshot_id` 相同，不允许跨不同 PDF 版本拼凑证据）**，且同时包含至少一条正文句子证据（`body`）和一条参考文献条目证据（`reference_entry`）。
-- **证据失效时的离线撤回**：当某条底层证据（如页码解析有误或版本不符）被标记为失效时，无需重新调用大模型，直接离线重新计算 `support_sets` 的可满足性，即可确定性地撤回失去支撑的 `Claim` 及对应的 `ReportItem`。
-- **报告渲染与离线回放（`report.py`）**：报告中的逐篇引用事实全部由代码模板直接生成；模型撰写的综合小结必须逐句关联已发布的 `claim_id`（校验不通过则自动退回代码生成的统计摘要）。导出的快照包含 `manifest.json` 文件哈希清单，支持 `--offline` 离线回放核对。
-
-## 代码结构
-
-- `agent/config/sjtu.json`：学者消歧线索、三个研究方向、分层抽样配额与调用预算配置
-- `agent/schemas.py`：Pydantic v2 数据结构、状态机动作协议与快照导出格式定义
-- `agent/sources.py`：`ScholarTools` 本地数据适配与 PDF 文件哈希校验
-- `agent/selection.py`：同名作者消歧、代表作筛选、核心贡献整理与分层抽样
-- `agent/reading.py`：PDF 页文本规范化、文档结构与引用位置索引、页内字符区间提取
-- `agent/gateway.py` & `store.py`：`AsyncOpenAI` 调用封装、异常响应分类与 SQLite 状态记录
-- `agent/review.py`：单条引用关系状态机、L1–L3 规则检查、L4 独立证伪复核与作者头衔年份检查
-- `agent/publication.py`：L5 纯离线 DNF 支持集判定与证据失效撤回
-- `agent/report.py` & `run.py`：覆盖率统计、HTML 报告渲染、异步批量运行、断点恢复与离线回放
-- `agent/tests/`：各模块的单元测试与真实 PDF 回归测试
-
-## 运行方式
-
-安装依赖并在仓库根目录 `.env` 配置 `LLM_BASE_URL` 与 `LLM_API_KEY`：
+安装依赖并在仓库根目录 `.env` 配置 `LLM_BASE_URL` 与 `LLM_API_KEY`（可选 `OPENALEX_API_KEY`、`S2_API_KEY`）：
 
 ```bash
 .venv/bin/python -m pip install -r agent/requirements.txt
 ```
 
-在仓库根目录执行：
+### 1. 离线确定性测试与真实网关集成测试
 
 ```bash
-# 运行测试
-.venv/bin/python -m unittest discover -s agent/tests -v
+# A 层后端回归测试（零改动验证）
+.venv/bin/python -m unittest discover -s tests -v
 
-# 执行完整核查并导出快照与 report.html
-.venv/bin/python -m agent run --config agent/config/sjtu.json
+# B 层离线确定性测试（即使存在 .env 亦由 _offline_guard 强制零网络执行）
+.venv/bin/python -m unittest discover -s agent/tests -p "test_*.py" -v
 
-# 断点恢复运行 / 纯离线回放校验
+# B 层真实模型网关集成测试（实际请求交大模型网关与本地真实缓存 PDF）
+.venv/bin/python -m unittest discover -s agent/tests/live -p "test_*.py" -v
+```
+
+### 2. 端到端调研运行、断点恢复、离线回放与全量 PDF 切片复验
+
+```bash
+# 输入契约纯离线自检
+.venv/bin/python -m agent run --config agent/config/sjtu.json --validate-input-only
+
+# 启动全新调研运行（生成新 study_id 与七文件冻结快照，历史快照 sjtu_yukai_20261215 永久只读）
+.venv/bin/python -m agent run --config agent/config/sjtu.json --study <NEW_STUDY_ID>
+
+# 从 SQLite 账本断点恢复运行
 .venv/bin/python -m agent resume --study <STUDY_ID>
+
+# 纯离线回放（校验 manifest SHA-256、外键完整性并重算 L5 发布与覆盖统计）
 .venv/bin/python -m agent replay --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --offline
+
+# 全量 PDF 坐标切片复验（按 content_sha256 从缓存整篇顺序解析 PDF，逐条核对页哈希与 [char_start, char_end) 原文切片）
+.venv/bin/python -m agent audit-snapshot --study <STUDY_ID> --snapshot <SNAPSHOT_ID>
+```
+
+### 3. 受控对照实验与 C 层独立评测导出
+
+```bash
+# 按指定实验模式运行（fixed_window / equal_budget_window / autonomous_no_verifier / full_agent；非默认模式自动隔离至 outputs/experiments/）
+.venv/bin/python -m agent run --config agent/config/sjtu.json --experiment-mode fixed_window
+
+# 在锁定快照文献版本与模型条件下执行 A/B/C/D 四组配对消融实验（B 组自动匹配 D 组同边实测输入 Token 预算）
+.venv/bin/python -m agent run-ablation --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --max-cases 3
+
+# 对冻结快照执行零网络逐条确定性撤证实验
+.venv/bin/python -m agent run-retraction --study <STUDY_ID> --snapshot <SNAPSHOT_ID>
+
+# 导出 C 层独立盲测隔离清单、结构化预测定位、轨迹成本与空白双盲标注表（human_labels_populated=false）
+.venv/bin/python -m agent export-eval --study <STUDY_ID> --snapshot <SNAPSHOT_ID>
 ```
