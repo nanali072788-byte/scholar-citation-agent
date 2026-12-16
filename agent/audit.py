@@ -28,7 +28,8 @@ logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 from backend.storage import CACHE, ROOT as REPO_ROOT, RUNS as DEFAULT_OUTPUTS_DIR
 
-from .reading import NORMALIZER_VERSION, ParsedDocumentIndex, index_raw_pages
+from .pdf_norm import NORMALIZER_VERSION
+from .reading import ParsedDocumentIndex, index_raw_pages
 from .report import validate_snapshot_directory
 from .schemas import Evidence, EvidenceBundleExport, StrictModel
 
