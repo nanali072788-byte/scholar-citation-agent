@@ -542,6 +542,7 @@ def adjudicate_single_proposal(
     is_sole_proposal_in_batch: bool,
     prior_failed_verdict_at_same_epoch: ProposalAdjudicationVerdict | None = None,
     round_index: int = 1,
+    enable_l3_semantic_checks: bool = True,
 ) -> AdjudicatedProposal:
     """Adjudicate one `CandidateClaimProposal` independently through L2 and L3 checks."""
     fp = compute_proposal_fingerprint(doc.version_id, proposal)
@@ -664,6 +665,27 @@ def adjudicate_single_proposal(
     visible_or_read = delivered_sentence_ids | read_sentence_ids
     unread_anchors = sorted({a.sentence_id for a in anchors} - visible_or_read)
     neutral_markers = format_neutral_target_markers(binding)
+
+    if not enable_l3_semantic_checks:
+        records.append(
+            VerificationRecord(
+                target_object_id=proposal_id,
+                layer="L3_attribution",
+                check_name="experiment_l3_relaxed",
+                verdict="NEEDS_REVIEW",
+                reason="L3 semantic/attribution checks relaxed in minimal_safety_only harness ablation mode.",
+                round_index=round_index,
+            )
+        )
+        return AdjudicatedProposal(
+            proposal_id=proposal_id,
+            version_id=doc.version_id,
+            proposal=proposal,
+            resolved_reference_entry_ids=resolved_refs,
+            verdict="PASS",
+            verification_records=records,
+            fingerprint=fp,
+        )
 
     # 3. Same-surname same-year suffix conflict guard (`2018a` vs `2018b`)
     if sentences_have_only_author_year_suffix_conflict(
@@ -978,6 +1000,7 @@ def adjudicate_submitted_proposals(
     failed_fingerprints_at_epoch: dict[str, ProposalAdjudicationVerdict] | None = None,
     round_index: int = 1,
     id_prefix: str = "proposal",
+    enable_l3_semantic_checks: bool = True,
 ) -> BatchAdjudicationResult:
     """Adjudicate a batch of proposals independently without coupling passing & failing items."""
     ready: list[AdjudicatedProposal] = []
@@ -1001,6 +1024,7 @@ def adjudicate_submitted_proposals(
             is_sole_proposal_in_batch=sole,
             prior_failed_verdict_at_same_epoch=prior_map.get(fp),
             round_index=round_index,
+            enable_l3_semantic_checks=enable_l3_semantic_checks,
         )
         if adj.verdict in {"PASS", "NEEDS_REVIEW", "RESTRICT_SCOPE"}:
             ready.append(adj)

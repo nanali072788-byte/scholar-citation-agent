@@ -540,7 +540,9 @@ async def run_edge_batch(
     outcomes_by_edge: dict[str, EdgeInvestigationOutcome] | None = None,
     short_doc_char_threshold: int = 75000,
     max_anchor_previews_override: int | None = None,
+    static_equal_budget_tokens: int | None = None,
     allow_exploration_tools: bool = True,
+    enable_l3_semantic_checks: bool = True,
     enable_l4_verifier: bool = True,
     session_get: Any | None = None,
 ) -> dict[str, EdgeInvestigationOutcome]:
@@ -698,7 +700,9 @@ async def run_edge_batch(
                 hard_max_rounds=contract.budget.hard_max_rounds_per_edge,
                 short_doc_char_threshold=short_doc_char_threshold,
                 max_anchor_previews_override=max_anchor_previews_override,
+                static_equal_budget_tokens=static_equal_budget_tokens,
                 allow_exploration_tools=allow_exploration_tools,
+                enable_l3_semantic_checks=enable_l3_semantic_checks,
                 enable_l4_verifier=enable_l4_verifier,
             )
             outcomes[edge_id] = outcome
@@ -726,7 +730,9 @@ async def run_supplement_pass(
     acq_coordinator: MaterialAcquisitionCoordinator,
     short_doc_char_threshold: int = 75000,
     max_anchor_previews_override: int | None = None,
+    static_equal_budget_tokens: int | None = None,
     allow_exploration_tools: bool = True,
+    enable_l3_semantic_checks: bool = True,
     enable_l4_verifier: bool = True,
     session_get: Any | None = None,
 ) -> dict[str, EdgeInvestigationOutcome]:
@@ -816,7 +822,9 @@ async def run_supplement_pass(
             outcomes_by_edge=outcomes_by_edge,
             short_doc_char_threshold=short_doc_char_threshold,
             max_anchor_previews_override=max_anchor_previews_override,
+            static_equal_budget_tokens=static_equal_budget_tokens,
             allow_exploration_tools=allow_exploration_tools,
+            enable_l3_semantic_checks=enable_l3_semantic_checks,
             enable_l4_verifier=enable_l4_verifier,
             session_get=session_get,
         )
@@ -1032,7 +1040,9 @@ async def _run_study_pipeline(
     honor_registry: HonorAuditRegistry | None = None,
     short_doc_char_threshold: int = 75000,
     max_anchor_previews_override: int | None = None,
+    static_equal_budget_tokens: int | None = None,
     allow_exploration_tools: bool = True,
+    enable_l3_semantic_checks: bool = True,
     enable_l4_verifier: bool = True,
     extra_manifest_meta: dict[str, Any] | None = None,
 ) -> StudyRunSummary:
@@ -1082,7 +1092,9 @@ async def _run_study_pipeline(
             acq_coordinator=acq_coordinator,
             short_doc_char_threshold=short_doc_char_threshold,
             max_anchor_previews_override=max_anchor_previews_override,
+            static_equal_budget_tokens=static_equal_budget_tokens,
             allow_exploration_tools=allow_exploration_tools,
+            enable_l3_semantic_checks=enable_l3_semantic_checks,
             enable_l4_verifier=enable_l4_verifier,
         )
         await run_supplement_pass(
@@ -1095,7 +1107,9 @@ async def _run_study_pipeline(
             acq_coordinator=acq_coordinator,
             short_doc_char_threshold=short_doc_char_threshold,
             max_anchor_previews_override=max_anchor_previews_override,
+            static_equal_budget_tokens=static_equal_budget_tokens,
             allow_exploration_tools=allow_exploration_tools,
+            enable_l3_semantic_checks=enable_l3_semantic_checks,
             enable_l4_verifier=enable_l4_verifier,
         )
         return await synthesize_and_export(
@@ -1117,27 +1131,63 @@ def execute(
     config_path: Path | str,
     *,
     study_id: str | None = None,
-    output_root: Path | str = DEFAULT_OUTPUTS_DIR,
+    output_root: Path | str | None = None,
     shared_dir: Path | str = DEFAULT_SHARED_DIR,
     source_mode: Literal["offline", "auto", "online"] = "auto",
     allow_pdf_network: bool = True,
     overrides: dict[str, Any] | None = None,
     gateway_client: Any | None = None,
+    experiment_mode: Literal[
+        "fixed_window",
+        "equal_budget_window",
+        "autonomous_no_verifier",
+        "full_agent",
+    ] = "full_agent",
+    equal_budget_tokens: int | None = None,
 ) -> StudyRunSummary:
     """Synchronous entrypoint for `python -m agent run --config ...`."""
+    from .experiments import resolve_experiment_mode_kwargs
+
     contract = load_study_input(config_path, overrides=overrides)
+    exp_kw = resolve_experiment_mode_kwargs(
+        experiment_mode, equal_budget_tokens=equal_budget_tokens
+    )
+    default_prefix = (
+        "study" if experiment_mode == "full_agent" else f"exp_{experiment_mode}"
+    )
     resolved_study_id = study_id or datetime.now(timezone.utc).strftime(
-        "study_%Y%m%dT%H%M%SZ"
+        f"{default_prefix}_%Y%m%dT%H%M%SZ"
+    )
+    # Automatically isolate non-default experimental outputs unless `output_root` was explicitly passed!
+    resolved_out_root = (
+        Path(output_root)
+        if output_root is not None
+        else (
+            DEFAULT_OUTPUTS_DIR
+            if experiment_mode == "full_agent"
+            else (DEFAULT_OUTPUTS_DIR / "experiments")
+        )
     )
     return asyncio.run(
         _run_study_pipeline(
             study_id=resolved_study_id,
             contract=contract,
-            output_root=Path(output_root),
+            output_root=resolved_out_root,
             shared_dir=Path(shared_dir),
             source_mode=source_mode,
             allow_pdf_network=allow_pdf_network and (source_mode != "offline"),
             gateway_client=gateway_client,
+            short_doc_char_threshold=exp_kw["short_doc_char_threshold"],
+            max_anchor_previews_override=exp_kw["max_anchor_previews_override"],
+            static_equal_budget_tokens=exp_kw["static_equal_budget_tokens"],
+            allow_exploration_tools=exp_kw["allow_exploration_tools"],
+            enable_l3_semantic_checks=exp_kw["enable_l3_semantic_checks"],
+            enable_l4_verifier=exp_kw["enable_l4_verifier"],
+            extra_manifest_meta=(
+                exp_kw["extra_manifest_meta"]
+                if experiment_mode != "full_agent"
+                else None
+            ),
         )
     )
 

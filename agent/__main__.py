@@ -8,14 +8,23 @@ Supported commands:
 from __future__ import annotations
 
 import argparse
+import asyncio
+from datetime import datetime, timezone
 import sys
 from pathlib import Path
 
-from backend.storage import CACHE
+from backend.storage import CACHE, ROOT as REPO_ROOT
 
 from .audit import PdfSliceVerificationError, verify_snapshot_pdf_slices
+from .experiments import (
+    EXPERIMENT_MODE_SPECS,
+    export_c_evaluation_bundle,
+    load_paired_cases_from_snapshot,
+    run_deterministic_retraction_experiment,
+    run_paired_ablation_experiment,
+)
 from .report import SnapshotValidationError
-from .run import execute, replay, resume
+from .run import DEFAULT_OUTPUTS_DIR, execute, replay, resume
 from .sources import load_study_input
 
 
@@ -47,6 +56,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--validate-input-only",
         action="store_true",
         help="仅校验并输出输入契约摘要（纯离线自检）",
+    )
+    run_p.add_argument(
+        "--experiment-mode",
+        choices=list(EXPERIMENT_MODE_SPECS.keys()),
+        default="full_agent",
+        help="对照实验模式（默认 full_agent；实验组自动隔离至 outputs/experiments/）",
+    )
+    run_p.add_argument(
+        "--equal-budget-tokens",
+        type=int,
+        default=None,
+        help="equal_budget_window 模式下的静态扩窗序列化 Token 预算上限",
+    )
+    run_p.add_argument(
+        "--output-root",
+        type=Path,
+        default=None,
+        help="可选自定义输出根目录（默认 outputs/，非默认实验模式为 outputs/experiments/）",
     )
 
     resume_p = sub.add_parser("resume", help="从已落盘的 SQLite 状态恢复中断运行")
@@ -92,6 +119,94 @@ def build_parser() -> argparse.ArgumentParser:
         help="本地 PDF 缓存目录（默认 data/cache）",
     )
 
+    eval_p = sub.add_parser(
+        "export-eval",
+        help="导出 C 层独立盲测隔离清单、结构化预测定位、轨迹成本与空白双盲标注表",
+    )
+    eval_p.add_argument("--study", required=True, help="Study ID")
+    eval_p.add_argument("--snapshot", required=True, help="Snapshot ID")
+    eval_p.add_argument(
+        "--output-root",
+        type=Path,
+        default=DEFAULT_OUTPUTS_DIR,
+        help="快照所在根目录（默认 outputs/）",
+    )
+    eval_p.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="评测包输出目录（默认 outputs/eval_handoff/<study>_<snapshot>）",
+    )
+
+    ret_p = sub.add_parser(
+        "run-retraction",
+        help="对冻结快照执行零网络确定性逐条撤证实验并输出状态与统计转移表",
+    )
+    ret_p.add_argument("--study", required=True, help="Study ID")
+    ret_p.add_argument("--snapshot", required=True, help="Snapshot ID")
+    ret_p.add_argument(
+        "--evidence-ids",
+        nargs="*",
+        default=None,
+        help="可选指定待撤回的 evidence_id 或 [E024] 显示编号（默认全量逐条测试）",
+    )
+    ret_p.add_argument(
+        "--output-root",
+        type=Path,
+        default=DEFAULT_OUTPUTS_DIR,
+        help="快照所在根目录（默认 outputs/）",
+    )
+    ret_p.add_argument(
+        "--out-file",
+        type=Path,
+        default=None,
+        help="撤证实验 JSON 输出路径",
+    )
+
+    abl_p = sub.add_parser(
+        "run-ablation",
+        help="在锁定快照文献版本与模型预算条件下执行 A/B/C/D 配对消融实验",
+    )
+    abl_p.add_argument("--study", required=True, help="Study ID")
+    abl_p.add_argument("--snapshot", required=True, help="Snapshot ID")
+    abl_p.add_argument(
+        "--edges",
+        nargs="*",
+        default=None,
+        help="指定配对测试的 edge_id 列表",
+    )
+    abl_p.add_argument(
+        "--max-cases",
+        type=int,
+        default=3,
+        help="最多选取的可读配对边数量（默认 3）",
+    )
+    abl_p.add_argument(
+        "--modes",
+        nargs="+",
+        choices=list(EXPERIMENT_MODE_SPECS.keys()),
+        default=list(EXPERIMENT_MODE_SPECS.keys()),
+        help="待比较的实验组（默认 A/B/C/D 全四组）",
+    )
+    abl_p.add_argument(
+        "--config",
+        type=Path,
+        default=Path("agent/config/sjtu.json"),
+        help="调查配置文件路径",
+    )
+    abl_p.add_argument(
+        "--output-root",
+        type=Path,
+        default=DEFAULT_OUTPUTS_DIR,
+        help="快照所在根目录（默认 outputs/）",
+    )
+    abl_p.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="消融实验输出目录（默认 outputs/experiments/ablation_<timestamp>）",
+    )
+
     return parser
 
 
@@ -109,8 +224,11 @@ def main(argv: list[str] | None = None) -> int:
         summary = execute(
             args.config,
             study_id=args.study,
+            output_root=args.output_root,
             source_mode="offline" if args.offline else "auto",
             allow_pdf_network=not args.offline,
+            experiment_mode=args.experiment_mode,
+            equal_budget_tokens=args.equal_budget_tokens,
         )
         print(
             f"study_id={summary.study_id} snapshot_id={summary.snapshot_id} "
@@ -182,6 +300,74 @@ def main(argv: list[str] | None = None) -> int:
             f"pages_parsed={pa.total_pages_parsed} "
             f"pdf_slices={pa.verified_pdf_evidences}/{pa.total_pdf_evidences} "
             f"by_kind={pa.verified_by_kind}"
+        )
+        return 0
+
+    if args.command == "export-eval":
+        snap_dir = Path(args.output_root) / args.study / "agent" / args.snapshot
+        out_dir = args.out_dir or (
+            DEFAULT_OUTPUTS_DIR / "eval_handoff" / f"{args.study}_{args.snapshot}"
+        )
+        res_ev = export_c_evaluation_bundle(snap_dir, output_dir=out_dir)
+        print(
+            f"study_id={res_ev.study_id} snapshot_id={res_ev.snapshot_id} "
+            f"out_dir={res_ev.output_dir} total_edges={res_ev.total_edges} "
+            f"dev_isolated={res_ev.dev_isolated_edges_count} "
+            f"blind_readable={res_ev.blind_eligible_readable_edges_count} "
+            f"coverage_loss={res_ev.coverage_loss_unreadable_edges_count} "
+            f"human_labels_populated={res_ev.human_labels_populated}"
+        )
+        return 0
+
+    if args.command == "run-retraction":
+        snap_dir = Path(args.output_root) / args.study / "agent" / args.snapshot
+        out_file = args.out_file or (
+            DEFAULT_OUTPUTS_DIR
+            / "experiments"
+            / f"retraction_{args.study}_{args.snapshot}.json"
+        )
+        rep_ret = run_deterministic_retraction_experiment(
+            snap_dir,
+            evidence_ids_to_test=args.evidence_ids,
+            output_path=out_file,
+        )
+        impactful = sum(
+            1
+            for t in rep_ret.transitions
+            if t.withdrawn_claim_ids or t.withdrawn_attribution_ids
+        )
+        print(
+            f"study_id={rep_ret.study_id} snapshot_id={rep_ret.snapshot_id} "
+            f"tested={rep_ret.total_evidences_tested} impactful_retractions={impactful} "
+            f"out_file={out_file}"
+        )
+        return 0
+
+    if args.command == "run-ablation":
+        snap_dir = Path(args.output_root) / args.study / "agent" / args.snapshot
+        cases = load_paired_cases_from_snapshot(
+            snap_dir,
+            edge_ids=args.edges,
+            max_cases=None if args.edges else args.max_cases,
+        )
+        if not cases:
+            print("NO_PAIRED_CASES_FOUND", file=sys.stderr)
+            return 2
+        contract = load_study_input(args.config)
+        exp_id = datetime.now(timezone.utc).strftime("ablation_%Y%m%dT%H%M%SZ")
+        out_dir = args.out_dir or (DEFAULT_OUTPUTS_DIR / "experiments" / exp_id)
+        rep_abl = asyncio.run(
+            run_paired_ablation_experiment(
+                experiment_id=exp_id,
+                cases=cases,
+                contract=contract,
+                output_dir=out_dir,
+                modes=args.modes,
+            )
+        )
+        print(
+            f"experiment_id={rep_abl.experiment_id} edges={len(rep_abl.edges_evaluated)} "
+            f"modes={rep_abl.modes_compared} out_dir={out_dir}"
         )
         return 0
 

@@ -1252,7 +1252,9 @@ async def explore_edge(
     store: StudyStore,
     short_doc_char_threshold: int = 75000,
     max_anchor_previews_override: int | None = None,
+    static_equal_budget_tokens: int | None = None,
     allow_exploration_tools: bool = True,
+    enable_l3_semantic_checks: bool = True,
 ) -> None:
     """Run the bounded exploration & per-proposal L2/L3 submission loop."""
     current_max_rounds = 1 if not allow_exploration_tools else state.soft_rounds
@@ -1288,6 +1290,7 @@ async def explore_edge(
                 remaining_input_tokens=rem_in_tokens,
                 short_doc_char_threshold=short_doc_char_threshold,
                 max_anchor_previews=max_anchor_previews_override or 25,
+                static_equal_budget_tokens=static_equal_budget_tokens,
             ),
             role="explorer",
         )
@@ -1427,6 +1430,7 @@ async def explore_edge(
                     state.current_epoch_key()
                 ),
                 round_index=state.round_index,
+                enable_l3_semantic_checks=enable_l3_semantic_checks,
             )
 
             # 1. Bank passing / reviewable proposals immediately so they are NEVER lost!
@@ -1801,7 +1805,9 @@ async def investigate_edge(
     hard_max_rounds: int = 6,
     short_doc_char_threshold: int = 75000,
     max_anchor_previews_override: int | None = None,
+    static_equal_budget_tokens: int | None = None,
     allow_exploration_tools: bool = True,
+    enable_l3_semantic_checks: bool = True,
     enable_l4_verifier: bool = True,
 ) -> EdgeInvestigationOutcome:
     """Coordinate `prepare_edge` -> `explore_edge` -> `verify_proposals` -> `finalize_edge`."""
@@ -1835,7 +1841,9 @@ async def investigate_edge(
         store=store,
         short_doc_char_threshold=short_doc_char_threshold,
         max_anchor_previews_override=max_anchor_previews_override,
+        static_equal_budget_tokens=static_equal_budget_tokens,
         allow_exploration_tools=allow_exploration_tools,
+        enable_l3_semantic_checks=enable_l3_semantic_checks,
     )
 
     await verify_proposals(
@@ -1849,6 +1857,9 @@ async def investigate_edge(
         store=store,
         enable_l4_verifier=enable_l4_verifier,
     )
+    if not enable_l3_semantic_checks:
+        for c_obj in state.candidate_claims:
+            c_obj.experiment_unverified = True
 
     return finalize_edge(
         state=state,

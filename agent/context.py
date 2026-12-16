@@ -57,6 +57,7 @@ class ReadingContextBudget(StrictModel):
     safety_margin_tokens: int = 4000
     short_doc_char_threshold: int = 75000
     max_anchor_previews: int = 25
+    static_equal_budget_tokens: int | None = None
     counterexample_batch_index: int = 0
     counterexample_batch_size: int = 12
 
@@ -344,7 +345,8 @@ def assemble_context(
         ),
     )
     is_short_doc = (
-        total_chars <= budget.short_doc_char_threshold
+        budget.static_equal_budget_tokens is None
+        and total_chars <= budget.short_doc_char_threshold
         and approx_full_doc_tokens <= usable_token_ceiling
     )
 
@@ -516,6 +518,66 @@ def assemble_context(
         ]
         base_ctx["matched_references"] = [r.model_dump() for r in matched_refs]
         base_ctx["read_passages"] = read_view
+
+        # Equal-budget static window expansion (`B: equal_budget_window`):
+        # Expand symmetric contiguous neighborhoods around anchors (then sequential document sentences)
+        # up to `budget.static_equal_budget_tokens` so Group B matches Group D's input token budget!
+        if (
+            budget.static_equal_budget_tokens is not None
+            and budget.static_equal_budget_tokens > 0
+            and document.sentences
+        ):
+            target_toks = budget.static_equal_budget_tokens
+            ordered_doc_sids = [s.sentence_id for s in document.sentences]
+            sid_to_idx = {sid: idx for idx, sid in enumerate(ordered_doc_sids)}
+            anchor_indices = [
+                sid_to_idx[a.sentence_id]
+                for a in (shown_anchors or anchors)
+                if a.sentence_id in sid_to_idx
+            ]
+            candidate_order: list[str] = []
+            max_rad = len(ordered_doc_sids)
+            if anchor_indices:
+                for rad in range(1, max_rad + 1):
+                    added_at_rad = False
+                    for a_idx in anchor_indices:
+                        for cand_idx in (a_idx - rad, a_idx + rad):
+                            if 0 <= cand_idx < len(ordered_doc_sids):
+                                c_sid = ordered_doc_sids[cand_idx]
+                                if c_sid not in visible_set and c_sid not in candidate_order:
+                                    candidate_order.append(c_sid)
+                                    added_at_rad = True
+                    if not added_at_rad:
+                        break
+            for seq_sid in ordered_doc_sids:
+                if seq_sid not in visible_set and seq_sid not in candidate_order:
+                    candidate_order.append(seq_sid)
+
+            expanded_window_items: list[dict[str, Any]] = []
+            base_ctx["static_expanded_window_sentences"] = expanded_window_items
+            running_toks = estimate_serialized_tokens(base_ctx)
+            for c_sid in candidate_order:
+                s_obj = smap[c_sid]
+                entry_obj = {
+                    "sentence_id": c_sid,
+                    "page": s_obj.page,
+                    "section": s_obj.section,
+                    "text": s_obj.text,
+                }
+                item_toks = estimate_serialized_tokens(entry_obj) + 2
+                if running_toks + item_toks > target_toks and expanded_window_items:
+                    break
+                expanded_window_items.append(entry_obj)
+                visible_sids_ordered.append(c_sid)
+                visible_set.add(c_sid)
+                running_toks += item_toks
+                if running_toks >= target_toks:
+                    break
+
+            unread_anchor_sids = [
+                a.sentence_id for a in anchors if a.sentence_id not in visible_set
+            ]
+            base_ctx["unread_explicit_anchor_ids"] = unread_anchor_sids
 
         delivered_sids = visible_sids_ordered
         delivered_cids = list(
