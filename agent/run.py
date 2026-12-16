@@ -141,7 +141,11 @@ class ReplayVerificationSummary(StrictModel):
 
 
 READONLY_HISTORICAL_STUDY_IDS: frozenset[str] = frozenset(
-    {"sjtu_yukai_20261215", "sjtu_yukai_20261216_t8"}
+    {
+        "sjtu_yukai_20261215",
+        "sjtu_yukai_20261216_t8",
+        "sjtu_yukai_20261216_c5",
+    }
 )
 
 
