@@ -143,6 +143,9 @@ def parse_pdf_full_document(
     *,
     expected_content_sha256: str | None = None,
     normalizer_version: str = NORMALIZER_VERSION,
+    version_id: str | None = None,
+    work_id: str = "W0000000000",
+    source_url: str | None = None,
 ) -> ParsedDocumentIndex:
     """Read a PDF file, verify byte `content_sha256`, and parse pages `1..N` sequentially."""
     path = Path(pdf_path)
@@ -170,9 +173,10 @@ def parse_pdf_full_document(
     raw_pages = [page.extract_text() or "" for page in reader.pages]
     return index_raw_pages(
         raw_pages,
-        version_id=f"audit:{actual_sha[:16]}",
-        work_id="W0000000000",
+        version_id=version_id or f"audit:{actual_sha[:16]}",
+        work_id=work_id,
         content_sha256=actual_sha,
+        source_url=source_url,
         normalizer_version=normalizer_version,
     )
 

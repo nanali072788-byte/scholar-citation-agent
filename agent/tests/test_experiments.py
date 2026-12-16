@@ -495,6 +495,27 @@ class ExperimentsAndEvalHandoffTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(row["annotator_2"]["usage_actions"])
         self.assertEqual(len(preds["edges"]), 41)
 
+    def test_load_paired_cases_from_snapshot_reconstructs_indexed_documents(self) -> None:
+        from agent.experiments import load_paired_cases_from_snapshot
+
+        snap_dir = (
+            Path(__file__).resolve().parents[2]
+            / "outputs"
+            / "sjtu_yukai_20261215"
+            / "agent"
+            / "snap_20261215T160540Z"
+        )
+        cases = load_paired_cases_from_snapshot(snap_dir, max_cases=2)
+        self.assertEqual(len(cases), 2)
+        for case in cases:
+            self.assertEqual(case.edge.access, "ok")
+            self.assertGreater(len(case.registered_docs), 0)
+            for vid, doc_idx in case.registered_docs.items():
+                self.assertEqual(doc_idx.version_id, vid)
+                self.assertEqual(doc_idx.work_id, case.citing_work.work_id)
+                self.assertGreater(len(doc_idx.pages), 0)
+                self.assertGreater(len(doc_idx.sentences), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

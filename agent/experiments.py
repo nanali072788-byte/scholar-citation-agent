@@ -1003,31 +1003,13 @@ def load_paired_cases_from_snapshot(
             v_obj = versions_map.get(
                 vid, WorkVersion(version_id=vid, work_id=edge.citing_work_id)
             )
-            pages = parse_pdf_full_document(
-                sha_idx[c_sha], expected_content_sha256=c_sha
-            )
-            snap = DocumentSnapshot(
-                snapshot_doc_id=f"snap:{vid}:{c_sha[:12]}",
-                work_id=edge.citing_work_id,
+            reg_docs[vid] = parse_pdf_full_document(
+                sha_idx[c_sha],
+                expected_content_sha256=c_sha,
                 version_id=vid,
-                role="citing",
-                source_run_id=ev_bundle.study_id,
-                source_kind="cached_pdf",
-                access=AccessRecord(
-                    status="ok",
-                    source_url=v_obj.source_url,
-                    local_path=sha_idx[c_sha].name,
-                ),
-                identity=DocumentIdentityRecord(
-                    status="confirmed",
-                    verification_verdict="confirmed",
-                    matched_title=works_map[edge.citing_work_id].title,
-                ),
-                parse=ParseRecord(status="ok", page_count=len(pages)),
-                content_sha256=c_sha,
-                pages=pages,
+                work_id=edge.citing_work_id,
+                source_url=v_obj.source_url,
             )
-            reg_docs[vid] = index_normalized_document(snap)
             reg_vers[vid] = v_obj
 
         if not reg_docs:
