@@ -28,6 +28,12 @@ from .biblio import (
     bind_target_references_from_list,
     segment_reference_blocks,
 )
+from .context import (
+    ContextAssembly,
+    ReadingContextBudget,
+    ReadingTaskSpec,
+    assemble_context,
+)
 from .metrics import (
     EdgeFactRow,
     EventBreakdownSummary,
@@ -40,7 +46,16 @@ from .metrics import (
 )
 from .publication import PublicationPolicy, PublicationResult, evaluate
 from .reading import build_context, read
-from .review import investigate_edge, step
+from .review import (
+    execute_action,
+    explore_edge,
+    finalize_edge,
+    investigate_edge,
+    prepare_edge,
+    resolve_evidence_gaps,
+    step,
+    verify_proposals,
+)
 from .run import execute, replay, resume
 from .selection import plan
 from .sources import (
@@ -51,10 +66,18 @@ from .sources import (
     load_study_input,
     observe,
 )
+from .verification import (
+    AdjudicatedProposal,
+    BatchAdjudicationResult,
+    adjudicate_submitted_proposals,
+)
 
 __all__ = [
+    "AdjudicatedProposal",
+    "BatchAdjudicationResult",
     "CandidateMaterialSource",
     "CitationMention",
+    "ContextAssembly",
     "EdgeFactRow",
     "EventBreakdownSummary",
     "IdentityVerificationResult",
@@ -66,7 +89,9 @@ __all__ = [
     "PdfSliceVerificationError",
     "PublicationPolicy",
     "PublicationResult",
+    "ReadingContextBudget",
     "ReadingFindingsState",
+    "ReadingTaskSpec",
     "ReferenceEntry",
     "ReferenceEntryBindingDiagnostic",
     "ScholarToolsAdapter",
@@ -77,6 +102,8 @@ __all__ = [
     "TargetReferenceBinding",
     "VersionWorkspaceRegistry",
     "acquire_and_register_work_material",
+    "adjudicate_submitted_proposals",
+    "assemble_context",
     "attribute_sentence_to_target",
     "bind_target_references_from_list",
     "build_context",
@@ -86,19 +113,25 @@ __all__ = [
     "compute_agent_source_sha256",
     "evaluate",
     "execute",
+    "execute_action",
+    "explore_edge",
+    "finalize_edge",
     "generate_candidate_sources",
     "ingest_pdf_with_strict_identity",
     "investigate_edge",
     "load_study_input",
     "observe",
     "plan",
+    "prepare_edge",
     "read",
     "replay",
+    "resolve_evidence_gaps",
     "resume",
     "segment_reference_blocks",
     "step",
     "summarize_agent_events",
     "summarize_fact_rows",
     "verify_document_identity",
+    "verify_proposals",
     "verify_snapshot_pdf_slices",
 ]

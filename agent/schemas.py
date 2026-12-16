@@ -871,6 +871,7 @@ class Claim(ExtensibleModel):
     status: RecordStatus = "candidate"
     reason: str | None = None
     raw_explanation: str | None = None
+    experiment_unverified: bool = False
 
 
 class PersonAttribution(ExtensibleModel):

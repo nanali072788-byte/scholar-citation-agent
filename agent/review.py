@@ -1,25 +1,21 @@
-"""Bounded single-edge state machine, L1–L5 verification, person check, and L4 falsification.
+"""Modular single-edge investigation orchestrator, honor verification, and step execution (`agent/review`).
 
-Core principles:
-1. Loose exploration, open understanding, strict publication:
-   - Model chooses among the 8 registered actions (`inspect_outline`, `search_document`,
-     `read_passages`, `inspect_reference`, `request_version`, `verify_person`, `submit`, `abstain`).
-   - Arbitrary URLs, filesystem paths, unregistered actions, and forged IDs are rejected.
-   - Code slices exact `[char_start, char_end)` quotes from `normalized_page_text`; the model only
-     references `sentence_ids` and `reference_entry_ids`.
-2. L3 Attribution guards:
-   - Grouped citations (`[11, 12, 2]`, `[7]–[9]`, `(A, 2017; B, 2018)`) without specific target
-     method text cannot independently establish adoption/evaluation -> triggers `NEEDS_EVIDENCE`.
-   - Whole-paper `background` judgment is blocked if unread explicit anchors remain in other sections.
-3. L4 Independent Debiased Proposition Falsification:
-   - Separate model call receiving ONLY neutral structured proposition + raw numbered sentences.
-   - Hides initial review explanation, target scholar identity, and citing author honors.
-   - Outputs `SUPPORTED | CONTRADICTED | AMBIGUOUS | INSUFFICIENT_CONTEXT` + optional counterexample.
-   - On unresolved L4 ambiguity without new material, narrows scope once (`RESTRICT_SCOPE`) or
-     abstains (`ABSTAIN`) — never loops rewriting until agreement.
-4. Content vs. Person isolation:
-   - `PersonAttribution` is verified after/outside content reading against version byline +
-     authoritative honor source + award year vs. version year.
+Decomposed single-edge pipeline (T4.1, T4.2, T4.3, T4.4, T4.5):
+- `prepare_edge`: initializes per-version isolated state (`VersionWorkspaceRegistry`), handles
+  missing readable fulltext deterministically, prepares `ReadingTaskSpec`, and binds references.
+- `build_context` (`agent.context`): token-budget-aware context assembly tracking exact delivered
+  sentence, caption, and reference IDs per version.
+- `explore_edge`: bounded exploration loop invoking `gateway.invoke_json` and routing actions.
+- `execute_action` (`step_reading_action` / `step`): executes `inspect_outline`, `search_document`
+  (including dynamic in-document alias discovery), `read_passages`, `inspect_reference`,
+  `request_version` (strictly switching isolated workspaces), `verify_person`, and `abstain`.
+- `resolve_evidence_gaps`: isolates `NEEDS_EVIDENCE` items for targeted follow-up without
+  discarding sibling passing proposals, and converts exhausted gaps to non-published abstentions.
+- `verify_proposals`: runs per-proposal L4 debiased semantic falsification and single-shot
+  `RESTRICT_SCOPE` (`agent.verification`), materializing both passing and failed claims with full
+  L2/L3/L4 `VerificationRecord` audit trails.
+- `finalize_edge`: runs isolated `PersonAttribution` byline/honor verification and offline L5
+  deterministic publication (`agent.publication.evaluate`).
 """
 from __future__ import annotations
 
@@ -33,29 +29,31 @@ from pydantic import Field, model_validator
 
 from backend.storage import ROOT as REPO_ROOT
 
-from .biblio import VersionWorkspaceRegistry
+from .biblio import (
+    ReadingFindingsState,
+    TargetReferenceBinding,
+    VersionWorkspaceRegistry,
+    text_mentions_any_alias,
+)
+from .context import (
+    ContextAssembly,
+    ReadingContextBudget,
+    ReadingTaskSpec,
+    assemble_context,
+    build_context,
+    find_explicit_anchor_sentences,
+)
 from .gateway import OpenAICompatibleGateway
 from .publication import (
-    POSITIVE_SUBSTANTIVE_ACTIONS,
     PublicationPolicy,
     PublicationResult,
-    SUBSTANTIVE_CLAIM_ACTIONS,
     evaluate,
 )
 from .reading import (
     ParsedDocumentIndex,
-    ReadingContextBudget,
-    ReadingFindingsState,
-    ReadingTaskSpec,
-    TargetReferenceBinding,
     bind_target_references,
-    build_context,
-    evidence_from_sentence_ids,
-    evidences_from_sentence_ids,
-    find_explicit_anchor_sentences,
     locate_exact_quote,
     read,
-    text_mentions_any_alias,
 )
 from .schemas import (
     AbstainAction,
@@ -68,9 +66,6 @@ from .schemas import (
     EvidenceLocator,
     InspectOutlineAction,
     InspectReferenceAction,
-    L4DebiasedProposition,
-    L4FalsificationResult,
-    NumberedRawSentence,
     PersonAttribution,
     ReadPassagesAction,
     ReportItem,
@@ -78,16 +73,28 @@ from .schemas import (
     SearchDocumentAction,
     StrictModel,
     SubmitAction,
-    VerificationRecord,
     VerifyPersonAction,
     Work,
     WorkVersion,
 )
 from .store import StudyStore
+from .verification import (
+    AdjudicatedProposal,
+    L4_DEBIASED_SYSTEM_PROMPT,
+    ProposalAdjudicationVerdict,
+    adjudicate_submitted_proposals,
+    format_neutral_target_markers,
+    materialize_non_published_claim,
+    run_l4_semantic_verification,
+    verify_and_materialize_approved_proposal,
+)
+
+# Backwards-compatible alias
+run_l4_falsification = run_l4_semantic_verification
 
 
 # ---------------------------------------------------------------------------
-# Authoritative Honor Source Registry (Auditable, Non-Exhaustive)
+# 1. Authoritative Honor Source Registry (Auditable, Non-Exhaustive)
 # ---------------------------------------------------------------------------
 
 
@@ -104,9 +111,9 @@ class AuthoritativeHonorRecord(StrictModel):
 
 
 def _strip_latex_accents_and_diacritics(text: str) -> str:
-    """Fold Unicode combining marks AND pypdf LaTeX spacing accents (e.g. `T ¨ur` -> `Tur`, `Montr´eal` -> `Montreal`)."""
-    # Collapse ` <spacing_accent><letter>` from LaTeX Type1 fonts (`T ¨ur` -> `Tur`)
-    collapsed = re.sub(r"\s*[\u00a8\u00b4\u02c6\u02c7\u00b8\u02dc]\s*(?=[A-Za-z])", "", text)
+    collapsed = re.sub(
+        r"\s*[\u00a8\u00b4\u02c6\u02c7\u00b8\u02dc]\s*(?=[A-Za-z])", "", text
+    )
     return "".join(
         ch
         for ch in unicodedata.normalize("NFKD", collapsed)
@@ -115,7 +122,6 @@ def _strip_latex_accents_and_diacritics(text: str) -> str:
 
 
 def _normalize_person_lookup_name(name: str) -> str:
-    """Fold Unicode hyphens (`\\u2010`–`\\u2015`), periods, and diacritics for robust name lookup."""
     folded = _strip_latex_accents_and_diacritics(name)
     cleaned = re.sub(r"[\u2010-\u2015\u2212.\-]+", " ", folded.lower())
     return " ".join(cleaned.split())
@@ -127,7 +133,9 @@ class HonorAuditRegistry(StrictModel):
     checked_catalogs: list[dict[str, str]] = Field(default_factory=list)
     records: list[AuthoritativeHonorRecord] = Field(default_factory=list)
 
-    def lookup_candidates(self, author_name: str) -> list[AuthoritativeHonorRecord]:
+    def lookup_candidates(
+        self, author_name: str
+    ) -> list[AuthoritativeHonorRecord]:
         norm = _normalize_person_lookup_name(author_name)
         if not norm:
             return []
@@ -135,13 +143,17 @@ class HonorAuditRegistry(StrictModel):
         out: list[AuthoritativeHonorRecord] = []
         for rec in self.records:
             names = [rec.canonical_name, *rec.name_aliases]
-            norm_names = [_normalize_person_lookup_name(n) for n in names if n.strip()]
+            norm_names = [
+                _normalize_person_lookup_name(n) for n in names if n.strip()
+            ]
             if norm in norm_names:
                 out.append(rec)
                 continue
-            # Middle-name / middle-initial tolerance (e.g. `Shrikanth Shri Narayanan` -> `Shrikanth Narayanan`),
-            # still gated downstream by mandatory page-1 affiliation keyword corroboration!
-            if len(q_tokens) >= 2 and len(q_tokens[0]) >= 3 and len(q_tokens[-1]) >= 3:
+            if (
+                len(q_tokens) >= 2
+                and len(q_tokens[0]) >= 3
+                and len(q_tokens[-1]) >= 3
+            ):
                 if any(
                     len(nn.split()) >= 2
                     and nn.split()[0] == q_tokens[0]
@@ -158,7 +170,6 @@ DEFAULT_HONOR_REGISTRY_PATH = REPO_ROOT / "agent" / "config" / "honor_registry.j
 def load_honor_registry(
     registry_path: Path | str | None = None,
 ) -> HonorAuditRegistry:
-    """Load the auditable honor catalog JSON configured in `notable_scholar_policy`."""
     if registry_path is None:
         resolved = DEFAULT_HONOR_REGISTRY_PATH
     else:
@@ -175,7 +186,7 @@ DEFAULT_HONOR_REGISTRY = load_honor_registry()
 
 
 # ---------------------------------------------------------------------------
-# Prompts for Explorer & L4 Debiased Falsifier
+# 2. Explorer Prompt
 # ---------------------------------------------------------------------------
 
 EXPLORER_SYSTEM_PROMPT = """You are an academic citation verification agent examining how ONE citing paper version references a target work.
@@ -213,52 +224,26 @@ Allowed `call` shapes:
 8. {"action": "abstain", "unresolved_gap": "<specific reason why evidence is insufficient>"}
 
 STRICT ACADEMIC & DELIVERY-MODE RULES:
-- Use ONLY `version_id`, `sentence_id`, `paragraph_id`, `caption_id`, and `entry_id` values present in the context. NEVER invent IDs, URLs, or file paths.
+- Cite ONLY `version_id`, `sentence_id`, `paragraph_id`, `caption_id`, and `entry_id` values actually delivered in your current context. NEVER guess or invent IDs, URLs, or file paths.
 - DELIVERY-MODE ROUTING:
-  * When `delivery_mode == "full_short_document"`: ALL body sentences (`full_sentences`), `captions`, `references`, and `explicit_anchor_sentence_ids` are ALREADY provided in full. Read `full_sentences` directly around `explicit_anchor_sentence_ids` and target-exclusive `aliases`, then call `submit` (or `abstain`) immediately in round 1. Do NOT call `search_document`, `read_passages`, `inspect_outline`, or `inspect_reference` on an already complete short document!
-  * When `delivery_mode == "structured_long_document"`: Only the outline, captions, and anchor previews are initially shown. If you only see a grouped intro citation or unread anchors/sections, call `search_document` (with target method name / exclusive `aliases`) or `read_passages` on later sections before concluding!
+  * When `delivery_mode == "full_short_document"`: ALL body sentences (`full_sentences`), `captions`, `references`, and `explicit_anchor_sentence_ids` are ALREADY provided in full. Read `full_sentences` directly around `explicit_anchor_sentence_ids` and target-exclusive `aliases`, then call `submit` (or `abstain`) immediately in round 1.
+  * When `delivery_mode == "structured_long_document"`: Only the outline, captions, and anchor previews are initially shown. If you see a grouped intro citation, `unread_explicit_anchor_ids`, or promising method/experiment/appendix sections, call `search_document` or `read_passages` before concluding!
 - TARGET ANCHOR GROUNDING & GENERIC MECHANISM DISTINCTION:
   * Every submitted proposal's `sentence_ids` MUST cite the target's bound reference marker (from `reference_binding.matched_ref_numbers` / `matched_author_year_keys`) OR explicitly mention the target's exclusive `name` / `aliases` (or be immediately adjacent within the same paragraph via clear coreference).
-  * NEVER treat `generic_mechanisms` (e.g. `DiT`, `Diffusion Transformer`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`, `Transformer`) as proof of adopting/extending the target paper! If a later section uses a generic backbone or cites a different reference (e.g. `[26]`) without citing or naming the target work, do NOT attribute that section to the target!
-- ACTION TAXONOMY BOUNDARIES (`adopt` vs `extend` vs `compare` vs `mention` vs `background`):
-  * PARENTHETICAL EXAMPLES ARE NOT ADOPTION: If a sentence merely lists the target inside parenthetical / illustrative examples of interchangeable tools (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"` or `"such as A or B"`) without confirming actual experimental deployment or empirical results with the target, classify as `mention` (or `background`), NEVER `adopt`!
-  * MODIFIED EXPERIMENTAL BASELINES: When a citing paper adapts the target model with structural modifications inside an experimental `Baselines` setup (e.g. removing audio-prompt masking or replacing conditioning layers with cross-attention to benchmark a new task), classify as `compare` (modified experimental baseline; or `extend` ONLY when the modified architecture is proposed as the citing paper's own primary method contribution, NEVER unmodified `adopt`), and ALWAYS include the sentence(s) describing those architectural modifications in `sentence_ids` or `limiting_sentence_ids`!
-  * Reserve `adopt` strictly for cases where the citing paper genuinely integrates/uses the target model or component in its own implemented pipeline/experiments (not merely citing it as a baseline table row or `e.g.` example).
-- A grouped or range citation (e.g. `[6, 7, 8, 9, 10, 11]`, `[7]–[9]`, `(A, 2017; B, 2018)`) without specific differentiation of the target work supports `background` (or class-level `compare` if explicitly contrasting the cited group), NEVER `adopt` or `extend`.
-- A single citing paper can have MULTIPLE distinct uses (e.g., both `extend` in Method and `compare` as a baseline in Experiments). Submit a separate proposal in `proposals` for each distinct supported role!
-- Whenever `sentiment` is `"positive"`, you MUST provide an explicit non-empty `sentiment_target` naming the exact praised target contribution. Never attribute performance gains of the citing paper's own training data or new modules to the unmodified target model.
+  * NEVER treat `generic_mechanisms` (e.g. `DiT`, `Diffusion Transformer`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`, `Transformer`) as proof of adopting/extending the target paper!
+- ACTION TAXONOMY BOUNDARIES (`adopt` vs `extend` vs `reuse_resource` vs `compare` vs `evaluate` vs `critique` vs `mention` vs `background`):
+  * PARENTHETICAL EXAMPLES ARE NOT ADOPTION: Listing interchangeable tools (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"`) without experimental deployment is `mention` or `background`, NEVER `adopt`.
+  * RESOURCE REUSE vs ADOPTION: Reusing a dataset, evaluation protocol, or generated audio samples without adopting the algorithm/architecture is `reuse_resource`, NEVER `adopt`.
+  * MODIFIED EXPERIMENTAL BASELINES: Adapting the target with structural changes inside `Baselines` to benchmark a task is `compare` (include modification sentences in `sentence_ids` or `limiting_sentence_ids`), NEVER unmodified `adopt`.
+  * Grouped/range citations without differentiating the target support `background` (or class-level `compare`), NEVER `adopt` or `extend`.
+- A single citing paper can have MULTIPLE distinct uses; submit one proposal per distinct supported role.
+- Whenever `sentiment` is `"positive"`, provide a non-empty `sentiment_target`. Never expand Chinese `text` beyond what `(action, scope, sentiment, sentiment_target)` and the raw sentences prove!
 - Proposal `text` MUST always be written in Simplified Chinese (简体中文).
-- If no sentence in the document cites or mentions the target work, call `{"action": "abstain", "unresolved_gap": "..."}` (never call `submit` with empty `proposals: []`).
-"""
-
-L4_DEBIASED_SYSTEM_PROMPT = """You are an independent academic proposition falsifier (L4 review).
-You are given ONLY:
-1. A structured neutral proposition (`subject`, `action`, `object`, `scope`, `sentiment`, `sentiment_target`, `neutral_statement`).
-2. Raw numbered sentences extracted directly from the citing document.
-3. Optional `neutral_target_grounding` listing the target work's neutral in-text citation markers in this document (`target_in_text_markers`), its exclusive method names (`target_exclusive_aliases`), and domain-wide generic mechanisms (`non_exclusive_generic_mechanisms`).
-
-Your job is to attempt to FALSIFY or find ambiguity/over-claiming in the proposition strictly against the raw sentences:
-- Check TARGET IDENTITY first: Do the sentences actually cite `target_in_text_markers` or name `target_exclusive_aliases`? If the sentences merely describe the citing paper's own module using a `non_exclusive_generic_mechanisms` term (e.g., generic `DiT`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`) or cite an unrelated reference number without citing/naming the target, return `CONTRADICTED`!
-- Check the exact operation (`adopt` vs `extend` vs `evaluate` vs `compare` vs `reuse_resource` vs `background` vs `critique` vs `mention`):
-  * A pure grouped citation listing many works together without differentiating the target cannot support individual `adopt`, `extend`, or `evaluate` (`CONTRADICTED` or `AMBIGUOUS`).
-  * A parenthetical example listing interchangeable candidate tools (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"`) does NOT prove actual deployment and CANNOT support `adopt` (return `CONTRADICTED` or `AMBIGUOUS` if claimed as `adopt`!).
-  * If an experimental `Baselines` section structurally modifies the target (e.g. removing masking / replacing conditioning layers) to serve as a task-adapted baseline, claiming unmodified `adopt` without scoping it as a modified baseline comparison (`compare` / `extend`) is over-claiming (`AMBIGUOUS`).
-- Check who/what is actually praised or evaluated (`sentiment_target`), and whether improvements of the citing paper's new system or training data were wrongly credited to the cited method.
-- Check qualifying conditions (`scope`), e.g. modified baselines, specific languages/datasets, or survey descriptions without experimental causal proof.
-- Consider the strongest alternative interpretation of the sentences. It is completely valid to find NO counterexample when the sentences unambiguously support the scoped proposition.
-
-Output ONLY a single JSON object matching `L4FalsificationResult`:
-{
-  "verdict": "SUPPORTED | CONTRADICTED | AMBIGUOUS | INSUFFICIENT_CONTEXT",
-  "counterexample": "<specific contradicting/qualifying quote or null if none exists>",
-  "strongest_alternative_reading": "<strongest alternative reading or null>",
-  "reason": "<concise neutral justification grounded in sentence_ids>"
-}
 """
 
 
 # ---------------------------------------------------------------------------
-# Edge State Machine Data Structures
+# 3. Edge Review State & Investigation Context
 # ---------------------------------------------------------------------------
 
 
@@ -274,6 +259,20 @@ class EdgeReviewState(StrictModel):
     version_workspaces: VersionWorkspaceRegistry = Field(
         default_factory=VersionWorkspaceRegistry
     )
+    material_epoch_by_version: dict[str, int] = Field(default_factory=dict)
+    failed_fingerprints_by_version_epoch: dict[
+        str, dict[str, ProposalAdjudicationVerdict]
+    ] = Field(default_factory=dict)
+    banked_approved_by_version: dict[str, list[AdjudicatedProposal]] = Field(
+        default_factory=dict
+    )
+    terminal_failed_by_version: dict[str, list[AdjudicatedProposal]] = Field(
+        default_factory=dict
+    )
+    pending_needs_evidence_by_version: dict[str, list[AdjudicatedProposal]] = Field(
+        default_factory=dict
+    )
+    version_date_ev_by_version: dict[str, str] = Field(default_factory=dict)
     action_history_signatures: list[str] = Field(default_factory=list)
     requested_person_checks: list[str] = Field(default_factory=list)
     pending_proposals: list[CandidateClaimProposal] = Field(default_factory=list)
@@ -297,6 +296,7 @@ class EdgeReviewState(StrictModel):
                 self.findings = self.version_workspaces.workspaces[
                     self.active_version_id
                 ]
+            self.material_epoch_by_version.setdefault(self.active_version_id, 0)
         return self
 
     def switch_active_version(self, new_version_id: str) -> ReadingFindingsState:
@@ -308,7 +308,18 @@ class EdgeReviewState(StrictModel):
             )
         self.active_version_id = new_version_id
         self.findings = self.version_workspaces.get_or_create(new_version_id)
+        self.material_epoch_by_version.setdefault(new_version_id, 0)
         return self.findings
+
+    def current_epoch_key(self) -> str:
+        vid = self.active_version_id or "none"
+        ep = self.material_epoch_by_version.get(vid, 0)
+        return f"{vid}@e{ep}"
+
+    def bump_material_epoch(self) -> None:
+        if self.active_version_id:
+            cur = self.material_epoch_by_version.get(self.active_version_id, 0)
+            self.material_epoch_by_version[self.active_version_id] = cur + 1
 
 
 class EdgeInvestigationOutcome(StrictModel):
@@ -323,13 +334,15 @@ class EdgeInvestigationOutcome(StrictModel):
 
 
 # ---------------------------------------------------------------------------
-# Deterministic Step Helpers (L1 ID validation, L2 Source, L3 Attribution, Person Check)
+# 4. Action Validator & `execute_action` (`step_reading_action`)
 # ---------------------------------------------------------------------------
 
 
 def _build_action_id_validator(
     registered_docs: dict[str, ParsedDocumentIndex],
     active_version_id: str,
+    *,
+    allow_exploration_tools: bool = True,
 ):
     doc = registered_docs[active_version_id]
     valid_sids = {s.sentence_id for s in doc.sentences}
@@ -341,6 +354,13 @@ def _build_action_id_validator(
 
     def _validate(selection: ActionSelection) -> str | None:
         call = selection.call
+        if not allow_exploration_tools and not isinstance(
+            call, (SubmitAction, AbstainAction)
+        ):
+            return (
+                f"Action {call.action!r} is disabled in static fixed-window mode; "
+                "you must output either 'submit' or 'abstain' from the provided window."
+            )
         if isinstance(
             call,
             (
@@ -381,12 +401,16 @@ def _build_action_id_validator(
                 if bad_s:
                     return f"Proposal[{idx}] references unknown sentence_ids: {bad_s}"
                 bad_ls = [
-                    sid for sid in prop.limiting_sentence_ids if sid not in valid_sids
+                    sid
+                    for sid in prop.limiting_sentence_ids
+                    if sid not in valid_sids
                 ]
                 if bad_ls:
                     return f"Proposal[{idx}] references unknown limiting_sentence_ids: {bad_ls}"
                 bad_r = [
-                    rid for rid in prop.reference_entry_ids if rid not in valid_rids
+                    rid
+                    for rid in prop.reference_entry_ids
+                    if rid not in valid_rids
                 ]
                 if bad_r:
                     return f"Proposal[{idx}] references unknown reference_entry_ids: {bad_r}"
@@ -395,371 +419,148 @@ def _build_action_id_validator(
     return _validate
 
 
-def _sentences_have_only_author_year_suffix_conflict(
-    sents: Sequence[Any],
-    binding: TargetReferenceBinding,
-    target_aliases: Sequence[str],
-) -> bool:
-    """Return True ONLY when sentences contain explicit author-year mentions exclusively hitting a conflicting suffix.
+def execute_action(
+    state: EdgeReviewState,
+    selection: ActionSelection,
+    registered_docs: dict[str, ParsedDocumentIndex],
+    *,
+    task: ReadingTaskSpec | None = None,
+) -> tuple[str, list[str]]:
+    """Execute one local non-submit action on `state`, returning `(judgment_delta, new_ids)`."""
+    call = selection.call
+    if isinstance(call, RequestVersionAction):
+        prev = state.active_version_id
+        state.switch_active_version(call.version_id)
+        state.bump_material_epoch()
+        doc = registered_docs[call.version_id]
+        state.findings.latest_action_result = {
+            "action": "request_version",
+            "switched_from": prev,
+            "active_version_id": call.version_id,
+            "page_count": len(doc.pages),
+        }
+        return f"switched_version:{prev}->{call.version_id}", [call.version_id]
 
-    Avoids vacuous `all([]) == True` false positives on numeric citations (e.g. `[3]`) when a
-    numbered bibliography happens to contain another paper with the same first-author surname & year.
-    """
-    conflict_years = set(binding.conflicting_year_labels)
-    conflict_ay_keys = set(binding.conflicting_author_year_keys)
-    if not conflict_years and not conflict_ay_keys:
-        return False
-    matched_years = set(binding.matched_year_labels)
-    matched_ay_keys = set(binding.matched_author_year_keys)
-    matched_nums = set(binding.matched_ref_numbers)
+    if isinstance(call, VerifyPersonAction):
+        if call.person_name not in state.requested_person_checks:
+            state.requested_person_checks.append(call.person_name)
+        state.findings.latest_action_result = {
+            "action": "verify_person",
+            "status": "queued_isolated_person_check",
+            "person_name": call.person_name,
+            "note": (
+                "Author honor verification runs in an isolated context at case finalization "
+                "so prestige never biases content reading."
+            ),
+        }
+        return f"queued_person_verification:{call.person_name}", []
 
-    ay_mentions = []
-    for s in sents:
-        if text_mentions_any_alias(s.text, target_aliases):
-            return False
-        for m in s.mentions:
-            if m.style == "numeric":
-                if not matched_nums or (set(m.ref_keys) & matched_nums):
-                    return False
-            elif m.style == "author_year":
-                if matched_ay_keys and (set(m.ref_keys) & matched_ay_keys):
-                    return False
-                if m.year_label or m.ref_keys:
-                    ay_mentions.append(m)
-
-    if not ay_mentions:
-        return False
-    return all(
-        (bool(conflict_ay_keys) and bool(set(m.ref_keys) & conflict_ay_keys))
-        or (
-            not conflict_ay_keys
-            and bool(m.year_label)
-            and m.year_label in conflict_years
-            and m.year_label not in matched_years
+    if isinstance(call, AbstainAction):
+        state.stop_reason = f"model_abstain:{call.unresolved_gap}"
+        state.phase = (
+            "VERIFY"
+            if any(state.banked_approved_by_version.values())
+            or any(state.terminal_failed_by_version.values())
+            or any(state.pending_needs_evidence_by_version.values())
+            else "FINALIZE"
         )
-        for m in ay_mentions
+        return f"abstained:{call.unresolved_gap}", []
+
+    assert state.active_version_id is not None
+    doc = registered_docs[state.active_version_id]
+    assert isinstance(
+        call,
+        (
+            InspectOutlineAction,
+            SearchDocumentAction,
+            ReadPassagesAction,
+            InspectReferenceAction,
+        ),
     )
+    res = read(call, doc)
+    state.findings.latest_action_result = res.model_dump()
 
+    new_ids: list[str] = []
+    valid_sids = {s.sentence_id for s in doc.sentences}
+    valid_cids = {c.caption_id for c in doc.captions}
+    valid_rids = {r.entry_id for r in doc.references}
 
-def _sentence_directly_grounds_target(
-    sent: Any,
-    binding: TargetReferenceBinding,
-    target_aliases: Sequence[str],
-) -> bool:
-    """Return True if `sent` directly cites a bound target key or mentions a target-exclusive alias."""
-    bound_nums = set(binding.matched_ref_numbers)
-    bound_ay_keys = set(binding.matched_author_year_keys)
-    for m in sent.mentions:
-        if m.style == "numeric" and (set(m.ref_keys) & bound_nums):
-            return True
-        if m.style == "author_year" and (set(m.ref_keys) & bound_ay_keys):
-            return True
-    if text_mentions_any_alias(sent.text, target_aliases) and not _sentences_have_only_author_year_suffix_conflict(
-        [sent], binding, target_aliases
-    ):
-        return True
-    return False
+    sids_added: list[str] = []
+    cids_added: list[str] = []
+    rids_added: list[str] = []
 
-
-def _assess_proposal_target_grounding(
-    selected_sids: Sequence[str],
-    doc: ParsedDocumentIndex,
-    binding: TargetReferenceBinding,
-    target_aliases: Sequence[str],
-) -> tuple[Literal["direct", "coreference_window", "ungrounded"], list[str], list[str]]:
-    """Verify selected sentences are grounded to the target work (preventing generic-mechanism penetration).
-
-    Returns `(status, supporting_anchor_sids, ungrounded_paragraph_sids)`:
-    - `'direct'`: selected sentences directly cite the bound target marker or name a target-exclusive alias,
-      and no separate paragraph was smuggled in without target grounding.
-    - `'coreference_window'`: selected sentence(s) lack a literal marker/alias, but an adjacent sentence
-      (`±2` sentences in the same paragraph) directly cites/names the target and the selected sentences do
-      not exclusively cite an unrelated reference. Must be escalated to L4!
-    - `'ungrounded'`: selected sentences (or an extra smuggled paragraph) have zero target grounding.
-    """
-    smap = doc.sentence_map()
-    sents = [smap[sid] for sid in selected_sids if sid in smap]
-    if not sents:
-        return "ungrounded", [], list(selected_sids)
-
-    ordered_sids = [s.sentence_id for s in doc.sentences]
-    sid_to_pos = {sid: idx for idx, sid in enumerate(ordered_sids)}
-
-    by_para: dict[str, list[Any]] = {}
-    for s in sents:
-        by_para.setdefault(s.paragraph_id, []).append(s)
-
-    direct_paras = 0
-    coref_anchors: list[str] = []
-    ungrounded_sids: list[str] = []
-
-    for _pid, p_sents in by_para.items():
-        if any(_sentence_directly_grounds_target(s, binding, target_aliases) for s in p_sents):
-            direct_paras += 1
-            continue
-
-        # Check if p_sents exclusively cite OTHER references (e.g. BigVGANv2 [26] or Zhu et al., 2021)
-        cites_only_other_refs = any(bool(s.mentions) for s in p_sents)
-        found_same_para_anchor: list[str] = []
-        if not cites_only_other_refs:
-            for s in p_sents:
-                pos = sid_to_pos.get(s.sentence_id, -1)
-                if pos < 0:
-                    continue
-                for n_pos in range(max(0, pos - 2), min(len(ordered_sids), pos + 3)):
-                    cand = doc.sentences[n_pos]
-                    if cand.paragraph_id == s.paragraph_id and _sentence_directly_grounds_target(
-                        cand, binding, target_aliases
-                    ):
-                        if cand.sentence_id not in found_same_para_anchor:
-                            found_same_para_anchor.append(cand.sentence_id)
-
-        if found_same_para_anchor:
-            for aid in found_same_para_anchor:
-                if aid not in coref_anchors:
-                    coref_anchors.append(aid)
+    for oid in res.observed_ids:
+        if oid in valid_sids:
+            sids_added.append(oid)
+            if oid not in state.findings.read_sentence_ids:
+                state.findings.read_sentence_ids.append(oid)
+                new_ids.append(oid)
+            elif oid not in state.findings.delivered_sentence_ids:
+                new_ids.append(oid)
+        elif oid in valid_cids:
+            cids_added.append(oid)
+            if oid not in state.findings.delivered_caption_ids:
+                new_ids.append(oid)
+        elif oid in valid_rids:
+            rids_added.append(oid)
+            if oid not in state.findings.delivered_reference_ids:
+                new_ids.append(oid)
         else:
-            ungrounded_sids.extend(s.sentence_id for s in p_sents)
+            new_ids.append(oid)
 
-    if ungrounded_sids:
-        return "ungrounded", coref_anchors, ungrounded_sids
-    if coref_anchors:
-        return "coreference_window", coref_anchors, []
-    return "direct", [], []
-
-
-def _is_pure_grouped_without_literal_alias(
-    sents: Sequence[Any],
-    target_aliases: Sequence[str],
-) -> bool:
-    all_mentions = [m for s in sents for m in s.mentions]
-    all_grouped = bool(all_mentions) and all(m.is_grouped for m in all_mentions)
-    names_target = any(
-        text_mentions_any_alias(s.text, target_aliases) for s in sents
+    state.findings.record_delivered_ids(
+        sentence_ids=sids_added,
+        caption_ids=cids_added,
+        reference_ids=rids_added,
     )
-    return all_grouped and not names_target
 
+    # Dynamic alias discovery: if `search_document` queried a specific term that appears inside a
+    # sentence directly citing the bound target, register it in `task.discovered_aliases`!
+    if isinstance(call, SearchDocumentAction) and task is not None and state.findings.binding:
+        b_nums = set(state.findings.binding.matched_ref_numbers)
+        b_ays = set(state.findings.binding.matched_author_year_keys)
+        smap = doc.sentence_map()
+        for raw_q in call.queries:
+            q_clean = raw_q.strip()
+            if (
+                4 <= len(q_clean) <= 36
+                and q_clean not in task.discovered_aliases
+                and any(ch.isupper() or ch.isdigit() or "-" in q_clean for ch in q_clean)
+            ):
+                for sid in sids_added:
+                    s_obj = smap.get(sid)
+                    if s_obj is None or q_clean.lower() not in s_obj.text.lower():
+                        continue
+                    cites_bound = any(
+                        (m.style == "numeric" and (set(m.ref_keys) & b_nums))
+                        or (m.style == "author_year" and (set(m.ref_keys) & b_ays))
+                        for m in s_obj.mentions
+                    )
+                    if cites_bound:
+                        task.discovered_aliases.append(q_clean)
+                        break
 
-def _format_neutral_target_markers(binding: TargetReferenceBinding) -> list[str]:
-    markers: list[str] = [f"[{n}]" for n in binding.matched_ref_numbers]
-    for ay in binding.matched_author_year_keys:
-        if "_" in ay:
-            surname, yr = ay.rsplit("_", 1)
-            markers.append(f"{surname.capitalize()} et al., {yr}")
-            markers.append(ay)
-        else:
-            markers.append(ay)
-    return list(dict.fromkeys(markers))
+    if new_ids:
+        state.bump_material_epoch()
 
-
-def _check_l2_and_l3_proposals(
-    proposals: Sequence[CandidateClaimProposal],
-    doc: ParsedDocumentIndex,
-    binding: TargetReferenceBinding,
-    read_sentence_ids: set[str],
-    target_aliases: Sequence[str],
-) -> tuple[bool, list[str], list[VerificationRecord]]:
-    """Run deterministic L2 source checks and calibrated L3 attribution risk checks."""
-    smap = doc.sentence_map()
-    rmap = doc.reference_map()
-    gaps: list[str] = []
-    records: list[VerificationRecord] = []
-
-    anchors = find_explicit_anchor_sentences(
-        doc, binding=binding, aliases=target_aliases
+    state.findings.history_summary.append(
+        f"round={state.round_index} action={call.action} new_observed={len(new_ids)}"
     )
-    anchor_sids = {a.sentence_id for a in anchors}
-    unread_anchors = sorted(anchor_sids - read_sentence_ids)
-    conflict_years = set(binding.conflicting_year_labels)
-    matched_years = set(binding.matched_year_labels)
-    neutral_markers = _format_neutral_target_markers(binding)
+    return f"executed_{call.action}(new={len(new_ids)})", new_ids
 
-    specific_anchor_sids = [
-        a.sentence_id
-        for a in anchors
-        if not _is_pure_grouped_without_literal_alias([a], target_aliases)
-    ]
 
-    for idx, prop in enumerate(proposals):
-        pid_tag = f"proposal_{idx}"
-        sents = [smap[sid] for sid in prop.sentence_ids if sid in smap]
+# Preserve public compatibility aliases
+step_reading_action = execute_action
+step = execute_action
 
-        # L2: Substantive claims require a bound reference entry in this exact version
-        if prop.action in SUBSTANTIVE_CLAIM_ACTIONS:
-            valid_refs = [
-                rid
-                for rid in prop.reference_entry_ids
-                if rid in rmap and rid in set(binding.matched_entry_ids)
-            ] or list(binding.matched_entry_ids)
-            if not valid_refs:
-                msg = (
-                    f"{pid_tag}: No reference entry bound to target work in {doc.version_id}; "
-                    "use inspect_reference or search_document to verify reference mapping."
-                )
-                gaps.append(msg)
-                records.append(
-                    VerificationRecord(
-                        target_object_id=pid_tag,
-                        layer="L2_source",
-                        check_name="reference_binding_check",
-                        verdict="NEEDS_EVIDENCE",
-                        reason=msg,
-                    )
-                )
-                continue
 
-        # L2: Block sentences that ONLY cite a conflicting same-year author-year suffix (e.g. 2018a vs 2018b)
-        if _sentences_have_only_author_year_suffix_conflict(
-            sents, binding, target_aliases
-        ):
-            msg = (
-                f"{pid_tag}: Selected sentence(s) {prop.sentence_ids} cite conflicting year suffix "
-                f"{sorted(conflict_years)} rather than target {sorted(matched_years)}."
-            )
-            gaps.append(msg)
-            records.append(
-                VerificationRecord(
-                    target_object_id=pid_tag,
-                    layer="L2_source",
-                    check_name="suffix_conflict_guard",
-                    verdict="REJECT",
-                    reason=msg,
-                )
-            )
-            continue
+# ---------------------------------------------------------------------------
+# 5. Isolated Person / Honor Attribution Check
+# ---------------------------------------------------------------------------
 
-        # L2/L3: Target anchor grounding guard (prevents ungrounded generic-mechanism or wrong-author-year slices!)
-        grounding_status, coref_sids, ungrounded_sids = _assess_proposal_target_grounding(
-            prop.sentence_ids, doc, binding, target_aliases
-        )
-        if grounding_status == "ungrounded":
-            hint_anchors = [a.sentence_id for a in anchors[:8]]
-            msg = (
-                f"{pid_tag}: Sentence(s) {ungrounded_sids} do not cite target marker(s) {neutral_markers} "
-                f"or mention target-exclusive names {list(target_aliases)[:5]} (generic architectures/mechanisms "
-                f"alone do not establish attribution). Actual target anchor sentence_ids in this document: {hint_anchors}."
-            )
-            gaps.append(msg)
-            records.append(
-                VerificationRecord(
-                    target_object_id=pid_tag,
-                    layer="L3_attribution",
-                    check_name="target_anchor_grounding_check",
-                    verdict="NEEDS_EVIDENCE",
-                    reason=msg,
-                )
-            )
-            continue
 
-        # L3: Positive sentiment requires explicit sentiment_target (must check BEFORE early-continue risk branches!)
-        if prop.sentiment == "positive" and not (
-            prop.sentiment_target and prop.sentiment_target.strip()
-        ):
-            msg = f"{pid_tag}: sentiment='positive' requires an explicit non-empty sentiment_target naming the exact praised object."
-            gaps.append(msg)
-            records.append(
-                VerificationRecord(
-                    target_object_id=pid_tag,
-                    layer="L3_attribution",
-                    check_name="positive_sentiment_target_check",
-                    verdict="NEEDS_EVIDENCE",
-                    reason=msg,
-                )
-            )
-            continue
-
-        # L3: Whole-paper "only background" claim blocked if unread explicit anchors exist elsewhere
-        if (
-            prop.action == "background"
-            and len(proposals) == 1
-            and unread_anchors
-        ):
-            msg = (
-                f"{pid_tag}: Cannot conclude whole-paper 'background' while explicit anchor sentences "
-                f"{unread_anchors[:6]} in other parts of the document remain unread."
-            )
-            gaps.append(msg)
-            records.append(
-                VerificationRecord(
-                    target_object_id=pid_tag,
-                    layer="L3_attribution",
-                    check_name="unread_anchors_before_background",
-                    verdict="NEEDS_EVIDENCE",
-                    reason=msg,
-                )
-            )
-            continue
-
-        # L3: Calibrated grouped-citation rule ("程序标风险，模型解释，不能一律判负")
-        # Bounce with NEEDS_EVIDENCE only when unread anchors or unselected specific anchors exist;
-        # otherwise flag L3 NEEDS_REVIEW risk and escalate to L4 debiased semantic falsification!
-        if (
-            prop.action in POSITIVE_SUBSTANTIVE_ACTIONS or prop.action == "compare"
-        ) and _is_pure_grouped_without_literal_alias(sents, target_aliases):
-            unselected_specific = [
-                sid
-                for sid in specific_anchor_sids
-                if sid not in set(prop.sentence_ids)
-            ]
-            if unread_anchors or unselected_specific:
-                hint_sids = (unread_anchors or unselected_specific)[:6]
-                msg = (
-                    f"{pid_tag}: Sentence(s) {prop.sentence_ids} contain only a grouped/range citation "
-                    f"without naming the target method, while other anchor/specific passages {hint_sids} "
-                    "exist in the document. Inspect or include specific method/baseline passages first."
-                )
-                gaps.append(msg)
-                records.append(
-                    VerificationRecord(
-                        target_object_id=pid_tag,
-                        layer="L3_attribution",
-                        check_name="grouped_citation_guard",
-                        verdict="NEEDS_EVIDENCE",
-                        reason=msg,
-                    )
-                )
-                continue
-
-            records.append(
-                VerificationRecord(
-                    target_object_id=pid_tag,
-                    layer="L3_attribution",
-                    check_name="grouped_citation_risk_flagged",
-                    verdict="NEEDS_REVIEW",
-                    reason=(
-                        "Grouped citation without literal alias after full anchor scan; "
-                        "escalated to L4 debiased semantic falsification."
-                    ),
-                )
-            )
-            continue
-
-        if grounding_status == "coreference_window":
-            records.append(
-                VerificationRecord(
-                    target_object_id=pid_tag,
-                    layer="L3_attribution",
-                    check_name="cross_sentence_coreference_risk",
-                    verdict="NEEDS_REVIEW",
-                    reason=(
-                        f"Selected sentences rely on same-paragraph coreference from anchor {coref_sids}; "
-                        "escalated to L4 debiased semantic falsification."
-                    ),
-                )
-            )
-            continue
-
-        records.append(
-            VerificationRecord(
-                target_object_id=pid_tag,
-                layer="L3_attribution",
-                check_name="l2_l3_combined",
-                verdict="PASS",
-                reason="Passed L2 source binding and L3 attribution checks.",
-            )
-        )
-
-    return len(gaps) == 0, gaps, records
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "item"
 
 
 def verify_person_attributions_for_version(
@@ -773,19 +574,7 @@ def verify_person_attributions_for_version(
     extra_Requested_names: Sequence[str] = (),
     excluded_scholar_names: Sequence[str] = (),
 ) -> tuple[list[Evidence], list[PersonAttribution]]:
-    """Independently verify citing author bylines & honors on `doc` (isolated from content review!).
-
-    Rules:
-    - Author name must actually appear on page 1 (or front-matter byline) of `doc` (`version_id`).
-      (Prevents misattributing authors from different works/versions, e.g. rejecting Jinyu Li on
-      CapSpeech v2 when not in that version's byline!)
-    - Affiliation on page 1 must corroborate the honor record's `affiliation_keywords` (or explicit
-      in-paper `"Fellow, IEEE"` byline print) so unverified homonyms never receive titles!
-    - Compares `awarded_at` year vs `citing_version` year: sets `subsequent_to_version` when
-      `awarded_at > version_year` (e.g. Jianfeng Gao 2024 ACL Fellow vs 2019 v3), NEVER projecting
-      later honors backward!
-    - Role (`first_author` vs `coauthor`) never implies personal recommendation.
-    """
+    """Independently verify citing author bylines & honors on `doc` (isolated from content review)."""
     if not doc.pages:
         return [], []
 
@@ -793,7 +582,9 @@ def verify_person_attributions_for_version(
     p1_text = p1.normalized_page_text
     p1_low = _strip_latex_accents_and_diacritics(p1_text).lower()
 
-    excluded_exact = {n.strip() for n in excluded_scholar_names if n and n.strip()}
+    excluded_exact = {
+        n.strip() for n in excluded_scholar_names if n and n.strip()
+    }
     excluded_norm = {
         _normalize_person_lookup_name(n)
         for n in excluded_scholar_names
@@ -808,8 +599,6 @@ def verify_person_attributions_for_version(
         if cleaned in excluded_exact or (
             _normalize_person_lookup_name(cleaned) in excluded_norm
         ):
-            # Target scholar himself on a self-citing paper is tracked under `overlap='self_citation'`,
-            # never counted as an external notable-scholar attribution!
             continue
         candidate_names.append(cleaned)
 
@@ -830,14 +619,15 @@ def verify_person_attributions_for_version(
     attributions: list[PersonAttribution] = []
 
     for idx, author_name in enumerate(candidate_names):
-        # Verify author actually appears on Page 1 of this exact PDF version!
         loc = locate_exact_quote(doc, author_name, page=1)
         matched_span: tuple[int, int] | None = None
-        if loc.locator and loc.locator.char_start is not None and loc.locator.char_end is not None:
+        if (
+            loc.locator
+            and loc.locator.char_start is not None
+            and loc.locator.char_end is not None
+        ):
             matched_span = (loc.locator.char_start, loc.locator.char_end)
         else:
-            # Case-insensitive, middle-name/initial, superscript-digit (`Nie1*`),
-            # Unicode-hyphen & LaTeX-accent (`Hakkani-T ¨ur`) tolerant match on page 1
             f_tokens = [
                 t
                 for t in re.split(
@@ -847,21 +637,6 @@ def verify_person_attributions_for_version(
                 if t
             ]
             if len(f_tokens) >= 2:
-                # Allow optional LaTeX spacing accents (` ¨`, `´`) inside letters of each token
-                def _accent_tolerant_token_re(tok: str) -> str:
-                    return r"[\s\u00a8\u00b4\u02c6\u02c7\u00b8\u02dc]*".join(
-                        re.escape(ch) for ch in tok
-                    )
-
-                first_pat = _accent_tolerant_token_re(f_tokens[0])
-                last_pat = _accent_tolerant_token_re(f_tokens[-1])
-                p1_nfd_base = "".join(
-                    ch
-                    for ch in unicodedata.normalize("NFD", p1_text)
-                    if not unicodedata.combining(ch)
-                )
-                # Note: NFD base-only string has identical character indices when original had precomposed chars;
-                # to guarantee exact `[char_start, char_end)` indices on `p1_text`, build pattern directly against `p1_text`
                 def _raw_char_pat(ch: str) -> str:
                     return f"[{re.escape(ch)}À-ÿ]" if ch.isalpha() else re.escape(ch)
 
@@ -882,15 +657,10 @@ def verify_person_attributions_for_version(
                 m = pat.search(p1_text)
                 if m:
                     matched_span = (m.start(), m.end())
-                del first_pat, last_pat, p1_nfd_base
 
         if matched_span is None:
-            # Not verified on this version's page-1 byline -> skip / do not attribute!
             continue
 
-        # Look up honor leads in authoritative registry or explicit page-1 IEEE Fellow bio line
-        # IMPORTANT: `Fellow, IEEE` must appear IMMEDIATELY after THIS author's matched span on page 1
-        # (never crossing another author's name / extra comma in `A, B, C, Fellow, IEEE`!)
         honor_matches = honor_registry.lookup_candidates(author_name)
         after_author = p1_text[matched_span[1] : matched_span[1] + 45]
         in_paper_ieee_fellow = bool(
@@ -903,19 +673,21 @@ def verify_person_attributions_for_version(
 
         verified_record: AuthoritativeHonorRecord | None = None
         for rec in honor_matches:
-            if not rec.affiliation_keywords or any(
-                _strip_latex_accents_and_diacritics(kw).lower() in p1_low
-                for kw in rec.affiliation_keywords
-            ) or in_paper_ieee_fellow:
+            if (
+                not rec.affiliation_keywords
+                or any(
+                    _strip_latex_accents_and_diacritics(kw).lower() in p1_low
+                    for kw in rec.affiliation_keywords
+                )
+                or in_paper_ieee_fellow
+            ):
                 verified_record = rec
                 break
 
         if verified_record is None and not in_paper_ieee_fellow:
-            # Only create PersonAttribution rows for notable-honor checks or explicit verify_person requests
             if author_name not in extra_Requested_names:
                 continue
 
-        # Extend page-1 byline quote slightly to include adjacent affiliation/Fellow text if on same line
         cs, ce = matched_span
         line_start = p1_text.rfind("\n", 0, cs) + 1
         line_end = p1_text.find("\n", ce)
@@ -960,7 +732,6 @@ def verify_person_attributions_for_version(
         )
 
         if verified_record is None and in_paper_ieee_fellow:
-            # Printed directly in IEEE paper byline (`Author, Fellow, IEEE`)
             honor_ev_id = f"ev:honor_byline:{edge.edge_id}:{idx}"
             new_evidences.append(
                 Evidence(
@@ -987,7 +758,9 @@ def verify_person_attributions_for_version(
             support_group = [byline_ev_id, honor_ev_id]
             if version_date_evidence_id:
                 support_group.insert(1, version_date_evidence_id)
-            role_cn = "第一作者" if role in {"first_author", "single_author"} else "共同作者"
+            role_cn = (
+                "第一作者" if role in {"first_author", "single_author"} else "共同作者"
+            )
             attributions.append(
                 PersonAttribution(
                     attribution_id=f"attr:{edge.edge_id}:{idx}",
@@ -1013,7 +786,10 @@ def verify_person_attributions_for_version(
             honor_ev_id = f"ev:honor:{edge.edge_id}:{verified_record.person_id}"
             award_year = (
                 int(verified_record.awarded_at[:4])
-                if (verified_record.awarded_at and verified_record.awarded_at[:4].isdigit())
+                if (
+                    verified_record.awarded_at
+                    and verified_record.awarded_at[:4].isdigit()
+                )
                 else None
             )
             new_evidences.append(
@@ -1056,7 +832,9 @@ def verify_person_attributions_for_version(
             if version_date_evidence_id:
                 support_group.insert(1, version_date_evidence_id)
 
-            role_cn = "第一作者" if role in {"first_author", "single_author"} else "共同作者"
+            role_cn = (
+                "第一作者" if role in {"first_author", "single_author"} else "共同作者"
+            )
             if temp_rel == "subsequent_to_version":
                 stmt = (
                     f"该版施引论文（{version_year}）{role_cn} {verified_record.canonical_name} "
@@ -1091,261 +869,94 @@ def verify_person_attributions_for_version(
     return new_evidences, attributions
 
 
-def _slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "item"
-
-
 # ---------------------------------------------------------------------------
-# L4 Independent Debiased Falsification & Single-Edge Investigation Loop
+# 6. Modular Single-Edge Pipeline (`prepare_edge` -> `explore_edge` -> `verify_proposals` -> `finalize_edge`)
 # ---------------------------------------------------------------------------
 
 
-async def run_l4_falsification(
-    *,
-    study_id: str,
-    edge_id: str,
-    claim_index: int,
-    round_tag: str,
-    proposal: CandidateClaimProposal,
-    doc: ParsedDocumentIndex,
-    gateway: OpenAICompatibleGateway,
-    store: StudyStore,
-    l3_risk_flags: Sequence[str] = (),
-    target_in_text_markers: Sequence[str] = (),
-    target_exclusive_aliases: Sequence[str] = (),
-    non_exclusive_generic_mechanisms: Sequence[str] = (),
-) -> tuple[L4FalsificationResult | None, VerificationRecord]:
-    """Run independent debiased L4 falsification on a single structured proposition."""
-    smap = doc.sentence_map()
-    ordered_sids = [s.sentence_id for s in doc.sentences]
-    sid_to_pos = {sid: idx for idx, sid in enumerate(ordered_sids)}
-
-    # Gather selected sentences + immediate 2-sentence neighbors in same paragraph (or 1-sentence neighbor) + limiting sentences
-    context_sids: list[str] = []
-    for sid in [*proposal.sentence_ids, *proposal.limiting_sentence_ids]:
-        if sid not in sid_to_pos:
-            continue
-        pos = sid_to_pos[sid]
-        base_para = smap[sid].paragraph_id
-        for p in range(max(0, pos - 2), min(len(ordered_sids), pos + 3)):
-            cand = ordered_sids[p]
-            if abs(p - pos) <= 1 or smap[cand].paragraph_id == base_para:
-                if cand not in context_sids:
-                    context_sids.append(cand)
-
-    numbered = [
-        NumberedRawSentence(
-            sentence_id=sid,
-            page=smap[sid].page,
-            text=smap[sid].text,
-        )
-        for sid in context_sids
-    ]
-
-    prop = L4DebiasedProposition(
-        proposition_id=f"{edge_id}:claim_{claim_index}:{round_tag}",
-        subject=proposal.subject,
-        action=proposal.action,
-        object=proposal.object,
-        scope=proposal.scope,
-        sentiment=proposal.sentiment,
-        sentiment_target=proposal.sentiment_target,
-        neutral_statement=proposal.text,
-        numbered_sentences=numbered,
-        target_in_text_markers=list(target_in_text_markers),
-        target_exclusive_aliases=list(target_exclusive_aliases),
-        non_exclusive_generic_mechanisms=list(non_exclusive_generic_mechanisms),
-    )
-
-    # Pure debiased context via `build_context(..., role="l4_falsifier")`
-    dummy_task = ReadingTaskSpec(
-        edge_id=edge_id,
-        target_work=Work(work_id="target_hidden", title="hidden"),
-    )
-    l4_payload = build_context(
-        dummy_task,
-        None,
-        ReadingFindingsState(l4_proposition=prop),
-        ReadingContextBudget(),
-        role="l4_falsifier",
-    )
-
-    if l3_risk_flags:
-        l4_payload["l3_attribution_risks_to_verify"] = list(l3_risk_flags)
-
-    messages = [
-        {"role": "system", "content": L4_DEBIASED_SYSTEM_PROMPT},
-        {
-            "role": "user",
-            "content": (
-                "Evaluate the neutral proposition strictly against the raw numbered sentences below "
-                "and return ONLY one valid L4FalsificationResult JSON object:\n\n"
-                + json.dumps(l4_payload, ensure_ascii=False, indent=2)
-            ),
-        },
-    ]
-
-    call_res = await gateway.invoke_json(
-        study_id=study_id,
-        edge_id=edge_id,
-        step_id=f"l4:{claim_index}:{round_tag}",
-        role="l4_falsifier",
-        messages=messages,
-        response_model=L4FalsificationResult,
-        max_tokens=700,
-        isolation_meta={"doc_text_sha256": doc.text_sha256, "version_id": doc.version_id},
-    )
-
-    store.append_event_and_edge_state(
-        study_id,
-        source="model",
-        edge_id=edge_id,
-        observed_ids=context_sids,
-        gap="",
-        action=f"l4_falsification:{round_tag}",
-        reason=(
-            call_res.parsed.reason
-            if (call_res.ok and call_res.parsed)
-            else f"l4_call_failed:{call_res.outcome_kind}:{call_res.diagnostic}"
-        ),
-        result_ids=[prop.proposition_id],
-        judgment_delta=(
-            f"L4={call_res.parsed.verdict}"
-            if (call_res.ok and call_res.parsed)
-            else f"L4_ERROR={call_res.outcome_kind}"
-        ),
-        cost={
-            "prompt_tokens": call_res.prompt_tokens,
-            "completion_tokens": call_res.completion_tokens,
-            "reused": call_res.reused_from_store,
-        },
-        raw_output_ref=call_res.request_key,
-    )
-
-    if not call_res.ok or call_res.parsed is None:
-        return None, VerificationRecord(
-            target_object_id=prop.proposition_id,
-            layer="L4_semantic",
-            check_name="debiased_falsification",
-            verdict="ABSTAIN",
-            reason=f"l4_gateway_unavailable:{call_res.outcome_kind}:{call_res.diagnostic}",
-            evidence_ids=list(proposal.sentence_ids),
-        )
-
-    l4_out: L4FalsificationResult = call_res.parsed
-    return l4_out, VerificationRecord(
-        target_object_id=prop.proposition_id,
-        layer="L4_semantic",
-        check_name="debiased_falsification",
-        verdict=l4_out.verdict,
-        reason=l4_out.reason,
-        evidence_ids=list(proposal.sentence_ids),
-        counterexample=l4_out.counterexample,
-    )
-
-
-def _narrow_proposal_scope_once(
-    proposal: CandidateClaimProposal,
-    l4_result: L4FalsificationResult,
-) -> CandidateClaimProposal | None:
-    """Deterministic single-shot `RESTRICT_SCOPE` when L4 finds over-claiming/ambiguity."""
-    qualifier = (
-        l4_result.counterexample
-        or l4_result.strongest_alternative_reading
-        or l4_result.reason
-    ).strip()
-    if not qualifier:
-        return None
-    # Downgrade causal/strong positive claims to bounded comparison/descriptive scope if needed
-    new_action = proposal.action
-    new_sentiment = proposal.sentiment
-    if proposal.action == "adopt" and "baseline" in qualifier.lower():
-        new_action = "compare"
-    if proposal.sentiment == "positive" and "causal" in qualifier.lower():
-        new_sentiment = "descriptive"
-
-    short_qual = qualifier[:140]
-    narrowed_scope = f"{proposal.scope} [限定条件: {short_qual}]"
-    narrowed_text = f"在限定范围（{proposal.scope}）内：{proposal.text}"
-    return proposal.model_copy(
-        update={
-            "action": new_action,
-            "sentiment": new_sentiment,
-            "scope": narrowed_scope,
-            "text": narrowed_text,
-        }
-    )
-
-
-def step_reading_action(
+def _register_version_artifacts(
     state: EdgeReviewState,
-    selection: ActionSelection,
+    ver_id: str,
+    *,
+    target_work: Work,
+    citing_work: Work,
     registered_docs: dict[str, ParsedDocumentIndex],
-) -> tuple[str, list[str]]:
-    """Execute one local non-submit action on `state`, returning `(judgment_delta, new_ids)`."""
-    call = selection.call
-    if isinstance(call, RequestVersionAction):
-        prev = state.active_version_id
-        state.switch_active_version(call.version_id)
-        doc = registered_docs[call.version_id]
-        state.findings.latest_action_result = {
-            "action": "request_version",
-            "switched_from": prev,
-            "active_version_id": call.version_id,
-            "page_count": len(doc.pages),
-        }
-        return f"switched_version:{prev}->{call.version_id}", [call.version_id]
-
-    if isinstance(call, VerifyPersonAction):
-        if call.person_name not in state.requested_person_checks:
-            state.requested_person_checks.append(call.person_name)
-        state.findings.latest_action_result = {
-            "action": "verify_person",
-            "status": "queued_isolated_person_check",
-            "person_name": call.person_name,
-            "note": "Author honor verification runs in an isolated context at case finalization so prestige never biases content reading.",
-        }
-        return f"queued_person_verification:{call.person_name}", []
-
-    if isinstance(call, AbstainAction):
-        state.stop_reason = f"model_abstain:{call.unresolved_gap}"
-        state.phase = "FINALIZE"
-        return f"abstained:{call.unresolved_gap}", []
-
-    assert state.active_version_id is not None
-    doc = registered_docs[state.active_version_id]
-    assert isinstance(
-        call,
-        (
-            InspectOutlineAction,
-            SearchDocumentAction,
-            ReadPassagesAction,
-            InspectReferenceAction,
-        ),
+    registered_versions: dict[str, WorkVersion],
+) -> tuple[ParsedDocumentIndex, TargetReferenceBinding, str | None]:
+    """Bind target references and register reference/date `Evidence` strictly in `ver_id`'s workspace."""
+    state.switch_active_version(ver_id)
+    doc_obj = registered_docs[ver_id]
+    bind = bind_target_references(doc_obj, target_work=target_work)
+    state.findings.binding = bind
+    state.edge.binding = (
+        "bound"
+        if bind.status == "bound"
+        else (
+            "ambiguous"
+            if bind.status == "ambiguous"
+            else ("suffix_excluded" if doc_obj.excluded_markers else "unbound")
+        )
     )
-    res = read(call, doc)
-    state.findings.latest_action_result = res.model_dump()
+    if ver_id not in state.edge.version_ids:
+        state.edge.version_ids.append(ver_id)
 
-    new_ids: list[str] = []
-    valid_sids = {s.sentence_id for s in doc.sentences}
-    for oid in res.observed_ids:
-        if oid in valid_sids and oid not in state.findings.read_sentence_ids:
-            state.findings.read_sentence_ids.append(oid)
-            new_ids.append(oid)
-        elif oid not in valid_sids:
-            new_ids.append(oid)
+    rmap = doc_obj.reference_map()
+    for entry_id in bind.matched_entry_ids:
+        ref_entry = rmap[entry_id]
+        ev_id = f"ev:ref:{state.edge.edge_id}:{ver_id}:{entry_id}"
+        state.evidence_pool[ev_id] = Evidence(
+            evidence_id=ev_id,
+            kind="reference_entry",
+            work_id=citing_work.work_id,
+            version_id=ver_id,
+            source_url=(
+                f"{doc_obj.source_url}#page={ref_entry.page}"
+                if doc_obj.source_url and "#page=" not in doc_obj.source_url
+                else doc_obj.source_url
+            ),
+            locator=ref_entry.to_locator(),
+            quote=ref_entry.text,
+            content_sha256=doc_obj.content_sha256,
+            verified=True,
+            semantic_target_id=target_work.work_id,
+        )
+        if ev_id not in state.findings.version_evidence_ids:
+            state.findings.version_evidence_ids.append(ev_id)
 
-    state.findings.history_summary.append(
-        f"round={state.round_index} action={call.action} new_observed={len(new_ids)}"
-    )
-    return f"executed_{call.action}(new={len(new_ids)})", new_ids
+    ver_meta = registered_versions.get(ver_id)
+    ver_date_ev_id: str | None = None
+    if ver_meta and (ver_meta.date_range.date_to or ver_meta.date_range.date_from):
+        ver_date_ev_id = f"ev:ver_date:{state.edge.edge_id}:{ver_id}"
+        d_quote = (
+            f"version={ver_id} date_range={ver_meta.date_range.date_from}..{ver_meta.date_range.date_to} "
+            f"basis={ver_meta.date_range.date_basis}"
+        )
+        state.evidence_pool[ver_date_ev_id] = Evidence(
+            evidence_id=ver_date_ev_id,
+            kind="date",
+            work_id=citing_work.work_id,
+            version_id=ver_id,
+            source_url=ver_meta.source_url or doc_obj.source_url,
+            locator=EvidenceLocator(
+                kind="metadata_record",
+                note=f"version_date:{ver_meta.date_range.date_basis}",
+            ),
+            quote=d_quote,
+            verified=True,
+            metadata={
+                "version_year": (
+                    ver_meta.date_range.date_to
+                    or ver_meta.date_range.date_from
+                    or ""
+                )[:4]
+            },
+        )
+        state.version_date_ev_by_version[ver_id] = ver_date_ev_id
+
+    return doc_obj, bind, ver_date_ev_id
 
 
-# Public step alias (`step(state, observation)`)
-step = step_reading_action
-
-
-async def investigate_edge(
+def prepare_edge(
     *,
     study_id: str,
     edge: CitationEdge,
@@ -1355,15 +966,11 @@ async def investigate_edge(
     target_evidences: Sequence[Evidence],
     registered_docs: dict[str, ParsedDocumentIndex],
     registered_versions: dict[str, WorkVersion],
-    gateway: OpenAICompatibleGateway,
     store: StudyStore,
-    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
-    excluded_scholar_names: Sequence[str] = (),
     soft_rounds: int = 3,
     hard_max_rounds: int = 6,
-    short_doc_char_threshold: int = 75000,
-) -> EdgeInvestigationOutcome:
-    """Run the full bounded investigation state machine for one `(target_work, citing_work)` edge."""
+) -> tuple[EdgeReviewState, ReadingTaskSpec, list[str], list[str], EdgeInvestigationOutcome | None]:
+    """Initialize per-edge state; halt deterministically with 0 strong claims when fulltext is missing."""
     state = EdgeReviewState(
         study_id=study_id,
         edge=edge.model_copy(deep=True),
@@ -1373,38 +980,8 @@ async def investigate_edge(
         soft_rounds=soft_rounds,
         hard_max_rounds=hard_max_rounds,
     )
-
     for tev in target_evidences:
         state.evidence_pool[tev.evidence_id] = tev
-
-    # Phase 1: PREPARE — if no readable fulltext exists, stop deterministically with 0 strong claims
-    if not registered_docs or state.active_version_id is None:
-        stop = edge.stop_reason or f"awaiting_verified_fulltext:{edge.access}"
-        state.edge.review_status = "abstained"
-        state.edge.stop_reason = stop
-        store.append_event_and_edge_state(
-            study_id,
-            source="rule",
-            edge_id=edge.edge_id,
-            action="halt_missing_readable_fulltext",
-            gap="no_verified_readable_fulltext",
-            reason=f"Only metadata or shared excerpt available (access={edge.access}); strong claims prohibited.",
-            stop_reason=stop,
-            edge_status="abstained",
-            edge_round=0,
-            edge_state_payload={"stop_reason": stop},
-        )
-        empty_pub = evaluate([], list(state.evidence_pool.values()), edges=[state.edge])
-        return EdgeInvestigationOutcome(
-            edge=state.edge,
-            evidence=list(state.evidence_pool.values()),
-            claims=[],
-            attributions=[],
-            report_items=[],
-            publication=empty_pub,
-            rounds_executed=0,
-            stop_reason=stop,
-        )
 
     target_aliases: list[str] = [target_work.title]
     target_generic_mechs: list[str] = []
@@ -1423,104 +1000,135 @@ async def investigate_edge(
         target_work=target_work,
         contributions=list(contributions),
         available_versions=list(registered_docs.keys()),
+        chronology_hint=edge.chronology,
     )
 
-    # Bind references on initial version & seed anchor sentence IDs if short doc
-    def _refresh_version_artifacts(ver_id: str) -> tuple[ParsedDocumentIndex, TargetReferenceBinding, str | None]:
-        state.switch_active_version(ver_id)
-        doc_obj = registered_docs[ver_id]
-        bind = bind_target_references(doc_obj, target_work=target_work)
-        state.findings.binding = bind
-        state.edge.binding = (
-            "bound"
-            if bind.status == "bound"
-            else (
-                "ambiguous"
-                if bind.status == "ambiguous"
-                else ("suffix_excluded" if doc_obj.excluded_markers else "unbound")
-            )
+    if not registered_docs or state.active_version_id is None:
+        stop = edge.stop_reason or f"awaiting_verified_fulltext:{edge.access}"
+        state.edge.review_status = "abstained"
+        state.edge.stop_reason = stop
+        store.append_event_and_edge_state(
+            study_id,
+            source="rule",
+            edge_id=edge.edge_id,
+            action="halt_missing_readable_fulltext",
+            gap="no_verified_readable_fulltext",
+            reason=f"Only metadata or shared excerpt available (access={edge.access}); strong claims prohibited.",
+            stop_reason=stop,
+            edge_status="abstained",
+            edge_round=0,
+            edge_state_payload={"stop_reason": stop},
         )
-        if ver_id not in state.edge.version_ids:
-            state.edge.version_ids.append(ver_id)
+        empty_pub = evaluate(
+            [], list(state.evidence_pool.values()), edges=[state.edge]
+        )
+        early_outcome = EdgeInvestigationOutcome(
+            edge=state.edge,
+            evidence=list(state.evidence_pool.values()),
+            claims=[],
+            attributions=[],
+            report_items=[],
+            publication=empty_pub,
+            rounds_executed=0,
+            stop_reason=stop,
+        )
+        return state, task, target_aliases, target_generic_mechs, early_outcome
 
-        # Register reference entry Evidence records for bound entries (recorded in active version's workspace)
-        rmap = doc_obj.reference_map()
-        for entry_id in bind.matched_entry_ids:
-            ref_entry = rmap[entry_id]
-            ev_id = f"ev:ref:{edge.edge_id}:{ver_id}:{entry_id}"
-            state.evidence_pool[ev_id] = Evidence(
-                evidence_id=ev_id,
-                kind="reference_entry",
-                work_id=citing_work.work_id,
-                version_id=ver_id,
-                source_url=(
-                    f"{doc_obj.source_url}#page={ref_entry.page}"
-                    if doc_obj.source_url and "#page=" not in doc_obj.source_url
-                    else doc_obj.source_url
-                ),
-                locator=ref_entry.to_locator(),
-                quote=ref_entry.text,
-                content_sha256=doc_obj.content_sha256,
-                verified=True,
-                semantic_target_id=target_work.work_id,
-            )
-            if ev_id not in state.findings.version_evidence_ids:
-                state.findings.version_evidence_ids.append(ev_id)
-
-        # Register version date evidence if version metadata is available
-        ver_meta = registered_versions.get(ver_id)
-        ver_date_ev_id: str | None = None
-        if ver_meta and (ver_meta.date_range.date_to or ver_meta.date_range.date_from):
-            ver_date_ev_id = f"ev:ver_date:{edge.edge_id}:{ver_id}"
-            d_quote = (
-                f"version={ver_id} date_range={ver_meta.date_range.date_from}..{ver_meta.date_range.date_to} "
-                f"basis={ver_meta.date_range.date_basis}"
-            )
-            state.evidence_pool[ver_date_ev_id] = Evidence(
-                evidence_id=ver_date_ev_id,
-                kind="date",
-                work_id=citing_work.work_id,
-                version_id=ver_id,
-                source_url=ver_meta.source_url or doc_obj.source_url,
-                locator=EvidenceLocator(
-                    kind="metadata_record",
-                    note=f"version_date:{ver_meta.date_range.date_basis}",
-                ),
-                quote=d_quote,
-                verified=True,
-                metadata={
-                    "version_year": (
-                        ver_meta.date_range.date_to or ver_meta.date_range.date_from or ""
-                    )[:4]
-                },
-            )
-        return doc_obj, bind, ver_date_ev_id
-
-    active_doc, binding, ver_date_ev_id = _refresh_version_artifacts(
-        state.active_version_id
+    _register_version_artifacts(
+        state,
+        state.active_version_id,
+        target_work=target_work,
+        citing_work=citing_work,
+        registered_docs=registered_docs,
+        registered_versions=registered_versions,
     )
-    total_chars = sum(len(p.normalized_page_text) for p in active_doc.pages)
-    if total_chars <= short_doc_char_threshold:
-        # In full_short_document mode, all sentences are already visible in initial context
-        state.findings.read_sentence_ids = [s.sentence_id for s in active_doc.sentences]
-    else:
-        # In structured_long_document mode, explicit anchor previews are visible in initial context
-        initial_anchors = find_explicit_anchor_sentences(
-            active_doc, binding=binding, aliases=target_aliases
-        )
-        state.findings.read_sentence_ids = [
-            a.sentence_id for a in initial_anchors[:25]
-        ]
-
     state.phase = "EXPLORE"
-    current_max_rounds = state.soft_rounds
+    return state, task, target_aliases, target_generic_mechs, None
+
+
+def resolve_evidence_gaps(
+    *,
+    state: EdgeReviewState,
+    needs_evidence_items: Sequence[AdjudicatedProposal],
+    current_max_rounds: int,
+    can_follow_up: bool,
+) -> tuple[bool, int, list[str]]:
+    """Either schedule a targeted follow-up round for `NEEDS_EVIDENCE` items or isolate them as abstained."""
+    assert state.active_version_id is not None
+    vid = state.active_version_id
+    epoch_key = state.current_epoch_key()
+    epoch_map = state.failed_fingerprints_by_version_epoch.setdefault(
+        epoch_key, {}
+    )
+    for item in needs_evidence_items:
+        epoch_map[item.fingerprint] = item.verdict
+
+    gaps = [
+        item.gap_message or f"{item.proposal_id}: NEEDS_EVIDENCE"
+        for item in needs_evidence_items
+    ]
+
+    if can_follow_up:
+        state.l3_retry_used = True
+        state.pending_needs_evidence_by_version[vid] = list(needs_evidence_items)
+        new_max_rounds = min(
+            state.hard_max_rounds, max(current_max_rounds, state.round_index + 2)
+        )
+        state.findings.open_gaps = gaps
+        state.findings.latest_action_result = {
+            "action": "submit_verification_feedback",
+            "verdict": "NEEDS_EVIDENCE",
+            "banked_passing_proposals_count": len(
+                state.banked_approved_by_version.get(vid, [])
+            ),
+            "missing_or_ambiguous_facts": gaps,
+            "suggested_actions": [
+                "read_passages",
+                "search_document",
+                "inspect_reference",
+                "submit",
+                "abstain",
+            ],
+        }
+        return True, new_max_rounds, gaps
+
+    # Retry / round budget exhausted: convert `NEEDS_EVIDENCE` items into isolated terminal abstentions
+    # so they NEVER fall through into `ready_for_l4` or L5 publication!
+    term_bucket = state.terminal_failed_by_version.setdefault(vid, [])
+    existing_fps = {x.fingerprint for x in term_bucket}
+    for item in needs_evidence_items:
+        if item.fingerprint not in existing_fps:
+            term_bucket.append(item)
+            existing_fps.add(item.fingerprint)
+    return False, current_max_rounds, gaps
+
+
+async def explore_edge(
+    *,
+    state: EdgeReviewState,
+    task: ReadingTaskSpec,
+    target_work: Work,
+    citing_work: Work,
+    target_aliases: Sequence[str],
+    registered_docs: dict[str, ParsedDocumentIndex],
+    registered_versions: dict[str, WorkVersion],
+    gateway: OpenAICompatibleGateway,
+    store: StudyStore,
+    short_doc_char_threshold: int = 75000,
+    max_anchor_previews_override: int | None = None,
+    allow_exploration_tools: bool = True,
+) -> None:
+    """Run the bounded exploration & per-proposal L2/L3 submission loop."""
+    current_max_rounds = 1 if not allow_exploration_tools else state.soft_rounds
 
     while state.phase == "EXPLORE" and state.round_index < current_max_rounds:
         state.round_index += 1
         assert state.active_version_id is not None
-        active_doc = registered_docs[state.active_version_id]
-        snap_budget = store.get_budget_snapshot(study_id)
-        cfg_budget = store.get_budget_config(study_id)
+        active_vid = state.active_version_id
+        active_doc = registered_docs[active_vid]
+
+        snap_budget = store.get_budget_snapshot(state.study_id)
+        cfg_budget = store.get_budget_config(state.study_id)
         rem_reqs = max(
             0,
             cfg_budget.max_llm_requests
@@ -1528,37 +1136,71 @@ async def investigate_edge(
             - cfg_budget.reserved_report_synthesis_requests
             - snap_budget.used_requests,
         )
+        rem_in_tokens = max(
+            1024, cfg_budget.max_input_tokens - snap_budget.used_input_tokens
+        )
 
-        ctx_payload = build_context(
+        ctx_asm: ContextAssembly = assemble_context(
             task,
             active_doc,
             state.findings,
             ReadingContextBudget(
-                remaining_rounds=max(0, current_max_rounds - state.round_index + 1),
+                remaining_rounds=max(
+                    0, current_max_rounds - state.round_index + 1
+                ),
                 remaining_llm_requests=rem_reqs,
+                remaining_input_tokens=rem_in_tokens,
                 short_doc_char_threshold=short_doc_char_threshold,
+                max_anchor_previews=max_anchor_previews_override or 25,
             ),
             role="explorer",
         )
+        # Record exact material delivered to the model in THIS version's isolated workspace!
+        state.findings.record_delivered_ids(
+            sentence_ids=ctx_asm.delivered_sentence_ids,
+            caption_ids=ctx_asm.delivered_caption_ids,
+            reference_ids=ctx_asm.delivered_reference_ids,
+        )
+        for d_sid in ctx_asm.delivered_sentence_ids:
+            if (
+                ctx_asm.delivery_mode == "full_short_document"
+                and d_sid not in state.findings.read_sentence_ids
+            ):
+                state.findings.read_sentence_ids.append(d_sid)
+
+        sys_prompt = EXPLORER_SYSTEM_PROMPT
+        if not allow_exploration_tools:
+            sys_prompt += (
+                "\nSTATIC WINDOW EXPERIMENT MODE: Exploration tools (`search_document`, "
+                "`read_passages`, `inspect_outline`, `inspect_reference`, `request_version`) "
+                "are DISABLED. You MUST output ONLY `submit` or `abstain` based strictly on "
+                "the delivered sentences."
+            )
 
         messages = [
-            {"role": "system", "content": EXPLORER_SYSTEM_PROMPT},
+            {"role": "system", "content": sys_prompt},
             {
                 "role": "user",
                 "content": (
                     "Review the academic citation context below and output ONLY one valid "
-                    "ActionSelection JSON object (with required key \"call\"):\n\n"
-                    + json.dumps(ctx_payload, ensure_ascii=False, separators=(",", ":"))
+                    'ActionSelection JSON object (with required key "call"):\n\n'
+                    + json.dumps(
+                        ctx_asm.payload,
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    )
                 ),
             },
         ]
 
         id_validator = _build_action_id_validator(
-            registered_docs, state.active_version_id
+            registered_docs,
+            active_vid,
+            allow_exploration_tools=allow_exploration_tools,
         )
         gw_res = await gateway.invoke_json(
-            study_id=study_id,
-            edge_id=edge.edge_id,
+            study_id=state.study_id,
+            edge_id=state.edge.edge_id,
             step_id=f"explore_r{state.round_index}",
             role="explorer",
             messages=messages,
@@ -1574,9 +1216,9 @@ async def investigate_edge(
         if not gw_res.ok or gw_res.parsed is None:
             state.stop_reason = f"gateway_halt:{gw_res.outcome_kind}"
             store.append_event_and_edge_state(
-                study_id,
+                state.study_id,
                 source="rule",
-                edge_id=edge.edge_id,
+                edge_id=state.edge.edge_id,
                 action="halt_on_gateway_outcome",
                 gap="; ".join(state.findings.open_gaps),
                 reason=f"Explorer stopped due to {gw_res.outcome_kind}: {gw_res.diagnostic}",
@@ -1590,22 +1232,25 @@ async def investigate_edge(
                 edge_round=state.round_index,
                 edge_state_payload={"stop_reason": state.stop_reason},
             )
-            state.phase = "FINALIZE"
+            state.phase = (
+                "VERIFY"
+                if any(state.banked_approved_by_version.values())
+                else "FINALIZE"
+            )
             break
 
         selection: ActionSelection = gw_res.parsed
         call = selection.call
         action_sig = json.dumps(call.model_dump(mode="json"), sort_keys=True)
 
-        # Detect repeated no-progress action
         if action_sig in state.action_history_signatures and not isinstance(
             call, SubmitAction
         ):
             state.stop_reason = f"repeated_no_progress_action:{call.action}"
             store.append_event_and_edge_state(
-                study_id,
+                state.study_id,
                 source="rule",
-                edge_id=edge.edge_id,
+                edge_id=state.edge.edge_id,
                 observed_ids=selection.observed_ids,
                 gap=selection.gap,
                 action="halt_repeated_action",
@@ -1616,67 +1261,125 @@ async def investigate_edge(
                 edge_round=state.round_index,
                 edge_state_payload={"stop_reason": state.stop_reason},
             )
-            state.phase = "FINALIZE"
+            state.phase = (
+                "VERIFY"
+                if any(state.banked_approved_by_version.values())
+                else "FINALIZE"
+            )
             break
 
         state.action_history_signatures.append(action_sig)
 
         if isinstance(call, SubmitAction):
-            # Move into L2 + L3 verification!
-            ok_l2_l3, l2_l3_gaps, _ver_recs = _check_l2_and_l3_proposals(
-                call.proposals,
-                active_doc,
-                binding,
-                set(state.findings.read_sentence_ids),
-                target_aliases,
+            assert state.findings.binding is not None
+            state.pending_needs_evidence_by_version[active_vid] = []
+            can_follow_up = (
+                allow_exploration_tools
+                and not state.l3_retry_used
+                and state.round_index < state.hard_max_rounds
             )
-            if not ok_l2_l3 and not state.l3_retry_used and state.round_index < state.hard_max_rounds:
-                # Expand soft limit by 1 round to allow resolving the concrete evidence gap!
-                state.l3_retry_used = True
-                current_max_rounds = min(
-                    state.hard_max_rounds, max(current_max_rounds, state.round_index + 2)
-                )
-                state.findings.open_gaps = l2_l3_gaps
-                state.findings.latest_action_result = {
-                    "action": "submit_verification_feedback",
-                    "verdict": "NEEDS_EVIDENCE",
-                    "missing_or_ambiguous_facts": l2_l3_gaps,
-                    "suggested_actions": ["search_document", "read_passages", "inspect_reference"],
-                }
-                store.append_event_and_edge_state(
-                    study_id,
-                    source="model",
-                    edge_id=edge.edge_id,
-                    observed_ids=selection.observed_ids,
-                    gap=selection.gap,
-                    action="submit_needs_evidence",
-                    reason=selection.reason + " -> L2/L3 requested follow-up: " + "; ".join(l2_l3_gaps),
-                    result_ids=[],
-                    judgment_delta="NEEDS_EVIDENCE",
-                    cost={
-                        "prompt_tokens": gw_res.prompt_tokens,
-                        "completion_tokens": gw_res.completion_tokens,
-                        "reused": gw_res.reused_from_store,
-                    },
-                    raw_output_ref=gw_res.request_key,
-                    edge_status="in_progress",
-                    edge_round=state.round_index,
-                    edge_state_payload={"open_gaps": l2_l3_gaps},
-                )
-                continue
+            effective_aliases = [*target_aliases, *task.discovered_aliases]
+            batch_adj = adjudicate_submitted_proposals(
+                call.proposals,
+                doc=active_doc,
+                binding=state.findings.binding,
+                delivered_sentence_ids=set(state.findings.delivered_sentence_ids),
+                read_sentence_ids=set(state.findings.read_sentence_ids),
+                target_aliases=effective_aliases,
+                can_request_followup=can_follow_up,
+                failed_fingerprints_at_epoch=state.failed_fingerprints_by_version_epoch.get(
+                    state.current_epoch_key()
+                ),
+                round_index=state.round_index,
+            )
 
-            state.pending_proposals = list(call.proposals)
-            state.stop_reason = "submitted_candidate_findings"
+            # 1. Bank passing / reviewable proposals immediately so they are NEVER lost!
+            bank = state.banked_approved_by_version.setdefault(active_vid, [])
+            bank_fps = {b.fingerprint for b in bank}
+            for approved_item in batch_adj.ready_for_l4:
+                if approved_item.fingerprint not in bank_fps:
+                    bank.append(approved_item)
+                    bank_fps.add(approved_item.fingerprint)
+                for sid in approved_item.proposal.sentence_ids:
+                    if sid not in state.findings.supporting_sentence_ids:
+                        state.findings.supporting_sentence_ids.append(sid)
+                for lsid in approved_item.proposal.limiting_sentence_ids:
+                    if lsid not in state.findings.limiting_sentence_ids:
+                        state.findings.limiting_sentence_ids.append(lsid)
+
+            # 2. Record terminal failures (`REJECT` / `ABSTAIN`) independently
+            term_bucket = state.terminal_failed_by_version.setdefault(
+                active_vid, []
+            )
+            term_fps = {t.fingerprint for t in term_bucket}
+            epoch_map = state.failed_fingerprints_by_version_epoch.setdefault(
+                state.current_epoch_key(), {}
+            )
+            for t_item in batch_adj.terminal_failed:
+                epoch_map[t_item.fingerprint] = t_item.verdict
+                if t_item.fingerprint not in term_fps:
+                    term_bucket.append(t_item)
+                    term_fps.add(t_item.fingerprint)
+
+            # 3. Resolve `NEEDS_EVIDENCE` items (either targeted follow-up round or terminal abstention)
+            if batch_adj.needs_evidence:
+                scheduled, current_max_rounds, gaps = resolve_evidence_gaps(
+                    state=state,
+                    needs_evidence_items=batch_adj.needs_evidence,
+                    current_max_rounds=current_max_rounds,
+                    can_follow_up=can_follow_up,
+                )
+                if scheduled:
+                    store.append_event_and_edge_state(
+                        state.study_id,
+                        source="model",
+                        edge_id=state.edge.edge_id,
+                        observed_ids=selection.observed_ids,
+                        gap=selection.gap or "; ".join(gaps),
+                        action="submit_needs_evidence",
+                        reason=(
+                            f"{selection.reason} -> banked={len(batch_adj.ready_for_l4)}, "
+                            f"followup_needed={len(batch_adj.needs_evidence)}: {'; '.join(gaps)}"
+                        ),
+                        result_ids=[p.proposal_id for p in batch_adj.ready_for_l4],
+                        judgment_delta=(
+                            f"NEEDS_EVIDENCE(banked={len(batch_adj.ready_for_l4)},"
+                            f"gaps={len(batch_adj.needs_evidence)})"
+                        ),
+                        cost={
+                            "prompt_tokens": gw_res.prompt_tokens,
+                            "completion_tokens": gw_res.completion_tokens,
+                            "reused": gw_res.reused_from_store,
+                        },
+                        raw_output_ref=gw_res.request_key,
+                        edge_status="in_progress",
+                        edge_round=state.round_index,
+                        edge_state_payload={"open_gaps": gaps},
+                    )
+                    continue
+
+            state.stop_reason = (
+                "submitted_candidate_findings"
+                if any(state.banked_approved_by_version.values())
+                else "submitted_proposals_halted_at_verification"
+            )
             store.append_event_and_edge_state(
-                study_id,
+                state.study_id,
                 source="model",
-                edge_id=edge.edge_id,
+                edge_id=state.edge.edge_id,
                 observed_ids=selection.observed_ids,
                 gap=selection.gap,
                 action="submit",
                 reason=selection.reason,
-                result_ids=[f"proposal_{i}" for i in range(len(call.proposals))],
-                judgment_delta=f"submitted_{len(call.proposals)}_proposals",
+                result_ids=[
+                    *[p.proposal_id for p in batch_adj.ready_for_l4],
+                    *[p.proposal_id for p in batch_adj.terminal_failed],
+                    *[p.proposal_id for p in batch_adj.needs_evidence],
+                ],
+                judgment_delta=(
+                    f"submitted(approved_l2_l3={len(batch_adj.ready_for_l4)},"
+                    f"failed_l2_l3={len(batch_adj.terminal_failed) + len(batch_adj.needs_evidence)})"
+                ),
                 cost={
                     "prompt_tokens": gw_res.prompt_tokens,
                     "completion_tokens": gw_res.completion_tokens,
@@ -1686,20 +1389,33 @@ async def investigate_edge(
                 raw_output_ref=gw_res.request_key,
                 edge_status="in_progress",
                 edge_round=state.round_index,
-                edge_state_payload={"proposals": len(call.proposals)},
+                edge_state_payload={
+                    "approved_l2_l3": len(batch_adj.ready_for_l4),
+                    "failed_l2_l3": len(batch_adj.terminal_failed)
+                    + len(batch_adj.needs_evidence),
+                },
             )
             state.phase = "VERIFY"
             break
 
-        # Non-submit action: execute against document / version / person queue
+        # Non-submit action
         prev_ver = state.active_version_id
-        delta, new_ids = step_reading_action(state, selection, registered_docs)
-        if state.active_version_id != prev_ver and state.active_version_id is not None:
-            active_doc, binding, ver_date_ev_id = _refresh_version_artifacts(
-                state.active_version_id
+        delta, new_ids = execute_action(
+            state, selection, registered_docs, task=task
+        )
+        if (
+            state.active_version_id != prev_ver
+            and state.active_version_id is not None
+        ):
+            _register_version_artifacts(
+                state,
+                state.active_version_id,
+                target_work=target_work,
+                citing_work=citing_work,
+                registered_docs=registered_docs,
+                registered_versions=registered_versions,
             )
 
-        # Allow soft-round extension up to hard_max_rounds when new material was uncovered
         if (
             new_ids
             and state.round_index >= current_max_rounds
@@ -1708,9 +1424,9 @@ async def investigate_edge(
             current_max_rounds += 1
 
         store.append_event_and_edge_state(
-            study_id,
+            state.study_id,
             source="model",
-            edge_id=edge.edge_id,
+            edge_id=state.edge.edge_id,
             observed_ids=selection.observed_ids,
             gap=selection.gap,
             action=call.action,
@@ -1726,16 +1442,63 @@ async def investigate_edge(
             raw_output_ref=gw_res.request_key,
             edge_status="in_progress",
             edge_round=state.round_index,
-            edge_state_payload={"round": state.round_index, "action": call.action},
+            edge_state_payload={
+                "round": state.round_index,
+                "action": call.action,
+            },
         )
 
     if state.phase == "EXPLORE" and state.stop_reason is None:
         state.stop_reason = "exploration_round_limit_reached"
-        state.phase = "FINALIZE"
 
-    # Phase 2: VERIFY — build Evidence slices, run L4 debiased falsification on strong proposals
-    assert state.active_version_id is not None
-    active_doc = registered_docs[state.active_version_id]
+    # Flush any unresolved `NEEDS_EVIDENCE` proposals into `terminal_failed_by_version`
+    # so they are ALWAYS persisted as non-published abstained claims with full audit trails!
+    for vid_key, pending_items in list(state.pending_needs_evidence_by_version.items()):
+        if not pending_items:
+            continue
+        approved_fps = {x.fingerprint for x in state.banked_approved_by_version.get(vid_key, [])}
+        term_bucket = state.terminal_failed_by_version.setdefault(vid_key, [])
+        term_fps = {x.fingerprint for x in term_bucket}
+        for p_item in pending_items:
+            if p_item.fingerprint not in approved_fps and p_item.fingerprint not in term_fps:
+                term_bucket.append(p_item)
+                term_fps.add(p_item.fingerprint)
+        state.pending_needs_evidence_by_version[vid_key] = []
+
+    if state.phase in {"EXPLORE", "FINALIZE"}:
+        state.phase = (
+            "VERIFY"
+            if any(state.banked_approved_by_version.values())
+            or any(state.terminal_failed_by_version.values())
+            else "FINALIZE"
+        )
+
+
+async def verify_proposals(
+    *,
+    state: EdgeReviewState,
+    task: ReadingTaskSpec,
+    target_evidences: Sequence[Evidence],
+    target_aliases: Sequence[str],
+    target_generic_mechs: Sequence[str],
+    registered_docs: dict[str, ParsedDocumentIndex],
+    gateway: OpenAICompatibleGateway,
+    store: StudyStore,
+    enable_l4_verifier: bool = True,
+) -> None:
+    """Verify banked L2/L3-passing proposals for the final active version via L4 and materialize failed claims."""
+    if state.phase != "VERIFY" or state.active_version_id is None:
+        return
+
+    active_vid = state.active_version_id
+    active_doc = registered_docs[active_vid]
+    active_ws = state.version_workspaces.get_or_create(active_vid)
+    binding = active_ws.binding or bind_target_references(
+        active_doc, target_work=task.target_work
+    )
+    neutral_markers = format_neutral_target_markers(binding)
+    effective_aliases = [*target_aliases, *task.discovered_aliases]
+
     target_contrib_ev_ids = [
         ev.evidence_id
         for ev in target_evidences
@@ -1744,230 +1507,67 @@ async def investigate_edge(
     target_date_ev_ids = [
         ev.evidence_id for ev in target_evidences if ev.kind == "date"
     ]
+    ver_date_ev_id = state.version_date_ev_by_version.get(active_vid)
 
-    if state.phase == "VERIFY":
-        for p_idx, prop in enumerate(state.pending_proposals):
-            claim_id = f"claim:{edge.edge_id}:{p_idx + 1}"
-            # If background claim submitted while unread anchors still exist, scope strictly to checked passages!
-            anchors_all = find_explicit_anchor_sentences(
-                active_doc, binding=binding, aliases=target_aliases
+    claim_seq = 0
+    for adj in state.banked_approved_by_version.get(active_vid, []):
+        claim_seq += 1
+        claim_id = f"claim:{state.edge.edge_id}:{claim_seq}"
+        claim_obj = await verify_and_materialize_approved_proposal(
+            study_id=state.study_id,
+            edge=state.edge,
+            claim_id=claim_id,
+            claim_index=claim_seq,
+            adj=adj,
+            doc=active_doc,
+            evidence_pool=state.evidence_pool,
+            target_contrib_ev_ids=target_contrib_ev_ids,
+            target_date_ev_ids=target_date_ev_ids,
+            ver_date_ev_id=ver_date_ev_id,
+            target_in_text_markers=neutral_markers,
+            target_exclusive_aliases=effective_aliases,
+            non_exclusive_generic_mechanisms=target_generic_mechs,
+            gateway=gateway,
+            store=store,
+            enable_l4_verifier=enable_l4_verifier,
+        )
+        state.candidate_claims.append(claim_obj)
+
+    for failed_adj in state.terminal_failed_by_version.get(active_vid, []):
+        claim_seq += 1
+        claim_id = f"claim:{state.edge.edge_id}:{claim_seq}"
+        state.candidate_claims.append(
+            materialize_non_published_claim(
+                claim_id=claim_id,
+                edge_id=state.edge.edge_id,
+                adj=failed_adj,
             )
-            unread_rem = {a.sentence_id for a in anchors_all} - set(
-                state.findings.read_sentence_ids
-            )
-            active_prop = prop
-            if active_prop.action == "background" and unread_rem:
-                active_prop = active_prop.model_copy(
-                    update={
-                        "scope": f"所查片段仅见背景（尚有 {len(unread_rem)} 处锚点未读完）",
-                        "text": f"所查片段仅见背景引用：{active_prop.text}",
-                    }
-                )
+        )
 
-            # Slice exact single-page `[char_start, char_end)` body evidence(s) from `normalized_page_text`
-            body_ev_prefix = f"ev:body:{edge.edge_id}:{p_idx + 1}"
-            body_evs = evidences_from_sentence_ids(
-                active_doc,
-                active_prop.sentence_ids,
-                evidence_id_prefix=body_ev_prefix,
-                kind="body",
-            )
-            # Flag excluded conflict ONLY when sentence explicitly cites a conflicting author-year suffix
-            sents_sel = [active_doc.sentence_map()[sid] for sid in active_prop.sentence_ids]
-            is_suffix_conflict = _sentences_have_only_author_year_suffix_conflict(
-                sents_sel, binding, target_aliases
-            )
-            grounding_status, coref_sids, ungrounded_sids = _assess_proposal_target_grounding(
-                active_prop.sentence_ids, active_doc, binding, target_aliases
-            )
-            neutral_markers = _format_neutral_target_markers(binding)
+    state.phase = "FINALIZE"
 
-            body_ev_ids: list[str] = []
-            for bev in body_evs:
-                if is_suffix_conflict:
-                    bev.excluded_reason = "reference_suffix_conflict"
-                state.evidence_pool[bev.evidence_id] = bev
-                body_ev_ids.append(bev.evidence_id)
 
-            limiting_ev_ids: list[str] = []
-            if active_prop.limiting_sentence_ids:
-                lim_ev_prefix = f"ev:limit:{edge.edge_id}:{p_idx + 1}"
-                lim_evs = evidences_from_sentence_ids(
-                    active_doc,
-                    active_prop.limiting_sentence_ids,
-                    evidence_id_prefix=lim_ev_prefix,
-                    kind="body",
-                )
-                for lev in lim_evs:
-                    state.evidence_pool[lev.evidence_id] = lev
-                    limiting_ev_ids.append(lev.evidence_id)
+def finalize_edge(
+    *,
+    state: EdgeReviewState,
+    target_work: Work,
+    citing_work: Work,
+    registered_docs: dict[str, ParsedDocumentIndex],
+    registered_versions: dict[str, WorkVersion],
+    store: StudyStore,
+    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    excluded_scholar_names: Sequence[str] = (),
+    enable_l4_verifier: bool = True,
+) -> EdgeInvestigationOutcome:
+    """Run isolated author/honor verification and deterministic L5 offline publication."""
+    assert state.active_version_id is not None
+    active_vid = state.active_version_id
+    active_doc = registered_docs[active_vid]
+    ver_date_ev_id = state.version_date_ev_by_version.get(active_vid)
 
-            # Determine reference entry evidence IDs in this exact citing version
-            chosen_ref_entries = [
-                rid
-                for rid in active_prop.reference_entry_ids
-                if rid in set(binding.matched_entry_ids)
-            ] or list(binding.matched_entry_ids)
-            ref_ev_ids = [
-                f"ev:ref:{edge.edge_id}:{state.active_version_id}:{rid}"
-                for rid in chosen_ref_entries
-                if f"ev:ref:{edge.edge_id}:{state.active_version_id}:{rid}"
-                in state.evidence_pool
-            ]
-
-            review_records: list[VerificationRecord] = []
-            l3_risks: list[str] = []
-            hard_l3_ungrounded = grounding_status == "ungrounded"
-
-            if hard_l3_ungrounded:
-                review_records.append(
-                    VerificationRecord(
-                        target_object_id=claim_id,
-                        layer="L3_attribution",
-                        check_name="target_anchor_grounding_check",
-                        verdict="ABSTAIN",
-                        reason=(
-                            f"Selected sentence(s) {ungrounded_sids} lack target citation markers {neutral_markers} "
-                            "and target-exclusive aliases even within same-paragraph coreference window."
-                        ),
-                        evidence_ids=list(body_ev_ids),
-                    )
-                )
-            else:
-                if grounding_status == "coreference_window":
-                    coref_msg = (
-                        f"cross_sentence_coreference_risk: selected sentences rely on same-paragraph anchor "
-                        f"{coref_sids}; verify pronoun/demonstrative genuinely refers to target {neutral_markers}."
-                    )
-                    l3_risks.append(coref_msg)
-                    review_records.append(
-                        VerificationRecord(
-                            target_object_id=claim_id,
-                            layer="L3_attribution",
-                            check_name="cross_sentence_coreference_risk",
-                            verdict="NEEDS_REVIEW",
-                            reason=coref_msg,
-                            evidence_ids=list(body_ev_ids),
-                        )
-                    )
-
-                if (
-                    active_prop.action in (POSITIVE_SUBSTANTIVE_ACTIONS | {"compare"})
-                    and _is_pure_grouped_without_literal_alias(sents_sel, target_aliases)
-                ):
-                    risk_msg = (
-                        "grouped_citation_without_literal_alias: verify whether adjacent/cross-sentence "
-                        "coreference or class-level comparison genuinely supports attributing this specific "
-                        "action to the cited target reference; if ambiguous across co-cited works, return "
-                        "AMBIGUOUS or INSUFFICIENT_CONTEXT."
-                    )
-                    l3_risks.append(risk_msg)
-                    review_records.append(
-                        VerificationRecord(
-                            target_object_id=claim_id,
-                            layer="L3_attribution",
-                            check_name="grouped_citation_risk_flagged",
-                            verdict="NEEDS_REVIEW",
-                            reason=risk_msg,
-                            evidence_ids=list(body_ev_ids),
-                        )
-                    )
-
-            # Run independent L4 debiased falsification on substantive / positive / coreference-flagged claims
-            if (
-                active_prop.action in SUBSTANTIVE_CLAIM_ACTIONS
-                or active_prop.sentiment == "positive"
-                or bool(l3_risks)
-            ) and not is_suffix_conflict and not hard_l3_ungrounded:
-                l4_res, l4_rec = await run_l4_falsification(
-                    study_id=study_id,
-                    edge_id=edge.edge_id,
-                    claim_index=p_idx + 1,
-                    round_tag="r1",
-                    proposal=active_prop,
-                    doc=active_doc,
-                    gateway=gateway,
-                    store=store,
-                    l3_risk_flags=l3_risks,
-                    target_in_text_markers=neutral_markers,
-                    target_exclusive_aliases=target_aliases,
-                    non_exclusive_generic_mechanisms=target_generic_mechs,
-                )
-                review_records.append(l4_rec)
-
-                # Single-shot `RESTRICT_SCOPE` if L4 found ambiguity/over-claiming (never infinite rewrite!)
-                if (
-                    l4_res is not None
-                    and l4_res.verdict in {"AMBIGUOUS", "INSUFFICIENT_CONTEXT"}
-                    and not state.l4_scope_restrict_used
-                ):
-                    narrowed = _narrow_proposal_scope_once(active_prop, l4_res)
-                    if narrowed is not None:
-                        state.l4_scope_restrict_used = True
-                        review_records.append(
-                            VerificationRecord(
-                                target_object_id=claim_id,
-                                layer="L5_publication",
-                                check_name="restrict_scope_once",
-                                verdict="RESTRICT_SCOPE",
-                                reason=f"Narrowed scope once after L4 {l4_res.verdict}",
-                                evidence_ids=list(body_ev_ids),
-                            )
-                        )
-                        active_prop = narrowed
-                        _, l4_rec2 = await run_l4_falsification(
-                            study_id=study_id,
-                            edge_id=edge.edge_id,
-                            claim_index=p_idx + 1,
-                            round_tag="r2_restricted",
-                            proposal=active_prop,
-                            doc=active_doc,
-                            gateway=gateway,
-                            store=store,
-                            l3_risk_flags=l3_risks,
-                            target_in_text_markers=neutral_markers,
-                            target_exclusive_aliases=target_aliases,
-                            non_exclusive_generic_mechanisms=target_generic_mechs,
-                        )
-                        l4_rec2.round_index = 2
-                        review_records.append(l4_rec2)
-
-            # Assemble internally compatible DNF support set for this exact `active_version_id`
-            support_set: list[str] = [
-                *target_contrib_ev_ids,
-                *target_date_ev_ids,
-                *([ver_date_ev_id] if ver_date_ev_id else []),
-                *ref_ev_ids[:1],
-                *body_ev_ids,
-            ]
-            # Deduplicate preserving order
-            dedup_set = list(dict.fromkeys(support_set))
-
-            state.candidate_claims.append(
-                Claim(
-                    claim_id=claim_id,
-                    edge_id=edge.edge_id,
-                    contribution_id=active_prop.contribution_id,
-                    subject=active_prop.subject,
-                    action=active_prop.action,
-                    object=active_prop.object,
-                    scope=active_prop.scope,
-                    sentiment=active_prop.sentiment,
-                    sentiment_target=active_prop.sentiment_target,
-                    text=active_prop.text,
-                    support_sets=[dedup_set],
-                    limiting_evidence_ids=limiting_ev_ids,
-                    unresolved_conflict=hard_l3_ungrounded,
-                    review=review_records,
-                    raw_explanation=active_prop.explanation,
-                )
-            )
-        state.phase = "FINALIZE"
-
-    # Phase 3: FINALIZE — isolated PersonAttribution check + offline L5 publication
     citing_ver_obj = registered_versions.get(
-        state.active_version_id,
-        WorkVersion(version_id=state.active_version_id, work_id=citing_work.work_id),
+        active_vid,
+        WorkVersion(version_id=active_vid, work_id=citing_work.work_id),
     )
     person_evs, person_attrs = verify_person_attributions_for_version(
         edge=state.edge,
@@ -1983,27 +1583,27 @@ async def investigate_edge(
         state.evidence_pool[pev.evidence_id] = pev
     state.candidate_attributions.extend(person_attrs)
 
-    # Create candidate ReportItems for each candidate Claim, Attribution, and combined edge summary
     for c in state.candidate_claims:
-        state.candidate_report_items.append(
-            ReportItem(
-                item_id=f"item:{c.claim_id}",
-                edge_id=edge.edge_id,
-                target_work_id=target_work.work_id,
-                citing_work_id=citing_work.work_id,
-                kind="claim_statement",
-                text=c.text,
-                claim_ids=[c.claim_id],
-                evidence_ids=list(c.support_sets[0]) if c.support_sets else [],
-                support_sets=c.support_sets,
+        if c.support_sets:
+            state.candidate_report_items.append(
+                ReportItem(
+                    item_id=f"item:{c.claim_id}",
+                    edge_id=state.edge.edge_id,
+                    target_work_id=target_work.work_id,
+                    citing_work_id=citing_work.work_id,
+                    kind="claim_statement",
+                    text=c.text,
+                    claim_ids=[c.claim_id],
+                    evidence_ids=list(c.support_sets[0]),
+                    support_sets=c.support_sets,
+                )
             )
-        )
     for a in state.candidate_attributions:
         if a.text:
             state.candidate_report_items.append(
                 ReportItem(
                     item_id=f"item:{a.attribution_id}",
-                    edge_id=edge.edge_id,
+                    edge_id=state.edge.edge_id,
                     target_work_id=target_work.work_id,
                     citing_work_id=citing_work.work_id,
                     kind="attribution_statement",
@@ -2014,7 +1614,9 @@ async def investigate_edge(
                 )
             )
 
-    pub_policy = PublicationPolicy(require_l4_for_strong_claims=True)
+    pub_policy = PublicationPolicy(
+        require_l4_for_strong_claims=enable_l4_verifier
+    )
     pub_result = evaluate(
         state.candidate_claims,
         list(state.evidence_pool.values()),
@@ -2030,11 +1632,12 @@ async def investigate_edge(
         "completed" if pub_result.published_claim_ids else "abstained"
     )
     state.edge.stop_reason = final_stop
+    state.phase = "DONE"
 
     store.append_event_and_edge_state(
-        study_id,
+        state.study_id,
         source="rule",
-        edge_id=edge.edge_id,
+        edge_id=state.edge.edge_id,
         action="finalize_l5_publication",
         reason=(
             f"Offline L5 finalized: published_claims={len(pub_result.published_claim_ids)}, "
@@ -2061,4 +1664,84 @@ async def investigate_edge(
         publication=pub_result,
         rounds_executed=state.round_index,
         stop_reason=final_stop,
+    )
+
+
+async def investigate_edge(
+    *,
+    study_id: str,
+    edge: CitationEdge,
+    target_work: Work,
+    citing_work: Work,
+    contributions: Sequence[Contribution],
+    target_evidences: Sequence[Evidence],
+    registered_docs: dict[str, ParsedDocumentIndex],
+    registered_versions: dict[str, WorkVersion],
+    gateway: OpenAICompatibleGateway,
+    store: StudyStore,
+    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    excluded_scholar_names: Sequence[str] = (),
+    soft_rounds: int = 3,
+    hard_max_rounds: int = 6,
+    short_doc_char_threshold: int = 75000,
+    max_anchor_previews_override: int | None = None,
+    allow_exploration_tools: bool = True,
+    enable_l4_verifier: bool = True,
+) -> EdgeInvestigationOutcome:
+    """Coordinate `prepare_edge` -> `explore_edge` -> `verify_proposals` -> `finalize_edge`."""
+    state, task, target_aliases, target_generic_mechs, early_outcome = (
+        prepare_edge(
+            study_id=study_id,
+            edge=edge,
+            target_work=target_work,
+            citing_work=citing_work,
+            contributions=contributions,
+            target_evidences=target_evidences,
+            registered_docs=registered_docs,
+            registered_versions=registered_versions,
+            store=store,
+            soft_rounds=soft_rounds,
+            hard_max_rounds=hard_max_rounds,
+        )
+    )
+    if early_outcome is not None:
+        return early_outcome
+
+    await explore_edge(
+        state=state,
+        task=task,
+        target_work=target_work,
+        citing_work=citing_work,
+        target_aliases=target_aliases,
+        registered_docs=registered_docs,
+        registered_versions=registered_versions,
+        gateway=gateway,
+        store=store,
+        short_doc_char_threshold=short_doc_char_threshold,
+        max_anchor_previews_override=max_anchor_previews_override,
+        allow_exploration_tools=allow_exploration_tools,
+    )
+
+    await verify_proposals(
+        state=state,
+        task=task,
+        target_evidences=target_evidences,
+        target_aliases=target_aliases,
+        target_generic_mechs=target_generic_mechs,
+        registered_docs=registered_docs,
+        gateway=gateway,
+        store=store,
+        enable_l4_verifier=enable_l4_verifier,
+    )
+
+    return finalize_edge(
+        state=state,
+        target_work=target_work,
+        citing_work=citing_work,
+        registered_docs=registered_docs,
+        registered_versions=registered_versions,
+        store=store,
+        honor_registry=honor_registry,
+        excluded_scholar_names=excluded_scholar_names,
+        enable_l4_verifier=enable_l4_verifier,
     )

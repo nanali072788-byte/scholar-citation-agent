@@ -319,6 +319,42 @@ def _evaluate_claim(
         )
         return item, None
 
+    # 0b. Enforce persisted L2/L3 review records (failed L2/L3 candidates must never publish!)
+    l2_l3_records = [
+        r for r in item.review if r.layer in {"L2_source", "L3_attribution"}
+    ]
+    if l2_l3_records:
+        if any(r.verdict == "REJECT" for r in l2_l3_records):
+            rej_rec = next(r for r in reversed(l2_l3_records) if r.verdict == "REJECT")
+            item.status = "rejected"
+            item.reason = f"l2_l3_rejected:{rej_rec.reason}"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="l2_l3_gate",
+                    verdict="REJECT",
+                    reason=item.reason,
+                    evidence_ids=list(rej_rec.evidence_ids),
+                )
+            )
+            return item, None
+        latest_l2_l3 = l2_l3_records[-1]
+        if latest_l2_l3.verdict in {"NEEDS_EVIDENCE", "ABSTAIN"}:
+            item.status = "abstained"
+            item.reason = f"l2_l3_unresolved:{latest_l2_l3.verdict}:{latest_l2_l3.reason}"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="l2_l3_gate",
+                    verdict="ABSTAIN",
+                    reason=item.reason,
+                    evidence_ids=list(latest_l2_l3.evidence_ids),
+                )
+            )
+            return item, None
+
     # 1. Check L4 review records if present
     l4_records = [r for r in item.review if r.layer == "L4_semantic"]
     if l4_records:
