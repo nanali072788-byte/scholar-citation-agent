@@ -547,7 +547,18 @@ def _compact_title(title: str | None) -> str:
     return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", title.lower())
 
 
-_ARXIV_BASE_RE = re.compile(r"(\d{4}\.\d{4,5})(?:v\d+)?", re.IGNORECASE)
+_ARXIV_BASE_RE = re.compile(r"(?<![0-9a-z])(\d{4}\.\d{4,5})(?:v\d+)?(?![0-9])", re.IGNORECASE)
+_STANDALONE_ARXIV_RE = re.compile(r"^(\d{4}\.\d{4,5})(?:v\d+)?$", re.IGNORECASE)
+_OPENALEX_WORK_RE = re.compile(r"^w\d+$", re.IGNORECASE)
+
+
+def _is_explicit_arxiv_identifier(raw_lower: str, stripped_lower: str) -> bool:
+    """Return True only when an identifier actually denotes an arXiv work (never a publisher DOI like ICASSP)."""
+    if "arxiv" in raw_lower:
+        return True
+    if raw_lower.startswith(("10.", "doi:", "https://doi.org/", "http://doi.org/")):
+        return False
+    return bool(_STANDALONE_ARXIV_RE.fullmatch(stripped_lower))
 
 
 def _extract_canonical_work_tokens(
@@ -558,31 +569,55 @@ def _extract_canonical_work_tokens(
 ) -> set[str]:
     tokens: set[str] = set()
     if work_id and work_id.strip():
-        tokens.add(work_id.strip().lower())
-    all_raw = [*(identifiers or []), *( [doi] if doi else [] )]
+        wid = work_id.strip().lower()
+        if wid.startswith("https://openalex.org/"):
+            wid = wid[len("https://openalex.org/") :]
+        tokens.add(wid)
+        if _OPENALEX_WORK_RE.fullmatch(wid):
+            tokens.add(f"openalex:{wid}")
+    all_raw = [*(identifiers or []), *([doi] if doi else [])]
     for raw in all_raw:
         if not raw:
             continue
-        low = raw.strip().lower()
-        for pfx in (
-            "https://doi.org/",
-            "http://doi.org/",
-            "doi:",
-            "https://arxiv.org/pdf/",
-            "https://arxiv.org/abs/",
-            "arxiv:",
-            "https://aclanthology.org/",
-            "acl:",
-            "isca:",
+        raw_low = raw.strip().lower()
+        low = raw_low
+        namespace: str | None = None
+        for pfx, ns in (
+            ("https://openalex.org/", "openalex"),
+            ("https://doi.org/", "doi"),
+            ("http://doi.org/", "doi"),
+            ("doi:", "doi"),
+            ("https://arxiv.org/pdf/", "arxiv"),
+            ("http://arxiv.org/pdf/", "arxiv"),
+            ("https://arxiv.org/abs/", "arxiv"),
+            ("http://arxiv.org/abs/", "arxiv"),
+            ("arxiv:", "arxiv"),
+            ("https://aclanthology.org/", "acl"),
+            ("http://aclanthology.org/", "acl"),
+            ("acl:", "acl"),
+            ("isca:", "isca"),
         ):
             if low.startswith(pfx):
                 low = low[len(pfx) :]
+                namespace = ns
+                break
         low = low.removesuffix(".pdf").rstrip("/")
-        if low:
-            tokens.add(low)
-        # Canonicalize arXiv base ID (`1809.08267v1` and `1809.08267v3` -> `arxiv_base:1809.08267`)
-        for am in _ARXIV_BASE_RE.finditer(raw):
-            tokens.add(f"arxiv_base:{am.group(1)}")
+        if not low:
+            continue
+        if namespace is None:
+            if low.startswith("10.") and "/" in low:
+                namespace = "doi"
+            elif _OPENALEX_WORK_RE.fullmatch(low):
+                namespace = "openalex"
+        tokens.add(low)
+        if namespace in {"openalex", "doi", "acl", "isca"}:
+            tokens.add(f"{namespace}:{low}")
+
+        # Canonicalize arXiv base ID (`1809.08267v1` / `10.48550/arxiv.2503.20215` -> `arxiv_base:...`)
+        # strictly on genuine arXiv identifiers — NEVER scan non-arXiv publisher DOIs (e.g. `icassp55912.2026`).
+        if _is_explicit_arxiv_identifier(raw_low, low):
+            for am in _ARXIV_BASE_RE.finditer(low if "arxiv" not in raw_low else raw_low):
+                tokens.add(f"arxiv_base:{am.group(1)}")
     return tokens
 
 

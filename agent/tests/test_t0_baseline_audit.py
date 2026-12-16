@@ -28,6 +28,7 @@ from backend.storage import CACHE, ROOT, RUNS
 from agent.__main__ import main as cli_main
 from agent.audit import (
     PdfSliceVerificationError,
+    _extract_canonical_work_tokens,
     check_blind_test_isolation,
     compute_agent_source_sha256,
     index_pdf_cache_by_sha256,
@@ -451,6 +452,65 @@ class T0BaselineAndPdfAuditTests(unittest.TestCase):
                 ]
             )
             self.assertEqual(rc_fail, 2)
+
+    def test_publisher_doi_never_collides_as_arxiv_and_frozen_27_blind_pool_clean(
+        self,
+    ) -> None:
+        # C1 Regression: IEEE ICASSP DOIs contain `55912.2026`, which previously matched
+        # `_ARXIV_BASE_RE` as `arxiv_base:5912.2026` and caused unrelated papers to collide!
+        toks_audiogen = _extract_canonical_work_tokens(
+            work_id="W4416058506",
+            doi="https://doi.org/10.1109/icassp55912.2026.11461581",
+        )
+        toks_syncspeech = _extract_canonical_work_tokens(
+            work_id="W4407690140",
+            doi="https://doi.org/10.1109/icassp55912.2026.11460607",
+        )
+        self.assertFalse(any(t.startswith("arxiv_base:") for t in toks_audiogen))
+        self.assertFalse(any(t.startswith("arxiv_base:") for t in toks_syncspeech))
+        self.assertEqual(toks_audiogen & toks_syncspeech, set())
+
+        # Genuine arXiv DOIs (`10.48550/arXiv....`) MUST still emit `arxiv_base:...`
+        toks_arxiv_doi = _extract_canonical_work_tokens(
+            doi="https://doi.org/10.48550/arxiv.2503.20215"
+        )
+        self.assertIn("arxiv_base:2503.20215", toks_arxiv_doi)
+        self.assertIn("doi:10.48550/arxiv.2503.20215", toks_arxiv_doi)
+
+        # All 27/27 items in frozen_blind_pool_p0.json (including locked_version_id & source_url)
+        # MUST pass strict blind isolation
+        blind_pool_path = ROOT / "outputs" / "p0_audit" / "frozen_blind_pool_p0.json"
+        self.assertTrue(blind_pool_path.is_file())
+        pool = json.loads(blind_pool_path.read_text(encoding="utf-8"))
+        items = pool["items"]
+        self.assertEqual(len(items), 27)
+
+        lock_path = ROOT / "outputs" / "p2_semantics" / "blind_material_lock_27.json"
+        self.assertTrue(lock_path.is_file())
+        lock_doc = json.loads(lock_path.read_text(encoding="utf-8"))
+        self.assertEqual(lock_doc["llm_calls_executed"], 0)
+        self.assertFalse(lock_doc["predictions_included"])
+        self.assertFalse(lock_doc["human_labels_populated"])
+        lock_by_cid = {it["citing_work_id"]: it["locked_material"] for it in lock_doc["items"]}
+
+        for item in items:
+            lm = lock_by_cid[item["citing_work_id"]]
+            extra_ids = [
+                x
+                for x in (lm.get("locked_version_id"), lm.get("source_url"))
+                if x
+            ]
+            ok, reason = check_blind_test_isolation(
+                citing_work_id=item["citing_work_id"],
+                title=item["title"],
+                doi=item.get("doi"),
+                identifiers=extra_ids,
+                strict_exclude_historical_run=True,
+            )
+            self.assertTrue(
+                ok,
+                f"Blind pool item {item['citing_work_id']} ({item['title']}) failed isolation: {reason}",
+            )
 
 
 if __name__ == "__main__":
