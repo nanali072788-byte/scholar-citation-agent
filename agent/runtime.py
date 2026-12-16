@@ -24,6 +24,7 @@ import httpx
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, NativeOutput, RunContext, ToolOutput, UsageLimits
+from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 
@@ -485,11 +486,39 @@ async def investigate_citation(
 ) -> RuntimeInvestigationResult:
     """Declarative single-edge scholarly investigation using PydanticAI + Domain Harness."""
     explorer = build_citation_explorer_agent(explorer_model)
-    res = await explorer.run(
-        initial_prompt,
-        deps=deps,
-        usage_limits=UsageLimits(request_limit=request_limit),
-    )
+    try:
+        res = await explorer.run(
+            initial_prompt,
+            deps=deps,
+            usage_limits=UsageLimits(request_limit=request_limit),
+        )
+    except UsageLimitExceeded as exc:
+        attempt_ids = [
+            a.attempt_id for a in (transport_recorder.attempts if transport_recorder else [])
+        ]
+        tool_ids = [t.tool_call_id for t in deps.tool_executions]
+        return RuntimeInvestigationResult(
+            edge_id=deps.edge.edge_id,
+            version_id=deps.doc.version_id,
+            proposals=[],
+            decisions=[
+                AcademicDecisionRecord(
+                    decision_id=f"dec:{deps.edge.edge_id}:limit_halt",
+                    edge_id=deps.edge.edge_id,
+                    version_id=deps.doc.version_id,
+                    verdict="ABSTAIN",
+                    reason=f"Explorer reached request_limit ({request_limit}): {exc}",
+                    attempt_ids=attempt_ids,
+                    tool_call_ids=tool_ids,
+                )
+            ],
+            verification_records=[],
+            model_attempts=list(transport_recorder.attempts) if transport_recorder else [],
+            tool_executions=list(deps.tool_executions),
+            material_ledger=deps.material_ledger,
+            abstained=True,
+            stop_reason="usage_limit_exceeded",
+        )
     drafts = res.output.proposals
     ver_records: list[VerificationRecord] = []
     decisions: list[AcademicDecisionRecord] = []
