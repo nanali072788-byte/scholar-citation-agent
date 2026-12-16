@@ -37,6 +37,10 @@ from .audit import (
     verify_snapshot_pdf_slices,
 )
 from .gateway import OpenAICompatibleGateway
+from .metrics import (
+    build_edge_fact_row,
+    compute_supplement_diagnostic,
+)
 from .publication import PublicationPolicy, PublicationResult, evaluate
 from .reading import (
     ParsedDocumentIndex,
@@ -62,6 +66,7 @@ from .review import (
     load_honor_registry,
 )
 from .schemas import (
+    AgentEvent,
     CitationEdge,
     Claim,
     Contribution,
@@ -762,20 +767,30 @@ async def _run_study_pipeline(
         for tid in selection_plan.selected_work_ids:
             s_plan = sampling_plans[tid]
             if s_plan.supplement_reason is None:
-                init_attributable = sum(
-                    1
-                    for row in s_plan.initial_sample
-                    if f"edge:{tid}<-{row.citing_work_id}" in outcomes_by_edge
-                    and len(
-                        outcomes_by_edge[
-                            f"edge:{tid}<-{row.citing_work_id}"
-                        ].publication.published_claim_ids
+                init_fact_rows = []
+                for row in s_plan.initial_sample:
+                    eid_init = f"edge:{tid}<-{row.citing_work_id}"
+                    if eid_init not in outcomes_by_edge:
+                        continue
+                    out_init = outcomes_by_edge[eid_init]
+                    ev_init_map = {e.evidence_id: e for e in out_init.evidence}
+                    init_fact_rows.append(
+                        build_edge_fact_row(
+                            out_init.edge,
+                            works_map=works_map,
+                            versions_map=versions_map,
+                            ev_map=ev_init_map,
+                            active_evidence_ids=set(
+                                out_init.publication.active_evidence_ids
+                            ),
+                            edge_claims=out_init.publication.claims,
+                            edge_attributions=out_init.publication.attributions,
+                        )
                     )
-                    > 0
-                )
+                supp_diag = compute_supplement_diagnostic(tid, init_fact_rows)
                 updated_plan = decide_one_round_supplement(
                     s_plan,
-                    attributable_verified_count=init_attributable,
+                    attributable_verified_count=supp_diag.attributable_published_edges_count,
                     max_supplement=contract.citation_sampling.max_supplement_pairs_per_work,
                 )
                 sampling_plans[tid] = updated_plan
@@ -1099,11 +1114,18 @@ def replay(
         ev_json = json.loads(
             (snap_dir / "evidence.json").read_text(encoding="utf-8")
         )
+        events_json = json.loads(
+            (snap_dir / "events.json").read_text(encoding="utf-8")
+        )
         cov_json = json.loads(
             (snap_dir / "coverage.json").read_text(encoding="utf-8")
         )
 
         ev_bundle = EvidenceBundleExport.model_validate(ev_json)
+        archived_events = [
+            AgentEvent.model_validate(e)
+            for e in (events_json.get("events") or [])
+        ]
         selection_plan = RepresentativeSelectionPlan.model_validate(
             sel_json["selection_plan"]
         )
@@ -1158,6 +1180,14 @@ def replay(
             )
 
         works_map = {w.work_id: w for w in ev_bundle.works}
+        has_extended_cov = "stratified_fact_summary" in cov_json
+        archived_catalogs = (
+            (cov_json.get("identity_catalog_audit") or {}).get(
+                "checked_catalogs"
+            )
+            if not has_extended_cov
+            else None
+        )
         recomputed_cov = compute_coverage_summary(
             study_id=study_id,
             snapshot_id=snapshot_id,
@@ -1168,6 +1198,11 @@ def replay(
             edges=ev_bundle.edges,
             publication=recomputed_pub,
             honor_registry=active_honor_registry,
+            versions=ev_bundle.versions,
+            evidences=ev_bundle.evidence,
+            events=archived_events,
+            include_extended_metrics=has_extended_cov,
+            checked_catalogs_override=archived_catalogs,
         )
         cov_match = recomputed_cov == cov_json
         if not cov_match:
