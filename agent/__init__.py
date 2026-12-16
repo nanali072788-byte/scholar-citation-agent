@@ -146,10 +146,13 @@ from .verification import (
     DirectedEvidenceGap,
     PROOF_OBLIGATIONS,
     ProofObligation,
+    ResolvedEvidenceBundle,
     adjudicate_submitted_proposals,
+    build_l4_payload_from_bundle,
     check_claim_proof_obligations,
     detect_claim_risk_signals,
     detect_directed_evidence_gap,
+    resolve_proposal_evidence_bundle,
 )
 
 __all__ = [
@@ -192,6 +195,7 @@ __all__ = [
     "ReadingTaskSpec",
     "ReferenceEntry",
     "ReferenceEntryBindingDiagnostic",
+    "ResolvedEvidenceBundle",
     "ScholarToolsAdapter",
     "SentenceAttributionReport",
     "SnapshotPdfAuditResult",
@@ -208,9 +212,11 @@ __all__ = [
     "bind_target_references_from_list",
     "build_context",
     "build_edge_fact_row",
+    "build_l4_payload_from_bundle",
     "build_masked_document_index",
     "build_report_view",
     "build_study_fact_table",
+    "resolve_proposal_evidence_bundle",
     "check_blind_test_isolation",
     "check_html_and_json_consistency",
     "collect_dependency_versions",

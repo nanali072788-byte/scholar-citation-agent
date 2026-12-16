@@ -47,6 +47,8 @@ PdfSliceErrorKind = Literal[
     "page_hash_mismatch",
     "slice_bounds_error",
     "quote_slice_mismatch",
+    "visual_region_bounds_error",
+    "visual_region_hash_mismatch",
 ]
 
 
@@ -289,11 +291,117 @@ def verify_pdf_evidence_against_doc(
     return None
 
 
+def verify_pdf_visual_region_against_file(
+    ev: Evidence,
+    pdf_path: Path | str,
+) -> PdfSliceFailure | None:
+    """Re-render a `pdf_visual_region` evidence offline from `pdf_path` and verify `region_sha256`."""
+    from .retrieval import render_pdf_visual_region
+
+    loc = ev.locator
+    if loc.kind != "pdf_visual_region":
+        return None
+    if not ev.content_sha256:
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind="missing_content_sha256",
+            detail="pdf_visual_region evidence is missing content_sha256",
+        )
+    if not loc.region_sha256:
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind="visual_region_hash_mismatch",
+            detail="pdf_visual_region locator is missing region_sha256",
+        )
+    if loc.page is None or not loc.bbox or len(loc.bbox) != 4:
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind="visual_region_bounds_error",
+            detail=f"invalid page={loc.page} or bbox={loc.bbox}",
+        )
+    path = Path(pdf_path)
+    if not path.is_file():
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind="cache_missing",
+            detail=f"PDF file does not exist: {path.name}",
+        )
+    try:
+        raw_bytes = path.read_bytes()
+    except OSError as exc:
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind="pdf_unreadable",
+            detail=str(exc),
+        )
+    actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+    if actual_sha != ev.content_sha256:
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind="content_sha256_mismatch",
+            detail=f"expected={ev.content_sha256}, actual={actual_sha}",
+        )
+    try:
+        _png, rerendered_loc = render_pdf_visual_region(
+            path,
+            page=loc.page,
+            bbox=loc.bbox,
+            dpi=loc.render_dpi or 150,
+            associated_caption=loc.associated_caption,
+        )
+    except ValueError as exc:
+        err_kind: PdfSliceErrorKind = (
+            "page_out_of_range" if "out of range" in str(exc).lower() else "visual_region_bounds_error"
+        )
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind=err_kind,
+            detail=str(exc),
+        )
+    except Exception as exc:
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind="pdf_unreadable",
+            detail=f"{type(exc).__name__}: {exc}",
+        )
+
+    if rerendered_loc.region_sha256 != loc.region_sha256:
+        return PdfSliceFailure(
+            evidence_id=ev.evidence_id,
+            display_id=ev.display_id,
+            kind=ev.kind,
+            error_kind="visual_region_hash_mismatch",
+            detail=(
+                f"page {loc.page} bbox={loc.bbox} dpi={loc.render_dpi or 150} region_sha256 mismatch: "
+                f"expected={loc.region_sha256}, got={rerendered_loc.region_sha256}"
+            ),
+        )
+    return None
+
+
 def verify_pdf_evidence_against_file(
     ev: Evidence,
     pdf_path: Path | str,
 ) -> PdfSliceFailure | None:
-    """Verify a single `pdf_char_range` `Evidence` directly against a specific PDF file path."""
+    """Verify a single `pdf_char_range` or `pdf_visual_region` `Evidence` directly against a PDF file."""
+    if ev.locator.kind == "pdf_visual_region":
+        return verify_pdf_visual_region_against_file(ev, pdf_path)
     if ev.locator.kind != "pdf_char_range":
         return None
     if not ev.content_sha256:
@@ -409,7 +517,9 @@ def verify_snapshot_pdf_slices(
         bundle = EvidenceBundleExport.model_validate(ev_raw)
 
         pdf_evidences = [
-            ev for ev in bundle.evidence if ev.locator.kind == "pdf_char_range"
+            ev
+            for ev in bundle.evidence
+            if ev.locator.kind in {"pdf_char_range", "pdf_visual_region"}
         ]
         sha_map = (
             dict(explicit_pdf_by_sha)
@@ -481,7 +591,7 @@ def verify_snapshot_pdf_slices(
                         display_id=ev.display_id,
                         kind=ev.kind,
                         error_kind="missing_content_sha256",
-                        detail="pdf_char_range evidence is missing content_sha256",
+                        detail=f"{ev.locator.kind} evidence is missing content_sha256",
                     )
                 )
                 continue
@@ -498,8 +608,13 @@ def verify_snapshot_pdf_slices(
                 )
                 continue
 
-            doc = parsed_docs[ev.content_sha256]
-            fail = verify_pdf_evidence_against_doc(ev, doc)
+            if ev.locator.kind == "pdf_visual_region":
+                fail = verify_pdf_visual_region_against_file(
+                    ev, sha_map[ev.content_sha256]
+                )
+            else:
+                doc = parsed_docs[ev.content_sha256]
+                fail = verify_pdf_evidence_against_doc(ev, doc)
             if fail is not None:
                 failures.append(fail)
             else:

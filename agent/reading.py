@@ -203,6 +203,12 @@ class ParsedDocumentIndex(StrictModel):
     def sentence_map(self) -> dict[str, IndexedSentence]:
         return {s.sentence_id: s for s in self.sentences}
 
+    def caption_map(self) -> dict[str, IndexedCaption]:
+        return {c.caption_id: c for c in self.captions}
+
+    def footnote_map(self) -> dict[str, FootnoteEntry]:
+        return {f.footnote_id: f for f in self.footnotes}
+
     def reference_map(self) -> dict[str, ReferenceEntry]:
         return {r.entry_id: r for r in self.references}
 
@@ -1031,6 +1037,102 @@ def evidences_from_sentence_ids(
         )
         for idx, sid in enumerate(dedup_sids)
     ]
+
+
+def evidences_from_caption_ids(
+    doc: ParsedDocumentIndex,
+    caption_ids: Sequence[str],
+    *,
+    evidence_id_prefix: str,
+) -> list[Evidence]:
+    """Slice each `caption_id` into its exact `norm-v2` `[char_start, char_end)` `Evidence(kind='caption')`."""
+    cmap = doc.caption_map()
+    dedup = list(dict.fromkeys(caption_ids))
+    out: list[Evidence] = []
+    for idx, cid in enumerate(dedup):
+        cap = cmap.get(cid)
+        if cap is None:
+            raise ValueError(f"Unknown caption_id {cid!r} in {doc.version_id}")
+        quote = doc.verify_slice(cap.page, cap.char_start, cap.char_end)
+        eid = evidence_id_prefix if len(dedup) == 1 else f"{evidence_id_prefix}:c{idx + 1}"
+        url_with_page = (
+            f"{doc.source_url}#page={cap.page}"
+            if doc.source_url and "#page=" not in doc.source_url
+            else doc.source_url
+        )
+        out.append(
+            Evidence(
+                evidence_id=eid,
+                kind="caption",
+                work_id=doc.work_id,
+                version_id=doc.version_id,
+                source_url=url_with_page,
+                locator=EvidenceLocator(
+                    kind="pdf_char_range",
+                    page=cap.page,
+                    section=cap.section,
+                    sentence_ids=[cap.caption_id],
+                    char_start=cap.char_start,
+                    char_end=cap.char_end,
+                    normalizer_version=doc.normalizer_version,
+                    page_text_sha256=cap.page_text_sha256,
+                ),
+                quote=quote,
+                content_sha256=doc.content_sha256,
+                excerpt_only=False,
+                verified=True,
+            )
+        )
+    return out
+
+
+def evidences_from_footnote_ids(
+    doc: ParsedDocumentIndex,
+    footnote_ids: Sequence[str],
+    *,
+    evidence_id_prefix: str,
+) -> list[Evidence]:
+    """Slice each `footnote_id` into its exact `norm-v2` `[char_start, char_end)` `Evidence(kind='footnote')`."""
+    fmap = doc.footnote_map()
+    dedup = list(dict.fromkeys(footnote_ids))
+    out: list[Evidence] = []
+    for idx, fid in enumerate(dedup):
+        fn = fmap.get(fid)
+        if fn is None:
+            raise ValueError(f"Unknown footnote_id {fid!r} in {doc.version_id}")
+        page_obj = doc.page_by_num(fn.page)
+        if page_obj is None:
+            raise ValueError(f"Page {fn.page} missing in {doc.version_id}")
+        quote = doc.verify_slice(fn.page, fn.char_start, fn.char_end)
+        eid = evidence_id_prefix if len(dedup) == 1 else f"{evidence_id_prefix}:f{idx + 1}"
+        url_with_page = (
+            f"{doc.source_url}#page={fn.page}"
+            if doc.source_url and "#page=" not in doc.source_url
+            else doc.source_url
+        )
+        out.append(
+            Evidence(
+                evidence_id=eid,
+                kind="footnote",
+                work_id=doc.work_id,
+                version_id=doc.version_id,
+                source_url=url_with_page,
+                locator=EvidenceLocator(
+                    kind="pdf_char_range",
+                    page=fn.page,
+                    sentence_ids=[fn.footnote_id],
+                    char_start=fn.char_start,
+                    char_end=fn.char_end,
+                    normalizer_version=doc.normalizer_version,
+                    page_text_sha256=page_obj.text_sha256,
+                ),
+                quote=quote,
+                content_sha256=doc.content_sha256,
+                excerpt_only=False,
+                verified=True,
+            )
+        )
+    return out
 
 
 # ---------------------------------------------------------------------------

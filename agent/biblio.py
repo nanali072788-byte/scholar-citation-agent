@@ -508,9 +508,13 @@ def _check_title_match_in_ref(
     if idx >= 0:
         if len(exp_tokens) <= 4:
             # Ensure short titles like `Transfer Learning` don't match `Deep Transfer Learning for Vision`
-            word_pat = r"(?<![a-z0-9])" + r"[\s\-:]+".join(
-                re.escape(t) for t in exp_tokens
-            ) + r"(?=\s*[.,;”\"'(\[]|$)"
+            has_digit = any(any(c.isdigit() for c in t) for t in exp_tokens)
+            tail_delim = r"[.:,;”\"'(\[]" if has_digit else r"[.,;”\"'(\[]"
+            word_pat = (
+                r"(?<![a-z0-9])"
+                + r"[\s\-:]+".join(re.escape(t) for t in exp_tokens)
+                + rf"(?=\s*{tail_delim}|$)"
+            )
             if not re.search(word_pat, ref_fold_low):
                 return False, None
         return True, "full_title_compact"

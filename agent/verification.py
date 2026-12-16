@@ -27,7 +27,7 @@ from typing import Any, Literal, Sequence
 
 from pydantic import Field
 
-from .biblio import TargetReferenceBinding, text_mentions_any_alias
+from .biblio import ReferenceEntry, TargetReferenceBinding, text_mentions_any_alias
 from .context import (
     ReadingContextBudget,
     ReadingFindingsState,
@@ -37,7 +37,16 @@ from .context import (
 )
 from .gateway import OpenAICompatibleGateway
 from .publication import POSITIVE_SUBSTANTIVE_ACTIONS, SUBSTANTIVE_CLAIM_ACTIONS
-from .reading import ParsedDocumentIndex, evidences_from_sentence_ids
+from .reading import (
+    FootnoteEntry,
+    IndexedCaption,
+    IndexedSentence,
+    ParsedDocumentIndex,
+    evidences_from_caption_ids,
+    evidences_from_footnote_ids,
+    evidences_from_sentence_ids,
+)
+from .retrieval import LayoutBlockOverlay, LevelBLayoutOverlay
 from .schemas import (
     CandidateClaimProposal,
     CitationEdge,
@@ -128,12 +137,69 @@ _ARCH_ADOPTION_IN_REUSE_PHRASES: tuple[str, ...] = (
 )
 
 
+class ResolvedEvidenceBundle(StrictModel):
+    """Unified, deterministically verified evidence bundle shared across Explorer, L2/L3, L4, and L5."""
+
+    version_id: str
+    body_sentences: list[IndexedSentence] = Field(default_factory=list)
+    captions: list[IndexedCaption] = Field(default_factory=list)
+    footnotes: list[FootnoteEntry] = Field(default_factory=list)
+    table_regions: list[LayoutBlockOverlay] = Field(default_factory=list)
+    visual_regions: list[Evidence] = Field(default_factory=list)
+    reference_entries: list[ReferenceEntry] = Field(default_factory=list)
+    limiting_sentences: list[IndexedSentence] = Field(default_factory=list)
+    limiting_captions: list[IndexedCaption] = Field(default_factory=list)
+
+    @property
+    def evidence_kinds_present(self) -> list[str]:
+        kinds: list[str] = []
+        if self.body_sentences:
+            kinds.append("body")
+        if self.captions:
+            kinds.append("caption")
+        if self.footnotes:
+            kinds.append("footnote")
+        if self.table_regions:
+            kinds.append("table")
+        if self.visual_regions:
+            kinds.append("visual_region")
+        if self.reference_entries:
+            kinds.append("reference_entry")
+        return kinds
+
+    @property
+    def primary_material_ids(self) -> list[str]:
+        return list(
+            dict.fromkeys(
+                [
+                    *(s.sentence_id for s in self.body_sentences),
+                    *(c.caption_id for c in self.captions),
+                    *(f.footnote_id for f in self.footnotes),
+                    *(t.block_id for t in self.table_regions),
+                    *(v.evidence_id for v in self.visual_regions),
+                ]
+            )
+        )
+
+    @property
+    def limiting_material_ids(self) -> list[str]:
+        return list(
+            dict.fromkeys(
+                [
+                    *(s.sentence_id for s in self.limiting_sentences),
+                    *(c.caption_id for c in self.limiting_captions),
+                ]
+            )
+        )
+
+
 class AdjudicatedProposal(StrictModel):
     proposal_id: str
     version_id: str
     proposal: CandidateClaimProposal
     verdict: ProposalAdjudicationVerdict
     resolved_reference_entry_ids: list[str] = Field(default_factory=list)
+    resolved_bundle: ResolvedEvidenceBundle | None = None
     l3_risk_flags: list[str] = Field(default_factory=list)
     verification_records: list[VerificationRecord] = Field(default_factory=list)
     gap_message: str | None = None
@@ -388,6 +454,8 @@ def compute_proposal_fingerprint(
     version_id: str,
     prop: CandidateClaimProposal,
 ) -> str:
+    sem_eids = sorted(prop.semantics.evidence_ids) if prop.semantics else []
+    sem_leids = sorted(prop.semantics.limiting_evidence_ids) if prop.semantics else []
     canonical = json.dumps(
         {
             "version_id": version_id,
@@ -399,6 +467,8 @@ def compute_proposal_fingerprint(
             "sentence_ids": sorted(prop.sentence_ids),
             "reference_entry_ids": sorted(prop.reference_entry_ids),
             "limiting_sentence_ids": sorted(prop.limiting_sentence_ids),
+            "semantics_evidence_ids": sem_eids,
+            "semantics_limiting_evidence_ids": sem_leids,
             "text": prop.text.strip(),
         },
         ensure_ascii=False,
@@ -759,6 +829,401 @@ def resolve_proposal_reference_binding(
     )
 
 
+def resolve_proposal_evidence_bundle(
+    *,
+    proposal_id: str,
+    proposal: CandidateClaimProposal,
+    doc: ParsedDocumentIndex,
+    binding: TargetReferenceBinding,
+    visible_material_ids: set[str],
+    observed_material_ids: set[str],
+    can_request_followup: bool,
+    layout_overlay: LevelBLayoutOverlay | None = None,
+    visual_evidence_map: dict[str, Evidence] | None = None,
+    round_index: int = 1,
+) -> tuple[
+    ProposalAdjudicationVerdict | None,
+    ResolvedEvidenceBundle | None,
+    list[str],
+    list[VerificationRecord],
+    str | None,
+]:
+    """Resolve & deterministically verify every cited material ID into a single `ResolvedEvidenceBundle`.
+
+    Enforces `all(...)` existence, active-version membership, strict request-serialized visibility
+    (`visible_material_ids`), strict reference binding (zero silent fallback on explicit wrong/unknown
+    `reference_entry_ids`), and proof obligations.
+    """
+    records: list[VerificationRecord] = []
+    smap = doc.sentence_map()
+    cmap = doc.caption_map()
+    fmap = doc.footnote_map()
+    rmap = doc.reference_map()
+    tmap: dict[str, LayoutBlockOverlay] = (
+        {t.block_id: t for t in layout_overlay.tables} if layout_overlay is not None else {}
+    )
+    vmap: dict[str, Evidence] = dict(visual_evidence_map or {})
+
+    sem_primary_raw = list(proposal.semantics.evidence_ids) if proposal.semantics else []
+    sem_limit_raw = (
+        list(proposal.semantics.limiting_evidence_ids) if proposal.semantics else []
+    )
+
+    # Separate any bibliography entry IDs mistakenly placed in `semantics.evidence_ids`
+    sem_ref_ids = [mid for mid in sem_primary_raw if mid in rmap]
+    primary_ids = list(
+        dict.fromkeys(
+            [
+                *proposal.sentence_ids,
+                *(mid for mid in sem_primary_raw if mid not in rmap),
+            ]
+        )
+    )
+    limiting_ids = list(
+        dict.fromkeys([*proposal.limiting_sentence_ids, *sem_limit_raw])
+    )
+    all_content_ids = list(dict.fromkeys([*primary_ids, *limiting_ids]))
+
+    # 1. `all(...)` existence & active-version check across sentences, captions, footnotes, tables, visuals
+    unknown_ids: list[str] = []
+    cross_version_ids: list[str] = []
+    for mid in all_content_ids:
+        if mid in smap or mid in cmap or mid in fmap or mid in tmap:
+            continue
+        if mid in vmap:
+            vev = vmap[mid]
+            if vev.version_id and vev.version_id != doc.version_id:
+                cross_version_ids.append(mid)
+            continue
+        unknown_ids.append(mid)
+
+    if unknown_ids:
+        msg = f"{proposal_id}: Unknown sentence/material IDs {unknown_ids} in {doc.version_id}."
+        records.append(
+            VerificationRecord(
+                target_object_id=proposal_id,
+                layer="L2_source",
+                check_name="sentence_existence_check",
+                verdict="REJECT",
+                reason=msg,
+                round_index=round_index,
+            )
+        )
+        return "REJECT", None, [], records, msg
+
+    if cross_version_ids:
+        msg = (
+            f"{proposal_id}: Cited visual/material IDs {cross_version_ids} belong to a different "
+            f"version than active {doc.version_id}."
+        )
+        records.append(
+            VerificationRecord(
+                target_object_id=proposal_id,
+                layer="L2_source",
+                check_name="cross_version_material_guard",
+                verdict="REJECT",
+                reason=msg,
+                round_index=round_index,
+            )
+        )
+        return "REJECT", None, [], records, msg
+
+    # 2. Strict request-serialized visibility check (`visible_material_ids` vs compacted `observed_material_ids`)
+    non_visible_ids = [mid for mid in all_content_ids if mid not in visible_material_ids]
+    if non_visible_ids:
+        evicted_ids = [mid for mid in non_visible_ids if mid in observed_material_ids]
+        never_seen_ids = [mid for mid in non_visible_ids if mid not in observed_material_ids]
+        verdict_u: ProposalAdjudicationVerdict = (
+            "NEEDS_EVIDENCE" if can_request_followup else "ABSTAIN"
+        )
+        if never_seen_ids:
+            check_nm = "undelivered_evidence_guard"
+            msg = (
+                f"{proposal_id}: Material(s) {never_seen_ids} exist in document {doc.version_id} "
+                "but were NEVER delivered to model context; call read_passages to inspect them before citing."
+            )
+        else:
+            check_nm = "evicted_from_visible_context_guard"
+            msg = (
+                f"{proposal_id}: Material(s) {evicted_ids} were compacted out of current request-visible "
+                f"context in {doc.version_id}; reload verbatim text into visible context before confirming."
+            )
+        records.append(
+            VerificationRecord(
+                target_object_id=proposal_id,
+                layer="L2_source",
+                check_name=check_nm,
+                verdict=verdict_u,
+                reason=msg,
+                round_index=round_index,
+            )
+        )
+        return verdict_u, None, [], records, msg
+
+    # 3. Strict reference entry resolution (`REF_NONEXISTENT` / wrong ref / conflict -> deterministic fail!)
+    effective_prop = proposal
+    if sem_ref_ids:
+        merged_refs = list(dict.fromkeys([*proposal.reference_entry_ids, *sem_ref_ids]))
+        effective_prop = proposal.model_copy(update={"reference_entry_ids": merged_refs})
+
+    ref_fail_verdict, resolved_refs, ref_rec, ref_gap = (
+        resolve_proposal_reference_binding(
+            proposal_id=proposal_id,
+            prop=effective_prop,
+            doc=doc,
+            binding=binding,
+            can_request_followup=can_request_followup,
+            round_index=round_index,
+        )
+    )
+    if ref_rec is not None:
+        records.append(ref_rec)
+    if ref_fail_verdict is not None:
+        return ref_fail_verdict, None, [], records, ref_gap
+
+    # 4. Assemble typed `ResolvedEvidenceBundle`
+    bundle = ResolvedEvidenceBundle(
+        version_id=doc.version_id,
+        body_sentences=[smap[mid] for mid in primary_ids if mid in smap],
+        captions=[cmap[mid] for mid in primary_ids if mid in cmap],
+        footnotes=[fmap[mid] for mid in primary_ids if mid in fmap],
+        table_regions=[tmap[mid] for mid in primary_ids if mid in tmap],
+        visual_regions=[vmap[mid] for mid in primary_ids if mid in vmap],
+        reference_entries=[rmap[rid] for rid in resolved_refs if rid in rmap],
+        limiting_sentences=[smap[mid] for mid in limiting_ids if mid in smap],
+        limiting_captions=[cmap[mid] for mid in limiting_ids if mid in cmap],
+    )
+
+    # 5. Tier-1 structural proof obligations strictly on verified `bundle.evidence_kinds_present`
+    ok_ob, missing_ob = check_claim_proof_obligations(
+        proposal,
+        evidence_kinds_present=bundle.evidence_kinds_present,
+    )
+    if not ok_ob:
+        verdict_ob: ProposalAdjudicationVerdict = (
+            "NEEDS_EVIDENCE" if can_request_followup else "REJECT"
+        )
+        msg = (
+            f"{proposal_id}: Failed structural proof obligation(s) {missing_ob} "
+            f"(verified kinds present: {bundle.evidence_kinds_present})."
+        )
+        records.append(
+            VerificationRecord(
+                target_object_id=proposal_id,
+                layer="L2_source",
+                check_name="proof_obligation_check",
+                verdict=verdict_ob,
+                reason=msg,
+                round_index=round_index,
+            )
+        )
+        return verdict_ob, bundle, resolved_refs, records, msg
+
+    return None, bundle, resolved_refs, records, None
+
+
+def build_l4_payload_from_bundle(
+    *,
+    edge_id: str,
+    claim_index: int,
+    round_tag: str,
+    proposal: CandidateClaimProposal,
+    doc: ParsedDocumentIndex,
+    bundle: ResolvedEvidenceBundle | None = None,
+    l3_risk_flags: Sequence[str] = (),
+    target_in_text_markers: Sequence[str] = (),
+    target_exclusive_aliases: Sequence[str] = (),
+    non_exclusive_generic_mechanisms: Sequence[str] = (),
+    chronology_class: str | None = None,
+) -> tuple[L4DebiasedProposition, dict[str, Any], list[str]]:
+    """Build complete verbatim L4 payload including body sentences, captions, limiting items, tables & visuals."""
+    smap = doc.sentence_map()
+    cmap = doc.caption_map()
+    ordered_sids = [s.sentence_id for s in doc.sentences]
+    sid_to_pos = {sid: idx for idx, sid in enumerate(ordered_sids)}
+
+    body_ids = (
+        [s.sentence_id for s in bundle.body_sentences]
+        if bundle is not None
+        else [sid for sid in proposal.sentence_ids if sid in smap]
+    )
+    limit_sids = (
+        [s.sentence_id for s in bundle.limiting_sentences]
+        if bundle is not None
+        else [sid for sid in proposal.limiting_sentence_ids if sid in smap]
+    )
+
+    context_sids: list[str] = []
+    for sid in [*body_ids, *limit_sids]:
+        if sid not in sid_to_pos:
+            continue
+        pos = sid_to_pos[sid]
+        base_para = smap[sid].paragraph_id
+        for p in range(max(0, pos - 2), min(len(ordered_sids), pos + 3)):
+            cand = ordered_sids[p]
+            if abs(p - pos) <= 1 or smap[cand].paragraph_id == base_para:
+                if cand not in context_sids:
+                    context_sids.append(cand)
+
+    numbered: list[NumberedRawSentence] = [
+        NumberedRawSentence(
+            sentence_id=sid,
+            page=smap[sid].page,
+            text=smap[sid].text,
+        )
+        for sid in context_sids
+    ]
+    delivered_l4_ids: list[str] = list(context_sids)
+
+    # Collect captions from bundle (or fallback lookup from proposal + semantics.evidence_ids)
+    captions_list: list[IndexedCaption] = []
+    if bundle is not None:
+        captions_list = [*bundle.captions, *bundle.limiting_captions]
+    else:
+        raw_cids = [
+            *proposal.sentence_ids,
+            *proposal.limiting_sentence_ids,
+            *(proposal.semantics.evidence_ids if proposal.semantics else []),
+            *(proposal.semantics.limiting_evidence_ids if proposal.semantics else []),
+        ]
+        for cid in dict.fromkeys(raw_cids):
+            if cid in cmap:
+                captions_list.append(cmap[cid])
+
+    for cap in captions_list:
+        if cap.caption_id not in delivered_l4_ids:
+            numbered.append(
+                NumberedRawSentence(
+                    sentence_id=cap.caption_id,
+                    page=cap.page,
+                    text=f"[Caption] {cap.text}",
+                )
+            )
+            delivered_l4_ids.append(cap.caption_id)
+
+    if bundle is not None:
+        for fn in bundle.footnotes:
+            if fn.footnote_id not in delivered_l4_ids:
+                numbered.append(
+                    NumberedRawSentence(
+                        sentence_id=fn.footnote_id,
+                        page=fn.page,
+                        text=f"[Footnote] {fn.text}",
+                    )
+                )
+                delivered_l4_ids.append(fn.footnote_id)
+        for tbl in bundle.table_regions:
+            if tbl.block_id not in delivered_l4_ids:
+                numbered.append(
+                    NumberedRawSentence(
+                        sentence_id=tbl.block_id,
+                        page=tbl.page,
+                        text=f"[Table] {tbl.text}",
+                    )
+                )
+                delivered_l4_ids.append(tbl.block_id)
+        for vis in bundle.visual_regions:
+            if vis.evidence_id not in delivered_l4_ids:
+                numbered.append(
+                    NumberedRawSentence(
+                        sentence_id=vis.evidence_id,
+                        page=vis.locator.page or 1,
+                        text=vis.quote,
+                    )
+                )
+                delivered_l4_ids.append(vis.evidence_id)
+
+    if not numbered:
+        numbered.append(
+            NumberedRawSentence(
+                sentence_id="EMPTY_CONTEXT",
+                page=1,
+                text="[No resolved verbatim text]",
+            )
+        )
+
+    prop = L4DebiasedProposition(
+        proposition_id=f"{edge_id}:claim_{claim_index}:{round_tag}",
+        subject=proposal.subject,
+        action=proposal.action,
+        object=proposal.object,
+        scope=proposal.scope,
+        sentiment=proposal.sentiment,
+        sentiment_target=proposal.sentiment_target,
+        neutral_statement=proposal.text,
+        numbered_sentences=numbered,
+        target_in_text_markers=list(target_in_text_markers),
+        target_exclusive_aliases=list(target_exclusive_aliases),
+        non_exclusive_generic_mechanisms=list(non_exclusive_generic_mechanisms),
+    )
+
+    dummy_task = ReadingTaskSpec(
+        edge_id=edge_id,
+        target_work=Work(work_id="target_hidden", title="hidden"),
+    )
+    l4_payload = build_context(
+        dummy_task,
+        None,
+        ReadingFindingsState(l4_proposition=prop),
+        ReadingContextBudget(),
+        role="l4_falsifier",
+    )
+    l4_payload["published_chinese_statement_to_verify"] = proposal.text
+    if proposal.semantics is not None:
+        l4_payload["orthogonal_semantics"] = proposal.semantics.model_dump(mode="json")
+    if captions_list:
+        l4_payload["captions_verbatim"] = [
+            {"caption_id": c.caption_id, "page": c.page, "text": c.text}
+            for c in captions_list
+        ]
+    limiting_verbatim: list[dict[str, Any]] = [
+        {"material_id": sid, "kind": "sentence", "page": smap[sid].page, "text": smap[sid].text}
+        for sid in limit_sids
+    ]
+    if bundle is not None:
+        for lc in bundle.limiting_captions:
+            limiting_verbatim.append(
+                {"material_id": lc.caption_id, "kind": "caption", "page": lc.page, "text": lc.text}
+            )
+    if limiting_verbatim:
+        l4_payload["explicit_limiting_sentence_ids"] = [m["material_id"] for m in limiting_verbatim]
+        l4_payload["limiting_materials_verbatim"] = limiting_verbatim
+    if bundle is not None and bundle.table_regions:
+        l4_payload["tables_verbatim"] = [
+            {"table_id": t.block_id, "page": t.page, "bbox": t.bbox, "text": t.text}
+            for t in bundle.table_regions
+        ]
+    if bundle is not None and bundle.visual_regions:
+        l4_payload["visual_regions_verbatim"] = [
+            {
+                "visual_evidence_id": v.evidence_id,
+                "page": v.locator.page,
+                "bbox": v.locator.bbox,
+                "region_sha256": v.locator.region_sha256,
+                "associated_caption": v.locator.associated_caption,
+                "quote": v.quote,
+                "metadata": v.metadata,
+            }
+            for v in bundle.visual_regions
+        ]
+    if bundle is not None and bundle.reference_entries:
+        l4_payload["reference_entries_verbatim"] = [
+            {
+                "entry_id": r.entry_id,
+                "ref_number": r.ref_number,
+                "year_label": r.year_label,
+                "text": r.effective_text,
+            }
+            for r in bundle.reference_entries
+        ]
+    if chronology_class:
+        l4_payload["edge_chronology_class"] = chronology_class
+    if l3_risk_flags:
+        l4_payload["l3_attribution_risk_flags"] = list(l3_risk_flags)
+
+    return prop, l4_payload, delivered_l4_ids
+
+
 def adjudicate_single_proposal(
     *,
     proposal_id: str,
@@ -773,11 +1238,12 @@ def adjudicate_single_proposal(
     prior_failed_verdict_at_same_epoch: ProposalAdjudicationVerdict | None = None,
     round_index: int = 1,
     enable_l3_semantic_checks: bool = True,
+    layout_overlay: LevelBLayoutOverlay | None = None,
+    visual_evidence_map: dict[str, Evidence] | None = None,
 ) -> AdjudicatedProposal:
     """Adjudicate one `CandidateClaimProposal` independently through L2 and L3 checks."""
     fp = compute_proposal_fingerprint(doc.version_id, proposal)
     records: list[VerificationRecord] = []
-    smap = doc.sentence_map()
 
     # 0. Stagnant duplicate resubmission without new delivered material
     if prior_failed_verdict_at_same_epoch is not None:
@@ -808,87 +1274,45 @@ def adjudicate_single_proposal(
             fingerprint=fp,
         )
 
-    # 1. Existence & Delivered-to-Context check (`undelivered_evidence_guard`)
-    all_cited_sids = [*proposal.sentence_ids, *proposal.limiting_sentence_ids]
-    unknown_sids = [sid for sid in all_cited_sids if sid not in smap]
-    if unknown_sids:
-        msg = f"{proposal_id}: Unknown sentence_ids {unknown_sids} in {doc.version_id}."
-        records.append(
-            VerificationRecord(
-                target_object_id=proposal_id,
-                layer="L2_source",
-                check_name="sentence_existence_check",
-                verdict="REJECT",
-                reason=msg,
-                round_index=round_index,
-            )
-        )
-        return AdjudicatedProposal(
+    # 1 & 2. Unified `ResolvedEvidenceBundle` resolution (existence, version, request-visibility,
+    # reference binding, and structural proof obligations)
+    bundle_fail, bundle, resolved_refs, bundle_recs, bundle_gap = (
+        resolve_proposal_evidence_bundle(
             proposal_id=proposal_id,
-            version_id=doc.version_id,
             proposal=proposal,
-            verdict="REJECT",
-            verification_records=records,
-            gap_message=msg,
-            fingerprint=fp,
-        )
-
-    undelivered_sids = [
-        sid for sid in all_cited_sids if sid not in delivered_sentence_ids
-    ]
-    if undelivered_sids:
-        verdict_u: ProposalAdjudicationVerdict = (
-            "NEEDS_EVIDENCE" if can_request_followup else "ABSTAIN"
-        )
-        msg = (
-            f"{proposal_id}: Sentence(s) {undelivered_sids} exist in document {doc.version_id} "
-            "but were NEVER delivered to model context; call read_passages to inspect them before citing."
-        )
-        records.append(
-            VerificationRecord(
-                target_object_id=proposal_id,
-                layer="L2_source",
-                check_name="undelivered_evidence_guard",
-                verdict=verdict_u,
-                reason=msg,
-                round_index=round_index,
-            )
-        )
-        return AdjudicatedProposal(
-            proposal_id=proposal_id,
-            version_id=doc.version_id,
-            proposal=proposal,
-            verdict=verdict_u,
-            verification_records=records,
-            gap_message=msg,
-            fingerprint=fp,
-        )
-
-    # 2. Reference entry resolution (strictly forbids silent fallback on explicit wrong entry!)
-    ref_fail_verdict, resolved_refs, ref_rec, ref_gap = (
-        resolve_proposal_reference_binding(
-            proposal_id=proposal_id,
-            prop=proposal,
             doc=doc,
             binding=binding,
+            visible_material_ids=delivered_sentence_ids,
+            observed_material_ids=(read_sentence_ids | delivered_sentence_ids),
             can_request_followup=can_request_followup,
+            layout_overlay=layout_overlay,
+            visual_evidence_map=visual_evidence_map,
             round_index=round_index,
         )
     )
-    if ref_rec is not None:
-        records.append(ref_rec)
-    if ref_fail_verdict is not None:
+    records.extend(bundle_recs)
+    if bundle_fail is not None or bundle is None:
         return AdjudicatedProposal(
             proposal_id=proposal_id,
             version_id=doc.version_id,
             proposal=proposal,
-            verdict=ref_fail_verdict,
+            resolved_reference_entry_ids=resolved_refs,
+            resolved_bundle=bundle,
+            verdict=bundle_fail or "REJECT",
             verification_records=records,
-            gap_message=ref_gap,
+            gap_message=bundle_gap,
             fingerprint=fp,
         )
 
-    sents = [smap[sid] for sid in proposal.sentence_ids]
+    sents = bundle.body_sentences
+    aux_texts = [
+        *(c.text for c in bundle.captions),
+        *(t.text for t in bundle.table_regions),
+        *(v.quote for v in bundle.visual_regions),
+    ]
+    aux_mentions_alias = any(
+        text_mentions_any_alias(txt, target_aliases) for txt in aux_texts
+    )
     anchors = find_explicit_anchor_sentences(
         doc, binding=binding, aliases=target_aliases
     )
@@ -912,17 +1336,22 @@ def adjudicate_single_proposal(
             version_id=doc.version_id,
             proposal=proposal,
             resolved_reference_entry_ids=resolved_refs,
+            resolved_bundle=bundle,
             verdict="PASS",
             verification_records=records,
             fingerprint=fp,
         )
 
     # 3. Same-surname same-year suffix conflict guard (`2018a` vs `2018b`)
-    if sentences_have_only_author_year_suffix_conflict(
-        sents, binding, target_aliases
+    if (
+        sents
+        and not aux_mentions_alias
+        and sentences_have_only_author_year_suffix_conflict(
+            sents, binding, target_aliases
+        )
     ):
         msg = (
-            f"{proposal_id}: Selected sentence(s) {proposal.sentence_ids} cite conflicting year suffix "
+            f"{proposal_id}: Selected sentence(s) {[s.sentence_id for s in sents]} cite conflicting year suffix "
             f"{sorted(binding.conflicting_year_labels)} rather than target {sorted(binding.matched_year_labels)}."
         )
         records.append(
@@ -940,23 +1369,39 @@ def adjudicate_single_proposal(
             version_id=doc.version_id,
             proposal=proposal,
             resolved_reference_entry_ids=resolved_refs,
+            resolved_bundle=bundle,
             verdict="REJECT",
             verification_records=records,
             gap_message=msg,
             fingerprint=fp,
         )
 
-    # 4. Target anchor grounding check (prevents generic-mechanism penetration)
-    grounding_status, coref_sids, ungrounded_sids = assess_proposal_target_grounding(
-        proposal.sentence_ids, doc, binding, target_aliases
-    )
+    # 4. Target anchor grounding check (prevents generic-mechanism penetration across body & captions/visuals)
+    if sents:
+        grounding_status, coref_sids, ungrounded_sids = assess_proposal_target_grounding(
+            [s.sentence_id for s in sents], doc, binding, target_aliases
+        )
+        if grounding_status == "ungrounded" and aux_mentions_alias:
+            grounding_status = "direct"
+            ungrounded_sids = []
+    else:
+        aux_has_marker = any(
+            mk.lower() in txt.lower()
+            for txt in aux_texts
+            for mk in neutral_markers
+            if mk
+        )
+        grounding_status = "direct" if (aux_mentions_alias or aux_has_marker) else "ungrounded"
+        coref_sids = []
+        ungrounded_sids = [] if grounding_status == "direct" else bundle.primary_material_ids
+
     if grounding_status == "ungrounded":
         hint_anchors = [a.sentence_id for a in anchors[:8]]
         verdict_g: ProposalAdjudicationVerdict = (
             "NEEDS_EVIDENCE" if can_request_followup else "ABSTAIN"
         )
         msg = (
-            f"{proposal_id}: Sentence(s) {ungrounded_sids} do not cite target marker(s) {neutral_markers} "
+            f"{proposal_id}: Material(s) {ungrounded_sids} do not cite target marker(s) {neutral_markers} "
             f"or mention target-exclusive names {list(target_aliases)[:5]} (generic mechanisms alone do not "
             f"establish attribution). Target anchor sentence_ids in document: {hint_anchors}."
         )
@@ -975,6 +1420,7 @@ def adjudicate_single_proposal(
             version_id=doc.version_id,
             proposal=proposal,
             resolved_reference_entry_ids=resolved_refs,
+            resolved_bundle=bundle,
             verdict=verdict_g,
             verification_records=records,
             gap_message=msg,
@@ -1004,6 +1450,7 @@ def adjudicate_single_proposal(
             version_id=doc.version_id,
             proposal=proposal,
             resolved_reference_entry_ids=resolved_refs,
+            resolved_bundle=bundle,
             verdict=verdict_p,
             verification_records=records,
             gap_message=msg,
@@ -1032,6 +1479,7 @@ def adjudicate_single_proposal(
             version_id=doc.version_id,
             proposal=proposal,
             resolved_reference_entry_ids=resolved_refs,
+            resolved_bundle=bundle,
             verdict=verdict_se,
             verification_records=records,
             gap_message=msg,
@@ -1061,6 +1509,7 @@ def adjudicate_single_proposal(
                 version_id=doc.version_id,
                 proposal=proposal,
                 resolved_reference_entry_ids=resolved_refs,
+                resolved_bundle=bundle,
                 verdict="NEEDS_EVIDENCE",
                 verification_records=records,
                 gap_message=msg,
@@ -1087,13 +1536,14 @@ def adjudicate_single_proposal(
             version_id=doc.version_id,
             proposal=active_prop,
             resolved_reference_entry_ids=resolved_refs,
+            resolved_bundle=bundle,
             verdict="RESTRICT_SCOPE",
             verification_records=records,
             fingerprint=fp,
         )
 
-    # 8. Calibrated grouped-citation risk check
-    l3_risks: list[str] = []
+    # 8. Calibrated grouped-citation & Tier-2 risk checks (respecting co-cited captions/tables/visuals!)
+    l3_risks: list[str] = list(detect_claim_risk_signals(active_prop))
     specific_anchor_sids = [
         a.sentence_id
         for a in anchors
@@ -1101,20 +1551,32 @@ def adjudicate_single_proposal(
     ]
     if (
         active_prop.action in (POSITIVE_SUBSTANTIVE_ACTIONS | {"compare"})
+        and sents
+        and not aux_mentions_alias
         and is_pure_grouped_without_literal_alias(sents, target_aliases)
     ):
+        # Also check already-observed co-page captions/sentences via `detect_directed_evidence_gap`
+        dir_gap = detect_directed_evidence_gap(
+            active_prop,
+            doc=doc,
+            observed_material_ids=sorted(visible_or_read),
+            target_aliases=target_aliases,
+        )
         unselected_specific = [
             sid
             for sid in specific_anchor_sids
-            if sid not in set(active_prop.sentence_ids)
+            if sid not in set(bundle.primary_material_ids)
         ]
-        if (unread_anchors or unselected_specific) and can_request_followup:
-            hint_sids = (unread_anchors or unselected_specific)[:6]
-            msg = (
-                f"{proposal_id}: Sentence(s) {active_prop.sentence_ids} contain only a grouped/range citation "
-                f"without naming the target method, while other anchor/specific passages {hint_sids} exist. "
-                "Inspect or include specific method/baseline passages first."
-            )
+        if (dir_gap is not None or unread_anchors or unselected_specific) and can_request_followup:
+            if dir_gap is not None:
+                msg = f"{proposal_id}: {dir_gap.gap}"
+            else:
+                hint_sids = (unread_anchors or unselected_specific)[:6]
+                msg = (
+                    f"{proposal_id}: Sentence(s) {active_prop.sentence_ids} contain only a grouped/range citation "
+                    f"without naming the target method, while other anchor/specific passages {hint_sids} exist. "
+                    "Inspect or include specific method/baseline passages first."
+                )
             records.append(
                 VerificationRecord(
                     target_object_id=proposal_id,
@@ -1130,6 +1592,7 @@ def adjudicate_single_proposal(
                 version_id=doc.version_id,
                 proposal=active_prop,
                 resolved_reference_entry_ids=resolved_refs,
+                resolved_bundle=bundle,
                 verdict="NEEDS_EVIDENCE",
                 verification_records=records,
                 gap_message=msg,
@@ -1156,7 +1619,8 @@ def adjudicate_single_proposal(
             "unconditional_superiority_claim_in_text: escalated to L4 debiased semantic falsification "
             "against raw sentences and scope."
         )
-        l3_risks.append(sup_msg)
+        if sup_msg not in l3_risks:
+            l3_risks.append(sup_msg)
         records.append(
             VerificationRecord(
                 target_object_id=proposal_id,
@@ -1191,6 +1655,7 @@ def adjudicate_single_proposal(
             version_id=doc.version_id,
             proposal=active_prop,
             resolved_reference_entry_ids=resolved_refs,
+            resolved_bundle=bundle,
             l3_risk_flags=l3_risks,
             verdict="NEEDS_REVIEW",
             verification_records=records,
@@ -1203,7 +1668,7 @@ def adjudicate_single_proposal(
             layer="L3_attribution",
             check_name="l2_l3_combined",
             verdict="PASS",
-            reason="Passed L2 source binding, delivered-context check, and L3 attribution checks.",
+            reason="Passed L2 source binding, delivered-context check, proof obligations, and L3 attribution checks.",
             round_index=round_index,
         )
     )
@@ -1212,6 +1677,7 @@ def adjudicate_single_proposal(
         version_id=doc.version_id,
         proposal=active_prop,
         resolved_reference_entry_ids=resolved_refs,
+        resolved_bundle=bundle,
         verdict="PASS",
         verification_records=records,
         fingerprint=fp,
@@ -1231,6 +1697,8 @@ def adjudicate_submitted_proposals(
     round_index: int = 1,
     id_prefix: str = "proposal",
     enable_l3_semantic_checks: bool = True,
+    layout_overlay: LevelBLayoutOverlay | None = None,
+    visual_evidence_map: dict[str, Evidence] | None = None,
 ) -> BatchAdjudicationResult:
     """Adjudicate a batch of proposals independently without coupling passing & failing items."""
     ready: list[AdjudicatedProposal] = []
@@ -1255,6 +1723,8 @@ def adjudicate_submitted_proposals(
             prior_failed_verdict_at_same_epoch=prior_map.get(fp),
             round_index=round_index,
             enable_l3_semantic_checks=enable_l3_semantic_checks,
+            layout_overlay=layout_overlay,
+            visual_evidence_map=visual_evidence_map,
         )
         if adj.verdict in {"PASS", "NEEDS_REVIEW", "RESTRICT_SCOPE"}:
             ready.append(adj)
@@ -1303,6 +1773,11 @@ def narrow_proposal_scope_once(
     short_qual = qualifier[:140]
     narrowed_scope = f"{proposal.scope} [限定条件: {short_qual}]"
     narrowed_text = f"在限定范围（{proposal.scope}）内：{cleaned_txt}"
+    new_sem = (
+        proposal.semantics.model_copy(update={"scope": narrowed_scope})
+        if proposal.semantics is not None
+        else None
+    )
     return proposal.model_copy(
         update={
             "action": new_action,
@@ -1310,6 +1785,7 @@ def narrow_proposal_scope_once(
             "sentiment_target": new_sentiment_target,
             "scope": narrowed_scope,
             "text": narrowed_text,
+            "semantics": new_sem,
         }
     )
 
@@ -1324,73 +1800,27 @@ async def run_l4_semantic_verification(
     doc: ParsedDocumentIndex,
     gateway: OpenAICompatibleGateway,
     store: StudyStore,
+    bundle: ResolvedEvidenceBundle | None = None,
     l3_risk_flags: Sequence[str] = (),
     target_in_text_markers: Sequence[str] = (),
     target_exclusive_aliases: Sequence[str] = (),
     non_exclusive_generic_mechanisms: Sequence[str] = (),
     chronology_class: str | None = None,
 ) -> tuple[L4FalsificationResult | None, VerificationRecord]:
-    """Run independent debiased L4 semantic review against raw sentences and actual Chinese `text`."""
-    smap = doc.sentence_map()
-    ordered_sids = [s.sentence_id for s in doc.sentences]
-    sid_to_pos = {sid: idx for idx, sid in enumerate(ordered_sids)}
-
-    context_sids: list[str] = []
-    for sid in [*proposal.sentence_ids, *proposal.limiting_sentence_ids]:
-        if sid not in sid_to_pos:
-            continue
-        pos = sid_to_pos[sid]
-        base_para = smap[sid].paragraph_id
-        for p in range(max(0, pos - 2), min(len(ordered_sids), pos + 3)):
-            cand = ordered_sids[p]
-            if abs(p - pos) <= 1 or smap[cand].paragraph_id == base_para:
-                if cand not in context_sids:
-                    context_sids.append(cand)
-
-    numbered = [
-        NumberedRawSentence(
-            sentence_id=sid,
-            page=smap[sid].page,
-            text=smap[sid].text,
-        )
-        for sid in context_sids
-    ]
-
-    prop = L4DebiasedProposition(
-        proposition_id=f"{edge_id}:claim_{claim_index}:{round_tag}",
-        subject=proposal.subject,
-        action=proposal.action,
-        object=proposal.object,
-        scope=proposal.scope,
-        sentiment=proposal.sentiment,
-        sentiment_target=proposal.sentiment_target,
-        neutral_statement=proposal.text,
-        numbered_sentences=numbered,
-        target_in_text_markers=list(target_in_text_markers),
-        target_exclusive_aliases=list(target_exclusive_aliases),
-        non_exclusive_generic_mechanisms=list(non_exclusive_generic_mechanisms),
-    )
-
-    dummy_task = ReadingTaskSpec(
+    """Run independent debiased L4 semantic review against complete verbatim `ResolvedEvidenceBundle`."""
+    prop, l4_payload, delivered_l4_ids = build_l4_payload_from_bundle(
         edge_id=edge_id,
-        target_work=Work(work_id="target_hidden", title="hidden"),
+        claim_index=claim_index,
+        round_tag=round_tag,
+        proposal=proposal,
+        doc=doc,
+        bundle=bundle,
+        l3_risk_flags=l3_risk_flags,
+        target_in_text_markers=target_in_text_markers,
+        target_exclusive_aliases=target_exclusive_aliases,
+        non_exclusive_generic_mechanisms=non_exclusive_generic_mechanisms,
+        chronology_class=chronology_class,
     )
-    l4_payload = build_context(
-        dummy_task,
-        None,
-        ReadingFindingsState(l4_proposition=prop),
-        ReadingContextBudget(),
-        role="l4_falsifier",
-    )
-    l4_payload["published_chinese_statement_to_verify"] = proposal.text
-    if proposal.limiting_sentence_ids:
-        l4_payload["explicit_limiting_sentence_ids"] = list(
-            proposal.limiting_sentence_ids
-        )
-    if chronology_class:
-        l4_payload["edge_chronology_class"] = chronology_class
-    if l3_risk_flags:
-        l4_payload["l3_attribution_risk_flags"] = list(l3_risk_flags)
 
     messages = [
         {"role": "system", "content": L4_DEBIASED_SYSTEM_PROMPT},
@@ -1398,8 +1828,9 @@ async def run_l4_semantic_verification(
             "role": "user",
             "content": (
                 "Evaluate the structured proposition and exact published Chinese statement strictly "
-                "against the raw numbered sentences below across all 7 semantic dimensions, and return "
-                "ONLY one valid L4FalsificationResult JSON object:\n\n"
+                "against the raw numbered sentences, captions, limiting sentences, tables, and visual "
+                "observations below across all 7 semantic dimensions, and return ONLY one valid "
+                "L4FalsificationResult JSON object:\n\n"
                 + json.dumps(l4_payload, ensure_ascii=False, indent=2)
             ),
         },
@@ -1423,7 +1854,7 @@ async def run_l4_semantic_verification(
         study_id,
         source="model",
         edge_id=edge_id,
-        observed_ids=context_sids,
+        observed_ids=delivered_l4_ids,
         gap="",
         action=f"l4_falsification:{round_tag}",
         reason=(
@@ -1445,6 +1876,9 @@ async def run_l4_semantic_verification(
         raw_output_ref=call_res.request_key,
     )
 
+    ev_id_list = (
+        bundle.primary_material_ids if bundle is not None else list(proposal.sentence_ids)
+    )
     if not call_res.ok or call_res.parsed is None:
         return None, VerificationRecord(
             target_object_id=prop.proposition_id,
@@ -1452,7 +1886,7 @@ async def run_l4_semantic_verification(
             check_name="debiased_falsification",
             verdict="ABSTAIN",
             reason=f"l4_gateway_unavailable:{call_res.outcome_kind}:{call_res.diagnostic}",
-            evidence_ids=list(proposal.sentence_ids),
+            evidence_ids=ev_id_list,
         )
 
     l4_out: L4FalsificationResult = call_res.parsed
@@ -1462,7 +1896,7 @@ async def run_l4_semantic_verification(
         check_name="debiased_falsification",
         verdict=l4_out.verdict,
         reason=l4_out.reason,
-        evidence_ids=list(proposal.sentence_ids),
+        evidence_ids=ev_id_list,
         counterexample=l4_out.counterexample,
     )
 
@@ -1499,6 +1933,7 @@ def materialize_non_published_claim(
         status=status,
         reason=adj.gap_message or f"halted_at_l2_l3:{adj.verdict}",
         raw_explanation=adj.proposal.explanation,
+        semantics=adj.proposal.semantics,
     )
 
 
@@ -1521,32 +1956,76 @@ async def verify_and_materialize_approved_proposal(
     store: StudyStore,
     enable_l4_verifier: bool = True,
 ) -> Claim:
-    """Slice exact PDF evidence, run L4 debiased review (with at most 1 scope restriction), & materialize `Claim`."""
+    """Slice exact PDF/caption/visual evidence from `ResolvedEvidenceBundle`, run L4, & materialize `Claim`."""
     active_prop = adj.proposal
-    body_ev_prefix = f"ev:body:{edge.edge_id}:{claim_index}"
-    body_evs = evidences_from_sentence_ids(
-        doc,
-        active_prop.sentence_ids,
-        evidence_id_prefix=body_ev_prefix,
-        kind="body",
-    )
+    bundle = adj.resolved_bundle
+    smap = doc.sentence_map()
+    cmap = doc.caption_map()
+
     body_ev_ids: list[str] = []
-    for bev in body_evs:
-        evidence_pool[bev.evidence_id] = bev
-        body_ev_ids.append(bev.evidence_id)
+    body_sids = (
+        [s.sentence_id for s in bundle.body_sentences]
+        if bundle is not None
+        else [sid for sid in active_prop.sentence_ids if sid in smap]
+    )
+    if body_sids:
+        body_ev_prefix = f"ev:body:{edge.edge_id}:{claim_index}"
+        for bev in evidences_from_sentence_ids(
+            doc, body_sids, evidence_id_prefix=body_ev_prefix, kind="body"
+        ):
+            evidence_pool[bev.evidence_id] = bev
+            body_ev_ids.append(bev.evidence_id)
+
+    cap_ids = (
+        [c.caption_id for c in bundle.captions]
+        if bundle is not None
+        else [cid for cid in active_prop.sentence_ids if cid in cmap]
+    )
+    if cap_ids:
+        cap_ev_prefix = f"ev:cap:{edge.edge_id}:{claim_index}"
+        for cev in evidences_from_caption_ids(
+            doc, cap_ids, evidence_id_prefix=cap_ev_prefix
+        ):
+            evidence_pool[cev.evidence_id] = cev
+            body_ev_ids.append(cev.evidence_id)
+
+    if bundle is not None and bundle.footnotes:
+        fn_ev_prefix = f"ev:fn:{edge.edge_id}:{claim_index}"
+        for fev in evidences_from_footnote_ids(
+            doc,
+            [f.footnote_id for f in bundle.footnotes],
+            evidence_id_prefix=fn_ev_prefix,
+        ):
+            evidence_pool[fev.evidence_id] = fev
+            body_ev_ids.append(fev.evidence_id)
+
+    if bundle is not None and bundle.visual_regions:
+        for vev in bundle.visual_regions:
+            evidence_pool[vev.evidence_id] = vev
+            body_ev_ids.append(vev.evidence_id)
 
     limiting_ev_ids: list[str] = []
-    if active_prop.limiting_sentence_ids:
+    lim_sids = (
+        [s.sentence_id for s in bundle.limiting_sentences]
+        if bundle is not None
+        else [sid for sid in active_prop.limiting_sentence_ids if sid in smap]
+    )
+    if lim_sids:
         lim_ev_prefix = f"ev:limit:{edge.edge_id}:{claim_index}"
-        lim_evs = evidences_from_sentence_ids(
-            doc,
-            active_prop.limiting_sentence_ids,
-            evidence_id_prefix=lim_ev_prefix,
-            kind="body",
-        )
-        for lev in lim_evs:
+        for lev in evidences_from_sentence_ids(
+            doc, lim_sids, evidence_id_prefix=lim_ev_prefix, kind="body"
+        ):
             evidence_pool[lev.evidence_id] = lev
             limiting_ev_ids.append(lev.evidence_id)
+    if bundle is not None and bundle.limiting_captions:
+        lim_cap_prefix = f"ev:limit_cap:{edge.edge_id}:{claim_index}"
+        for lcev in evidences_from_caption_ids(
+            doc,
+            [c.caption_id for c in bundle.limiting_captions],
+            evidence_id_prefix=lim_cap_prefix,
+        ):
+            evidence_pool[lcev.evidence_id] = lcev
+            limiting_ev_ids.append(lcev.evidence_id)
 
     ref_ev_ids = [
         f"ev:ref:{edge.edge_id}:{adj.version_id}:{rid}"
@@ -1580,6 +2059,7 @@ async def verify_and_materialize_approved_proposal(
             doc=doc,
             gateway=gateway,
             store=store,
+            bundle=bundle,
             l3_risk_flags=adj.l3_risk_flags,
             target_in_text_markers=target_in_text_markers,
             target_exclusive_aliases=target_exclusive_aliases,
@@ -1615,6 +2095,7 @@ async def verify_and_materialize_approved_proposal(
                     doc=doc,
                     gateway=gateway,
                     store=store,
+                    bundle=bundle,
                     l3_risk_flags=adj.l3_risk_flags,
                     target_in_text_markers=target_in_text_markers,
                     target_exclusive_aliases=target_exclusive_aliases,
@@ -1665,5 +2146,6 @@ async def verify_and_materialize_approved_proposal(
         review=review_records,
         raw_explanation=active_prop.explanation,
         experiment_unverified=(not enable_l4_verifier),
+        semantics=active_prop.semantics,
     )
     return claim_obj

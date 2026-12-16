@@ -30,7 +30,7 @@ from .schemas import (
 )
 
 CITING_PAPER_EVIDENCE_KINDS: frozenset[str] = frozenset(
-    {"reference_entry", "body", "caption", "byline"}
+    {"reference_entry", "body", "caption", "table", "footnote", "visual_region", "byline"}
 )
 
 SUBSTANTIVE_CLAIM_ACTIONS: frozenset[str] = frozenset(
@@ -254,7 +254,7 @@ def _validate_support_set_compatibility(
     # 3. Structural kind completeness
     kinds_present = {ev.kind for ev in evidences}
     if require_substantive_claim_kinds and policy.enforce_substantive_support_kinds:
-        if not (kinds_present & {"body", "caption"}):
+        if not (kinds_present & {"body", "caption", "table", "visual_region"}):
             failures.append("missing_citing_body_or_caption_evidence")
         if "reference_entry" not in kinds_present:
             failures.append("missing_reference_entry_evidence")

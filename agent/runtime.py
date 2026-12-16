@@ -28,8 +28,9 @@ from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 
+from .biblio import TargetReferenceBinding
 from .context import MaterialLedger
-from .reading import ParsedDocumentIndex
+from .reading import ParsedDocumentIndex, bind_target_references
 from .retrieval import (
     DEFAULT_TOKEN_ESTIMATOR,
     DocumentSearchIndex,
@@ -42,6 +43,7 @@ from .schemas import (
     CitationEdge,
     CitationSemantics,
     Contribution,
+    Evidence,
     EvidenceLocator,
     L4FalsificationResult,
     StrictModel,
@@ -52,9 +54,12 @@ from .schemas import (
 from .verification import (
     DirectedEvidenceGap,
     L4_DEBIASED_SYSTEM_PROMPT,
-    check_claim_proof_obligations,
+    ResolvedEvidenceBundle,
+    adjudicate_submitted_proposals,
+    build_l4_payload_from_bundle,
     detect_claim_risk_signals,
     detect_directed_evidence_gap,
+    format_neutral_target_markers,
 )
 
 
@@ -191,12 +196,18 @@ class ScholarInvestigationDeps:
     vision_api_key: str | None = None
     vision_base_url: str | None = None
     vision_model_name: str = "qwen3.8-27b"
+    reference_binding: TargetReferenceBinding | None = None
     tool_executions: list[ToolExecutionRecord] = field(default_factory=list)
     visual_locators: list[EvidenceLocator] = field(default_factory=list)
+    visual_evidence_map: dict[str, Evidence] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.material_ledger = MaterialLedger(version_id=self.doc.version_id)
         self.search_index = DocumentSearchIndex(self.doc)
+        if self.reference_binding is None:
+            self.reference_binding = bind_target_references(
+                self.doc, target_work=self.target_work
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -412,6 +423,28 @@ def build_citation_explorer_agent(
             await client.close()
 
         reg_id = f"VIS_p{page}_{(vis_loc.region_sha256 or '')[:10]}"
+        vis_ev = Evidence(
+            evidence_id=reg_id,
+            kind="visual_region",
+            work_id=ctx.deps.doc.work_id,
+            version_id=ctx.deps.doc.version_id,
+            source_url=(
+                f"{ctx.deps.doc.source_url}#page={page}"
+                if ctx.deps.doc.source_url and "#page=" not in ctx.deps.doc.source_url
+                else ctx.deps.doc.source_url
+            ),
+            locator=vis_loc,
+            quote=f"[Visual Region p.{page} bbox={vis_loc.bbox}]: {answer.strip() or 'inspected'}",
+            content_sha256=ctx.deps.doc.content_sha256,
+            excerpt_only=False,
+            verified=True,
+            metadata={
+                "visual_question": question,
+                "raw_vlm_response": answer,
+                "vlm_model": ctx.deps.vision_model_name,
+            },
+        )
+        ctx.deps.visual_evidence_map[reg_id] = vis_ev
         ctx.deps.material_ledger.record_delivered([reg_id], pin=True)
         ctx.deps.tool_executions.append(
             ToolExecutionRecord(
@@ -465,6 +498,7 @@ class RuntimeInvestigationResult(StrictModel):
     edge_id: str
     version_id: str
     proposals: list[CandidateClaimProposal] = Field(default_factory=list)
+    resolved_bundles: list[ResolvedEvidenceBundle] = Field(default_factory=list)
     decisions: list[AcademicDecisionRecord] = Field(default_factory=list)
     verification_records: list[VerificationRecord] = Field(default_factory=list)
     model_attempts: list[ModelAttemptRecord] = Field(default_factory=list)
@@ -542,9 +576,16 @@ async def investigate_citation(
 
     attempt_ids = [a.attempt_id for a in (transport_recorder.attempts if transport_recorder else [])]
     tool_ids = [t.tool_call_id for t in deps.tool_executions]
+    binding = deps.reference_binding or bind_target_references(
+        deps.doc, target_work=deps.target_work
+    )
 
-    # Check anti-confirmation-bias directed gap (at most 1 follow-up turn)
-    if enable_directed_gap_followup and drafts:
+    # Track real request count so follow-up shares the SAME per-edge `request_limit`!
+    used_requests = max(1, int(getattr(res.usage, "requests", 1) or 1))
+    remaining_for_followup = max(0, request_limit - used_requests)
+
+    # Check anti-confirmation-bias directed gap OR compacted-eviction reload (at most 1 follow-up turn)
+    if enable_directed_gap_followup and drafts and remaining_for_followup >= 1:
         first_prop = _draft_to_proposal(drafts[0])
         dir_gap = detect_directed_evidence_gap(
             first_prop,
@@ -552,109 +593,184 @@ async def investigate_citation(
             observed_material_ids=deps.material_ledger.observed_material_ids,
             target_aliases=deps.target_aliases,
         )
-        if dir_gap is not None:
-            decisions.append(
-                AcademicDecisionRecord(
-                    decision_id=f"dec:{deps.edge.edge_id}:gap_1",
-                    edge_id=deps.edge.edge_id,
-                    version_id=deps.doc.version_id,
-                    verdict="NEEDS_EVIDENCE",
-                    reason=dir_gap.gap,
-                    directed_gap=dir_gap,
-                    attempt_ids=list(attempt_ids),
-                    tool_call_ids=list(tool_ids),
+        all_cited_first = [
+            *first_prop.sentence_ids,
+            *first_prop.limiting_sentence_ids,
+            *(first_prop.semantics.evidence_ids if first_prop.semantics else []),
+            *(first_prop.semantics.limiting_evidence_ids if first_prop.semantics else []),
+        ]
+        evicted_cited = deps.material_ledger.evicted_cited_ids(all_cited_first)
+
+        if dir_gap is not None or evicted_cited:
+            followup_parts: list[str] = []
+            if dir_gap is not None:
+                decisions.append(
+                    AcademicDecisionRecord(
+                        decision_id=f"dec:{deps.edge.edge_id}:gap_1",
+                        edge_id=deps.edge.edge_id,
+                        version_id=deps.doc.version_id,
+                        verdict="NEEDS_EVIDENCE",
+                        reason=dir_gap.gap,
+                        directed_gap=dir_gap,
+                        attempt_ids=list(attempt_ids),
+                        tool_call_ids=list(tool_ids),
+                    )
                 )
-            )
-            followup_prompt = (
-                f"Directed Evidence Gap: {dir_gap.gap}\n"
-                f"Candidate already-observed material IDs: {dir_gap.candidate_material_ids}\n"
-                f"Allowed outcomes: {dir_gap.allowed_outcomes}. Re-examine and call `submit_findings`."
-            )
-            res = await explorer.run(
-                followup_prompt,
-                deps=deps,
-                message_history=res.all_messages(),
-                usage_limits=UsageLimits(request_limit=max(2, request_limit - 1)),
-            )
-            drafts = res.output.proposals
+                followup_parts.append(
+                    f"Directed Evidence Gap: {dir_gap.gap}\n"
+                    f"Candidate already-observed material IDs: {dir_gap.candidate_material_ids}\n"
+                    f"Allowed outcomes: {dir_gap.allowed_outcomes}."
+                )
+            if evicted_cited:
+                # Actually re-serialize verbatim text into the follow-up request BEFORE marking visible!
+                smap_rl = deps.doc.sentence_map()
+                cmap_rl = deps.doc.caption_map()
+                reloaded_blocks: list[dict[str, Any]] = []
+                for mid in evicted_cited:
+                    if mid in smap_rl:
+                        reloaded_blocks.append(
+                            {"id": mid, "page": smap_rl[mid].page, "text": smap_rl[mid].text}
+                        )
+                    elif mid in cmap_rl:
+                        reloaded_blocks.append(
+                            {"id": mid, "page": cmap_rl[mid].page, "text": cmap_rl[mid].text}
+                        )
+                deps.material_ledger.record_delivered(
+                    [b["id"] for b in reloaded_blocks], pin=True
+                )
+                followup_parts.append(
+                    "Reloaded verbatim text for cited material(s) previously compacted from context:\n"
+                    + json.dumps(reloaded_blocks, ensure_ascii=False)
+                )
+            followup_parts.append("Re-examine verbatim text and call `submit_findings`.")
+            try:
+                res = await explorer.run(
+                    "\n\n".join(followup_parts),
+                    deps=deps,
+                    message_history=res.all_messages(),
+                    usage_limits=UsageLimits(request_limit=remaining_for_followup),
+                )
+                drafts = res.output.proposals
+            except UsageLimitExceeded as exc:
+                decisions.append(
+                    AcademicDecisionRecord(
+                        decision_id=f"dec:{deps.edge.edge_id}:followup_limit_halt",
+                        edge_id=deps.edge.edge_id,
+                        version_id=deps.doc.version_id,
+                        verdict="ABSTAIN",
+                        reason=f"Follow-up reached remaining request budget ({remaining_for_followup}): {exc}",
+                        attempt_ids=[
+                            a.attempt_id
+                            for a in (transport_recorder.attempts if transport_recorder else [])
+                        ],
+                        tool_call_ids=[t.tool_call_id for t in deps.tool_executions],
+                    )
+                )
+                drafts = []
             attempt_ids = [a.attempt_id for a in (transport_recorder.attempts if transport_recorder else [])]
             tool_ids = [t.tool_call_id for t in deps.tool_executions]
 
-    smap = deps.doc.sentence_map()
-    for idx, d in enumerate(drafts, start=1):
-        prop = _draft_to_proposal(d)
-        # Submit-visibility closure: reload any observed-but-evicted sentence verbatim before verification
-        evicted = deps.material_ledger.evicted_cited_ids(prop.sentence_ids)
-        if evicted:
-            deps.material_ledger.record_delivered(evicted, pin=True)
+    candidate_props = [_draft_to_proposal(d) for d in drafts]
+    batch_adj = adjudicate_submitted_proposals(
+        candidate_props,
+        doc=deps.doc,
+        binding=binding,
+        delivered_sentence_ids=set(deps.material_ledger.visible_material_ids),
+        read_sentence_ids=set(deps.material_ledger.observed_material_ids),
+        target_aliases=deps.target_aliases,
+        can_request_followup=False,
+        round_index=1,
+        id_prefix=f"prop:{deps.edge.edge_id}",
+        layout_overlay=deps.layout_overlay,
+        visual_evidence_map=deps.visual_evidence_map,
+    )
 
-        ev_kinds = ["body"] if any(sid in smap for sid in prop.sentence_ids) else []
-        if prop.reference_entry_ids:
-            ev_kinds.append("reference_entry")
-        ok_ob, missing_ob = check_claim_proof_obligations(
-            prop, evidence_kinds_present=ev_kinds
+    resolved_bundles: list[ResolvedEvidenceBundle] = []
+    neutral_markers = format_neutral_target_markers(binding)
+    generic_mechs = [
+        gm for c in deps.contributions for gm in c.generic_mechanisms
+    ]
+
+    for adj in [*batch_adj.terminal_failed, *batch_adj.needs_evidence]:
+        ver_records.extend(adj.verification_records)
+        term_v: Literal["REJECT", "ABSTAIN"] = (
+            "REJECT" if adj.verdict == "REJECT" else "ABSTAIN"
         )
-        risks = detect_claim_risk_signals(prop)
-
-        if not ok_ob:
-            decisions.append(
-                AcademicDecisionRecord(
-                    decision_id=f"dec:{deps.edge.edge_id}:p{idx}",
-                    edge_id=deps.edge.edge_id,
-                    version_id=deps.doc.version_id,
-                    verdict="REJECT",
-                    reason=f"Proof obligation failed: {missing_ob}",
-                    risk_flags=risks,
-                    missing_obligations=missing_ob,
-                    attempt_ids=list(attempt_ids),
-                    tool_call_ids=list(tool_ids),
-                )
+        decisions.append(
+            AcademicDecisionRecord(
+                decision_id=f"dec:{adj.proposal_id}",
+                edge_id=deps.edge.edge_id,
+                version_id=deps.doc.version_id,
+                verdict=term_v,
+                reason=adj.gap_message or f"Deterministic L2/L3 {adj.verdict}",
+                risk_flags=list(adj.l3_risk_flags),
+                attempt_ids=list(attempt_ids),
+                tool_call_ids=list(tool_ids),
             )
-            continue
+        )
 
-        # Tier-3 Independent Debiased Semantic Verification (when verifier_model is configured)
+    for idx, adj in enumerate(batch_adj.ready_for_l4, start=1):
+        prop = adj.proposal
+        bundle = adj.resolved_bundle
+        ver_records.extend(adj.verification_records)
+        risks = list(dict.fromkeys([*adj.l3_risk_flags, *detect_claim_risk_signals(prop)]))
+
+        # Tier-3 Independent Debiased Semantic Verification against full verbatim `ResolvedEvidenceBundle`
         verdict_final: Literal["PASS", "REJECT", "ABSTAIN"] = "PASS"
-        ver_reason = "Passed deterministic proof obligations"
+        ver_reason = "Passed deterministic L2/L3 verification and proof obligations"
         if verifier_model is not None and (
             prop.action in {"adopt", "extend", "reuse_resource", "evaluate", "critique", "compare"}
+            or prop.sentiment == "positive"
             or bool(risks)
         ):
             verifier = build_semantic_verifier_agent(verifier_model)
-            raw_sents = [
-                {"sentence_id": sid, "page": smap[sid].page, "text": smap[sid].text}
-                for sid in prop.sentence_ids
-                if sid in smap
-            ]
-            v_payload = json.dumps(
-                {
-                    "proposition": {
-                        "action": prop.action,
-                        "object": prop.object,
-                        "scope": prop.scope,
-                        "sentiment": prop.sentiment,
-                        "neutral_statement": prop.text,
-                        "semantics": prop.semantics.model_dump() if prop.semantics else None,
-                    },
-                    "numbered_sentences": raw_sents,
-                    "risk_flags": risks,
-                },
-                ensure_ascii=False,
+            _l4_prop, l4_payload, _l4_ids = build_l4_payload_from_bundle(
+                edge_id=deps.edge.edge_id,
+                claim_index=idx,
+                round_tag="r1",
+                proposal=prop,
+                doc=deps.doc,
+                bundle=bundle,
+                l3_risk_flags=risks,
+                target_in_text_markers=neutral_markers,
+                target_exclusive_aliases=deps.target_aliases,
+                non_exclusive_generic_mechanisms=generic_mechs,
+                chronology_class=deps.edge.chronology,
             )
-            v_res = await verifier.run(v_payload, usage_limits=UsageLimits(request_limit=2))
-            l4 = v_res.output
-            ver_records.append(
-                VerificationRecord(
-                    target_object_id=f"{deps.edge.edge_id}:p{idx}",
-                    layer="L4_semantic",
-                    check_name="pydantic_ai_debiased_verifier",
-                    verdict=l4.verdict,
-                    reason=l4.reason,
-                    counterexample=l4.counterexample,
+            v_payload = json.dumps(l4_payload, ensure_ascii=False, indent=2)
+            try:
+                v_res = await verifier.run(v_payload, usage_limits=UsageLimits(request_limit=2))
+                l4 = v_res.output
+                ver_records.append(
+                    VerificationRecord(
+                        target_object_id=f"{deps.edge.edge_id}:p{idx}",
+                        layer="L4_semantic",
+                        check_name="pydantic_ai_debiased_verifier",
+                        verdict=l4.verdict,
+                        reason=l4.reason,
+                        evidence_ids=(
+                            bundle.primary_material_ids
+                            if bundle is not None
+                            else list(prop.sentence_ids)
+                        ),
+                        counterexample=l4.counterexample,
+                    )
                 )
-            )
-            if l4.verdict != "SUPPORTED":
-                verdict_final = "REJECT" if l4.verdict == "CONTRADICTED" else "ABSTAIN"
-                ver_reason = f"L4={l4.verdict}: {l4.reason}"
+                if l4.verdict != "SUPPORTED":
+                    verdict_final = "REJECT" if l4.verdict == "CONTRADICTED" else "ABSTAIN"
+                    ver_reason = f"L4={l4.verdict}: {l4.reason}"
+            except UsageLimitExceeded as exc:
+                verdict_final = "ABSTAIN"
+                ver_reason = f"L4 verifier usage limit exceeded: {exc}"
+                ver_records.append(
+                    VerificationRecord(
+                        target_object_id=f"{deps.edge.edge_id}:p{idx}",
+                        layer="L4_semantic",
+                        check_name="pydantic_ai_debiased_verifier",
+                        verdict="ABSTAIN",
+                        reason=ver_reason,
+                    )
+                )
 
         decisions.append(
             AcademicDecisionRecord(
@@ -669,12 +785,19 @@ async def investigate_citation(
             )
         )
         if verdict_final == "PASS":
+            if adj.resolved_reference_entry_ids and not prop.reference_entry_ids:
+                prop = prop.model_copy(
+                    update={"reference_entry_ids": list(adj.resolved_reference_entry_ids)}
+                )
             final_proposals.append(prop)
+            if bundle is not None:
+                resolved_bundles.append(bundle)
 
     return RuntimeInvestigationResult(
         edge_id=deps.edge.edge_id,
         version_id=deps.doc.version_id,
         proposals=final_proposals,
+        resolved_bundles=resolved_bundles,
         decisions=decisions,
         verification_records=ver_records,
         model_attempts=list(transport_recorder.attempts) if transport_recorder else [],

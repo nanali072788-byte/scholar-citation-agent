@@ -420,13 +420,18 @@ def render_pdf_visual_region(
 
     if page < 1 or len(bbox) != 4:
         raise ValueError("render_pdf_visual_region requires 1-based page and 4-element bbox")
+    rounded_bbox = [round(float(v), 2) for v in bbox]
+    if rounded_bbox[2] <= rounded_bbox[0] or rounded_bbox[3] <= rounded_bbox[1]:
+        raise ValueError(f"Invalid bbox {rounded_bbox}: require x1 > x0 and y1 > y0")
     path = Path(pdf_path)
     doc = pymupdf.open(path)
     try:
         if page > len(doc):
             raise ValueError(f"Page {page} out of range (1..{len(doc)})")
         pg = doc[page - 1]
-        clip = pymupdf.Rect(float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3]))
+        clip = pymupdf.Rect(
+            rounded_bbox[0], rounded_bbox[1], rounded_bbox[2], rounded_bbox[3]
+        )
         pix = pg.get_pixmap(dpi=dpi, clip=clip)
         png_bytes = pix.tobytes("png")
     finally:
@@ -436,7 +441,7 @@ def render_pdf_visual_region(
     locator = EvidenceLocator(
         kind="pdf_visual_region",
         page=page,
-        bbox=[round(float(v), 2) for v in bbox],
+        bbox=rounded_bbox,
         render_dpi=dpi,
         region_sha256=reg_sha,
         associated_caption=associated_caption,
