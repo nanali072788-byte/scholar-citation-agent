@@ -203,7 +203,6 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
             (prop.action, prop.sentiment, prop.sentiment_target),
         )
 
-    @unittest.expectedFailure
     def test_issue_c_grouped_inspiration_and_duplicate_claims_blocked(self) -> None:
         """Issue C: grouped `inspired by [26, 27]` cannot pass without caveat, and identical duplicate claims deduplicate."""
         raw_pages = [

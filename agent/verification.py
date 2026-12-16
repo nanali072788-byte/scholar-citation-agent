@@ -50,6 +50,7 @@ from .retrieval import LayoutBlockOverlay, LevelBLayoutOverlay
 from .schemas import (
     CandidateClaimProposal,
     CitationEdge,
+    CitationEvaluation,
     CitationSemantics,
     Claim,
     Evidence,
@@ -76,28 +77,37 @@ ProposalAdjudicationVerdict = Literal[
 
 L4_DEBIASED_SYSTEM_PROMPT = """You are an independent academic proposition falsifier (L4 semantic review).
 You are given ONLY:
-1. A structured proposition (`subject`, `action`, `object`, `scope`, `sentiment`, `sentiment_target`, and the exact final Chinese statement `neutral_statement` to be published).
-2. Raw numbered sentences extracted directly from the citing document (including any limiting/qualifying sentences).
+1. A structured proposition (`subject`, `action`, `object`, `scope`, `sentiment`, `sentiment_target`, authoritative `orthogonal_semantics`, and the exact final Chinese statement `published_chinese_statement_to_verify` / `neutral_statement` to be published).
+2. Raw numbered sentences, captions, tables, visual observations, and any limiting/qualifying sentences extracted directly from the citing document.
 3. Optional `neutral_target_grounding` listing the target work's neutral in-text citation markers in this document (`target_in_text_markers`), its exclusive method names (`target_exclusive_aliases`), domain-wide generic mechanisms (`non_exclusive_generic_mechanisms`), and edge chronology class.
 
-Attempt to FALSIFY or detect semantic over-claiming across ALL SEVEN dimensions strictly against the raw sentences:
+Attempt to FALSIFY or detect semantic over-claiming across ALL SEVEN dimensions AND the EIGHT specific over-claim traps strictly against the raw materials:
 1. OBJECT (`对象`): Do the sentences actually cite `target_in_text_markers` or name `target_exclusive_aliases`? If they only mention a `non_exclusive_generic_mechanisms` term (e.g. generic `DiT`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`, `Transformer`) or cite a different paper's reference marker without naming/citing the target, return `CONTRADICTED`!
-2. ACTION (`行为` — independently verify adoption, extension, resource reuse, comparison, evaluation, and critique):
-   - Grouped/range citations listing multiple works together without differentiating the target cannot support individual `adopt`, `extend`, or `evaluate` (`CONTRADICTED` or `AMBIGUOUS`).
-   - Parenthetical examples of interchangeable tools (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"`) do NOT establish actual deployment and CANNOT support `adopt` (`CONTRADICTED` or `AMBIGUOUS`).
-   - Resource reuse (`reuse_resource`: dataset, benchmark protocol, pretrained audio/checkpoint used as input/scorer) MUST NOT be upgraded to algorithmic/architectural `adopt` or `extend`.
-   - Modified experimental baselines (`Baselines` section structurally altering the target to benchmark a task) belong to `compare` (or `extend` only if proposed as the citing paper's primary method), NEVER unmodified `adopt`.
-3. CONDITIONS (`条件`): Verify experimental setups, structural modifications, dataset/language bounds, or survey-only context are accurately stated in `scope` and `neutral_statement`.
-4. CHRONOLOGY (`时间`): Ensure `neutral_statement` does not claim impossible temporal causality.
-5. SENTIMENT & TARGET (`评价对象`): Verify explicit praise (`evaluate` / `sentiment="positive"`), objective adoption, and resource reuse independently. Never credit performance gains of the citing paper's own new modules or training data to the cited method. Do NOT favor positive labels; neutral, mixed, negative, or limiting findings are equally valid.
-6. USAGE SCOPE (`使用范围`): Check whether the Chinese statement `neutral_statement` expands a submodule/baseline/survey mention into whole-system adoption or unconditional superiority!
-7. LIMITATIONS & COUNTEREXAMPLES (`限制与反例`): If the raw sentences include caveats, trade-offs, slowness, or failure modes, `neutral_statement` and `scope` must not hide or contradict them.
+2. ACTION & OPERATION (`行为与操作` — independently distinguish inspiration, operational use, adaptation, direct extension, resource reuse, comparison, evaluation, and critique):
+   - INSPIRATION vs ADOPTION/EXTENSION: Phrases such as `"inspired by"`, `"motivated by"`, `"based on"`, or `"following"` (especially in grouped citations like `"inspired by recent models [26, 27], we design..."`) WITHOUT concrete target-specific component execution or direct architectural inheritance support ONLY `operation="inspired_by"` (`action="background"`), NEVER `adopt` or `extend` (`CONTRADICTED` or `RESTRICT_SCOPE`).
+   - MISATTRIBUTED INNOVATION: Never attribute a mechanism newly designed by the citing paper (e.g. `"inspired by [26, 27], we design sentence-level alignment"`) as an existing component of the target work!
+   - GROUPED CITATIONS: Grouped/range citations listing multiple works together without differentiating the target cannot support individual `adopt`, `extend`, or target-exclusive `evaluate`/`positive` (`CONTRADICTED` or `RESTRICT_SCOPE`). Shared properties explicitly stated across co-cited methods must restrict `evaluation.target` to `"joint_cited_works"` (never individual `sentiment="positive"` on `target_work`).
+   - PARENTHETICAL EXAMPLES: Interchangeable tool examples (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"`) do NOT establish actual deployment (`CONTRADICTED` or `RESTRICT_SCOPE`).
+   - RESOURCE REUSE vs ADOPTION/EXTENSION: Reusing a dataset, evaluation protocol, weights, or generated audio samples (`reuse_resource`) MUST NOT be upgraded to algorithmic `adopt` or `extend`.
+   - OPERATIONAL USE / MODIFIED BASELINE vs EXTENSION: Running or modifying a target model as a base module or experimental baseline (`use` / `adapt` / `compare`) MUST NOT be upgraded to `extend` unless the citing paper builds its primary new contribution directly atop the target's specific architecture/algorithm.
+3. CONDITIONS & CAUSALITY (`条件与因果`): Verify experimental setups, structural modifications, dataset/language bounds, or survey-only context are accurately stated in `scope` and `published_chinese_statement_to_verify`, and verify no fabricated causal links were added beyond raw text.
+4. CHRONOLOGY (`时间`): Ensure `published_chinese_statement_to_verify` does not claim impossible temporal causality.
+5. SENTIMENT & TARGET (`评价对象`): Verify explicit praise (`sentiment="positive"` / `evaluation.target="target_work"`), joint group praise (`evaluation.target="joint_cited_works"`), objective adoption, and critique (`negative` judgment of an actual target limitation, NOT merely reporting higher metrics for the citing paper) independently. Never transfer positive praise from the citing paper's own system or another baseline to the target work.
+6. STATEMENT vs STRUCTURED PROPOSITION (`中文陈述一致性`): Reject or `RESTRICT_SCOPE` if `published_chinese_statement_to_verify` smuggles stronger claims (e.g. inheritance, praise, or broader scope) than what the structured semantics and raw sentences prove!
+7. LIMITATIONS & COUNTEREXAMPLES (`限制与反例`): If the raw sentences include caveats, trade-offs, or alternative backbone attributions (e.g. backbone actually following a sibling citation `[26]`), `published_chinese_statement_to_verify` and `scope` must not hide or contradict them.
+
+Verdict policy:
+- `SUPPORTED`: Every element of `orthogonal_semantics` AND `published_chinese_statement_to_verify` is strictly proven by the delivered raw materials.
+- `CONTRADICTED`: Target attribution is wrong, innovation/praise is misattributed, or direct inheritance/adoption is contradicted by the text.
+- `RESTRICT_SCOPE`: A narrower claim (e.g. `inspired_by` / `background` / `joint_cited_works` / scoped condition) is supported by the delivered text, -> state the exact narrowing in `strongest_alternative_reading` or `counterexample`.
+- `NEEDS_EVIDENCE`: The cited snippet references another section, table, figure, or method detail in the paper needed to resolve ambiguity.
+- `AMBIGUOUS` / `INSUFFICIENT_CONTEXT`: Evidence remains indeterminate and cannot safely support the claim as stated.
 
 Output ONLY a single JSON object matching `L4FalsificationResult`:
 {
-  "verdict": "SUPPORTED | CONTRADICTED | AMBIGUOUS | INSUFFICIENT_CONTEXT",
+  "verdict": "SUPPORTED | CONTRADICTED | AMBIGUOUS | INSUFFICIENT_CONTEXT | NEEDS_EVIDENCE | RESTRICT_SCOPE",
   "counterexample": "<specific contradicting/qualifying quote from numbered_sentences, or null>",
-  "strongest_alternative_reading": "<strongest alternative reading, or null>",
+  "strongest_alternative_reading": "<strongest narrower reading supported by raw text, or null>",
   "reason": "<concise neutral justification grounded in sentence_ids>"
 }
 """
@@ -242,13 +252,15 @@ class BatchAdjudicationResult(StrictModel):
 
 
 class ProofObligation(StrictModel):
-    """Formal structural proof requirements for an academic claim category."""
+    """Formal structural proof requirements for an academic claim category (F4.3 12-class taxonomy)."""
 
     claim_category: str
     required_evidence_kinds: list[str]
     requires_body_usage_beyond_url: bool = False
     requires_explicit_evaluation_target: bool = False
     requires_modification_scope: bool = False
+    requires_direct_inheritance_grounding: bool = False
+    requires_joint_scope_disclosure: bool = False
     requires_independent_person_evidence: bool = False
     description: str
 
@@ -257,45 +269,64 @@ PROOF_OBLIGATIONS: dict[str, ProofObligation] = {
     "mention": ProofObligation(
         claim_category="mention",
         required_evidence_kinds=["body", "reference_entry"],
-        description="In-text location plus target reference binding.",
+        description="Explicit citation relationship with in-text location and target reference binding.",
+    ),
+    "background": ProofObligation(
+        claim_category="background",
+        required_evidence_kinds=["body", "reference_entry"],
+        description="Target situated in research background, related work survey, or conceptual inspiration.",
     ),
     "compare": ProofObligation(
         claim_category="compare",
         required_evidence_kinds=["body", "reference_entry"],
         requires_body_usage_beyond_url=True,
-        description="Compared target object and experimental/analytical comparison context.",
+        description="Explicit experimental, performance, or methodological comparison object and context.",
     ),
     "adopt": ProofObligation(
         claim_category="adopt",
         required_evidence_kinds=["body", "reference_entry"],
         requires_body_usage_beyond_url=True,
-        description="Explicit operational usage behavior and concrete target object.",
+        description="Concrete target object plus explicit operational execution or actual usage behavior.",
     ),
     "adapt": ProofObligation(
         claim_category="adapt",
         required_evidence_kinds=["body", "reference_entry"],
         requires_body_usage_beyond_url=True,
         requires_modification_scope=True,
-        description="Explicit usage behavior plus specific modification description.",
+        description="Actual operational usage of target material plus specific modification description.",
     ),
     "extend": ProofObligation(
         claim_category="extend",
         required_evidence_kinds=["body", "reference_entry"],
         requires_body_usage_beyond_url=True,
         requires_modification_scope=True,
-        description="Explicit methodological/algorithmic inheritance between new contribution and target.",
+        requires_direct_inheritance_grounding=True,
+        description="Identified target contribution, direct structural/algorithmic inheritance, and new contribution built atop it.",
     ),
     "reuse_resource": ProofObligation(
         claim_category="reuse_resource",
         required_evidence_kinds=["body", "reference_entry"],
         requires_body_usage_beyond_url=True,
-        description="Resource identity/source plus concrete body/setup usage (footnote URL alone is insufficient).",
+        description="Explicit specification of reused data, weights, code, generated outputs, or evaluation protocol beyond footnote URL.",
     ),
-    "positive_or_negative_evaluation": ProofObligation(
-        claim_category="positive_or_negative_evaluation",
+    "positive_evaluation": ProofObligation(
+        claim_category="positive_evaluation",
         required_evidence_kinds=["body", "reference_entry"],
         requires_explicit_evaluation_target=True,
-        description="Direct evaluative expression plus explicit evaluation target (not citing system self-praise).",
+        description="Explicit positive evaluative expression clearly directed at the cited target work or its specific contribution.",
+    ),
+    "critique": ProofObligation(
+        claim_category="critique",
+        required_evidence_kinds=["body", "reference_entry"],
+        requires_explicit_evaluation_target=True,
+        description="Explicit judgment of an actual limitation of the target work, distinct from merely reporting higher citing-paper metrics.",
+    ),
+    "joint_evaluation": ProofObligation(
+        claim_category="joint_evaluation",
+        required_evidence_kinds=["body", "reference_entry"],
+        requires_explicit_evaluation_target=True,
+        requires_joint_scope_disclosure=True,
+        description="Shared property or evaluation explicitly attributed across multiple co-cited works, strictly bounded to joint scope.",
     ),
     "notable_coauthor": ProofObligation(
         claim_category="notable_coauthor",
@@ -356,44 +387,79 @@ def check_claim_proof_obligations(
     *,
     evidence_kinds_present: Sequence[str],
 ) -> tuple[bool, list[str]]:
-    """Verify Tier-1 structural proof obligations for a proposal without relying on fragile semantic regexes."""
-    cat = prop.action
-    if prop.semantics is not None and prop.semantics.operation == "adapt":
-        cat = "adapt"
-    elif prop.sentiment in {"positive", "negative", "mixed"} and prop.action in {
-        "evaluate",
-        "critique",
-    }:
-        cat = "positive_or_negative_evaluation"
+    """Verify Tier-1 structural proof obligations across operational AND evaluative dimensions."""
+    categories: list[str] = []
+    sem = prop.semantics
+    if sem is not None and sem.operation == "adapt":
+        categories.append("adapt")
+    elif sem is not None and sem.operation == "inspired_by":
+        categories.append("background")
+    elif prop.action in PROOF_OBLIGATIONS:
+        categories.append(prop.action)
+    elif prop.action == "evaluate":
+        categories.append("positive_evaluation")
+    else:
+        categories.append("mention")
 
-    obligation = PROOF_OBLIGATIONS.get(cat, PROOF_OBLIGATIONS["mention"])
+    if sem is not None and sem.evaluation is not None:
+        if sem.evaluation.target == "joint_cited_works":
+            categories.append("joint_evaluation")
+        elif sem.evaluation.polarity == "positive" and sem.evaluation.target == "target_work":
+            categories.append("positive_evaluation")
+        elif sem.evaluation.polarity == "negative" and sem.evaluation.target == "target_work":
+            categories.append("critique")
+    elif prop.sentiment == "positive":
+        categories.append("positive_evaluation")
+    elif prop.sentiment == "negative" or prop.action == "critique":
+        categories.append("critique")
+
     present = set(evidence_kinds_present)
     missing: list[str] = []
 
-    for req_kind in obligation.required_evidence_kinds:
-        if req_kind == "body":
-            if not (present & {"body", "caption", "table", "visual_region"}):
-                missing.append("missing_body_or_figure_evidence")
-        elif req_kind not in present:
-            missing.append(f"missing_{req_kind}_evidence")
+    for cat in dict.fromkeys(categories):
+        obligation = PROOF_OBLIGATIONS.get(cat, PROOF_OBLIGATIONS["mention"])
+        for req_kind in obligation.required_evidence_kinds:
+            if req_kind == "body":
+                if not (present & {"body", "caption", "table", "visual_region"}):
+                    if "missing_body_or_figure_evidence" not in missing:
+                        missing.append("missing_body_or_figure_evidence")
+            elif req_kind not in present:
+                err_k = f"missing_{req_kind}_evidence"
+                if err_k not in missing:
+                    missing.append(err_k)
 
-    if obligation.requires_body_usage_beyond_url:
-        # Footnote URL alone (`footnote` only) cannot prove operational usage or resource reuse
-        if present <= {"footnote", "reference_entry", "date", "work_contribution"}:
-            missing.append("footnote_url_alone_cannot_prove_operational_usage")
+        if obligation.requires_body_usage_beyond_url:
+            # Footnote URL alone (`footnote` only) cannot prove operational usage or resource reuse
+            if present <= {"footnote", "reference_entry", "date", "work_contribution"}:
+                if "footnote_url_alone_cannot_prove_operational_usage" not in missing:
+                    missing.append("footnote_url_alone_cannot_prove_operational_usage")
 
-    if obligation.requires_explicit_evaluation_target:
-        has_target = bool(prop.sentiment_target and prop.sentiment_target.strip()) or (
-            prop.semantics is not None
-            and prop.semantics.evaluation is not None
-            and bool(prop.semantics.evaluation.target)
-        )
-        if not has_target:
-            missing.append("missing_explicit_evaluation_target")
+        if obligation.requires_explicit_evaluation_target:
+            if cat == "joint_evaluation":
+                has_target = (
+                    sem is not None
+                    and sem.evaluation is not None
+                    and sem.evaluation.target == "joint_cited_works"
+                )
+            else:
+                has_target = bool(prop.sentiment_target and prop.sentiment_target.strip()) or (
+                    sem is not None
+                    and sem.evaluation is not None
+                    and bool(sem.evaluation.target)
+                    and sem.evaluation.target != "unspecified"
+                )
+            if not has_target and "missing_explicit_evaluation_target" not in missing:
+                missing.append("missing_explicit_evaluation_target")
 
-    if obligation.requires_modification_scope:
-        if not prop.scope or prop.scope.strip() == "cited_context":
-            missing.append("missing_specific_modification_or_inheritance_scope")
+        if obligation.requires_joint_scope_disclosure:
+            if not prop.scope or prop.scope.strip() == "cited_context":
+                if "missing_joint_evaluation_scope_disclosure" not in missing:
+                    missing.append("missing_joint_evaluation_scope_disclosure")
+
+        if obligation.requires_modification_scope:
+            if not prop.scope or prop.scope.strip() == "cited_context":
+                if "missing_specific_modification_or_inheritance_scope" not in missing:
+                    missing.append("missing_specific_modification_or_inheritance_scope")
 
     return (len(missing) == 0), missing
 
@@ -1588,7 +1654,10 @@ def adjudicate_single_proposal(
         if not is_pure_grouped_without_literal_alias([a], target_aliases)
     ]
     if (
-        active_prop.action in (POSITIVE_SUBSTANTIVE_ACTIONS | {"compare"})
+        (
+            active_prop.action in (POSITIVE_SUBSTANTIVE_ACTIONS | {"compare"})
+            or active_prop.sentiment == "positive"
+        )
         and sents
         and not aux_mentions_alias
         and is_pure_grouped_without_literal_alias(sents, target_aliases)
@@ -1605,15 +1674,31 @@ def adjudicate_single_proposal(
             for sid in specific_anchor_sids
             if sid not in set(bundle.primary_material_ids)
         ]
-        if (dir_gap is not None or unread_anchors or unselected_specific) and can_request_followup:
+        claims_individual_inheritance_or_praise = (
+            active_prop.action in {"extend", "adopt"}
+            or active_prop.sentiment == "positive"
+        )
+        if (
+            dir_gap is not None
+            or unread_anchors
+            or unselected_specific
+            or claims_individual_inheritance_or_praise
+        ) and can_request_followup:
             if dir_gap is not None:
                 msg = f"{proposal_id}: {dir_gap.gap}"
-            else:
+            elif unread_anchors or unselected_specific:
                 hint_sids = (unread_anchors or unselected_specific)[:6]
                 msg = (
                     f"{proposal_id}: Sentence(s) {active_prop.sentence_ids} contain only a grouped/range citation "
                     f"without naming the target method, while other anchor/specific passages {hint_sids} exist. "
                     "Inspect or include specific method/baseline passages first."
+                )
+            else:
+                msg = (
+                    f"{proposal_id}: Sentence(s) {active_prop.sentence_ids} contain only an undifferentiated "
+                    "grouped/range citation without naming the target work, which cannot establish individual "
+                    "direct adoption/extension or target-exclusive positive praise. Search/attach target-specific "
+                    "evidence, or restrict semantics to 'inspired_by' / 'discuss' (or evaluation.target='joint_cited_works')."
                 )
             records.append(
                 VerificationRecord(
@@ -1635,6 +1720,38 @@ def adjudicate_single_proposal(
                 verification_records=records,
                 gap_message=msg,
                 directed_gap=dir_gap,
+                fingerprint=fp,
+            )
+
+        # F4.4: Pure undifferentiated grouped citation (no target-specific alias anywhere in bundle
+        # and follow-up exhausted/unavailable) CANNOT be upgraded into individual `extend`, individual
+        # `adopt`, or target-exclusive `positive` praise (`target_work`). Group-level `background`,
+        # `inspired_by`, `joint_cited_works`, `compare`, or `reuse_resource` remain allowed (with L4).
+        if claims_individual_inheritance_or_praise:
+            rej_msg = (
+                f"{proposal_id}: Undifferentiated grouped citation in {active_prop.sentence_ids} without "
+                "any target-naming sentence/caption/table/visual cannot be upgraded into individual "
+                f"action={active_prop.action!r} or target-exclusive sentiment={active_prop.sentiment!r}."
+            )
+            records.append(
+                VerificationRecord(
+                    target_object_id=proposal_id,
+                    layer="L3_attribution",
+                    check_name="undifferentiated_grouped_upgrade_guard",
+                    verdict="REJECT",
+                    reason=rej_msg,
+                    round_index=round_index,
+                )
+            )
+            return AdjudicatedProposal(
+                proposal_id=proposal_id,
+                version_id=doc.version_id,
+                proposal=active_prop,
+                resolved_reference_entry_ids=resolved_refs,
+                resolved_bundle=bundle,
+                verdict="REJECT",
+                verification_records=records,
+                gap_message=rej_msg,
                 fingerprint=fp,
             )
 
@@ -1723,6 +1840,194 @@ def adjudicate_single_proposal(
     )
 
 
+def compute_primary_slice_signatures(
+    doc: ParsedDocumentIndex,
+    adj: AdjudicatedProposal,
+) -> tuple[str, ...]:
+    """Canonical slice identity across `(version_id, kind, page, char_start, char_end, normalizer_version, content_digest)`."""
+    bundle = adj.resolved_bundle
+    sigs: list[str] = []
+    doc_sha = doc.content_sha256 or doc.text_sha256
+    if bundle is not None:
+        for s in bundle.body_sentences:
+            sigs.append(
+                f"{doc.version_id}|body|{s.page}|{s.char_start}|{s.char_end}|{doc.normalizer_version}|{doc_sha}"
+            )
+        for c in bundle.captions:
+            sigs.append(
+                f"{doc.version_id}|caption|{c.page}|{c.char_start}|{c.char_end}|{doc.normalizer_version}|{doc_sha}"
+            )
+        for f in bundle.footnotes:
+            sigs.append(
+                f"{doc.version_id}|footnote|{f.page}|{f.char_start}|{f.char_end}|{doc.normalizer_version}|{doc_sha}"
+            )
+        for t in bundle.table_regions:
+            t_sha = hashlib.sha256(t.text.encode("utf-8")).hexdigest()[:16]
+            sigs.append(f"{doc.version_id}|table|{t.page}|{t.block_id}|{t_sha}|{doc_sha}")
+        for v in bundle.visual_regions:
+            sigs.append(
+                f"{doc.version_id}|visual|{v.locator.page}|{v.locator.region_sha256 or v.evidence_id}|{v.content_sha256 or doc_sha}"
+            )
+    if not sigs:
+        smap = doc.sentence_map()
+        for sid in adj.proposal.sentence_ids:
+            if sid in smap:
+                s = smap[sid]
+                sigs.append(
+                    f"{doc.version_id}|body|{s.page}|{s.char_start}|{s.char_end}|{doc.normalizer_version}|{doc_sha}"
+                )
+            else:
+                sigs.append(f"{doc.version_id}|id|{sid}|{doc_sha}")
+    return tuple(sorted(set(sigs)))
+
+
+def compute_semantic_proposition_dedup_key(
+    doc: ParsedDocumentIndex,
+    adj: AdjudicatedProposal,
+) -> tuple[Any, ...]:
+    """Semantic + slice deduplication key (F4.6): deduplicates mechanical rewrites of the same judgment
+    on the identical normalized evidence slice set while preserving distinct operations/purposes/evaluations.
+    """
+    prop = adj.proposal
+    sem = prop.semantics
+    op = sem.operation if sem is not None else prop.action
+    # Normalize `discuss`/`inspired_by` vs `mention` only when projected action AND purpose match;
+    # keep `use`, `adapt`, `extend`, `compare`, `inspired_by` distinct whenever operation/purpose differ.
+    purpose = sem.purpose if sem is not None else "legacy"
+    eval_pol = (
+        sem.evaluation.polarity
+        if (sem is not None and sem.evaluation is not None)
+        else (prop.sentiment if prop.sentiment != "neutral" else "none")
+    )
+    eval_tgt = (
+        sem.evaluation.target
+        if (sem is not None and sem.evaluation is not None)
+        else (prop.sentiment_target or "none")
+    )
+    return (
+        doc.version_id,
+        compute_primary_slice_signatures(doc, adj),
+        prop.action,
+        op,
+        purpose,
+        eval_pol,
+        eval_tgt,
+    )
+
+
+def merge_duplicate_adjudicated_proposal(
+    existing: AdjudicatedProposal,
+    incoming: AdjudicatedProposal,
+    *,
+    doc: ParsedDocumentIndex,
+) -> AdjudicatedProposal:
+    """Merge a mechanical duplicate rewrite into `existing` without losing limiting materials or risk flags."""
+    merged_lim_sids = list(
+        dict.fromkeys(
+            [
+                *existing.proposal.limiting_sentence_ids,
+                *incoming.proposal.limiting_sentence_ids,
+            ]
+        )
+    )
+    merged_prop = existing.proposal
+    if merged_lim_sids != list(existing.proposal.limiting_sentence_ids):
+        new_sem = existing.proposal.semantics
+        if new_sem is not None:
+            new_sem = new_sem.model_copy(
+                update={
+                    "limiting_evidence_ids": list(
+                        dict.fromkeys([*new_sem.limiting_evidence_ids, *merged_lim_sids])
+                    )
+                }
+            )
+        merged_prop = existing.proposal.model_copy(
+            update={
+                "limiting_sentence_ids": merged_lim_sids,
+                "semantics": new_sem,
+            }
+        )
+
+    merged_bundle = existing.resolved_bundle
+    if merged_bundle is not None and incoming.resolved_bundle is not None:
+        smap = doc.sentence_map()
+        seen_ls = {s.sentence_id for s in merged_bundle.limiting_sentences}
+        extra_ls = [
+            s
+            for s in incoming.resolved_bundle.limiting_sentences
+            if s.sentence_id not in seen_ls
+        ]
+        for lsid in merged_lim_sids:
+            if lsid not in seen_ls and lsid in smap:
+                extra_ls.append(smap[lsid])
+                seen_ls.add(lsid)
+        seen_lc = {c.caption_id for c in merged_bundle.limiting_captions}
+        extra_lc = [
+            c
+            for c in incoming.resolved_bundle.limiting_captions
+            if c.caption_id not in seen_lc
+        ]
+        if extra_ls or extra_lc:
+            merged_bundle = merged_bundle.model_copy(
+                update={
+                    "limiting_sentences": [*merged_bundle.limiting_sentences, *extra_ls],
+                    "limiting_captions": [*merged_bundle.limiting_captions, *extra_lc],
+                }
+            )
+
+    merged_risks = list(
+        dict.fromkeys([*existing.l3_risk_flags, *incoming.l3_risk_flags])
+    )
+    merged_verdict = (
+        "NEEDS_REVIEW"
+        if ("NEEDS_REVIEW" in {existing.verdict, incoming.verdict} or merged_risks)
+        else existing.verdict
+    )
+    merged_recs = list(existing.verification_records)
+    merged_recs.append(
+        VerificationRecord(
+            target_object_id=existing.proposal_id,
+            layer="L3_attribution",
+            check_name="duplicate_proposition_merged",
+            verdict="PASS",
+            reason=(
+                f"Merged mechanical duplicate proposal {incoming.proposal_id} citing identical normalized "
+                "evidence slice(s) and semantic operation/purpose while preserving all limiting conditions."
+            ),
+        )
+    )
+    return existing.model_copy(
+        update={
+            "proposal": merged_prop,
+            "resolved_bundle": merged_bundle,
+            "l3_risk_flags": merged_risks,
+            "verdict": merged_verdict,
+            "verification_records": merged_recs,
+        }
+    )
+
+
+def deduplicate_adjudicated_proposals(
+    items: Sequence[AdjudicatedProposal],
+    *,
+    doc: ParsedDocumentIndex,
+) -> list[AdjudicatedProposal]:
+    """Deduplicate mechanical rewrites on identical evidence slices while preserving multi-purpose claims."""
+    deduped: list[AdjudicatedProposal] = []
+    key_to_index: dict[tuple[Any, ...], int] = {}
+    for item in items:
+        dkey = compute_semantic_proposition_dedup_key(doc, item)
+        if dkey in key_to_index:
+            idx = key_to_index[dkey]
+            deduped[idx] = merge_duplicate_adjudicated_proposal(
+                deduped[idx], item, doc=doc
+            )
+        else:
+            key_to_index[dkey] = len(deduped)
+            deduped.append(item)
+    return deduped
+
+
 def adjudicate_submitted_proposals(
     proposals: Sequence[CandidateClaimProposal],
     *,
@@ -1739,7 +2044,7 @@ def adjudicate_submitted_proposals(
     layout_overlay: LevelBLayoutOverlay | None = None,
     visual_evidence_map: dict[str, Evidence] | None = None,
 ) -> BatchAdjudicationResult:
-    """Adjudicate a batch of proposals independently without coupling passing & failing items."""
+    """Adjudicate a batch of proposals independently and deduplicate mechanical same-slice rewrites."""
     ready: list[AdjudicatedProposal] = []
     needs_ev: list[AdjudicatedProposal] = []
     failed: list[AdjudicatedProposal] = []
@@ -1771,6 +2076,8 @@ def adjudicate_submitted_proposals(
             needs_ev.append(adj)
         else:
             failed.append(adj)
+
+    ready = deduplicate_adjudicated_proposals(ready, doc=doc)
 
     return BatchAdjudicationResult(
         ready_for_l4=ready,
@@ -1812,20 +2119,32 @@ def narrow_proposal_scope_once(
     elif proposal.action == "adopt" and ("dataset" in qual_low or "resource" in qual_low):
         new_op = "use"
         new_purpose = "dataset_generation"
-    elif proposal.action == "extend" and ("inspired" in qual_low or "inspiration" in qual_low):
+    elif proposal.action in {"extend", "adopt"} and (
+        "inspired" in qual_low
+        or "inspiration" in qual_low
+        or "conceptual" in qual_low
+        or "own" in qual_low
+    ):
         new_op = "inspired_by"
         new_purpose = "conceptual_or_methodological_inspiration"
 
-    if proposal.sentiment == "positive" and (
-        new_op != base_sem.operation
-        or new_purpose != base_sem.purpose
-        or "causal" in qual_low
-        or "praise" in qual_low
-        or "descriptive" in qual_low
-        or "joint" in qual_low
-        or "group" in qual_low
-    ):
-        new_eval = None
+    if proposal.sentiment == "positive":
+        if ("joint" in qual_low or "group" in qual_low) and new_op in {"discuss", "inspired_by"}:
+            new_eval = CitationEvaluation(
+                polarity="positive",
+                target="joint_cited_works",
+                basis=(base_sem.evaluation.basis if base_sem.evaluation else short_qual_basis(qualifier)),
+            )
+        elif (
+            new_op != base_sem.operation
+            or new_purpose != base_sem.purpose
+            or "causal" in qual_low
+            or "praise" in qual_low
+            or "descriptive" in qual_low
+            or "joint" in qual_low
+            or "group" in qual_low
+        ):
+            new_eval = None
 
     cleaned_txt = proposal.text
     for phrase in (*_UNCONDITIONAL_EXPANSION_PHRASES, *_STRONG_PRAISE_PHRASES):
@@ -2027,6 +2346,111 @@ def materialize_non_published_claim(
     return claim_out
 
 
+def short_qual_basis(qualifier: str) -> str:
+    return qualifier.strip()[:120]
+
+
+def _evidence_slice_dedup_key(ev: Evidence) -> tuple[Any, ...] | None:
+    """Canonical identity for physical document evidence slices to avoid duplicate Evidence rows (F4.6)."""
+    loc = ev.locator
+    if loc.kind == "pdf_char_range" and loc.page is not None and loc.char_start is not None and loc.char_end is not None:
+        return (
+            ev.version_id or "",
+            ev.kind,
+            loc.page,
+            loc.char_start,
+            loc.char_end,
+            loc.normalizer_version or "",
+            ev.content_sha256 or "",
+        )
+    if loc.kind == "pdf_visual_region" and loc.page is not None:
+        return (
+            ev.version_id or "",
+            ev.kind,
+            loc.page,
+            tuple(round(float(x), 4) for x in (loc.bbox or ())),
+            loc.region_sha256 or "",
+            ev.content_sha256 or "",
+        )
+    return None
+
+
+def _upsert_dedup_evidence(
+    evidence_pool: dict[str, Evidence],
+    candidate_ev: Evidence,
+) -> str:
+    """Insert `candidate_ev` or reuse an existing identical physical slice in `evidence_pool`."""
+    cand_key = _evidence_slice_dedup_key(candidate_ev)
+    if cand_key is not None:
+        for existing in evidence_pool.values():
+            if _evidence_slice_dedup_key(existing) == cand_key:
+                return existing.evidence_id
+    evidence_pool[candidate_ev.evidence_id] = candidate_ev
+    return candidate_ev.evidence_id
+
+
+def merge_claims_with_alternative_dnf_support_sets(claims: Sequence[Claim]) -> list[Claim]:
+    """Merge independent identical-proposition claims on the same edge/version into multi-branch DNF `support_sets`."""
+    merged: list[Claim] = []
+    prop_index: dict[tuple[Any, ...], int] = {}
+    for cl in claims:
+        if cl.status in {"rejected", "abstained"} or not cl.support_sets or cl.semantics is None:
+            merged.append(cl)
+            continue
+        eval_pol = cl.semantics.evaluation.polarity if cl.semantics.evaluation else "none"
+        eval_tgt = cl.semantics.evaluation.target if cl.semantics.evaluation else "none"
+        pkey = (
+            cl.edge_id,
+            cl.action,
+            cl.semantics.operation,
+            cl.semantics.purpose,
+            cl.semantics.modification,
+            eval_pol,
+            eval_tgt,
+            cl.object.strip(),
+            cl.scope.strip(),
+            cl.text.strip(),
+        )
+        if pkey not in prop_index:
+            prop_index[pkey] = len(merged)
+            merged.append(cl)
+            continue
+        idx = prop_index[pkey]
+        prev = merged[idx]
+        seen_sets = {tuple(sorted(s)) for s in prev.support_sets}
+        new_sets = [list(s) for s in prev.support_sets]
+        for s in cl.support_sets:
+            ts = tuple(sorted(s))
+            if ts not in seen_sets:
+                new_sets.append(list(s))
+                seen_sets.add(ts)
+        new_lim = list(dict.fromkeys([*prev.limiting_evidence_ids, *cl.limiting_evidence_ids]))
+        new_sem = prev.semantics
+        if new_sem is not None:
+            all_body_eids = list(
+                dict.fromkeys(
+                    [
+                        *new_sem.evidence_ids,
+                        *(cl.semantics.evidence_ids if cl.semantics else []),
+                    ]
+                )
+            )
+            new_sem = new_sem.model_copy(
+                update={
+                    "evidence_ids": all_body_eids,
+                    "limiting_evidence_ids": new_lim,
+                }
+            )
+        merged[idx] = prev.model_copy(
+            update={
+                "support_sets": new_sets,
+                "limiting_evidence_ids": new_lim,
+                "semantics": new_sem,
+            }
+        )
+    return merged
+
+
 async def verify_and_materialize_approved_proposal(
     *,
     study_id: str,
@@ -2065,8 +2489,9 @@ async def verify_and_materialize_approved_proposal(
         for bev in evidences_from_sentence_ids(
             doc, body_sids, evidence_id_prefix=body_ev_prefix, kind="body"
         ):
-            evidence_pool[bev.evidence_id] = bev
-            body_ev_ids.append(bev.evidence_id)
+            eid = _upsert_dedup_evidence(evidence_pool, bev)
+            if eid not in body_ev_ids:
+                body_ev_ids.append(eid)
 
     cap_ids = (
         [c.caption_id for c in bundle.captions]
@@ -2078,8 +2503,9 @@ async def verify_and_materialize_approved_proposal(
         for cev in evidences_from_caption_ids(
             doc, cap_ids, evidence_id_prefix=cap_ev_prefix
         ):
-            evidence_pool[cev.evidence_id] = cev
-            body_ev_ids.append(cev.evidence_id)
+            eid = _upsert_dedup_evidence(evidence_pool, cev)
+            if eid not in body_ev_ids:
+                body_ev_ids.append(eid)
 
     if bundle is not None and bundle.footnotes:
         fn_ev_prefix = f"ev:fn:{edge.edge_id}:{claim_index}"
@@ -2088,13 +2514,15 @@ async def verify_and_materialize_approved_proposal(
             [f.footnote_id for f in bundle.footnotes],
             evidence_id_prefix=fn_ev_prefix,
         ):
-            evidence_pool[fev.evidence_id] = fev
-            body_ev_ids.append(fev.evidence_id)
+            eid = _upsert_dedup_evidence(evidence_pool, fev)
+            if eid not in body_ev_ids:
+                body_ev_ids.append(eid)
 
     if bundle is not None and bundle.visual_regions:
         for vev in bundle.visual_regions:
-            evidence_pool[vev.evidence_id] = vev
-            body_ev_ids.append(vev.evidence_id)
+            eid = _upsert_dedup_evidence(evidence_pool, vev)
+            if eid not in body_ev_ids:
+                body_ev_ids.append(eid)
 
     limiting_ev_ids: list[str] = []
     lim_sids = (
@@ -2107,8 +2535,9 @@ async def verify_and_materialize_approved_proposal(
         for lev in evidences_from_sentence_ids(
             doc, lim_sids, evidence_id_prefix=lim_ev_prefix, kind="body"
         ):
-            evidence_pool[lev.evidence_id] = lev
-            limiting_ev_ids.append(lev.evidence_id)
+            eid = _upsert_dedup_evidence(evidence_pool, lev)
+            if eid not in limiting_ev_ids:
+                limiting_ev_ids.append(eid)
     if bundle is not None and bundle.limiting_captions:
         lim_cap_prefix = f"ev:limit_cap:{edge.edge_id}:{claim_index}"
         for lcev in evidences_from_caption_ids(
@@ -2116,8 +2545,9 @@ async def verify_and_materialize_approved_proposal(
             [c.caption_id for c in bundle.limiting_captions],
             evidence_id_prefix=lim_cap_prefix,
         ):
-            evidence_pool[lcev.evidence_id] = lcev
-            limiting_ev_ids.append(lcev.evidence_id)
+            eid = _upsert_dedup_evidence(evidence_pool, lcev)
+            if eid not in limiting_ev_ids:
+                limiting_ev_ids.append(eid)
 
     ref_ev_ids = [
         f"ev:ref:{edge.edge_id}:{adj.version_id}:{rid}"
@@ -2166,6 +2596,7 @@ async def verify_and_materialize_approved_proposal(
         if l4_res is not None and l4_res.verdict in {
             "AMBIGUOUS",
             "INSUFFICIENT_CONTEXT",
+            "RESTRICT_SCOPE",
         }:
             narrowed = narrow_proposal_scope_once(active_prop, l4_res)
             if narrowed is not None and check_statement_vs_structured_fields(narrowed) is None:

@@ -96,8 +96,10 @@ from .verification import (
     ProposalAdjudicationVerdict,
     ResolvedEvidenceBundle,
     adjudicate_submitted_proposals,
+    deduplicate_adjudicated_proposals,
     format_neutral_target_markers,
     materialize_non_published_claim,
+    merge_claims_with_alternative_dnf_support_sets,
     run_l4_semantic_verification,
     verify_and_materialize_approved_proposal,
 )
@@ -252,13 +254,15 @@ STRICT ACADEMIC & DELIVERY-MODE RULES:
 - TARGET ANCHOR GROUNDING & GENERIC MECHANISM DISTINCTION:
   * Every submitted proposal's `sentence_ids` MUST cite the target's bound reference marker (from `reference_binding.matched_ref_numbers` / `matched_author_year_keys`) OR explicitly mention the target's exclusive `name` / `aliases` (or be immediately adjacent within the same paragraph via clear coreference).
   * NEVER treat `generic_mechanisms` (e.g. `DiT`, `Diffusion Transformer`, `Flow Matching`, `ConvNeXt`, `POMDP`, `GNN`, `Transformer`) as proof of adopting/extending the target paper!
-- ACTION TAXONOMY BOUNDARIES (`adopt` vs `extend` vs `reuse_resource` vs `compare` vs `evaluate` vs `critique` vs `mention` vs `background`):
-  * PARENTHETICAL EXAMPLES ARE NOT ADOPTION: Listing interchangeable tools (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"`) without experimental deployment is `mention` or `background`, NEVER `adopt`.
-  * RESOURCE REUSE vs ADOPTION: Reusing a dataset, evaluation protocol, or generated audio samples without adopting the algorithm/architecture is `reuse_resource`, NEVER `adopt`.
-  * MODIFIED EXPERIMENTAL BASELINES: Adapting the target with structural changes inside `Baselines` to benchmark a task is `compare` (include modification sentences in `sentence_ids` or `limiting_sentence_ids`), NEVER unmodified `adopt`.
-  * Grouped/range citations without differentiating the target support `background` (or class-level `compare`), NEVER `adopt` or `extend`.
-- A single citing paper can have MULTIPLE distinct uses; submit one proposal per distinct supported role.
-- Whenever `sentiment` is `"positive"`, provide a non-empty `sentiment_target`. Never expand Chinese `text` beyond what `(action, scope, sentiment, sentiment_target)` and the raw sentences prove!
+- ORTHOGONAL SEMANTICS BOUNDARIES (`semantics.operation`, `semantics.purpose`, `semantics.modification`, `semantics.evaluation`):
+  * INSPIRATION vs ADOPTION vs EXTENSION: Phrases such as `"inspired by"`, `"motivated by"`, `"based on"`, or `"following"` — especially in grouped citations like `"inspired by recent models [26, 27], we design..."` — without concrete target-specific execution or direct architectural inheritance MUST use `operation: "inspired_by"` and `purpose: "conceptual_or_methodological_inspiration"` (with `evaluation: null`), NEVER `use`, `adapt`, or `extend`, and NEVER attribute a mechanism newly designed by the citing paper to the target work!
+  * DIRECT EXTENSION (`operation: "extend"`): Requires identifying the target work's specific contribution, proving direct structural/algorithmic inheritance from the target work (not a sibling citation), and stating the citing paper's new contribution built directly atop it.
+  * OPERATIONAL USE / ADAPTATION WITH EXPERIMENTAL PURPOSE (`operation: "use" | "adapt"`): Operational adoption and experimental purpose CAN hold simultaneously! When a citing paper actually executes the target as a base module inside its pipeline (e.g. `"we use LGESQL as the base translation model"` in `LGESQL + MetaSQL`) or implements/modifies the target into an adapted benchmark baseline (`operation: "adapt"`, `purpose: "experimental_baseline"`, `modification: "structural_or_architectural"`), encode its actual `operation`, `purpose`, and `modification` accurately (include modification sentences in `sentence_ids` or `limiting_sentence_ids`). By contrast, merely reporting/comparing leaderboard or table scores without executing/modifying the target as part of the system uses `operation: "compare"`, `purpose: "experimental_baseline"`.
+  * RESOURCE / PROTOCOL REUSE: Reusing a dataset, weights, evaluation protocol, or generated synthetic samples without adopting the algorithm/architecture uses `operation: "use"` with `purpose: "dataset_generation" | "resource_or_weights_reuse" | "evaluation_protocol"`.
+  * PARENTHETICAL EXAMPLES ARE NOT ADOPTION: Listing interchangeable tools (e.g. `"(e.g., F5-TTS [20], MeloTTS [154])"`) without actual deployment is `operation: "mention"` or `"discuss"`, NEVER `"use"`.
+  * JOINT GROUP EVALUATION vs TARGET-EXCLUSIVE EVALUATION: Grouped citations without differentiating the target NEVER support individual `use`, `adapt`, `extend`, or `evaluation.target: "target_work"`. If raw text explicitly attributes a shared property or praise to every co-cited method (e.g. `"E2-TTS [26] and F5-TTS [27] remove the need for phoneme alignment..."`), set `evaluation.target: "joint_cited_works"` (or `evaluation: null` for factual description) and state the joint group in `scope`. Reporting higher/lower benchmark numbers alone is `evaluation: null` (`critique`/`negative` requires an explicit judgment of an actual methodological limitation of the target work).
+- A single citing paper can have MULTIPLE genuinely distinct uses (e.g. both executing target as base model AND comparing against standalone target scores); submit ONE proposal per distinct `(operation, purpose)` role, and NEVER submit duplicate reworded proposals for the same passage and role!
+- Never expand Chinese `text` beyond what `semantics` and the selected raw sentences strictly prove.
 - Proposal `text` MUST always be written in Simplified Chinese (简体中文).
 """
 
@@ -366,6 +370,8 @@ class EdgeReviewState(StrictModel):
     l3_retry_used: bool = False
     pending_followup_active: bool = False
     l4_scope_restrict_used: bool = False
+    l4_followup_used: bool = False
+    verified_claim_fingerprints_by_version: dict[str, list[str]] = Field(default_factory=dict)
     stop_reason: str | None = None
     _budget_controller: EdgeBudgetController | None = PrivateAttr(default=None)
 
@@ -1788,13 +1794,13 @@ async def explore_edge(
                     + json.dumps(reloaded_blocks, ensure_ascii=False)
                 )
 
-            # 1. Bank passing / reviewable proposals immediately so they are NEVER lost!
+            # 1. Bank passing / reviewable proposals immediately (deduplicating mechanical cross-round rewrites!)
             bank = state.banked_approved_by_version.setdefault(active_vid, [])
-            bank_fps = {b.fingerprint for b in bank}
+            combined_bank = deduplicate_adjudicated_proposals(
+                [*bank, *batch_adj.ready_for_l4], doc=active_doc
+            )
+            state.banked_approved_by_version[active_vid] = combined_bank
             for approved_item in batch_adj.ready_for_l4:
-                if approved_item.fingerprint not in bank_fps:
-                    bank.append(approved_item)
-                    bank_fps.add(approved_item.fingerprint)
                 for sid in approved_item.proposal.sentence_ids:
                     if sid not in state.findings.supporting_sentence_ids:
                         state.findings.supporting_sentence_ids.append(sid)
@@ -2144,6 +2150,8 @@ async def verify_proposals(
     store: StudyStore,
     enable_l4_verifier: bool = True,
     verifier_gateway: OpenAICompatibleGateway | None = None,
+    enable_directed_gap_followup: bool = True,
+    allow_exploration_tools: bool = True,
 ) -> None:
     """Verify banked L2/L3-passing proposals for the final active version via L4 and materialize failed claims."""
     if state.phase != "VERIFY" or state.active_version_id is None:
@@ -2173,8 +2181,24 @@ async def verify_proposals(
     ]
     ver_date_ev_id = state.version_date_ev_by_version.get(active_vid)
 
-    claim_seq = 0
+    already_verified_fps = set(
+        state.verified_claim_fingerprints_by_version.setdefault(active_vid, [])
+    )
+    l4_followup_gaps: list[str] = []
+    remaining_bank_after_l4_followup: list[AdjudicatedProposal] = []
+    can_l4_followup = (
+        enable_directed_gap_followup
+        and allow_exploration_tools
+        and not state.l4_followup_used
+        and state.round_index < state.hard_max_rounds
+        and ctrl.remaining_explorer_requests > 0
+    )
+
+    claim_seq = len(state.candidate_claims)
     for adj in state.banked_approved_by_version.get(active_vid, []):
+        if adj.fingerprint in already_verified_fps:
+            remaining_bank_after_l4_followup.append(adj)
+            continue
         claim_seq += 1
         claim_id = f"claim:{state.edge.edge_id}:{claim_seq}"
         claim_l4_keys: list[str] = []
@@ -2198,6 +2222,44 @@ async def verify_proposals(
             budget_controller=ctrl,
             l4_request_keys_out=claim_l4_keys,
         )
+        l4_recs = [r for r in claim_obj.review if r.layer == "L4_semantic"]
+        if (
+            can_l4_followup
+            and l4_recs
+            and enable_l4_verifier
+            and l4_recs[-1].verdict == "NEEDS_EVIDENCE"
+        ):
+            claim_seq -= 1
+            last_l4_ne = l4_recs[-1]
+            gap_txt = (
+                f"L4 independent semantic review requested additional evidence for {adj.proposal_id} "
+                f"({adj.proposal.action} on {adj.proposal.object!r}): {last_l4_ne.reason}"
+            )
+            l4_followup_gaps.append(gap_txt)
+            ne_copy = adj.model_copy(
+                update={
+                    "verdict": "NEEDS_EVIDENCE",
+                    "gap_message": gap_txt,
+                }
+            )
+            state.pending_needs_evidence_by_version.setdefault(active_vid, []).append(ne_copy)
+            state.decisions.append(
+                AcademicDecisionRecord(
+                    decision_id=f"dec:{adj.proposal_id}:l4_followup",
+                    edge_id=state.edge.edge_id,
+                    version_id=active_vid,
+                    verdict="NEEDS_EVIDENCE",
+                    reason=gap_txt,
+                    risk_flags=list(adj.l3_risk_flags),
+                    attempt_ids=list(dict.fromkeys([*sub_reqs, *claim_l4_keys])),
+                    tool_call_ids=list(ctrl.all_tool_call_ids),
+                )
+            )
+            continue
+
+        already_verified_fps.add(adj.fingerprint)
+        state.verified_claim_fingerprints_by_version[active_vid].append(adj.fingerprint)
+        remaining_bank_after_l4_followup.append(adj)
         state.candidate_claims.append(claim_obj)
 
         l4_recs = [r for r in claim_obj.review if r.layer == "L4_semantic"]
@@ -2250,6 +2312,24 @@ async def verify_proposals(
             if adj.resolved_bundle is not None:
                 state.resolved_bundles_out.append(adj.resolved_bundle)
 
+    if l4_followup_gaps:
+        state.banked_approved_by_version[active_vid] = remaining_bank_after_l4_followup
+        state.l4_followup_used = True
+        state.pending_followup_active = True
+        state.stop_reason = None
+        state.findings.open_gaps = list(l4_followup_gaps)
+        state.findings.latest_action_result = {
+            "action": "l4_needs_evidence_followup",
+            "status": "needs_evidence",
+            "open_gaps": list(l4_followup_gaps),
+            "note": (
+                "Independent L4 semantic verifier identified a resolvable evidence gap. "
+                "Read/attach missing supporting material, restrict scope, or withdraw; the verifier never auto-attaches evidence."
+            ),
+        }
+        state.phase = "EXPLORE"
+        return
+
     for failed_adj in state.terminal_failed_by_version.get(active_vid, []):
         claim_seq += 1
         claim_id = f"claim:{state.edge.edge_id}:{claim_seq}"
@@ -2277,6 +2357,9 @@ async def verify_proposals(
             )
         )
 
+    state.candidate_claims = merge_claims_with_alternative_dnf_support_sets(
+        state.candidate_claims
+    )
     state.phase = "FINALIZE"
 
 
@@ -2524,41 +2607,49 @@ async def investigate_edge(
     if early_outcome is not None:
         return early_outcome
 
-    await explore_edge(
-        state=state,
-        task=task,
-        target_work=target_work,
-        citing_work=citing_work,
-        target_aliases=target_aliases,
-        registered_docs=registered_docs,
-        registered_versions=registered_versions,
-        gateway=gateway,
-        store=store,
-        short_doc_char_threshold=short_doc_char_threshold,
-        max_anchor_previews_override=max_anchor_previews_override,
-        static_equal_budget_tokens=static_equal_budget_tokens,
-        allow_exploration_tools=allow_exploration_tools,
-        enable_directed_gap_followup=enable_directed_gap_followup,
-        enable_l3_semantic_checks=enable_l3_semantic_checks,
-        enable_level_c_visual=enable_level_c_visual,
-        vision_model_name=vision_model_name,
-        pdf_paths_by_version=pdf_paths_by_version,
-        initial_user_prompt_override=initial_user_prompt_override,
-        prebound_references_by_version=prebound_references_by_version,
-    )
-
-    await verify_proposals(
-        state=state,
-        task=task,
-        target_evidences=target_evidences,
-        target_aliases=target_aliases,
-        target_generic_mechs=target_generic_mechs,
-        registered_docs=registered_docs,
-        gateway=gateway,
-        store=store,
-        enable_l4_verifier=enable_l4_verifier,
-        verifier_gateway=verifier_gateway,
-    )
+    for _pass_idx in range(2):
+        if state.phase == "EXPLORE":
+            await explore_edge(
+                state=state,
+                task=task,
+                target_work=target_work,
+                citing_work=citing_work,
+                target_aliases=target_aliases,
+                registered_docs=registered_docs,
+                registered_versions=registered_versions,
+                gateway=gateway,
+                store=store,
+                short_doc_char_threshold=short_doc_char_threshold,
+                max_anchor_previews_override=max_anchor_previews_override,
+                static_equal_budget_tokens=static_equal_budget_tokens,
+                allow_exploration_tools=allow_exploration_tools,
+                enable_directed_gap_followup=enable_directed_gap_followup,
+                enable_l3_semantic_checks=enable_l3_semantic_checks,
+                enable_level_c_visual=enable_level_c_visual,
+                vision_model_name=vision_model_name,
+                pdf_paths_by_version=pdf_paths_by_version,
+                initial_user_prompt_override=(
+                    initial_user_prompt_override if _pass_idx == 0 else None
+                ),
+                prebound_references_by_version=prebound_references_by_version,
+            )
+        if state.phase == "VERIFY":
+            await verify_proposals(
+                state=state,
+                task=task,
+                target_evidences=target_evidences,
+                target_aliases=target_aliases,
+                target_generic_mechs=target_generic_mechs,
+                registered_docs=registered_docs,
+                gateway=gateway,
+                store=store,
+                enable_l4_verifier=enable_l4_verifier,
+                verifier_gateway=verifier_gateway,
+                enable_directed_gap_followup=enable_directed_gap_followup,
+                allow_exploration_tools=allow_exploration_tools,
+            )
+        if state.phase != "EXPLORE":
+            break
     if not enable_l3_semantic_checks:
         for c_obj in state.candidate_claims:
             c_obj.experiment_unverified = True

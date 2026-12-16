@@ -563,6 +563,7 @@ EvaluationTarget = Literal[
     "joint_cited_works",
     "citing_own_system",
     "general_paradigm",
+    "unspecified",
     "other",
 ]
 
@@ -613,7 +614,7 @@ def project_semantics_to_legacy_action(
     elif semantics.operation in {"discuss", "inspired_by"}:
         if (
             semantics.evaluation is not None
-            and semantics.evaluation.target == "target_work"
+            and semantics.evaluation.target in {"target_work", "unspecified"}
         ):
             if semantics.evaluation.polarity == "negative":
                 action = "critique"
@@ -632,6 +633,12 @@ def project_semantics_to_legacy_action(
     ):
         sentiment: SentimentKind = semantics.evaluation.polarity
         sentiment_target: str | None = semantics.object
+    elif (
+        semantics.evaluation is not None
+        and semantics.evaluation.target == "unspecified"
+    ):
+        sentiment = semantics.evaluation.polarity
+        sentiment_target = None
     else:
         sentiment = "neutral"
         sentiment_target = None
@@ -664,7 +671,14 @@ def infer_semantics_from_legacy_fields(
     }
     op, purpose, mod = op_purpose_mod[action]
     eval_obj: CitationEvaluation | None = None
-    if sentiment in {"positive", "negative", "mixed"}:
+    has_explicit_tgt = bool(sentiment_target and sentiment_target.strip())
+    if sentiment == "positive":
+        eval_obj = CitationEvaluation(
+            polarity="positive",
+            target="target_work" if has_explicit_tgt else "unspecified",
+            basis=sentiment_target if has_explicit_tgt else None,
+        )
+    elif sentiment in {"negative", "mixed"}:
         eval_obj = CitationEvaluation(
             polarity=sentiment,  # type: ignore[arg-type]
             target="target_work",
@@ -942,6 +956,8 @@ L4Verdict = Literal[
     "CONTRADICTED",
     "AMBIGUOUS",
     "INSUFFICIENT_CONTEXT",
+    "NEEDS_EVIDENCE",
+    "RESTRICT_SCOPE",
 ]
 
 

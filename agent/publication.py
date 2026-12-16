@@ -394,7 +394,13 @@ def _evaluate_claim(
                 )
             )
             return item, None
-        if latest_l4.verdict in {"AMBIGUOUS", "INSUFFICIENT_CONTEXT", "ABSTAIN"}:
+        if latest_l4.verdict in {
+            "AMBIGUOUS",
+            "INSUFFICIENT_CONTEXT",
+            "NEEDS_EVIDENCE",
+            "RESTRICT_SCOPE",
+            "ABSTAIN",
+        }:
             item.status = "abstained"
             item.reason = f"l4_unresolved:{latest_l4.verdict}:{latest_l4.reason}"
             item.review.append(

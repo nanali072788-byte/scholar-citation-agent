@@ -23,7 +23,23 @@ install_offline_network_guard()
 
 class P5ProofObligationsAndGapsTests(unittest.TestCase):
     def test_nine_proof_obligations_and_footnote_url_guard(self) -> None:
-        self.assertEqual(len(PROOF_OBLIGATIONS), 9)
+        self.assertEqual(
+            set(PROOF_OBLIGATIONS.keys()),
+            {
+                "mention",
+                "background",
+                "compare",
+                "adopt",
+                "adapt",
+                "extend",
+                "reuse_resource",
+                "positive_evaluation",
+                "critique",
+                "joint_evaluation",
+                "notable_coauthor",
+                "personal_endorsement",
+            },
+        )
 
         # Footnote URL alone CANNOT prove resource reuse or operational adoption
         reuse_prop = CandidateClaimProposal(
