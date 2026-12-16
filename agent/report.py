@@ -945,7 +945,7 @@ _SECRET_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{12,}")
 def collect_dependency_versions() -> dict[str, str]:
     """Collect exact runtime Python & core package versions for `manifest.json` reproducibility."""
     versions: dict[str, str] = {"python": platform.python_version()}
-    for pkg in ("pydantic", "openai", "pypdf", "requests", "python-dotenv"):
+    for pkg in ("pydantic", "openai", "httpx", "pypdf", "pymupdf", "requests", "python-dotenv"):
         try:
             versions[pkg] = importlib.metadata.version(pkg)
         except importlib.metadata.PackageNotFoundError:
@@ -1318,7 +1318,7 @@ def export_frozen_snapshot(
             "created_at": datetime.now(timezone.utc).isoformat(),
             "status": "completed",
             "git_commit": git_commit,
-            "git_dirty": bool(git_dirty) if git_dirty is not None else False,
+            "git_dirty": bool(git_dirty) if git_dirty is not None else True,
             "agent_source_sha256": resolved_src_sha,
             "agent_source_scope": {
                 "rule": "sorted_posix(agent/*.py + agent/config/*.json)",

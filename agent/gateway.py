@@ -192,6 +192,14 @@ def inspect_chat_completion_payload(raw_resp: Any) -> RawCompletionInspection:
     )
 
 
+FORMAT_REPAIR_PROMPT_TEMPLATE = (
+    "Your previous output failed L1 JSON protocol validation. "
+    "Diagnostic: {diagnostic}\n"
+    "Return ONLY a single valid JSON object strictly conforming to the schema "
+    "and using ONLY registered IDs from the provided context."
+)
+
+
 class OpenAICompatibleGateway:
     """Bounded, SQLite-accounted async LLM gateway using `AsyncOpenAI(max_retries=0)`."""
 
@@ -665,12 +673,7 @@ class OpenAICompatibleGateway:
             {"role": "assistant", "content": inspected.content_text},
             {
                 "role": "user",
-                "content": (
-                    "Your previous output failed L1 JSON protocol validation. "
-                    f"Diagnostic: {v_diag}\n"
-                    "Return ONLY a single valid JSON object strictly conforming to the schema "
-                    "and using ONLY registered IDs from the provided context."
-                ),
+                "content": FORMAT_REPAIR_PROMPT_TEMPLATE.format(diagnostic=v_diag),
             },
         ]
         rep_key, rep_status, rep_insp, rep_fail, rep_diag = (

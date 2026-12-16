@@ -1229,6 +1229,43 @@ class Claim(ExtensibleModel):
     experiment_unverified: bool = False
     semantics: CitationSemantics | None = None
 
+    def model_copy(
+        self,
+        *,
+        update: dict[str, Any] | None = None,
+        deep: bool = False,
+    ) -> "Claim":
+        """Prevent `Claim.model_copy(update=...)` from bypassing `CitationSemantics` projection invariants."""
+        if not update:
+            return super().model_copy(deep=deep)
+        copied = super().model_copy(update=update, deep=deep)
+        if copied.semantics is not None and (
+            set(update.keys())
+            & {"semantics", "action", "sentiment", "sentiment_target", "object", "scope"}
+        ):
+            sem_obj = copied.semantics
+            sem_patch: dict[str, Any] = {}
+            if "object" in update and "semantics" not in update and copied.object != sem_obj.object:
+                sem_patch["object"] = copied.object
+            if "scope" in update and "semantics" not in update and copied.scope != sem_obj.scope:
+                sem_patch["scope"] = copied.scope
+            if sem_patch:
+                sem_obj = sem_obj.model_copy(update=sem_patch)
+            proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(sem_obj)
+            return super().model_copy(
+                update={
+                    **update,
+                    "semantics": sem_obj,
+                    "action": proj_act,
+                    "sentiment": proj_sent,
+                    "sentiment_target": proj_tgt,
+                    "object": sem_obj.object,
+                    "scope": sem_obj.scope,
+                },
+                deep=deep,
+            )
+        return copied
+
 
 def check_claim_semantics_projection_consistency(claim: Claim) -> str | None:
     """Verify F3.4 projection invariant on `claim` (`None` if consistent, else diagnostic)."""

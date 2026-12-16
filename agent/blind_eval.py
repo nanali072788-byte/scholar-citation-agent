@@ -47,9 +47,10 @@ from .review import (
 )
 from .run import (
     READONLY_HISTORICAL_STUDY_IDS,
-    SYNTHESIS_SYSTEM_PROMPT,
     _current_git_commit,
     _current_git_dirty,
+    _prompt_bundle_sha256,
+    _prompt_components_sha256,
 )
 from .schemas import (
     CitationEdge,
@@ -139,13 +140,7 @@ def _paper_year_date_range(year: int | None) -> DateRange:
 
 
 def _prompt_fingerprints() -> tuple[str, dict[str, str]]:
-    components = {
-        "explorer_system_prompt": hashlib.sha256(EXPLORER_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
-        "l4_debiased_system_prompt": hashlib.sha256(L4_DEBIASED_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
-        "synthesis_system_prompt": hashlib.sha256(SYNTHESIS_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
-    }
-    joined = "\n".join(f"{k}:{v}" for k, v in sorted(components.items()))
-    return hashlib.sha256(joined.encode("utf-8")).hexdigest(), components
+    return _prompt_bundle_sha256(), _prompt_components_sha256()
 
 
 def _resolve_target_works_offline(

@@ -44,7 +44,7 @@ from .audit import (
     index_pdf_cache_by_sha256,
     verify_snapshot_pdf_slices,
 )
-from .gateway import OpenAICompatibleGateway
+from .gateway import FORMAT_REPAIR_PROMPT_TEMPLATE, OpenAICompatibleGateway
 from .metrics import (
     build_edge_fact_row,
     compute_supplement_diagnostic,
@@ -163,17 +163,28 @@ def _current_git_commit() -> str:
 
 
 def _current_git_dirty() -> bool:
-    """Return True if the working tree has any modified, staged, or untracked files (never faked!)."""
+    """Return True if the working tree has any modified, staged, or untracked non-OS-noise files.
+
+    Fail-safe rule (F8): if `git status --porcelain` fails or raises an exception, return `True`
+    (dirty / unverified) — NEVER fabricate a clean `False` status on error!
+    """
     try:
-        out = subprocess.check_output(
+        proc = subprocess.run(
             ["git", "status", "--porcelain"],
             cwd=str(REPO_ROOT),
+            stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             text=True,
-        ).strip()
-        return bool(out)
+            check=True,
+        )
+        meaningful_lines = [
+            ln
+            for ln in proc.stdout.splitlines()
+            if ln.strip() and not ln.strip().endswith(".DS_Store")
+        ]
+        return bool(meaningful_lines)
     except Exception:
-        return False
+        return True
 
 
 def _prompt_components_sha256() -> dict[str, str]:
@@ -181,12 +192,18 @@ def _prompt_components_sha256() -> dict[str, str]:
         "explorer": hashlib.sha256(EXPLORER_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
         "l4_falsifier": hashlib.sha256(L4_DEBIASED_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
         "report_synthesizer": hashlib.sha256(SYNTHESIS_SYSTEM_PROMPT.encode("utf-8")).hexdigest(),
+        "format_repair": hashlib.sha256(FORMAT_REPAIR_PROMPT_TEMPLATE.encode("utf-8")).hexdigest(),
     }
 
 
 def _prompt_bundle_sha256() -> str:
     joined = "\n---\n".join(
-        [EXPLORER_SYSTEM_PROMPT, L4_DEBIASED_SYSTEM_PROMPT, SYNTHESIS_SYSTEM_PROMPT]
+        [
+            EXPLORER_SYSTEM_PROMPT,
+            L4_DEBIASED_SYSTEM_PROMPT,
+            SYNTHESIS_SYSTEM_PROMPT,
+            FORMAT_REPAIR_PROMPT_TEMPLATE,
+        ]
     )
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
