@@ -18,16 +18,23 @@ from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import html
+import importlib.metadata
 import json
 from pathlib import Path
+import platform
 import re
 import shutil
 from typing import Any, Sequence
 
 from pydantic import Field
 
+from .metrics import (
+    EdgeFactRow,
+    StudyFactTable,
+    build_study_fact_table,
+)
 from .publication import POSITIVE_SUBSTANTIVE_ACTIONS, PublicationResult
-from .review import DEFAULT_HONOR_REGISTRY, HonorAuditRegistry
+from .review import DEFAULT_HONOR_REGISTRY, EdgeIdentityAuditSummary, HonorAuditRegistry
 from .schemas import (
     AgentEvent,
     CitationEdge,
@@ -66,148 +73,223 @@ def compute_coverage_summary(
     edges: Sequence[CitationEdge],
     publication: PublicationResult,
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    versions: Sequence[WorkVersion] = (),
+    evidences: Sequence[Evidence] = (),
+    events: Sequence[AgentEvent] = (),
+    fact_table: StudyFactTable | None = None,
+    include_extended_metrics: bool = True,
+    checked_catalogs_override: list[dict[str, Any]] | None = None,
+    identity_audits_by_edge: dict[str, EdgeIdentityAuditSummary] | None = None,
 ) -> dict[str, Any]:
-    """Compute per-target and global coverage strictly from frozen snapshot tables."""
-    pub_claims_by_edge: dict[str, list[Claim]] = {}
-    pos_claims_by_edge: dict[str, list[Claim]] = {}
-    for c in publication.claims:
-        if c.status == "published":
-            pub_claims_by_edge.setdefault(c.edge_id, []).append(c)
-            is_pos = (
-                c.action in POSITIVE_SUBSTANTIVE_ACTIONS
-                and c.sentiment in {"positive", "descriptive", "neutral"}
-                and not (c.action == "evaluate" and c.sentiment != "positive")
-            )
-            if is_pos:
-                pos_claims_by_edge.setdefault(c.edge_id, []).append(c)
-
-    honored_attrs_by_edge: dict[str, list[PersonAttribution]] = {}
-    for a in publication.attributions:
-        if a.status == "published" and a.honor and a.edge_id:
-            honored_attrs_by_edge.setdefault(a.edge_id, []).append(a)
+    """Compute per-target and global coverage strictly from canonical `StudyFactTable` (`agent/metrics`)."""
+    ft = fact_table or build_study_fact_table(
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        selected_target_ids=selected_target_ids,
+        works=works_map,
+        versions=versions,
+        edges=edges,
+        evidences=evidences,
+        publication=publication,
+        events=events,
+    )
 
     per_target: list[dict[str, Any]] = []
-    global_citing_ids: set[str] = set()
     global_initial_citing_ids: set[str] = set()
     global_supplement_citing_ids: set[str] = set()
-    global_fulltext_ok_citing_ids: set[str] = set()
     global_positive_citing_ids: set[str] = set()
     global_notable_positive_citing_ids: set[str] = set()
 
     for tid in selected_target_ids:
         t_work = works_map.get(tid)
-        t_edges = [e for e in edges if e.target_work_id == tid]
+        t_rows = ft.rows_for_target(tid)
+        t_strat = ft.per_target_stratified[tid]
         s_plan = sampling_plans.get(tid)
 
-        # Deduplicate per-target citing works (`单篇代表作按施引工作去重`)
-        t_citing_ids = list(dict.fromkeys(e.citing_work_id for e in t_edges))
-        global_citing_ids.update(t_citing_ids)
+        init_rows = [
+            r for r in t_rows if r.work_identity.sample_group != "supplement"
+        ]
+        supp_rows = [
+            r for r in t_rows if r.work_identity.sample_group == "supplement"
+        ]
+        for r in init_rows:
+            global_initial_citing_ids.add(r.work_identity.citing_work_id)
+        for r in supp_rows:
+            global_supplement_citing_ids.add(r.work_identity.citing_work_id)
 
-        init_edges = [e for e in t_edges if e.sample_group != "supplement"]
-        supp_edges = [e for e in t_edges if e.sample_group == "supplement"]
-        for e in init_edges:
-            global_initial_citing_ids.add(e.citing_work_id)
-        for e in supp_edges:
-            global_supplement_citing_ids.add(e.citing_work_id)
-
-        ft_ok_works = {e.citing_work_id for e in t_edges if e.access == "ok"}
-        global_fulltext_ok_citing_ids.update(ft_ok_works)
-
-        bound_works = {e.citing_work_id for e in t_edges if e.binding == "bound"}
+        ft_ok_works = {
+            r.work_identity.citing_work_id
+            for r in t_rows
+            if r.access.readable_fulltext
+        }
         adjudicable_works = {
-            e.citing_work_id
-            for e in t_edges
-            if e.edge_id in pub_claims_by_edge
+            r.work_identity.citing_work_id
+            for r in t_rows
+            if r.publication_eligibility.has_published_claims
         }
         pos_works = {
-            e.citing_work_id
-            for e in t_edges
-            if e.edge_id in pos_claims_by_edge
+            r.work_identity.citing_work_id
+            for r in t_rows
+            if r.publication_eligibility.is_substantive_positive
         }
         notable_pos_works = {
-            e.citing_work_id
-            for e in t_edges
-            if e.edge_id in pos_claims_by_edge
-            and e.edge_id in honored_attrs_by_edge
+            r.work_identity.citing_work_id
+            for r in t_rows
+            if r.publication_eligibility.is_notable_scholar_positive
         }
         global_positive_citing_ids.update(pos_works)
         global_notable_positive_citing_ids.update(notable_pos_works)
 
-        access_counts = Counter(e.access for e in t_edges)
-        chronology_counts = Counter(e.chronology for e in t_edges)
-        overlap_counts = Counter(e.overlap for e in t_edges)
-        status_counts = Counter(e.review_status for e in t_edges)
+        access_counts = Counter(r.access.status for r in t_rows)
+        chronology_counts = Counter(r.chronology for r in t_rows)
+        overlap_counts = Counter(r.author_overlap for r in t_rows)
+        status_counts = Counter(r.unresolved_gaps.review_status for r in t_rows)
 
-        # Identity verification denominator on readable fulltexts for this representative work
         byline_authors_scanned = sum(
             len(works_map[cid].authors)
             for cid in ft_ok_works
             if cid in works_map
         )
-        honored_edges_cnt = sum(
-            1 for e in t_edges if e.edge_id in honored_attrs_by_edge
-        )
+        dev_disclosed_works = [
+            r.work_identity.citing_work_id
+            for r in t_rows
+            if r.work_identity.dev_contact_disclosed
+        ]
 
-        per_target.append(
-            {
-                "target_work_id": tid,
-                "target_title": t_work.title if t_work else tid,
-                "funnel": {
-                    "upstream_index_total": upstream_index_totals.get(tid, 0),
-                    "recalled_candidates": (
-                        s_plan.raw_recalled_count if s_plan else len(t_citing_ids)
-                    ),
-                    "deduplicated_pool": (
-                        s_plan.deduplicated_pool_count
-                        if s_plan
-                        else len(t_citing_ids)
-                    ),
-                    "selected_initial": len(init_edges),
-                    "selected_supplement": len(supp_edges),
-                    "selected_total_denominator": len(t_citing_ids),
-                    "fulltext_accessible": len(ft_ok_works),
-                    "parsed_readable": len(ft_ok_works),
-                    "reference_bound": len(bound_works),
-                    "adjudicable_with_claims": len(adjudicable_works),
-                    "substantive_positive_citing_works": len(pos_works),
-                    "notable_scholar_positive_citing_works": len(
-                        notable_pos_works
-                    ),
-                },
-                "supplement_decision": (
-                    s_plan.supplement_reason if s_plan else "not_applicable"
+        target_entry: dict[str, Any] = {
+            "target_work_id": tid,
+            "target_title": t_work.title if t_work else tid,
+            "funnel": {
+                "upstream_index_total": upstream_index_totals.get(tid, 0),
+                "recalled_candidates": (
+                    s_plan.raw_recalled_count
+                    if s_plan
+                    else t_strat.deduplicated_citing_works
                 ),
-                "access_and_failure_breakdown": dict(access_counts),
-                "review_status_breakdown": dict(status_counts),
-                "chronology_breakdown": dict(chronology_counts),
-                "author_overlap_breakdown": dict(overlap_counts),
-                "identity_verification": {
-                    "readable_citing_works_checked_denominator": len(ft_ok_works),
-                    "byline_author_slots_scanned_denominator": byline_authors_scanned,
-                    "edges_with_verified_notable_author": honored_edges_cnt,
-                },
-            }
-        )
+                "deduplicated_pool": (
+                    s_plan.deduplicated_pool_count
+                    if s_plan
+                    else t_strat.deduplicated_citing_works
+                ),
+                "selected_initial": len(init_rows),
+                "selected_supplement": len(supp_rows),
+                "selected_total_denominator": t_strat.deduplicated_citing_works,
+                "fulltext_accessible": t_strat.readable_fulltext_works,
+                "parsed_readable": t_strat.readable_fulltext_works,
+                "reference_bound": t_strat.reference_bound_works,
+                "adjudicable_with_claims": len(adjudicable_works),
+                "substantive_positive_citing_works": len(pos_works),
+                "notable_scholar_positive_citing_works": len(
+                    notable_pos_works
+                ),
+            },
+            "supplement_decision": (
+                s_plan.supplement_reason if s_plan else "not_applicable"
+            ),
+            "strata_fallback_disclosure": (
+                s_plan.strata_fallback_disclosure if s_plan else None
+            ),
+            "dev_contact_disclosed_citing_works": dev_disclosed_works,
+            "access_and_failure_breakdown": dict(access_counts),
+            "review_status_breakdown": dict(status_counts),
+            "chronology_breakdown": dict(chronology_counts),
+            "author_overlap_breakdown": dict(overlap_counts),
+            "identity_verification": {
+                "readable_citing_works_checked_denominator": t_strat.readable_fulltext_works,
+                "byline_author_slots_scanned_denominator": byline_authors_scanned,
+                "edges_with_verified_notable_author": t_strat.verified_notable_coauthor_edges,
+            },
+        }
+        if include_extended_metrics:
+            target_entry["stratified_summary"] = t_strat.model_dump(mode="json")
+            if s_plan is not None:
+                if s_plan.feature_hit_counts:
+                    target_entry["candidate_feature_hit_counts"] = dict(
+                        s_plan.feature_hit_counts
+                    )
+                if s_plan.abstract_enrichment_audit:
+                    target_entry["abstract_enrichment_audit"] = dict(
+                        s_plan.abstract_enrichment_audit
+                    )
+            eff_audits: dict[str, EdgeIdentityAuditSummary] = dict(
+                identity_audits_by_edge or {}
+            )
+            for e_obj in edges:
+                if (
+                    e_obj.target_work_id == tid
+                    and e_obj.edge_id not in eff_audits
+                    and isinstance(e_obj.identity_audit, dict)
+                ):
+                    eff_audits[e_obj.edge_id] = EdgeIdentityAuditSummary.model_validate(
+                        e_obj.identity_audit
+                    )
+            if eff_audits:
+                t_audits = [
+                    eff_audits[r.edge_id]
+                    for r in t_rows
+                    if r.edge_id in eff_audits
+                ]
+                if t_audits:
+                    target_entry["identity_verification"].update(
+                        {
+                            "total_byline_author_slots": sum(
+                                a.total_byline_author_slots for a in t_audits
+                            ),
+                            "checked_non_target_author_slots": sum(
+                                a.checked_non_target_author_slots for a in t_audits
+                            ),
+                            "candidate_matched_count": sum(
+                                a.candidate_matched_count for a in t_audits
+                            ),
+                            "pdf_byline_located_count": sum(
+                                a.pdf_byline_located_count for a in t_audits
+                            ),
+                            "verified_identity_count": sum(
+                                a.verified_identity_count for a in t_audits
+                            ),
+                            "verified_honor_count": sum(
+                                a.verified_honor_count for a in t_audits
+                            ),
+                            "homonym_or_affiliation_ambiguities": [
+                                amb
+                                for a in t_audits
+                                for amb in a.homonym_or_affiliation_ambiguities
+                            ],
+                            "verified_sources_and_dates": [
+                                src
+                                for a in t_audits
+                                for src in a.verified_sources_and_dates
+                            ],
+                            "uncovered_scope_notes": list(
+                                dict.fromkeys(
+                                    note
+                                    for a in t_audits
+                                    for note in a.uncovered_scope_notes
+                                )
+                            ),
+                        }
+                    )
+        per_target.append(target_entry)
 
-    global_overlap = Counter(e.overlap for e in edges)
-    global_chronology = Counter(e.chronology for e in edges)
-    global_access = Counter(e.access for e in edges)
+    all_rows = ft.rows
+    g_strat = ft.global_stratified
+    global_overlap = Counter(r.author_overlap for r in all_rows)
+    global_chronology = Counter(r.chronology for r in all_rows)
+    global_access = Counter(r.access.status for r in all_rows)
 
-    return {
+    result: dict[str, Any] = {
         "study_id": study_id,
         "snapshot_id": snapshot_id,
         "per_representative_work": per_target,
         "global_summary": {
             "representative_works_count": len(selected_target_ids),
-            "total_citation_edges": len(edges),
-            "independent_citing_works_total": len(global_citing_ids),
+            "total_citation_edges": g_strat.total_citation_edges,
+            "independent_citing_works_total": g_strat.deduplicated_citing_works,
             "independent_initial_citing_works": len(global_initial_citing_ids),
             "independent_supplement_citing_works": len(
                 global_supplement_citing_ids
             ),
-            "independent_fulltext_accessible_works": len(
-                global_fulltext_ok_citing_ids
-            ),
+            "independent_fulltext_accessible_works": g_strat.readable_fulltext_works,
             "independent_substantive_positive_citing_works": len(
                 global_positive_citing_ids
             ),
@@ -226,10 +308,18 @@ def compute_coverage_summary(
             "edge_overlap_breakdown": dict(global_overlap),
         },
         "identity_catalog_audit": {
-            "checked_catalogs": honor_registry.checked_catalogs,
+            "checked_catalogs": (
+                checked_catalogs_override
+                if checked_catalogs_override is not None
+                else honor_registry.checked_catalogs
+            ),
             "policy_note": "同名未核实机构不挂头衔；未命中名录绝不标注为‘不知名’；共同署名不自动代表个人背书。",
         },
     }
+    if include_extended_metrics:
+        result["stratified_fact_summary"] = g_strat.model_dump(mode="json")
+        result["event_breakdown"] = ft.event_breakdown.model_dump(mode="json")
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -317,8 +407,12 @@ def assign_snapshot_display_ids(
     return out
 
 
+_BINARY_CTRL_CLEAN_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+")
+
+
 def _esc(val: Any) -> str:
-    return html.escape(str(val or ""), quote=True)
+    cleaned = _BINARY_CTRL_CLEAN_RE.sub(" ", str(val or ""))
+    return html.escape(cleaned, quote=True)
 
 
 def _render_evidence_badges(
@@ -337,7 +431,25 @@ def _render_evidence_badges(
     return " ".join(badges)
 
 
-def render_chinese_html_report(
+class StudyReportView(StrictModel):
+    """Immutable report view object decoupling data aggregation from pure HTML rendering (T6)."""
+
+    study_id: str
+    snapshot_id: str
+    contract: StudyInputContract
+    selection_plan: RepresentativeSelectionPlan
+    contributions: list[Contribution]
+    coverage: dict[str, Any]
+    works: list[Work]
+    versions: list[WorkVersion]
+    edges: list[CitationEdge]
+    evidences: list[Evidence]
+    publication: PublicationResult
+    events: list[AgentEvent]
+    fact_table: StudyFactTable
+
+
+def build_report_view(
     *,
     study_id: str,
     snapshot_id: str,
@@ -351,27 +463,69 @@ def render_chinese_html_report(
     evidences: Sequence[Evidence],
     publication: PublicationResult,
     events: Sequence[AgentEvent],
-) -> str:
-    """Deterministically render `report.html` from approved snapshot records & `[E01]` links."""
+    fact_table: StudyFactTable | None = None,
+) -> StudyReportView:
+    """Build the canonical `StudyReportView` from `StudyFactTable` & `PublicationResult`."""
     works_map = {w.work_id: w for w in works}
     ev_map = {e.evidence_id: e for e in evidences}
-    edges_map = {e.edge_id: e for e in edges}
+    ft = fact_table or build_study_fact_table(
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        selected_target_ids=selection_plan.selected_work_ids,
+        works=works_map,
+        versions=versions,
+        edges=edges,
+        evidences=ev_map,
+        publication=publication,
+        events=events,
+    )
+    return StudyReportView(
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        contract=contract,
+        selection_plan=selection_plan,
+        contributions=list(contributions),
+        coverage=coverage,
+        works=list(works),
+        versions=list(versions),
+        edges=list(edges),
+        evidences=list(evidences),
+        publication=publication,
+        events=list(events),
+        fact_table=ft,
+    )
+
+
+def render_report_view_html(view: StudyReportView) -> str:
+    """Pure HTML renderer taking an already-built `StudyReportView` (zero side effects)."""
+    study_id = view.study_id
+    snapshot_id = view.snapshot_id
+    contract = view.contract
+    selection_plan = view.selection_plan
+    contributions = view.contributions
+    coverage = view.coverage
+    works = view.works
+    evidences = view.evidences
+    publication = view.publication
+    events = view.events
+    ft = view.fact_table
+
+    works_map = {w.work_id: w for w in works}
+    ev_map = {e.evidence_id: e for e in evidences}
     contribs_by_work: dict[str, list[Contribution]] = {}
     for c in contributions:
         contribs_by_work.setdefault(c.work_id, []).append(c)
 
     pub_claims = [c for c in publication.claims if c.status == "published"]
-    pub_attrs = [a for a in publication.attributions if a.status == "published"]
-    pub_items = [r for r in publication.report_items if r.status in {"published", "fallback"}]
-
-    claims_by_edge: dict[str, list[Claim]] = {}
-    for c in pub_claims:
-        claims_by_edge.setdefault(c.edge_id, []).append(c)
-
-    attrs_by_edge: dict[str, list[PersonAttribution]] = {}
-    for a in pub_attrs:
-        if a.edge_id:
-            attrs_by_edge.setdefault(a.edge_id, []).append(a)
+    pub_claims_map = {c.claim_id: c for c in pub_claims}
+    pub_attrs_map = {
+        a.attribution_id: a
+        for a in publication.attributions
+        if a.status == "published"
+    }
+    pub_items = [
+        r for r in publication.report_items if r.status in {"published", "fallback"}
+    ]
 
     synth_by_target: dict[str, list[ReportItem]] = {}
     for ri in pub_items:
@@ -379,6 +533,7 @@ def render_chinese_html_report(
             synth_by_target.setdefault(ri.target_work_id, []).append(ri)
 
     g_cov = coverage["global_summary"]
+    g_strat = ft.global_stratified
 
     # Build HTML sections
     parts: list[str] = [
@@ -471,6 +626,22 @@ def render_chinese_html_report(
         f"知名学者参与的实质正向独立施引作 <strong>{g_cov['independent_notable_scholar_positive_citing_works']}</strong> 篇。</p>"
     )
     parts.append(
+        f"<p class='meta'><strong>时间 × 署名重叠 × 用途分层统计（单一事实源）：</strong>"
+        f"严格晚于正式发表 <strong>{g_strat.strict_post_publication_edges}</strong> 条（其中未发现作者重叠 <strong>{g_strat.strict_post_pub_and_no_overlap_edges}</strong> 条） ｜ "
+        f"仅晚于预印本 <strong>{g_strat.post_preprint_only_edges}</strong> 条 ｜ "
+        f"时间未确定 <strong>{g_strat.undetermined_chronology_edges}</strong> 条 ｜ "
+        f"自引 <strong>{g_strat.self_citation_edges}</strong> 条 ｜ "
+        f"其他合作者重叠 <strong>{g_strat.coauthor_overlap_edges}</strong> 条 ｜ "
+        f"实质使用（采用/扩展）<strong>{g_strat.substantive_usage_works}</strong> 篇 ｜ "
+        f"资源复用 <strong>{g_strat.resource_reuse_works}</strong> 篇 ｜ "
+        f"实质使用或复用合计 <strong>{g_strat.substantive_usage_or_reuse_works}</strong> 篇"
+        f"（其中严格晚于正式发表 <strong>{g_strat.strict_post_pub_substantive_usage_or_reuse_works}</strong> 篇，"
+        f"该子集中已核实荣誉共同作者参与 <strong>{g_strat.strict_post_pub_substantive_usage_or_reuse_with_verified_honor_works}</strong> 篇） ｜ "
+        f"基线比较 <strong>{g_strat.baseline_comparison_works}</strong> 篇 ｜ "
+        f"明确正面评价 <strong>{g_strat.explicit_positive_evaluation_works}</strong> 篇 ｜ "
+        f"已核实知名共同作者参与关系 <strong>{g_strat.verified_notable_coauthor_edges}</strong> 条（去重作品 <strong>{g_strat.verified_notable_coauthor_works}</strong> 篇）。</p>"
+    )
+    parts.append(
         "<table><thead><tr><th>代表作</th><th>索引/召回/去重</th><th>初始+补样(分母)</th><th>可读实文</th><th>参考绑定</th><th>可判/实质正向</th><th>身份核验(实文/署名槽/命中)</th><th>补样记录</th></tr></thead><tbody>"
     )
     for row in coverage["per_representative_work"]:
@@ -486,7 +657,30 @@ def render_chinese_html_report(
             f"<td>{idv['readable_citing_works_checked_denominator']} / {idv['byline_author_slots_scanned_denominator']} / {idv['edges_with_verified_notable_author']}</td>"
             f"<td class='meta'>{_esc(row['supplement_decision'])}</td></tr>"
         )
-    parts.append("</tbody></table></div>")
+    parts.append("</tbody></table>")
+    fallback_notes = [
+        f"<code>{_esc(r['target_work_id'])}</code>：{_esc(r['strata_fallback_disclosure'])}"
+        for r in coverage["per_representative_work"]
+        if r.get("strata_fallback_disclosure")
+    ]
+    if fallback_notes:
+        parts.append(
+            "<p class='meta'><strong>分层抽样线索与回落说明：</strong>"
+            + " ｜ ".join(fallback_notes)
+            + "</p>"
+        )
+    dev_notes = [
+        f"<code>{_esc(r['target_work_id'])}<-{_esc(cid)}</code>"
+        for r in coverage["per_representative_work"]
+        for cid in (r.get("dev_contact_disclosed_citing_works") or [])
+    ]
+    if dev_notes:
+        parts.append(
+            "<p class='meta'><strong>开发期接触样本单条披露（禁入独立盲测集）：</strong>"
+            + "、".join(dev_notes)
+            + "（由分层规则自然抽中，仅纳入实证覆盖展示，不进入独立盲测评估）。</p>"
+        )
+    parts.append("</div>")
 
     # Section 3: Per-Representative-Work Detailed Findings
     parts.append("<h2>三、代表作逐篇核查结果</h2>")
@@ -524,37 +718,67 @@ def render_chinese_html_report(
                 fb_tag = '<span class="tag">确定性汇总</span>' if s_item.status == "fallback" else '<span class="tag">受校验综合观察</span>'
                 parts.append(f"<blockquote>{fb_tag} {_esc(s_item.text)} {badges}</blockquote>")
 
-        t_edges = [e for e in edges if e.target_work_id == tid]
+        t_fact_rows = ft.rows_for_target(tid)
         notable_pos_html: list[str] = []
         other_substantive_html: list[str] = []
         unresolved_html: list[str] = []
 
-        for e in t_edges:
-            c_work = works_map.get(e.citing_work_id)
-            c_label = f"<code>{_esc(e.citing_work_id)}</code>《{_esc(c_work.title if c_work else e.citing_work_id)}》（{_esc(c_work.year if c_work else '-')}）"
-            e_claims = claims_by_edge.get(e.edge_id, [])
-            e_attrs = attrs_by_edge.get(e.edge_id, [])
+        for frow in t_fact_rows:
+            wi = frow.work_identity
+            c_label = (
+                f"<code>{_esc(wi.citing_work_id)}</code>《{_esc(wi.citing_title)}》"
+                f"（{_esc(wi.citing_year if wi.citing_year is not None else '-')}）"
+            )
+            e_claims = [
+                pub_claims_map[cid]
+                for cid in frow.published_claim_ids
+                if cid in pub_claims_map
+            ]
+            e_attrs = [
+                pub_attrs_map[aid]
+                for aid in frow.published_attribution_ids
+                if aid in pub_attrs_map
+            ]
 
-            if e_claims:
-                is_notable_pos = bool(e_attrs) and any(
-                    c.action in POSITIVE_SUBSTANTIVE_ACTIONS for c in e_claims
+            overlap_tag = (
+                "<span class='tag tag-warn'>自引:self_citation</span> "
+                if frow.author_overlap == "self_citation"
+                else (
+                    "<span class='tag'>合作者重叠:coauthor_overlap</span> "
+                    if frow.author_overlap == "coauthor_overlap"
+                    else ""
                 )
-                lines: list[str] = [f"<li>{c_label} <span class='tag'>组别:{_esc(e.sample_group)}</span> <span class='tag'>时序:{_esc(e.chronology)}</span><ul>"]
+            )
+            dev_tag = (
+                f"<span class='tag tag-warn' title='{_esc(wi.dev_contact_note or '')}'>开发期已接触 · 禁入独立盲测</span> "
+                if wi.dev_contact_disclosed
+                else ""
+            )
+
+            if frow.publication_eligibility.has_published_claims:
+                lines: list[str] = [
+                    f"<li>{c_label} <span class='tag'>组别:{_esc(wi.sample_group)}</span> "
+                    f"<span class='tag'>时序:{_esc(frow.chronology)}</span> {overlap_tag}{dev_tag}<ul>"
+                ]
                 for a in e_attrs:
                     a_badges = _render_evidence_badges(a.evidence_ids, ev_map)
                     lines.append(
                         f"<li><span class='tag tag-honor'>{_esc(a.honor)}</span> {_esc(a.text)} {a_badges}</li>"
                     )
-                for c in e_claims:
-                    c_eids = c.support_sets[0] if c.support_sets else []
-                    c_badges = _render_evidence_badges(c_eids, ev_map)
+                for loc_fact, c in zip(frow.claim_locations, e_claims):
+                    c_badges = _render_evidence_badges(loc_fact.evidence_ids, ev_map)
+                    lim_badges = (
+                        f" <span class='meta'>(限制证据: {_render_evidence_badges(loc_fact.limiting_evidence_ids, ev_map)})</span>"
+                        if loc_fact.limiting_evidence_ids
+                        else ""
+                    )
                     lines.append(
                         f"<li><span class='tag tag-pos'>{_esc(c.action)} / {_esc(c.sentiment)}</span> "
-                        f"{_esc(c.text)} <span class='meta'>[限定范围：{_esc(c.scope)}]</span> {c_badges}</li>"
+                        f"{_esc(c.text)} <span class='meta'>[限定范围：{_esc(c.scope)}]</span> {c_badges}{lim_badges}</li>"
                     )
                 lines.append("</ul></li>")
                 block = "".join(lines)
-                if is_notable_pos:
+                if frow.publication_eligibility.is_notable_scholar_positive:
                     notable_pos_html.append(block)
                 else:
                     other_substantive_html.append(block)
@@ -564,8 +788,8 @@ def render_chinese_html_report(
                     a0 = e_attrs[0]
                     attr_note = f"（已核实署名：{_esc(a0.person_name)} {_esc(a0.honor)} {_render_evidence_badges(a0.evidence_ids, ev_map)}，缺正文支持不计入正向引用）"
                 unresolved_html.append(
-                    f"<li>{c_label}：状态 <code>{_esc(e.review_status)}</code>，材料状态 <code>{_esc(e.access)}</code>，"
-                    f"停止/未决原因：<code>{_esc(e.stop_reason or 'unresolved')}</code>{attr_note}</li>"
+                    f"<li>{c_label} {overlap_tag}{dev_tag}：状态 <code>{_esc(frow.unresolved_gaps.review_status)}</code>，材料状态 <code>{_esc(frow.access.status)}</code>，"
+                    f"停止/未决原因：<code>{_esc(frow.unresolved_gaps.stop_reason or 'unresolved')}</code>{attr_note}</li>"
                 )
 
         parts.append("<h4>1. 知名学者参与的实质正向引用</h4>")
@@ -594,12 +818,19 @@ def render_chinese_html_report(
             )
         parts.append("</div>")
 
-    # Section 4: Autonomous Model Decision Trace Highlights
+    # Section 4: Stratified Event Breakdown & Autonomous Model Decision Trace Highlights
+    ev_bk = ft.event_breakdown
     model_events = [e for e in events if e.source == "model"]
-    parts.append("<h2>四、智能体自主选读与复核过程记录（节选）</h2>")
+    parts.append("<h2>四、智能体调查动作、语义复核与规则事件统计（节选）</h2>")
     parts.append('<div class="card">')
     parts.append(
-        f"<p>本次运行共记录事件 <strong>{len(events)}</strong> 条（其中 <code>source=model</code> 自主选读与 L4 独立复读事件 <strong>{len(model_events)}</strong> 条）。完整序列见 <code>events.json</code>。</p>"
+        f"<p>本次运行共记录事件 <strong>{ev_bk.total_events}</strong> 条，按动作性质严格分为："
+        f"模型调查动作 <strong>{ev_bk.model_exploration_actions}</strong> 条 ｜ "
+        f"模型提交 <strong>{ev_bk.model_submissions}</strong> 条 ｜ "
+        f"模型语义复核 <strong>{ev_bk.model_semantic_reviews}</strong> 条 ｜ "
+        f"规则动作 <strong>{ev_bk.rule_actions}</strong> 条 ｜ "
+        f"外部材料获取 <strong>{ev_bk.external_material_fetches}</strong> 条 ｜ "
+        f"失败与停止 <strong>{ev_bk.failures_and_stops}</strong> 条。完整序列见 <code>events.json</code>。</p>"
     )
     if model_events:
         parts.append(
@@ -655,6 +886,41 @@ def render_chinese_html_report(
     return "\n".join(parts) + "\n"
 
 
+def render_chinese_html_report(
+    *,
+    study_id: str,
+    snapshot_id: str,
+    contract: StudyInputContract,
+    selection_plan: RepresentativeSelectionPlan,
+    contributions: Sequence[Contribution],
+    coverage: dict[str, Any],
+    works: Sequence[Work],
+    versions: Sequence[WorkVersion],
+    edges: Sequence[CitationEdge],
+    evidences: Sequence[Evidence],
+    publication: PublicationResult,
+    events: Sequence[AgentEvent],
+    fact_table: StudyFactTable | None = None,
+) -> str:
+    """Deterministically build `StudyReportView` and pure-render `report.html`."""
+    view = build_report_view(
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        contract=contract,
+        selection_plan=selection_plan,
+        contributions=contributions,
+        coverage=coverage,
+        works=works,
+        versions=versions,
+        edges=edges,
+        evidences=evidences,
+        publication=publication,
+        events=events,
+        fact_table=fact_table,
+    )
+    return render_report_view_html(view)
+
+
 # ---------------------------------------------------------------------------
 # 4. Atomic Snapshot Exporter & Snapshot Integrity Validator
 # ---------------------------------------------------------------------------
@@ -668,6 +934,72 @@ REQUIRED_SNAPSHOT_FILES: tuple[str, ...] = (
     "report.html",
     "manifest.json",
 )
+
+
+_PRIVATE_PATH_RE = re.compile(
+    r"(?:^|[\s\"'(=])(?:/Users/|/home/|/var/folders/|[A-Za-z]:\\\\Users\\\\)[^\s\"'<>]+"
+)
+_SECRET_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{12,}")
+
+
+def collect_dependency_versions() -> dict[str, str]:
+    """Collect exact runtime Python & core package versions for `manifest.json` reproducibility."""
+    versions: dict[str, str] = {"python": platform.python_version()}
+    for pkg in ("pydantic", "openai", "httpx", "pypdf", "pymupdf", "requests", "python-dotenv"):
+        try:
+            versions[pkg] = importlib.metadata.version(pkg)
+        except importlib.metadata.PackageNotFoundError:
+            versions[pkg] = "not_installed"
+    return versions
+
+
+def check_html_and_json_consistency(
+    *,
+    ev_bundle: EvidenceBundleExport,
+    coverage_obj: dict[str, Any],
+    html_text: str,
+) -> None:
+    """Verify final HTML↔JSON reference, display-ID anchor, claim text, and summary count consistency."""
+    known_anchors: set[str] = set()
+    for ev in ev_bundle.evidence:
+        if not ev.display_id:
+            raise SnapshotValidationError(
+                f"Evidence {ev.evidence_id} missing display_id"
+            )
+        anchor = ev.display_id.strip("[]")
+        known_anchors.add(anchor)
+        if f'id="ev-{anchor}"' not in html_text:
+            raise SnapshotValidationError(
+                f"Display ID {ev.display_id} missing from report.html evidence table"
+            )
+
+    for href_anchor in re.findall(r'href="#ev-([A-Za-z0-9_\-]+)"', html_text):
+        if href_anchor not in known_anchors:
+            raise SnapshotValidationError(
+                f"Dangling HTML evidence badge link #ev-{href_anchor} not present in evidence.json"
+            )
+
+    pub_claims = [c for c in ev_bundle.claims if c.status == "published"]
+    pub_attrs = [a for a in ev_bundle.attributions if a.status == "published"]
+    for c in pub_claims:
+        if _esc(c.text) not in html_text:
+            raise SnapshotValidationError(
+                f"Published claim {c.claim_id} text missing from report.html"
+            )
+
+    g_sum = coverage_obj.get("global_summary") or {}
+    if g_sum.get("total_citation_edges") != len(ev_bundle.edges):
+        raise SnapshotValidationError(
+            f"coverage.json total_citation_edges ({g_sum.get('total_citation_edges')}) != len(evidence.edges) ({len(ev_bundle.edges)})"
+        )
+    if g_sum.get("published_claims_total") != len(pub_claims):
+        raise SnapshotValidationError(
+            f"coverage.json published_claims_total ({g_sum.get('published_claims_total')}) != published claims in evidence.json ({len(pub_claims)})"
+        )
+    if g_sum.get("published_attributions_total") != len(pub_attrs):
+        raise SnapshotValidationError(
+            f"coverage.json published_attributions_total ({g_sum.get('published_attributions_total')}) != published attributions in evidence.json ({len(pub_attrs)})"
+        )
 
 
 def _file_sha256(path: Path) -> str:
@@ -772,22 +1104,32 @@ def validate_snapshot_directory(
                 f"Contribution {raw_c.get('contribution_id')} has dangling evidence_ids: {dangling_ce}"
             )
 
-    # 4. Verify display IDs (`[E01]`) match between `evidence.json` and `report.html`
+    # 4. Verify HTML <-> JSON consistency (display IDs, anchors, badge links, claim text, summary counts)
     html_text = (sdir / "report.html").read_text(encoding="utf-8")
-    for ev in ev_bundle.evidence:
-        if not ev.display_id:
-            raise SnapshotValidationError(f"Evidence {ev.evidence_id} missing display_id")
-        anchor = ev.display_id.strip("[]")
-        if f'id="ev-{anchor}"' not in html_text:
-            raise SnapshotValidationError(
-                f"Display ID {ev.display_id} missing from report.html evidence table"
-            )
+    check_html_and_json_consistency(
+        ev_bundle=ev_bundle,
+        coverage_obj=loaded_json["coverage.json"],
+        html_text=html_text,
+    )
 
-    # 5. Secret / credential hygiene check
+    # 5. Pure UTF-8 text (zero C0/DEL control bytes), secret hygiene, & private absolute path check
     for fname in REQUIRED_SNAPSHOT_FILES:
-        raw_txt = (sdir / fname).read_text(encoding="utf-8")
-        if re.search(r"sk-[A-Za-z0-9_\-]{12,}", raw_txt):
+        raw_bytes = (sdir / fname).read_bytes()
+        bad_ctrl = sorted(
+            {b for b in raw_bytes if (b < 32 and b not in (9, 10, 13)) or b == 127}
+        )
+        if bad_ctrl:
+            raise SnapshotValidationError(
+                f"Binary/control bytes {[hex(b) for b in bad_ctrl]} detected in {fname}; all artifacts must be pure UTF-8 text."
+            )
+        raw_txt = raw_bytes.decode("utf-8")
+        if _SECRET_TOKEN_RE.search(raw_txt):
             raise SnapshotValidationError(f"Potential secret token pattern detected in {fname}")
+        priv_match = _PRIVATE_PATH_RE.search(raw_txt)
+        if priv_match:
+            raise SnapshotValidationError(
+                f"Private absolute filesystem path leaked into {fname}: {priv_match.group(0).strip()!r}"
+            )
         for sec in forbidden_secrets:
             if sec and len(sec) >= 6 and sec in raw_txt:
                 raise SnapshotValidationError(f"Configured secret leaked into {fname}")
@@ -817,6 +1159,11 @@ def export_frozen_snapshot(
     budget_used: BudgetSnapshot,
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
     forbidden_secrets: Sequence[str] = (),
+    identity_audits_by_edge: dict[str, EdgeIdentityAuditSummary] | None = None,
+    git_dirty: bool | None = None,
+    agent_source_sha256: str | None = None,
+    prompt_components_sha256: dict[str, str] | None = None,
+    extra_manifest_meta: dict[str, Any] | None = None,
 ) -> Path:
     """Atomically stage, validate, and publish `outputs/<study_id>/agent/<snapshot_id>/`."""
     agent_dir = Path(output_root) / study_id / "agent"
@@ -831,6 +1178,18 @@ def export_frozen_snapshot(
         numbered_evidences = assign_snapshot_display_ids(evidences)
         works_map = {w.work_id: w for w in works}
 
+        fact_table = build_study_fact_table(
+            study_id=study_id,
+            snapshot_id=snapshot_id,
+            selected_target_ids=selection_plan.selected_work_ids,
+            works=works_map,
+            versions=versions,
+            edges=edges,
+            evidences=numbered_evidences,
+            publication=publication,
+            events=events,
+        )
+
         coverage_obj = compute_coverage_summary(
             study_id=study_id,
             snapshot_id=snapshot_id,
@@ -841,6 +1200,11 @@ def export_frozen_snapshot(
             edges=edges,
             publication=publication,
             honor_registry=honor_registry,
+            versions=versions,
+            evidences=numbered_evidences,
+            events=events,
+            fact_table=fact_table,
+            identity_audits_by_edge=identity_audits_by_edge,
         )
 
         input_obj = {
@@ -893,6 +1257,7 @@ def export_frozen_snapshot(
             evidences=numbered_evidences,
             publication=publication,
             events=events,
+            fact_table=fact_table,
         )
 
         def _write_json(fname: str, payload: Any) -> None:
@@ -923,19 +1288,94 @@ def export_frozen_snapshot(
                 "size_bytes": fpath.stat().st_size,
             }
 
-        manifest_obj = {
+        if agent_source_sha256 is not None:
+            resolved_src_sha = agent_source_sha256
+            src_file_count: int | None = None
+        else:
+            from .audit import compute_agent_source_sha256
+
+            resolved_src_sha, src_files_map = compute_agent_source_sha256()
+            src_file_count = len(src_files_map)
+
+        unique_pdf_shas = sorted(
+            {
+                ev.content_sha256
+                for ev in numbered_evidences
+                if ev.content_sha256
+            }
+        )
+        config_canonical = json.dumps(
+            contract.model_dump(mode="json"),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        config_sha = hashlib.sha256(config_canonical.encode("utf-8")).hexdigest()
+
+        manifest_obj: dict[str, Any] = {
             "study_id": study_id,
             "snapshot_id": snapshot_id,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "status": "completed",
             "git_commit": git_commit,
+            "git_dirty": bool(git_dirty) if git_dirty is not None else True,
+            "agent_source_sha256": resolved_src_sha,
+            "agent_source_scope": {
+                "rule": "sorted_posix(agent/*.py + agent/config/*.json)",
+                "excludes": [
+                    "agent/tests/**",
+                    "**/__pycache__/**",
+                    ".DS_Store",
+                    ".env*",
+                    "outputs/**",
+                    "data/**",
+                ],
+                **(
+                    {"included_file_count": src_file_count}
+                    if src_file_count is not None
+                    else {}
+                ),
+            },
             "upstream_run_ids": list(upstream_run_ids),
             "input_sha256": contract.contract_sha256(),
+            "config_sha256": config_sha,
+            "config_summary": {
+                "study_label": contract.study_label,
+                "scholar_author_id": contract.scholar_seed.candidate_author_id,
+                "year_range": [contract.scope.year_from, contract.scope.year_to],
+                "citation_cutoff_date": contract.scope.citation_cutoff_date,
+                "random_seed": contract.citation_sampling.random_seed,
+                "initial_pairs_per_work": contract.citation_sampling.initial_pairs_per_work,
+                "max_supplement_pairs_per_work": contract.citation_sampling.max_supplement_pairs_per_work,
+                "budget": contract.budget.model_dump(mode="json"),
+            },
             "prompt_sha256": prompt_sha256,
+            **(
+                {"prompt_components_sha256": dict(prompt_components_sha256)}
+                if prompt_components_sha256
+                else {}
+            ),
+            "dependency_versions": collect_dependency_versions(),
             "model_name": contract.model.model_name,
+            "model_invocation_params": {
+                "provider": contract.model.provider,
+                "model_name": contract.model.model_name,
+                "temperature": contract.model.temperature,
+                "timeout_seconds": contract.model.timeout_seconds,
+                "max_format_repair_attempts": contract.model.max_format_repair_attempts,
+                "sdk_max_retries": 0,
+            },
+            "input_material_fingerprints": {
+                "selected_target_work_ids": list(selection_plan.selected_work_ids),
+                "total_edges": len(edges),
+                "unique_evidence_pdf_sha256_count": len(unique_pdf_shas),
+                "unique_evidence_pdf_sha256s": unique_pdf_shas,
+            },
             "budget_used": budget_used.model_dump(mode="json"),
             "files": files_digest,
         }
+        if extra_manifest_meta:
+            manifest_obj.update(extra_manifest_meta)
         _write_json("manifest.json", manifest_obj)
 
         # Run full snapshot validation BEFORE publishing!

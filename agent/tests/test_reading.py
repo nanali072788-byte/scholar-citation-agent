@@ -31,6 +31,9 @@ from agent.schemas import (
     Work,
 )
 from agent.sources import ObservationRequest, observe
+from agent.tests._offline_guard import install_offline_network_guard
+
+install_offline_network_guard()
 
 
 class ReadingAndSlicingTests(unittest.TestCase):
@@ -323,6 +326,102 @@ class ReadingAndSlicingTests(unittest.TestCase):
                 loc_res.locator.char_end,
             ),
             expected_quote,
+        )
+
+    def test_springer_commaless_references_control_char_sanitization_and_pdf_version_dates(
+        self,
+    ) -> None:
+        from agent.reading import (
+            extract_pdf_version_and_date,
+            extract_preprint_date_range_from_texts,
+            find_explicit_anchor_sentences,
+        )
+        from agent.selection import classify_chronology
+
+        self.assertEqual(NORMALIZER_VERSION, "norm-v2")
+
+        pages = [
+            (
+                "Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics, "
+                "pages 100–115\nJuly 27 - August 1, 2025\n"
+                "1 Survey of Dialogue Systems\n"
+                "Statistical methods (Williams, 2007; Young et al., 2010) model belief states "
+                "with formula eAi = TTS\x00{Tji}\x01\x7f cleanly.\n"
+                "arXiv:2412.09596v1 [cs.CL] 12 Dec 2024\n"
+            ),
+            (
+                "References\n"
+                "Yih Wt, Chang Mw, He X, Gao J (2015) Semantic parsing via staged query graph generation. arXiv preprint\n"
+                "Young S, Gašić M, Keizer S, Mairesse F, Schatzmann J, Thomson B, Yu K (2010) "
+                "The hidden information state model: A practical framework for POMDP-based spoken dialogue management. "
+                "Computer Speech & Language 24(2):150–174\n"
+                "Yu T, Zhang R, Yang K (2018) Spider: A large-scale human-labeled dataset. In: EMNLP\n"
+            ),
+        ]
+        doc = index_raw_pages(pages, version_id="arXiv:2412.09596", work_id="W3161207330")
+
+        # 1. C0 / DEL control characters removed and all sentence slices remain exact
+        for pg in doc.pages:
+            for ch in pg.normalized_page_text:
+                self.assertFalse((ord(ch) < 32 and ch not in "\n\r\t") or ord(ch) == 127)
+        for sent in doc.sentences:
+            self.assertEqual(
+                doc.verify_slice(sent.page, sent.char_start, sent.char_end),
+                sent.text,
+            )
+
+        # 2. Springer commaless bibliography splits Young S ... (2010) cleanly from Yih Wt ... (2015)
+        his_target = Work(
+            work_id="W2115101920",
+            title="The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management",
+            authors=["Steve Young", "Milica Gašić", "Kai Yu"],
+            year=2010,
+            role="target",
+        )
+        binding = bind_target_references(doc, target_work=his_target)
+        self.assertEqual(binding.status, "bound")
+        self.assertEqual(binding.matched_author_year_keys, ["young_2010"])
+        anchors = find_explicit_anchor_sentences(doc, binding=binding, aliases=[])
+        self.assertEqual(len(anchors), 1)
+        self.assertIn("Young et al., 2010", anchors[0].text)
+
+        # 3. Embedded arXiv stamp and proceedings header dates refine version_id & chronology
+        ref_vid, v_label, c_range = extract_pdf_version_and_date(
+            doc, source_url="https://arxiv.org/pdf/2412.09596", fallback_year=2024
+        )
+        self.assertEqual(ref_vid, "arXiv:2412.09596v1")
+        self.assertEqual(v_label, "v1")
+        self.assertEqual(c_range.date_from, "2024-12-12")
+        self.assertEqual(c_range.date_basis, "submission_history")
+
+        acl_doc = index_raw_pages(
+            [
+                "Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics\n"
+                "July 27 - August 1, 2025\nF5-TTS: Flow Matching Speech Synthesis\n"
+            ],
+            version_id="acl:2025.acl-long.313",
+            work_id="W4412945617",
+        )
+        _, _, t_pub_range = extract_pdf_version_and_date(
+            acl_doc,
+            source_url="https://aclanthology.org/2025.acl-long.313.pdf",
+            fallback_year=2025,
+        )
+        self.assertEqual(t_pub_range.date_from, "2025-07-27")
+        self.assertEqual(t_pub_range.date_to, "2025-08-01")
+        t_prep_range = extract_preprint_date_range_from_texts(
+            ["[20] Yushen Chen et al. F5-TTS, arXiv preprint arXiv:2410.06885, 2024."],
+            published_range=t_pub_range,
+        )
+        assert t_prep_range is not None
+        self.assertEqual(t_prep_range.date_from, "2024-10-01")
+        self.assertEqual(
+            classify_chronology(
+                target_published_range=t_pub_range,
+                target_preprint_range=t_prep_range,
+                citing_range=c_range,
+            ),
+            "post_preprint_only",
         )
 
 

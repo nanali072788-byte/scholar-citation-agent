@@ -124,6 +124,7 @@ class CitationSamplingConfig(StrictModel):
     max_supplement_pairs_per_work: int = Field(default=3, ge=0, le=20)
     random_seed: int = 20261215
     replace_failed_rows: bool = False
+    dev_contact_identifiers: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _check_quotas(self) -> "CitationSamplingConfig":
@@ -310,12 +311,35 @@ class DocumentIdentityRecord(StrictModel):
         "unverified",
         "conflict",
     ] = "unverified"
+    verification_verdict: Literal[
+        "confirmed",
+        "ambiguous",
+        "mismatch",
+        "unverified",
+    ] = "unverified"
     matched_title: str | None = None
     byline_authors: list[str] = Field(default_factory=list)
+    pdf_byline_excerpt: str | None = None
     affiliations: list[str] = Field(default_factory=list)
     author_id_match: bool | None = None
     affiliation_match: bool | None = None
+    signals_matched: list[str] = Field(default_factory=list)
+    conflict_signals: list[str] = Field(default_factory=list)
     note: str | None = None
+
+    @model_validator(mode="after")
+    def _sync_verdict_and_status(self) -> "DocumentIdentityRecord":
+        if self.verification_verdict == "unverified":
+            if self.status == "confirmed":
+                self.verification_verdict = "confirmed"
+            elif self.status in {"title_mismatch", "conflict"}:
+                self.verification_verdict = "mismatch"
+        if self.verification_verdict in {"ambiguous", "mismatch"} and self.status == "confirmed":
+            raise ValueError(
+                f"DocumentIdentityRecord with verification_verdict={self.verification_verdict!r} "
+                "must never carry status='confirmed'"
+            )
+        return self
 
 
 class ParseRecord(StrictModel):
@@ -421,6 +445,7 @@ class DocumentSnapshot(StrictModel):
         return (
             self.access.status == "ok"
             and self.identity.status == "confirmed"
+            and self.identity.verification_verdict == "confirmed"
             and self.parse.status == "ok"
             and self.parse.readable_fulltext
             and len(self.pages) > 0
@@ -468,6 +493,14 @@ class VerifyPersonAction(StrictModel):
     version_id: str = Field(min_length=1)
 
 
+class InspectVisualRegionAction(StrictModel):
+    action: Literal["inspect_visual_region"] = "inspect_visual_region"
+    version_id: str = Field(min_length=1)
+    page: int = Field(ge=1)
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    question: str = Field(min_length=1)
+
+
 ClaimActionKind = Literal[
     "adopt",
     "extend",
@@ -488,6 +521,187 @@ SentimentKind = Literal[
 ]
 
 
+CitationOperation = Literal[
+    "use",
+    "adapt",
+    "extend",
+    "compare",
+    "inspired_by",
+    "discuss",
+    "mention",
+]
+
+CitationPurpose = Literal[
+    "proposed_system_backbone",
+    "module_or_inference",
+    "experimental_baseline",
+    "dataset_generation",
+    "resource_or_weights_reuse",
+    "evaluation_protocol",
+    "conceptual_or_methodological_inspiration",
+    "literature_context",
+    "other",
+]
+
+ModificationLevel = Literal[
+    "none",
+    "config_or_hyperparam",
+    "partial_component",
+    "structural_or_architectural",
+    "unknown",
+    "not_applicable",
+]
+
+EvaluationPolarity = Literal[
+    "positive",
+    "negative",
+    "mixed",
+]
+
+EvaluationTarget = Literal[
+    "target_work",
+    "joint_cited_works",
+    "citing_own_system",
+    "general_paradigm",
+    "unspecified",
+    "other",
+]
+
+
+class CitationEvaluation(StrictModel):
+    """Explicit evaluative stance separated from operational citation usage."""
+
+    polarity: EvaluationPolarity
+    target: EvaluationTarget = "target_work"
+    basis: str | None = None
+
+
+class CitationSemantics(StrictModel):
+    """Orthogonal scholarly citation semantics independent of any Agent Runtime."""
+
+    object: str = Field(min_length=1)
+    operation: CitationOperation
+    purpose: CitationPurpose
+    modification: ModificationLevel = "unknown"
+    evaluation: CitationEvaluation | None = None
+    scope: str = "cited_context"
+    evidence_ids: list[str] = Field(default_factory=list)
+    limiting_evidence_ids: list[str] = Field(default_factory=list)
+
+
+def project_semantics_to_legacy_action(
+    semantics: CitationSemantics,
+) -> tuple[ClaimActionKind, SentimentKind, str | None]:
+    """Deterministic authoritative projection from orthogonal `CitationSemantics` to legacy B->C fields.
+
+    Preserves backward compatibility with C's 8-class `action` and `sentiment` consumers while
+    retaining the full multi-dimensional `CitationSemantics` record as the sole semantic truth.
+    """
+    action: ClaimActionKind
+    if semantics.purpose in {"dataset_generation", "resource_or_weights_reuse"} and semantics.operation in {
+        "use",
+        "adapt",
+    }:
+        action = "reuse_resource"
+    elif semantics.purpose == "evaluation_protocol" and semantics.operation == "use":
+        action = "reuse_resource"
+    elif semantics.operation == "extend":
+        action = "extend"
+    elif semantics.operation in {"use", "adapt"}:
+        action = "adopt"
+    elif semantics.operation == "compare":
+        action = "compare"
+    elif semantics.operation in {"discuss", "inspired_by"}:
+        if (
+            semantics.evaluation is not None
+            and semantics.evaluation.target in {"target_work", "unspecified"}
+        ):
+            if semantics.evaluation.polarity == "negative":
+                action = "critique"
+            elif semantics.evaluation.polarity == "positive":
+                action = "evaluate"
+            else:
+                action = "background"
+        else:
+            action = "background"
+    else:
+        action = "mention"
+
+    if (
+        semantics.evaluation is not None
+        and semantics.evaluation.target == "target_work"
+    ):
+        sentiment: SentimentKind = semantics.evaluation.polarity
+        sentiment_target: str | None = semantics.object
+    elif (
+        semantics.evaluation is not None
+        and semantics.evaluation.target == "unspecified"
+    ):
+        sentiment = semantics.evaluation.polarity
+        sentiment_target = None
+    else:
+        sentiment = "neutral"
+        sentiment_target = None
+
+    return action, sentiment, sentiment_target
+
+
+def infer_semantics_from_legacy_fields(
+    *,
+    action: ClaimActionKind,
+    object_text: str,
+    scope: str,
+    sentiment: SentimentKind,
+    sentiment_target: str | None = None,
+    evidence_ids: list[str] | None = None,
+    limiting_evidence_ids: list[str] | None = None,
+) -> CitationSemantics:
+    """Reconstruct a conservative `CitationSemantics` view for historical legacy claims."""
+    op_purpose_mod: dict[
+        ClaimActionKind, tuple[CitationOperation, CitationPurpose, ModificationLevel]
+    ] = {
+        "adopt": ("use", "proposed_system_backbone", "unknown"),
+        "extend": ("extend", "proposed_system_backbone", "structural_or_architectural"),
+        "reuse_resource": ("use", "dataset_generation", "none"),
+        "compare": ("compare", "experimental_baseline", "not_applicable"),
+        "evaluate": ("discuss", "literature_context", "not_applicable"),
+        "critique": ("discuss", "literature_context", "not_applicable"),
+        "background": ("discuss", "literature_context", "not_applicable"),
+        "mention": ("mention", "literature_context", "not_applicable"),
+    }
+    op, purpose, mod = op_purpose_mod[action]
+    eval_obj: CitationEvaluation | None = None
+    has_explicit_tgt = bool(sentiment_target and sentiment_target.strip())
+    if sentiment == "positive":
+        eval_obj = CitationEvaluation(
+            polarity="positive",
+            target="target_work" if has_explicit_tgt else "unspecified",
+            basis=sentiment_target if has_explicit_tgt else None,
+        )
+    elif sentiment in {"negative", "mixed"}:
+        eval_obj = CitationEvaluation(
+            polarity=sentiment,  # type: ignore[arg-type]
+            target="target_work",
+            basis=sentiment_target,
+        )
+    elif action == "critique":
+        eval_obj = CitationEvaluation(
+            polarity="negative",
+            target="target_work",
+            basis=sentiment_target,
+        )
+    return CitationSemantics(
+        object=object_text or "target_work",
+        operation=op,
+        purpose=purpose,
+        modification=mod,
+        evaluation=eval_obj,
+        scope=scope or "cited_context",
+        evidence_ids=list(evidence_ids or []),
+        limiting_evidence_ids=list(limiting_evidence_ids or []),
+    )
+
+
 class CandidateClaimProposal(StrictModel):
     contribution_id: str | None = None
     subject: str = Field(min_length=1)
@@ -501,6 +715,78 @@ class CandidateClaimProposal(StrictModel):
     reference_entry_ids: list[str] = Field(default_factory=list)
     limiting_sentence_ids: list[str] = Field(default_factory=list)
     explanation: str | None = None
+    semantics: CitationSemantics | None = None
+    legacy_projection_reconciled: bool = False
+    legacy_projection_conflict_note: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _backfill_legacy_fields_from_semantics(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        out = dict(data)
+        if "summary_zh" in out:
+            sz = out.pop("summary_zh")
+            if not out.get("text") and sz:
+                out["text"] = sz
+        if not out.get("subject"):
+            out["subject"] = "cited_context"
+
+        if isinstance(out.get("semantics"), (dict, CitationSemantics)):
+            sem_obj = (
+                out["semantics"]
+                if isinstance(out["semantics"], CitationSemantics)
+                else CitationSemantics.model_validate(out["semantics"])
+            )
+            eff_scope = (
+                sem_obj.scope
+                if (sem_obj.scope and sem_obj.scope != "cited_context")
+                else (str(out.get("scope") or "").strip() or sem_obj.scope or "cited_context")
+            )
+            if sem_obj.scope != eff_scope:
+                sem_obj = sem_obj.model_copy(update={"scope": eff_scope})
+            out["semantics"] = sem_obj
+
+            if not out.get("sentence_ids") and sem_obj.evidence_ids:
+                out["sentence_ids"] = list(sem_obj.evidence_ids)
+            if not out.get("limiting_sentence_ids") and sem_obj.limiting_evidence_ids:
+                out["limiting_sentence_ids"] = list(sem_obj.limiting_evidence_ids)
+
+            proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(sem_obj)
+
+            raw_act = out.get("action")
+            raw_sent = out.get("sentiment")
+            raw_tgt = out.get("sentiment_target")
+            raw_tgt_clean = str(raw_tgt).strip() if (raw_tgt is not None and str(raw_tgt).strip()) else None
+            raw_obj = str(out.get("object") or "").strip() or None
+
+            conflicts: list[str] = []
+            if raw_act is not None and raw_act != proj_act:
+                conflicts.append(f"action:{raw_act}->{proj_act}")
+            if raw_sent is not None and raw_sent != proj_sent:
+                if not (raw_sent == "descriptive" and proj_sent == "neutral"):
+                    conflicts.append(f"sentiment:{raw_sent}->{proj_sent}")
+            if "sentiment_target" in out and raw_tgt_clean != proj_tgt:
+                if not (raw_tgt_clean is None and proj_tgt is None):
+                    conflicts.append(f"sentiment_target:{raw_tgt_clean!r}->{proj_tgt!r}")
+            if raw_obj is not None and raw_obj != sem_obj.object:
+                conflicts.append(f"object:{raw_obj!r}->{sem_obj.object!r}")
+
+            if conflicts:
+                out["legacy_projection_reconciled"] = True
+                prev_note = out.get("legacy_projection_conflict_note")
+                new_note = "reconciled_legacy_drift(" + ", ".join(conflicts) + ")"
+                out["legacy_projection_conflict_note"] = (
+                    f"{prev_note}; {new_note}" if prev_note else new_note
+                )
+
+            # Authoritative projection: legacy fields are strictly derived from `semantics`!
+            out["action"] = proj_act
+            out["sentiment"] = proj_sent
+            out["sentiment_target"] = proj_tgt
+            out["object"] = sem_obj.object
+            out["scope"] = sem_obj.scope
+        return out
 
     @model_validator(mode="after")
     def _normalize_proposal_defaults(self) -> "CandidateClaimProposal":
@@ -508,7 +794,86 @@ class CandidateClaimProposal(StrictModel):
             self.scope = "cited_context"
         if self.sentiment_target is not None and not self.sentiment_target.strip():
             self.sentiment_target = None
+        if self.semantics is None:
+            self.semantics = infer_semantics_from_legacy_fields(
+                action=self.action,
+                object_text=self.object,
+                scope=self.scope,
+                sentiment=self.sentiment,
+                sentiment_target=self.sentiment_target,
+                evidence_ids=list(self.sentence_ids),
+                limiting_evidence_ids=list(self.limiting_sentence_ids),
+            )
+        else:
+            sem_updates: dict[str, Any] = {}
+            if not self.semantics.evidence_ids and self.sentence_ids:
+                sem_updates["evidence_ids"] = list(self.sentence_ids)
+            if not self.semantics.limiting_evidence_ids and self.limiting_sentence_ids:
+                sem_updates["limiting_evidence_ids"] = list(self.limiting_sentence_ids)
+            if self.semantics.scope != self.scope:
+                sem_updates["scope"] = self.scope
+            if self.semantics.object != self.object:
+                sem_updates["object"] = self.object
+            if sem_updates:
+                self.semantics = self.semantics.model_copy(update=sem_updates)
+
+        proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(self.semantics)
+        self.action = proj_act
+        self.sentiment = proj_sent
+        self.sentiment_target = proj_tgt
+        self.object = self.semantics.object
+        self.scope = self.semantics.scope
         return self
+
+    def model_copy(
+        self,
+        *,
+        update: dict[str, Any] | None = None,
+        deep: bool = False,
+    ) -> "CandidateClaimProposal":
+        """Guard against `model_copy(update=...)` bypassing `CitationSemantics` projection invariants."""
+        if not update:
+            return super().model_copy(deep=deep)
+        raw = self.model_dump(mode="python")
+        merged = {**raw, **update}
+        sem_current = merged.get("semantics")
+        if "semantics" not in update and isinstance(sem_current, (dict, CitationSemantics)):
+            sem_model = (
+                sem_current
+                if isinstance(sem_current, CitationSemantics)
+                else CitationSemantics.model_validate(sem_current)
+            )
+            sem_patch: dict[str, Any] = {}
+            if "scope" in update and update["scope"]:
+                sem_patch["scope"] = update["scope"]
+            if "object" in update and update["object"]:
+                sem_patch["object"] = update["object"]
+            if sem_patch:
+                sem_model = sem_model.model_copy(update=sem_patch)
+            if any(k in update for k in ("action", "sentiment", "sentiment_target")):
+                # If caller patched legacy fields without providing `semantics`, rebuild consistent semantics
+                inferred = infer_semantics_from_legacy_fields(
+                    action=merged["action"],
+                    object_text=sem_model.object,
+                    scope=sem_model.scope,
+                    sentiment=merged["sentiment"],
+                    sentiment_target=merged.get("sentiment_target"),
+                    evidence_ids=list(sem_model.evidence_ids or merged.get("sentence_ids") or []),
+                    limiting_evidence_ids=list(
+                        sem_model.limiting_evidence_ids or merged.get("limiting_sentence_ids") or []
+                    ),
+                )
+                sem_model = inferred
+            merged["semantics"] = sem_model
+            # Clear stale legacy fields before validation so authoritative projection applies cleanly without false drift flag
+            for k in ("action", "sentiment", "sentiment_target", "object", "scope"):
+                if k not in update:
+                    merged.pop(k, None)
+        elif "semantics" in update and isinstance(update["semantics"], (dict, CitationSemantics)):
+            for k in ("action", "sentiment", "sentiment_target", "object", "scope"):
+                if k not in update:
+                    merged.pop(k, None)
+        return CandidateClaimProposal.model_validate(merged)
 
 
 class SubmitAction(StrictModel):
@@ -530,6 +895,7 @@ AgentAction = Annotated[
         InspectReferenceAction,
         RequestVersionAction,
         VerifyPersonAction,
+        InspectVisualRegionAction,
         SubmitAction,
         AbstainAction,
     ],
@@ -590,6 +956,8 @@ L4Verdict = Literal[
     "CONTRADICTED",
     "AMBIGUOUS",
     "INSUFFICIENT_CONTEXT",
+    "NEEDS_EVIDENCE",
+    "RESTRICT_SCOPE",
 ]
 
 
@@ -621,6 +989,11 @@ class L4FalsificationResult(StrictModel):
     counterexample: str | None = None
     strongest_alternative_reading: str | None = None
     reason: str = Field(min_length=1)
+    narrowed_operation: CitationOperation | None = None
+    narrowed_purpose: CitationPurpose | None = None
+    narrowed_clear_evaluation: bool = False
+    narrowed_scope_zh: str | None = None
+    narrowed_statement_zh: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -715,11 +1088,16 @@ class CitationEdge(ExtensibleModel):
         "failed",
     ] = "pending"
     stop_reason: str | None = None
+    dev_contact_disclosed: bool = False
+    blind_test_eligible: bool = True
+    dev_contact_note: str | None = None
+    identity_audit: dict[str, Any] | None = None
 
 
 class EvidenceLocator(ExtensibleModel):
     kind: Literal[
         "pdf_char_range",
+        "pdf_visual_region",
         "pdf_page_note",
         "web_snapshot",
         "metadata_record",
@@ -732,6 +1110,10 @@ class EvidenceLocator(ExtensibleModel):
     char_end: int | None = Field(default=None, ge=0)
     normalizer_version: str | None = None
     page_text_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    bbox: list[float] | None = None
+    render_dpi: int | None = Field(default=None, ge=72, le=600)
+    region_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    associated_caption: str | None = None
     note: str | None = None
 
     @model_validator(mode="after")
@@ -741,6 +1123,9 @@ class EvidenceLocator(ExtensibleModel):
         if self.char_start is not None and self.char_end is not None:
             if self.char_end <= self.char_start:
                 raise ValueError("Half-open slice [char_start, char_end) requires char_end > char_start")
+        if self.kind == "pdf_visual_region":
+            if self.page is None or not self.bbox or len(self.bbox) != 4:
+                raise ValueError("pdf_visual_region requires 1-based page and 4-element bbox [x0, y0, x1, y1]")
         return self
 
 
@@ -750,6 +1135,9 @@ EvidenceKind = Literal[
     "reference_entry",
     "body",
     "caption",
+    "table",
+    "footnote",
+    "visual_region",
     "byline",
     "honor",
     "identity_link",
@@ -843,6 +1231,69 @@ class Claim(ExtensibleModel):
     status: RecordStatus = "candidate"
     reason: str | None = None
     raw_explanation: str | None = None
+    experiment_unverified: bool = False
+    semantics: CitationSemantics | None = None
+
+    def model_copy(
+        self,
+        *,
+        update: dict[str, Any] | None = None,
+        deep: bool = False,
+    ) -> "Claim":
+        """Prevent `Claim.model_copy(update=...)` from bypassing `CitationSemantics` projection invariants."""
+        if not update:
+            return super().model_copy(deep=deep)
+        copied = super().model_copy(update=update, deep=deep)
+        if copied.semantics is not None and (
+            set(update.keys())
+            & {"semantics", "action", "sentiment", "sentiment_target", "object", "scope"}
+        ):
+            sem_obj = copied.semantics
+            sem_patch: dict[str, Any] = {}
+            if "object" in update and "semantics" not in update and copied.object != sem_obj.object:
+                sem_patch["object"] = copied.object
+            if "scope" in update and "semantics" not in update and copied.scope != sem_obj.scope:
+                sem_patch["scope"] = copied.scope
+            if sem_patch:
+                sem_obj = sem_obj.model_copy(update=sem_patch)
+            proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(sem_obj)
+            return super().model_copy(
+                update={
+                    **update,
+                    "semantics": sem_obj,
+                    "action": proj_act,
+                    "sentiment": proj_sent,
+                    "sentiment_target": proj_tgt,
+                    "object": sem_obj.object,
+                    "scope": sem_obj.scope,
+                },
+                deep=deep,
+            )
+        return copied
+
+
+def check_claim_semantics_projection_consistency(claim: Claim) -> str | None:
+    """Verify F3.4 projection invariant on `claim` (`None` if consistent, else diagnostic)."""
+    if claim.semantics is None:
+        return f"claim {claim.claim_id} is missing authoritative CitationSemantics"
+    proj = project_semantics_to_legacy_action(claim.semantics)
+    actual = (claim.action, claim.sentiment, claim.sentiment_target)
+    if proj != actual:
+        return (
+            f"claim {claim.claim_id} violates semantics projection invariant: "
+            f"projected={proj} != actual={actual}"
+        )
+    if claim.object != claim.semantics.object:
+        return (
+            f"claim {claim.claim_id} object mismatch: "
+            f"claim.object={claim.object!r} != semantics.object={claim.semantics.object!r}"
+        )
+    if claim.scope != claim.semantics.scope:
+        return (
+            f"claim {claim.claim_id} scope mismatch: "
+            f"claim.scope={claim.scope!r} != semantics.scope={claim.semantics.scope!r}"
+        )
+    return None
 
 
 class PersonAttribution(ExtensibleModel):
@@ -932,6 +1383,8 @@ class AgentEvent(ExtensibleModel):
     cost: dict[str, Any] = Field(default_factory=dict)
     stop_reason: str | None = None
     raw_output_ref: str | None = None
+    source_request_ids: list[str] = Field(default_factory=list)
+    dependent_tool_call_ids: list[str] = Field(default_factory=list)
 
 
 class EvidenceBundleExport(ExtensibleModel):

@@ -13,13 +13,21 @@ Core principles:
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import hashlib
+import json
+import os
+from pathlib import Path
 import random
 import re
 from typing import Any, Literal, Sequence
 
 from pydantic import Field
+import requests
 
+from backend.storage import CACHE
+
+from .metrics import SupplementDiagnosticInput
 from .reading import (
     ParsedDocumentIndex,
     evidence_from_sentence_ids,
@@ -38,6 +46,7 @@ from .schemas import (
     Work,
     WorkVersion,
 )
+from .store import StudyStore
 
 
 def _compact_alnum(text: str) -> str:
@@ -867,6 +876,322 @@ def classify_chronology(
     return "undetermined"
 
 
+class CandidateFeatures(StrictModel):
+    """Multi-label candidate feature vector preserving all orthogonal lead signals simultaneously (T5)."""
+
+    honor_leads: list[str] = Field(default_factory=list)
+    contribution_leads: list[str] = Field(default_factory=list)
+    alias_matches: list[str] = Field(default_factory=list)
+    abstract_availability: Literal[
+        "shared_snippet",
+        "enriched_abstract",
+        "upstream_abstract",
+        "none",
+    ] = "none"
+    author_overlap: Literal[
+        "self_citation",
+        "coauthor_overlap",
+        "no_overlap_found",
+        "unknown",
+    ] = "unknown"
+    source_availability: Literal[
+        "trusted_pdf_url",
+        "doi_mappable_open_url",
+        "unsupported_or_paywalled_url",
+        "no_link",
+    ] = "no_link"
+
+
+class AbstractEnrichmentResult(StrictModel):
+    """Auditable summary of optional, cached, budget-controlled abstract enrichment (never used as Evidence)."""
+
+    abstracts_by_citing: dict[str, str] = Field(default_factory=dict)
+    mode: Literal["disabled", "offline_cache_only", "online_budgeted"] = "offline_cache_only"
+    total_candidates: int = 0
+    upstream_present_count: int = 0
+    cache_hit_count: int = 0
+    newly_fetched_count: int = 0
+    missing_after_enrichment_count: int = 0
+    external_queries_used: int = 0
+    budget_exhausted: bool = False
+    notes: list[str] = Field(default_factory=list)
+
+
+def reconstruct_openalex_abstract(
+    inverted_index: dict[str, list[int]] | None,
+) -> str:
+    """Reconstruct plain-text abstract from OpenAlex `abstract_inverted_index`."""
+    if not inverted_index or not isinstance(inverted_index, dict):
+        return ""
+    pos_to_word: dict[int, str] = {}
+    for word, positions in inverted_index.items():
+        if not isinstance(positions, list):
+            continue
+        for pos in positions:
+            if isinstance(pos, int) and pos >= 0:
+                pos_to_word[pos] = str(word)
+    if not pos_to_word:
+        return ""
+    max_pos = max(pos_to_word.keys())
+    if max_pos > 4000:
+        return " ".join(pos_to_word[k] for k in sorted(pos_to_word.keys()))
+    tokens = [pos_to_word.get(i, "") for i in range(max_pos + 1)]
+    return " ".join(t for t in tokens if t).strip()
+
+
+def enrich_citing_candidates_abstracts(
+    raw_citing_rows: Sequence[dict[str, Any]],
+    *,
+    allow_network: bool = False,
+    enabled: bool = True,
+    cache_dir: Path | None = None,
+    store: StudyStore | None = None,
+    study_id: str | None = None,
+    target_work_id: str | None = None,
+    max_queries: int = 2,
+    batch_size: int = 50,
+    http_get: Any | None = None,
+    timeout_seconds: int = 20,
+) -> AbstractEnrichmentResult:
+    """Enrich missing citing candidate abstracts with local disk caching and strict external-query budget control.
+
+    Strict invariants:
+    - Zero Layer A (`backend/`) modification.
+    - Zero network requests when `allow_network=False` (`--offline`) or `enabled=False`.
+    - Respects `StudyStore` `max_external_queries` and `max_queries`.
+    - Abstracts are strictly limited to lead discovery & stratum ranking (`CandidateFeatures`), NEVER claim `Evidence`.
+    """
+    if not enabled:
+        return AbstractEnrichmentResult(
+            mode="disabled",
+            total_candidates=len(raw_citing_rows),
+            missing_after_enrichment_count=len(raw_citing_rows),
+            notes=["Abstract enrichment explicitly disabled."],
+        )
+
+    meta_cache_dir = (cache_dir or CACHE) / "metadata_abstracts"
+    abstracts: dict[str, str] = {}
+    upstream_cnt = 0
+    cache_hits = 0
+    to_fetch_ids: list[str] = []
+
+    for row in raw_citing_rows:
+        cid = str(row.get("id") or "").strip()
+        if not cid:
+            continue
+        up_abs = str(row.get("abstract") or "").strip()
+        if not up_abs and isinstance(row.get("abstract_inverted_index"), dict):
+            up_abs = reconstruct_openalex_abstract(row.get("abstract_inverted_index"))
+        if up_abs:
+            abstracts[cid] = up_abs
+            upstream_cnt += 1
+            continue
+
+        cache_file = meta_cache_dir / f"{cid}.json"
+        if cache_file.is_file():
+            try:
+                cached_obj = json.loads(cache_file.read_text(encoding="utf-8"))
+                cached_abs = str(cached_obj.get("abstract") or "").strip()
+                if cached_abs:
+                    abstracts[cid] = cached_abs
+                    cache_hits += 1
+                    continue
+                if cached_obj.get("checked_empty") is True:
+                    cache_hits += 1
+                    continue
+            except Exception:
+                pass
+        if cid.startswith("W") and cid[1:].isdigit() and cid not in to_fetch_ids:
+            to_fetch_ids.append(cid)
+
+    if not allow_network:
+        missing = max(0, len(raw_citing_rows) - len(abstracts))
+        return AbstractEnrichmentResult(
+            abstracts_by_citing=abstracts,
+            mode="offline_cache_only",
+            total_candidates=len(raw_citing_rows),
+            upstream_present_count=upstream_cnt,
+            cache_hit_count=cache_hits,
+            newly_fetched_count=0,
+            missing_after_enrichment_count=missing,
+            external_queries_used=0,
+            notes=["Offline mode: read local abstract cache only (zero network requests)."],
+        )
+
+    queries_used = 0
+    newly_fetched = 0
+    budget_exhausted = False
+    notes: list[str] = []
+    getter = http_get or requests.get
+    api_key = os.environ.get("OPENALEX_API_KEY", "").strip()
+
+    meta_cache_dir.mkdir(parents=True, exist_ok=True)
+    effective_batch = max(1, min(50, batch_size))
+
+    for start in range(0, len(to_fetch_ids), effective_batch):
+        if queries_used >= max_queries:
+            notes.append(f"Reached per-target abstract query cap ({max_queries}).")
+            break
+        if store is not None and study_id is not None:
+            b_cfg = store.get_budget_config(study_id)
+            b_snap = store.get_budget_snapshot(study_id)
+            if b_snap.used_external_queries >= b_cfg.max_external_queries:
+                budget_exhausted = True
+                notes.append(
+                    f"External query budget exhausted ({b_snap.used_external_queries}/{b_cfg.max_external_queries})."
+                )
+                break
+
+        chunk_ids = to_fetch_ids[start : start + effective_batch]
+        params: dict[str, Any] = {
+            "filter": "openalex:" + "|".join(chunk_ids),
+            "per-page": len(chunk_ids),
+            "select": "id,title,abstract_inverted_index",
+        }
+        if api_key:
+            params["api_key"] = api_key
+
+        queries_used += 1
+        if store is not None and study_id is not None:
+            store.record_fulltext_or_external_usage(study_id, external_query_delta=1)
+
+        try:
+            resp = getter(
+                "https://api.openalex.org/works",
+                params=params,
+                timeout=timeout_seconds,
+            )
+            if getattr(resp, "status_code", 0) != 200:
+                notes.append(
+                    f"OpenAlex batch query HTTP {getattr(resp, 'status_code', 'err')} for chunk size {len(chunk_ids)}."
+                )
+                continue
+            data = resp.json()
+            returned_ids: set[str] = set()
+            now_iso = datetime.now(timezone.utc).isoformat()
+            for item in data.get("results") or []:
+                raw_oid = str(item.get("id") or "")
+                wid = raw_oid.rstrip("/").rsplit("/", 1)[-1]
+                if not wid.startswith("W"):
+                    continue
+                returned_ids.add(wid)
+                abs_txt = reconstruct_openalex_abstract(
+                    item.get("abstract_inverted_index")
+                )
+                cache_payload = {
+                    "work_id": wid,
+                    "abstract": abs_txt,
+                    "checked_empty": not bool(abs_txt),
+                    "source": "openalex_batch",
+                    "retrieved_at": now_iso,
+                }
+                (meta_cache_dir / f"{wid}.json").write_text(
+                    json.dumps(cache_payload, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+                if abs_txt:
+                    abstracts[wid] = abs_txt
+                    newly_fetched += 1
+            for missing_wid in set(chunk_ids) - returned_ids:
+                (meta_cache_dir / f"{missing_wid}.json").write_text(
+                    json.dumps(
+                        {
+                            "work_id": missing_wid,
+                            "abstract": "",
+                            "checked_empty": True,
+                            "source": "openalex_batch_not_returned",
+                            "retrieved_at": now_iso,
+                        },
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+        except Exception as exc:
+            notes.append(f"OpenAlex abstract batch query error: {type(exc).__name__}")
+
+    if store is not None and study_id is not None and queries_used > 0:
+        store.append_event_and_edge_state(
+            study_id,
+            source="rule",
+            action="enrich_citing_abstracts",
+            reason=(
+                f"Target {target_work_id or 'unknown'}: enriched {newly_fetched} abstracts "
+                f"(cache_hits={cache_hits}, queries_used={queries_used})."
+            ),
+            cost={"external_queries": queries_used},
+        )
+
+    missing_final = max(0, len(raw_citing_rows) - len(abstracts))
+    return AbstractEnrichmentResult(
+        abstracts_by_citing=abstracts,
+        mode="online_budgeted",
+        total_candidates=len(raw_citing_rows),
+        upstream_present_count=upstream_cnt,
+        cache_hit_count=cache_hits,
+        newly_fetched_count=newly_fetched,
+        missing_after_enrichment_count=missing_final,
+        external_queries_used=queries_used,
+        budget_exhausted=budget_exhausted,
+        notes=notes,
+    )
+
+
+def _detect_derivative_acronym_stem_matches(
+    text: str,
+    contributions: Sequence[Contribution],
+) -> list[str]:
+    """Detect general derivative acronym tokens in titles (e.g. `X5-TTS` -> `X5R-TTS` or `IN-X5`) without hardcoding."""
+    hits: list[str] = []
+    if not text.strip():
+        return hits
+    for c in contributions:
+        for term in [c.name, *c.aliases]:
+            m = re.match(r"^([A-Za-z]+[0-9]+[A-Za-z0-9]*)-([A-Za-z]{2,10})$", term.strip())
+            if not m:
+                continue
+            stem_prefix, stem_suffix = m.group(1), m.group(2)
+            pat1 = re.compile(
+                rf"\b({re.escape(stem_prefix)}[A-Za-z0-9]{{1,3}}-{re.escape(stem_suffix)})\b",
+                re.IGNORECASE,
+            )
+            pat2 = re.compile(
+                rf"\b([A-Za-z]{{1,4}}-{re.escape(stem_prefix)}(?:-{re.escape(stem_suffix)})?)\b",
+                re.IGNORECASE,
+            )
+            for pm in (*pat1.finditer(text), *pat2.finditer(text)):
+                matched_tok = pm.group(1)
+                tag = f"derivative:{matched_tok}"
+                if tag.lower() not in [h.lower() for h in hits]:
+                    hits.append(tag)
+    return hits
+
+
+def _classify_row_source_availability(
+    row: dict[str, Any],
+) -> Literal[
+    "trusted_pdf_url",
+    "doi_mappable_open_url",
+    "unsupported_or_paywalled_url",
+    "no_link",
+]:
+    from .acquisition import (
+        map_doi_to_authorized_open_urls,
+        resolve_authorized_open_pdf_url,
+    )
+
+    for key in ("pdf_url", "checked_url"):
+        val = str(row.get(key) or "").strip()
+        if val and resolve_authorized_open_pdf_url(val) is not None:
+            return "trusted_pdf_url"
+    doi_urls = map_doi_to_authorized_open_urls(row.get("doi"))
+    if doi_urls:
+        return "doi_mappable_open_url"
+    if row.get("pdf_url") or row.get("checked_url"):
+        return "unsupported_or_paywalled_url"
+    return "no_link"
+
+
 class SampledCitationRow(StrictModel):
     citing_work_id: str
     title: str
@@ -880,6 +1205,10 @@ class SampledCitationRow(StrictModel):
     selection_rationale: str
     honor_clues: list[str] = Field(default_factory=list)
     contribution_clues: list[str] = Field(default_factory=list)
+    features: CandidateFeatures = Field(default_factory=CandidateFeatures)
+    dev_contact_disclosed: bool = False
+    blind_test_eligible: bool = True
+    dev_contact_note: str | None = None
 
 
 class TargetCitationSamplingPlan(StrictModel):
@@ -888,6 +1217,9 @@ class TargetCitationSamplingPlan(StrictModel):
     deduplicated_pool_count: int
     random_seed: int
     strata_pool_counts: dict[str, int]
+    feature_hit_counts: dict[str, int] = Field(default_factory=dict)
+    abstract_enrichment_audit: dict[str, Any] = Field(default_factory=dict)
+    strata_fallback_disclosure: str | None = None
     initial_sample: list[SampledCitationRow]
     reserve_honor_leads: list[SampledCitationRow] = Field(default_factory=list)
     reserve_contribution_leads: list[SampledCitationRow] = Field(default_factory=list)
@@ -902,15 +1234,22 @@ def sample_citations_for_target(
     contributions: Sequence[Contribution],
     raw_citing_rows: Sequence[dict[str, Any]],
     shared_snippets_by_citing: dict[str, list[str]] | None = None,
+    enriched_abstracts_by_citing: dict[str, str] | None = None,
+    abstract_enrichment_audit: dict[str, Any] | None = None,
+    scholar_names: Sequence[str] | None = None,
     contract: StudyInputContract,
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
 ) -> TargetCitationSamplingPlan:
-    """Deduplicate first, then partition into `honor_lead (4) + contribution_lead (4) + remainder (4)`."""
+    """Deduplicate first, compute multi-label `CandidateFeatures`, then stratify `4 + 4 + 4 = 12` without masking leads."""
     snippets_map = shared_snippets_by_citing or {}
+    enriched_abs_map = enriched_abstracts_by_citing or {}
     cfg = contract.citation_sampling
+    eff_scholar_names = list(
+        scholar_names
+        or [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
+    )
 
     # Step 1: Canonical deduplication BEFORE stratification (`先去重再分组`)
-    # Sort deterministically by (-cited_by_count, id) before deduplicating so input order cannot perturb!
     ordered_input = sorted(
         raw_citing_rows,
         key=lambda r: (-int(r.get("cited_by_count") or 0), str(r["id"])),
@@ -933,17 +1272,26 @@ def sample_citations_for_target(
             seen_keys.add(f"ta:{t_auth_key}")
         deduped.append(row)
 
-    contrib_terms: list[str] = []
+    primary_names: list[str] = []
+    alias_terms: list[str] = []
     for c in contributions:
-        if len(c.name.strip()) >= 3 and c.name.strip() not in contrib_terms:
-            contrib_terms.append(c.name.strip())
+        if len(c.name.strip()) >= 3 and c.name.strip() not in primary_names:
+            primary_names.append(c.name.strip())
         for al in c.aliases:
-            if len(al.strip()) >= 3 and al.strip() not in contrib_terms:
-                contrib_terms.append(al.strip())
+            if len(al.strip()) >= 3 and al.strip() not in alias_terms:
+                alias_terms.append(al.strip())
+    contrib_terms = [*primary_names, *[a for a in alias_terms if a not in primary_names]]
 
-    honor_bucket: list[tuple[tuple[int, int, str], SampledCitationRow]] = []
-    contrib_bucket: list[tuple[tuple[int, int, str], SampledCitationRow]] = []
-    remainder_bucket: list[SampledCitationRow] = []
+    evaluated_rows: list[SampledCitationRow] = []
+    feature_counts = {
+        "honor_leads": 0,
+        "contribution_leads": 0,
+        "dual_honor_and_contribution_leads": 0,
+        "alias_matches": 0,
+        "abstract_available": 0,
+        "open_source_available": 0,
+        "no_author_overlap": 0,
+    }
 
     for row in deduped:
         cid = str(row["id"])
@@ -951,72 +1299,189 @@ def sample_citations_for_target(
         authors = list(row.get("authors") or [])
         cited = int(row.get("cited_by_count") or 0)
 
+        # 1. Honor leads
         h_clues: list[str] = []
         for a in authors:
             for h_rec in honor_registry.lookup_candidates(a):
-                h_clues.append(f"{a} ({h_rec.honor})")
+                clue = f"{a} ({h_rec.honor})"
+                if clue not in h_clues:
+                    h_clues.append(clue)
 
+        # 2. Abstract availability (strictly for lead discovery & ranking)
+        up_abs = str(row.get("abstract") or "").strip()
+        if not up_abs and isinstance(row.get("abstract_inverted_index"), dict):
+            up_abs = reconstruct_openalex_abstract(row.get("abstract_inverted_index"))
+        snips = snippets_map.get(cid) or []
+        enr_abs = enriched_abs_map.get(cid, "").strip()
+
+        if snips:
+            abs_avail: Literal[
+                "shared_snippet", "enriched_abstract", "upstream_abstract", "none"
+            ] = "shared_snippet"
+            aux_text = " ".join([*snips, up_abs, enr_abs])
+        elif up_abs:
+            abs_avail = "upstream_abstract"
+            aux_text = up_abs
+        elif enr_abs:
+            abs_avail = "enriched_abstract"
+            aux_text = enr_abs
+        else:
+            abs_avail = "none"
+            aux_text = ""
+
+        # 3. Contribution leads & alias matches (multi-label, NEVER suppressed by honor_leads!)
         c_clues: list[str] = []
-        haystack_raw = title + " " + " ".join(snippets_map.get(cid, []))
+        a_matches: list[str] = []
+        haystack_raw = f"{title} {aux_text}".strip()
         for term in contrib_terms:
-            if text_mentions_any_alias(haystack_raw, [term]) and term.lower() not in c_clues:
-                c_clues.append(term.lower())
+            if text_mentions_any_alias(haystack_raw, [term]):
+                low_t = term.lower()
+                if low_t not in c_clues:
+                    c_clues.append(low_t)
+                if term in alias_terms and low_t not in a_matches:
+                    a_matches.append(low_t)
+
+        for deriv_hit in _detect_derivative_acronym_stem_matches(title, contributions):
+            if deriv_hit.lower() not in c_clues:
+                c_clues.append(deriv_hit.lower())
+            if deriv_hit.lower() not in a_matches:
+                a_matches.append(deriv_hit.lower())
+
         if row.get("status") == "matched" and not c_clues:
             c_clues.append("verified_marker_hit")
 
+        # 4. Author overlap & source availability
+        c_work_tmp = Work(
+            work_id=cid,
+            title=title or cid,
+            authors=authors,
+            year=row.get("year"),
+            role="citing",
+        )
+        overlap_cls = classify_author_overlap(
+            target_work, c_work_tmp, eff_scholar_names
+        )
+        src_avail = _classify_row_source_availability(row)
+
+        feats = CandidateFeatures(
+            honor_leads=list(h_clues),
+            contribution_leads=list(c_clues),
+            alias_matches=list(a_matches),
+            abstract_availability=abs_avail,
+            author_overlap=overlap_cls,
+            source_availability=src_avail,
+        )
+
         if h_clues:
-            s_row = SampledCitationRow(
-                citing_work_id=cid,
-                title=title,
-                year=row.get("year"),
-                cited_by_count=cited,
-                authors=authors,
-                upstream_status=row.get("status"),
-                pdf_url=row.get("pdf_url"),
-                checked_url=row.get("checked_url"),
-                sample_group="honor_lead",
-                selection_rationale=f"Matched honor lead clue(s): {h_clues}; ranked by clue count & cited_by_count.",
-                honor_clues=h_clues,
-                contribution_clues=c_clues,
+            feature_counts["honor_leads"] += 1
+        if c_clues:
+            feature_counts["contribution_leads"] += 1
+        if h_clues and c_clues:
+            feature_counts["dual_honor_and_contribution_leads"] += 1
+        if a_matches:
+            feature_counts["alias_matches"] += 1
+        if abs_avail != "none":
+            feature_counts["abstract_available"] += 1
+        if src_avail in {"trusted_pdf_url", "doi_mappable_open_url"}:
+            feature_counts["open_source_available"] += 1
+        if overlap_cls == "no_overlap_found":
+            feature_counts["no_author_overlap"] += 1
+
+        primary_group: SampleGroup = (
+            "honor_lead"
+            if h_clues
+            else ("contribution_lead" if c_clues else "remainder_random")
+        )
+        if primary_group == "honor_lead":
+            dual_note = f" + contribution clue(s) {c_clues}" if c_clues else ""
+            rationale = (
+                f"Matched honor lead clue(s): {h_clues}{dual_note}; ranked by clue count & cited_by_count."
             )
-            honor_bucket.append(((-len(h_clues), -cited, cid), s_row))
-        elif c_clues:
-            s_row = SampledCitationRow(
-                citing_work_id=cid,
-                title=title,
-                year=row.get("year"),
-                cited_by_count=cited,
-                authors=authors,
-                upstream_status=row.get("status"),
-                pdf_url=row.get("pdf_url"),
-                checked_url=row.get("checked_url"),
-                sample_group="contribution_lead",
-                selection_rationale=f"Matched contribution/marker clue(s): {c_clues}; ranked by hit count & cited_by_count.",
-                honor_clues=[],
-                contribution_clues=c_clues,
+        elif primary_group == "contribution_lead":
+            rationale = (
+                f"Matched contribution/alias clue(s): {c_clues} (abstract={abs_avail}); ranked by hit count & cited_by_count."
             )
-            contrib_bucket.append(((-len(c_clues), -cited, cid), s_row))
         else:
-            remainder_bucket.append(
-                SampledCitationRow(
-                    citing_work_id=cid,
-                    title=title,
-                    year=row.get("year"),
-                    cited_by_count=cited,
-                    authors=authors,
-                    upstream_status=row.get("status"),
-                    pdf_url=row.get("pdf_url"),
-                    checked_url=row.get("checked_url"),
-                    sample_group="remainder_random",
-                    selection_rationale=f"Sampled from remainder pool with fixed seed={cfg.random_seed}.",
-                )
+            rationale = f"Sampled from remainder pool with fixed seed={cfg.random_seed}."
+
+        evaluated_rows.append(
+            SampledCitationRow(
+                citing_work_id=cid,
+                title=title,
+                year=row.get("year"),
+                cited_by_count=cited,
+                authors=authors,
+                upstream_status=row.get("status"),
+                pdf_url=row.get("pdf_url"),
+                checked_url=row.get("checked_url"),
+                sample_group=primary_group,
+                selection_rationale=rationale,
+                honor_clues=list(h_clues),
+                contribution_clues=list(c_clues),
+                features=feats,
             )
+        )
 
-    honor_sorted = [r for _, r in sorted(honor_bucket, key=lambda x: x[0])]
-    contrib_sorted = [r for _, r in sorted(contrib_bucket, key=lambda x: x[0])]
+    q_h = cfg.strata_quotas.honor_lead
+    q_c = cfg.strata_quotas.contribution_lead
+    q_r = cfg.strata_quotas.remainder_random
 
-    # Deterministic per-target seeded shuffle of remainder (`sort by id` first so input order cannot perturb!)
-    rem_ordered = sorted(remainder_bucket, key=lambda r: r.citing_work_id)
+    # Step 2: Select `honor_lead` quota from all rows carrying `features.honor_leads`
+    all_honor_rows = sorted(
+        [r for r in evaluated_rows if r.features.honor_leads],
+        key=lambda r: (
+            -len(r.features.honor_leads),
+            -r.cited_by_count,
+            r.citing_work_id,
+        ),
+    )
+    picked_h = all_honor_rows[:q_h]
+    picked_h_ids = {r.citing_work_id for r in picked_h}
+
+    # Step 3: Select `contribution_lead` quota from ALL unpicked rows carrying `features.contribution_leads`
+    #         (including dual-hit rows that overflowed `picked_h`, so honor_lead NEVER masks contribution_lead!)
+    eligible_contrib_rows = sorted(
+        [
+            r
+            for r in evaluated_rows
+            if r.features.contribution_leads and r.citing_work_id not in picked_h_ids
+        ],
+        key=lambda r: (
+            -len(r.features.contribution_leads),
+            -r.cited_by_count,
+            r.citing_work_id,
+        ),
+    )
+    picked_c: list[SampledCitationRow] = []
+    for r in eligible_contrib_rows[:q_c]:
+        if r.sample_group != "contribution_lead":
+            r = r.model_copy(
+                update={
+                    "sample_group": "contribution_lead",
+                    "selection_rationale": (
+                        f"Dual-hit candidate allocated to contribution_lead: contrib={r.features.contribution_leads}, "
+                        f"honor={r.features.honor_leads}."
+                    ),
+                }
+            )
+        picked_c.append(r)
+    picked_hc_ids = picked_h_ids | {r.citing_work_id for r in picked_c}
+
+    rem_h = [
+        r for r in all_honor_rows if r.citing_work_id not in picked_hc_ids
+    ]
+    rem_c = [
+        r
+        for r in eligible_contrib_rows[q_c:]
+        if r.citing_work_id not in picked_hc_ids and not r.features.honor_leads
+    ]
+    pure_remainder = [
+        r
+        for r in evaluated_rows
+        if not r.features.honor_leads and not r.features.contribution_leads
+    ]
+
+    rem_ordered = sorted(pure_remainder, key=lambda r: r.citing_work_id)
     seed_int = int(
         hashlib.sha256(
             f"{cfg.random_seed}:{target_work.work_id}".encode("utf-8")
@@ -1026,23 +1491,11 @@ def sample_citations_for_target(
     rng = random.Random(seed_int)
     rng.shuffle(rem_ordered)
 
-    q_h = cfg.strata_quotas.honor_lead
-    q_c = cfg.strata_quotas.contribution_lead
-    q_r = cfg.strata_quotas.remainder_random
-
-    picked_h = honor_sorted[:q_h]
-    rem_h = honor_sorted[q_h:]
-
-    picked_c = contrib_sorted[:q_c]
-    rem_c = contrib_sorted[q_c:]
-
-    # Shortfalls in honor_lead or contribution_lead are backfilled from remainder (`缺额由余组补足`)
     shortfall = (q_h - len(picked_h)) + (q_c - len(picked_c))
     needed_r = q_r + shortfall
     picked_r = rem_ordered[:needed_r]
     rem_r = rem_ordered[needed_r:]
 
-    # If total pool < 12 and rem_h or rem_c still have items while rem_ordered ran out, fill up to initial_pairs_per_work
     selected = [*picked_h, *picked_c, *picked_r]
     if len(selected) < cfg.initial_pairs_per_work:
         extra_pool = [*rem_h, *rem_c]
@@ -1053,16 +1506,66 @@ def sample_citations_for_target(
         rem_h = [r for r in rem_h if r.citing_work_id not in picked_ids]
         rem_c = [r for r in rem_c if r.citing_work_id not in picked_ids]
 
+    dev_needles = [
+        n.strip().lower()
+        for n in cfg.dev_contact_identifiers
+        if n and n.strip()
+    ]
+
+    def _tag_dev_disclosure(row_item: SampledCitationRow) -> SampledCitationRow:
+        if not dev_needles:
+            return row_item
+        probe = " ".join(
+            [
+                row_item.citing_work_id,
+                row_item.pdf_url or "",
+                row_item.checked_url or "",
+            ]
+        ).lower()
+        matched_dev = [n for n in dev_needles if n in probe]
+        if not matched_dev:
+            return row_item
+        return row_item.model_copy(
+            update={
+                "dev_contact_disclosed": True,
+                "blind_test_eligible": False,
+                "dev_contact_note": (
+                    f"开发期已接触回归样本（命中标识 {matched_dev[0]}，由分层抽样规则自然选中，禁入独立盲测集）。"
+                ),
+            }
+        )
+
+    selected = [_tag_dev_disclosure(r) for r in selected]
+    rem_h = [_tag_dev_disclosure(r) for r in rem_h]
+    rem_c = [_tag_dev_disclosure(r) for r in rem_c]
+    rem_r = [_tag_dev_disclosure(r) for r in rem_r]
+
+    fallback_note: str | None = None
+    if len(picked_c) < q_c:
+        fallback_note = (
+            f"在元数据冻结阶段（已获得摘要/摘录记录 {feature_counts['abstract_available']}/{len(deduped)} 篇），"
+            f"去重池中共命中目标专属贡献/别名特征 {feature_counts['contribution_leads']} 篇"
+            f"（其中同时命中荣誉线索的双标签记录 {feature_counts['dual_honor_and_contribution_leads']} 篇）；"
+            f"contribution_lead 组实际入选 {len(picked_c)} 篇，未满配额的 {q_c - len(picked_c)} 个名额按规则由固定随机种子"
+            f"（seed={cfg.random_seed}）余组确定性补足，不放宽为通用领域词以免引入主题抽样偏置。"
+        )
+
     return TargetCitationSamplingPlan(
         target_work_id=target_work.work_id,
         raw_recalled_count=len(raw_citing_rows),
         deduplicated_pool_count=len(deduped),
         random_seed=cfg.random_seed,
         strata_pool_counts={
-            "honor_lead": len(honor_sorted),
-            "contribution_lead": len(contrib_sorted),
-            "remainder_random": len(rem_ordered),
+            "honor_lead": len(all_honor_rows),
+            "contribution_lead": len(
+                [r for r in evaluated_rows if r.features.contribution_leads and not r.features.honor_leads]
+            ),
+            "contribution_lead_multi_label_total": feature_counts["contribution_leads"],
+            "remainder_random": len(pure_remainder),
         },
+        feature_hit_counts=feature_counts,
+        abstract_enrichment_audit=dict(abstract_enrichment_audit or {}),
+        strata_fallback_disclosure=fallback_note,
         initial_sample=selected,
         reserve_honor_leads=rem_h,
         reserve_contribution_leads=rem_c,
@@ -1073,33 +1576,131 @@ def sample_citations_for_target(
 def decide_one_round_supplement(
     plan: TargetCitationSamplingPlan,
     *,
-    attributable_verified_count: int,
+    attributable_verified_count: int | None = None,
+    diagnostic: SupplementDiagnosticInput | None = None,
+    min_readable_fulltexts: int = 4,
+    remaining_llm_requests: int | None = None,
+    remaining_fulltext_fetches: int | None = None,
+    already_supplemented_rounds: int = 0,
+    max_supplement_rounds: int = 1,
     max_supplement: int = 3,
 ) -> TargetCitationSamplingPlan:
-    """Recorded 1-round supplement decision (`<= 3` pairs when high-value leads remain or 0 verified)."""
+    """Multi-factor recorded 1-round supplement decision (`<= 3` pairs/work, never chasing positive praise)."""
     updated = plan.model_copy(deep=True)
-    if max_supplement <= 0:
+    if max_supplement <= 0 or max_supplement_rounds <= 0:
         updated.supplement_reason = "no_supplement_configured"
         return updated
+    if already_supplemented_rounds >= max_supplement_rounds or updated.supplement_sample:
+        updated.supplement_reason = "max_supplement_rounds_reached"
+        return updated
 
-    has_uninvestigated_high_value = bool(
-        updated.reserve_honor_leads or updated.reserve_contribution_leads
-    )
-    needs_attributable = attributable_verified_count == 0
+    reasons: list[str] = []
+    needs_general_pool = False
 
-    if not needs_attributable and not has_uninvestigated_high_value:
+    if diagnostic is not None:
+        eff_min_readable = min(min_readable_fulltexts, max(1, diagnostic.initial_edges_total))
+        if diagnostic.initial_edges_total > 0 and diagnostic.readable_fulltext_count < eff_min_readable:
+            reasons.append(
+                f"insufficient_readable_fulltext({diagnostic.readable_fulltext_count}<{eff_min_readable})"
+            )
+            needs_general_pool = True
+
+        if diagnostic.substantive_finding_edges_count == 0:
+            if (
+                diagnostic.attributable_published_edges_count > 0
+                and diagnostic.background_or_mention_only_edges_count
+                == diagnostic.attributable_published_edges_count
+            ):
+                reasons.append("only_background_or_mention_findings")
+            elif diagnostic.attributable_published_edges_count == 0:
+                reasons.append("zero_attributable_claims_in_initial_sample")
+            else:
+                reasons.append("zero_substantive_findings_in_initial_sample")
+            needs_general_pool = True
+
+        if (
+            diagnostic.unresolved_conflict_edges_count > 0
+            and diagnostic.substantive_finding_edges_count == 0
+        ):
+            reasons.append(
+                f"unresolved_evidence_conflicts({diagnostic.unresolved_conflict_edges_count})"
+            )
+            needs_general_pool = True
+    else:
+        if (attributable_verified_count or 0) == 0:
+            reasons.append("zero_attributable_claims_in_initial_sample")
+            needs_general_pool = True
+
+    if updated.reserve_contribution_leads:
+        reasons.append("uninvestigated_high_value_contribution_leads")
+    if updated.reserve_honor_leads:
+        reasons.append("uninvestigated_high_value_honor_leads")
+
+    if not reasons:
+        critique_note = (
+            ":substantive_critique_or_limiting_findings_present"
+            if (
+                diagnostic is not None
+                and diagnostic.critique_or_negative_edges_count > 0
+            )
+            else ":substantive_findings_present_and_high_value_leads_exhausted"
+        )
+        updated.supplement_reason = f"no_supplement_needed{critique_note}"
+        return updated
+
+    effective_cap = max_supplement
+    if remaining_llm_requests is not None:
+        llm_pair_cap = remaining_llm_requests // 2
+        if llm_pair_cap <= 0:
+            updated.supplement_reason = (
+                f"supplement_skipped_insufficient_llm_budget(remaining_requests={remaining_llm_requests}):"
+                + "+".join(reasons)
+            )
+            return updated
+        effective_cap = min(effective_cap, llm_pair_cap)
+
+    if remaining_fulltext_fetches is not None and remaining_fulltext_fetches <= 0:
         updated.supplement_reason = (
-            "no_supplement_needed:attributable_claims_present_and_high_value_leads_exhausted"
+            "supplement_skipped_insufficient_fulltext_fetch_budget:" + "+".join(reasons)
+        )
+        return updated
+    if remaining_fulltext_fetches is not None:
+        effective_cap = min(effective_cap, remaining_fulltext_fetches)
+
+    high_value_pool = sorted(
+        [*updated.reserve_honor_leads, *updated.reserve_contribution_leads],
+        key=lambda r: (
+            0 if (r.features.honor_leads and r.features.contribution_leads) else 1,
+            -len(r.features.contribution_leads),
+            -len(r.features.honor_leads),
+            -r.cited_by_count,
+            r.citing_work_id,
+        ),
+    )
+
+    rem_pool = list(updated.reserve_remainder) if needs_general_pool else []
+    if diagnostic is not None and any(
+        r.startswith("insufficient_readable_fulltext") for r in reasons
+    ):
+        rem_pool = sorted(
+            rem_pool,
+            key=lambda r: (
+                0
+                if r.features.source_availability
+                in {"trusted_pdf_url", "doi_mappable_open_url"}
+                else 1
+            ),
+        )
+
+    pool = [*high_value_pool, *rem_pool]
+    if not pool:
+        updated.supplement_reason = (
+            "supplement_triggered_but_reserve_pool_empty:" + "+".join(reasons)
         )
         return updated
 
-    pool = [
-        *updated.reserve_honor_leads,
-        *updated.reserve_contribution_leads,
-        *(updated.reserve_remainder if needs_attributable else []),
-    ]
     chosen: list[SampledCitationRow] = []
-    for row in pool[:max_supplement]:
+    for row in pool[:effective_cap]:
         supp_row = row.model_copy(
             update={
                 "sample_group": "supplement",
@@ -1123,15 +1724,8 @@ def decide_one_round_supplement(
         r for r in updated.reserve_remainder if r.citing_work_id not in chosen_ids
     ]
     updated.supplement_sample = chosen
-    reasons: list[str] = []
-    if needs_attributable:
-        reasons.append("zero_attributable_claims_in_initial_sample")
-    if has_uninvestigated_high_value:
-        reasons.append("uninvestigated_high_value_honor_or_contribution_leads")
-    updated.supplement_reason = (
-        f"supplemented_{len(chosen)}_pairs:" + "+".join(reasons)
-        if chosen
-        else "supplement_triggered_but_reserve_pool_empty"
+    updated.supplement_reason = f"supplemented_{len(chosen)}_pairs:" + "+".join(
+        reasons
     )
     return updated
 

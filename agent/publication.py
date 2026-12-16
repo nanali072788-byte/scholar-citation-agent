@@ -27,10 +27,11 @@ from .schemas import (
     StrictModel,
     VerificationRecord,
     WorkVersion,
+    check_claim_semantics_projection_consistency,
 )
 
 CITING_PAPER_EVIDENCE_KINDS: frozenset[str] = frozenset(
-    {"reference_entry", "body", "caption", "byline"}
+    {"reference_entry", "body", "caption", "table", "footnote", "visual_region", "byline"}
 )
 
 SUBSTANTIVE_CLAIM_ACTIONS: frozenset[str] = frozenset(
@@ -53,6 +54,10 @@ class PublicationPolicy(StrictModel):
     require_l4_for_strong_claims: bool = False
     forbid_retroactive_honor_projection: bool = True
     forbid_personal_endorsement_from_byline: bool = True
+    forbid_invalid_chronology: bool = True
+    exclude_self_citations_from_notable_positive: bool = True
+    enforce_semantics_projection_consistency: bool = False
+    require_authoritative_semantics: bool = False
 
 
 class SupportSetDiagnostic(StrictModel):
@@ -252,7 +257,7 @@ def _validate_support_set_compatibility(
     # 3. Structural kind completeness
     kinds_present = {ev.kind for ev in evidences}
     if require_substantive_claim_kinds and policy.enforce_substantive_support_kinds:
-        if not (kinds_present & {"body", "caption"}):
+        if not (kinds_present & {"body", "caption", "table", "visual_region"}):
             failures.append("missing_citing_body_or_caption_evidence")
         if "reference_entry" not in kinds_present:
             failures.append("missing_reference_entry_evidence")
@@ -297,6 +302,80 @@ def _evaluate_claim(
     if prior_status == "rejected":
         return item, None
 
+    if policy.enforce_semantics_projection_consistency and (
+        item.semantics is not None or policy.require_authoritative_semantics
+    ):
+        sem_err = check_claim_semantics_projection_consistency(item)
+        if sem_err is not None:
+            item.status = "rejected"
+            item.reason = f"semantics_projection_drift:{sem_err}"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="semantics_projection_invariant_gate",
+                    verdict="REJECT",
+                    reason=item.reason,
+                )
+            )
+            return item, None
+
+    # 0. Chronology gate: substantive claims on a genuine `invalid_order` edge cannot be published
+    if (
+        policy.forbid_invalid_chronology
+        and edge is not None
+        and edge.chronology == "invalid_order"
+        and item.action in SUBSTANTIVE_CLAIM_ACTIONS
+    ):
+        item.status = "abstained"
+        item.reason = "chronology_invalid_order"
+        item.review.append(
+            VerificationRecord(
+                target_object_id=item.claim_id,
+                layer="L5_publication",
+                check_name="chronology_order_gate",
+                verdict="ABSTAIN",
+                reason="Citing version date upper bound precedes target publication and preprint bounds.",
+            )
+        )
+        return item, None
+
+    # 0b. Enforce persisted L2/L3 review records (failed L2/L3 candidates must never publish!)
+    l2_l3_records = [
+        r for r in item.review if r.layer in {"L2_source", "L3_attribution"}
+    ]
+    if l2_l3_records:
+        if any(r.verdict == "REJECT" for r in l2_l3_records):
+            rej_rec = next(r for r in reversed(l2_l3_records) if r.verdict == "REJECT")
+            item.status = "rejected"
+            item.reason = f"l2_l3_rejected:{rej_rec.reason}"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="l2_l3_gate",
+                    verdict="REJECT",
+                    reason=item.reason,
+                    evidence_ids=list(rej_rec.evidence_ids),
+                )
+            )
+            return item, None
+        latest_l2_l3 = l2_l3_records[-1]
+        if latest_l2_l3.verdict in {"NEEDS_EVIDENCE", "ABSTAIN"}:
+            item.status = "abstained"
+            item.reason = f"l2_l3_unresolved:{latest_l2_l3.verdict}:{latest_l2_l3.reason}"
+            item.review.append(
+                VerificationRecord(
+                    target_object_id=item.claim_id,
+                    layer="L5_publication",
+                    check_name="l2_l3_gate",
+                    verdict="ABSTAIN",
+                    reason=item.reason,
+                    evidence_ids=list(latest_l2_l3.evidence_ids),
+                )
+            )
+            return item, None
+
     # 1. Check L4 review records if present
     l4_records = [r for r in item.review if r.layer == "L4_semantic"]
     if l4_records:
@@ -315,7 +394,13 @@ def _evaluate_claim(
                 )
             )
             return item, None
-        if latest_l4.verdict in {"AMBIGUOUS", "INSUFFICIENT_CONTEXT", "ABSTAIN"}:
+        if latest_l4.verdict in {
+            "AMBIGUOUS",
+            "INSUFFICIENT_CONTEXT",
+            "NEEDS_EVIDENCE",
+            "RESTRICT_SCOPE",
+            "ABSTAIN",
+        }:
             item.status = "abstained"
             item.reason = f"l4_unresolved:{latest_l4.verdict}:{latest_l4.reason}"
             item.review.append(
@@ -622,6 +707,50 @@ def _evaluate_attribution(
     return item
 
 
+def derive_atomic_report_items(
+    claims: Sequence[Claim],
+    attributions: Sequence[PersonAttribution],
+    edges_map: dict[str, CitationEdge],
+) -> list[ReportItem]:
+    """Derive 1-to-1 atomic `ReportItem`s directly from `Claim` and `PersonAttribution` (zero dual-text maintenance)."""
+    items: list[ReportItem] = []
+    for c in claims:
+        if not c.support_sets:
+            continue
+        e_obj = edges_map.get(c.edge_id)
+        items.append(
+            ReportItem(
+                item_id=f"item:{c.claim_id}",
+                edge_id=c.edge_id,
+                target_work_id=e_obj.target_work_id if e_obj else None,
+                citing_work_id=e_obj.citing_work_id if e_obj else None,
+                kind="claim_statement",
+                text=c.text,
+                claim_ids=[c.claim_id],
+                evidence_ids=list(c.support_sets[0]),
+                support_sets=c.support_sets,
+            )
+        )
+    for a in attributions:
+        if not a.text:
+            continue
+        e_obj = edges_map.get(a.edge_id or "") if a.edge_id else None
+        items.append(
+            ReportItem(
+                item_id=f"item:{a.attribution_id}",
+                edge_id=a.edge_id,
+                target_work_id=e_obj.target_work_id if e_obj else None,
+                citing_work_id=e_obj.citing_work_id if e_obj else None,
+                kind="attribution_statement",
+                text=a.text,
+                attribution_ids=[a.attribution_id],
+                evidence_ids=list(a.evidence_ids),
+                support_sets=a.support_sets,
+            )
+        )
+    return items
+
+
 def _evaluate_report_item(
     report_item: ReportItem,
     published_claims: dict[str, Claim],
@@ -630,6 +759,30 @@ def _evaluate_report_item(
     policy: PublicationPolicy,
 ) -> ReportItem:
     item = report_item.model_copy(deep=True)
+    # Single-source text synchronization: 1-to-1 atomic items always mirror their canonical Claim / PersonAttribution
+    if (
+        item.kind == "claim_statement"
+        and len(item.claim_ids) == 1
+        and not item.attribution_ids
+        and item.claim_ids[0] in published_claims
+    ):
+        src_c = published_claims[item.claim_ids[0]]
+        item.text = src_c.text
+        item.support_sets = [list(g) for g in src_c.support_sets]
+        if src_c.support_sets:
+            item.evidence_ids = list(src_c.support_sets[0])
+    elif (
+        item.kind == "attribution_statement"
+        and len(item.attribution_ids) == 1
+        and not item.claim_ids
+        and item.attribution_ids[0] in published_attributions
+    ):
+        src_a = published_attributions[item.attribution_ids[0]]
+        if src_a.text:
+            item.text = src_a.text
+        item.support_sets = [list(g) for g in src_a.support_sets]
+        item.evidence_ids = list(src_a.evidence_ids)
+
     missing_deps: list[str] = []
 
     for cid in item.claim_ids:
@@ -787,6 +940,12 @@ def evaluate(
     for c_id in substantive_positive_claim_ids:
         c = published_claims_map[c_id]
         edge = edges_map.get(c.edge_id)
+        if (
+            active_policy.exclude_self_citations_from_notable_positive
+            and edge is not None
+            and edge.overlap == "self_citation"
+        ):
+            continue
         citing_wid = edge.citing_work_id if edge else c.edge_id
         win_ver = claim_winning_versions.get(c_id)
         if win_ver is None:

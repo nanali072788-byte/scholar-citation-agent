@@ -1,81 +1,100 @@
-# Agent 设计说明（B 部分）
+# 学者引用调研 Agent（B 部分）
 
-B 部分负责代表作筛选、施引论文全文核查、证据校验发布与报告导出。代码位于 `agent/` 目录，数据读取复用 `backend/tools` 的本地接口。
+B 部分接收目标学者信息（当前配置为俞凯教授），自动筛选代表作、精读施引论文 PDF 并核查引用用途，输出中文调研报告与结构化数据快照。代码位于 `agent/`，只读复用 A 部分的 `backend/`。
 
-## 技术选型
+## 核心功能
 
-- **执行控制**：Python `asyncio` 异步批处理 + 面向单条引用关系的**有界状态机**，由代码显式控制并发、步数上限与状态流转。
-- **模型调用**：`AsyncOpenAI` SDK（接入 `deepseek-chat` 长上下文接口），关闭 SDK 自动重试（`max_retries=0`），在调用层区分正常 JSON、输出截断、空响应、限流与超时；遇到格式错误最多执行 1 次结构修复。
-- **数据模型与状态存储**：使用 **Pydantic v2** 定义数据结构与状态机动作协议；使用 **SQLite** 记录每次调用的 Token 预算与执行状态，支持中断后从断点恢复运行，已完成步骤不重复调用模型。
-- **文本定位**：对 PDF 每页生成带版本号与 `text_sha256` 校验值的规范化文本（`normalized_page_text`，同时保留原始页文本 `raw_page`），统一使用页内半开字符区间 `[char_start, char_end)` 精确对应原文片段。
+- **代表作筛选与施引抽样**：核对学者机构履历，在语音处理、口语对话系统、自然语言理解与评测三个方向各选出 1 篇代表作，分层抽取施引样本并支持一轮补样。
+- **PDF 获取与论文身份核对**：从本地缓存或开放链接获取全文，结合标题、作者、年份和 DOI 校验版本；缺少可用全文的样本记为覆盖损失。
+- **多轮阅读与引用分类**：定位参考文献条目和正文引用处，按需检索并选读相关章节、表格或图像区域，判断具体用途（采用、修改基线、数据/资源复用、实验对比、方法启发、背景提及）和评价态度。
+- **知名学者署名核查**：比对论文首页署名与 ACL / ISCA / IEEE / ACM Fellow 等名录，区分头衔取得时间与论文发表时间的先后关系。
+- **快照导出与实验评测**：导出七文件数据快照，提供证据撤回测试、消融实验以及盲测预测与指标计算工具。
 
-## 系统架构
+## 技术框架与实现架构
 
-整体设计把**确定性的程序控制**（文本索引、状态流转、证据校验、报告渲染）与**大模型的语义判断**分开，核心由三部分组成：
+### 1. 使用的框架与组件
 
-1. **代表作筛选与分层抽样（`selection.py`）**
-   - **同名作者消歧**：结合机构经历时间段与合作者关系核验候选论文归属，不写死论文名单。
-   - **三方向代表作选取**：对照交大教师主页列出的三个研究方向——**语音处理（ASR/TTS）、口语对话系统、自然语言理解与评测**——筛选代表作并整理核心贡献。
-   - **分层抽样与补充抽样**：区分同组自引与外部团队独立引用，兼顾不同发表年份与高引论文；当某篇代表作可获取的全文过少时，自动补充抽样一轮（每篇最多补 3 条）。
+- **模型调用**：`openai` 官方 Python SDK（`AsyncOpenAI`），对接交大模型网关 `deepseek-chat`（文本推理）与 `qwen3.8-27b`（局部页面视觉核查）。未引入 LangGraph、PydanticAI 等外部编排框架，直接用 Python `asyncio` 控制调查循环与并发。
+- **数据结构与校验**：`Pydantic v2`，约束模型每轮输出的 JSON 动作参数、结构化引用语义（`CitationSemantics`）以及导出的七文件格式。
+- **文档解析与渲染**：`pypdf`（整篇顺序提取文本并保留页内字符区间）+ `PyMuPDF`（表格区域提取与局部页面 PNG 渲染）+ 自研章节感知 BM25 检索。
+- **状态存储与恢复**：`SQLite`（`StudyStore`），统一记录每次模型请求、工具执行、决策事件和 Token 消耗，支持限流退避（`HTTP 429`）和断点续跑。
 
-2. **全文结构化索引与有界状态机（`reading.py`、`review.py`）**
-   - **按篇幅选择阅读方式**：PDF 统一解析为章节、段落、编号句、图表标题、脚注和参考文献条目索引。常规长度的单篇论文（`≤ 75,000` 字符）直接输入完整结构化正文；数十页的长综述则按“目录 + 引用位置预览 + 按需读取”的方式分步阅读。
-   - **固定动作空间**：每对引用关系 `(target_work, citing_work)` 独立运行状态机，模型每一步只能从 8 个预定义动作中选择：`inspect_anchor`、`read_section`、`read_paragraphs`、`inspect_figure_or_table`、`inspect_footnote`、`rebind_reference`、`submit`、`abstain`。
+### 2. 单篇论文调查流程
 
-3. **引用结论、作者头衔与报告条目分离建模（`schemas.py`）**
-   - 将**学术引用主张（`Claim`）**、**施引作者头衔信息（`PersonAttribution`）**和**报告条目（`ReportItem`）**拆分为独立对象存储。
-   - 若某位施引作者的头衔信息未能通过核验，仅取消其头衔展示，不影响该篇论文客观引用结论的保留与发布。
+正式运行、盲测预测和对照实验共用 `agent/review.py` 中的 `investigate_edge` 主流程：
 
-## 分层验证与形式化发布（L1–L5）
+1. **绑定与准备**：解析 PDF 页面文本，切分跨页参考文献并匹配目标代表作（若正文未命中或作者年份冲突，自动回查修正绑定）。
+2. **按轮组装上下文与选读**：每轮按 Token 预算组装上下文，模型从 9 个动作中选择一步（查目录、全文检索、读段落/表格、查参考文献、看局部图像、切版本、查作者、提交结论、暂缓判断），系统记录模型实际读到的完整内容。
+3. **验证与离线发布**：候选结论先由程序核对原文坐标、版本归属和材料可见性，再开启独立上下文由模型复核表述是否超出原文范围，通过后离线发布。撤除任意单条证据时，无需联网即可自动重算受影响的结论和统计数字。
 
-模型提交的候选结论不会直接写入报告，需依次经过五层检查，最后由纯离线模块判定是否满足发布条件：
-
-| 层级 | 检查内容 | 具体规则 |
-| :--- | :--- | :--- |
-| **L1 结构与定位核对** | Pydantic 类型校验与编号存在性检查 | 结论引用的所有 `sentence_id`、`reference_id` 必须真实存在于当前文档索引中，防止模型编造引用位置 |
-| **L2 来源版本与引用样式** | 文件哈希校验与同年同姓区分 | 核对 PDF `content_sha256`；区分数字编号引用与作者年份引用中的 `2018a/2018b` 后缀冲突；仅获取检索短摘录（`excerpt_only`）时不输出确定性评价 |
-| **L3 并列引用风险检查** | 多篇文献并列引用与泛泛提及检查 | 多篇文献并列引用且句内未出现目标论文名称或别名时，若还有未读引用位置则要求继续补读，全部读完后标记风险并交由 L4 复核 |
-| **L4 独立语义证伪与年份核对** | 隐藏初审信息的二次复核 | 不向复核模型提供初审理由与作者头衔，仅输入**中性命题 + 原文编号句**，在 `SUPPORTED / CONTRADICTED / AMBIGUOUS / INSUFFICIENT_CONTEXT` 中给出判断；作者头衔单独检查 `awarded_year <= citing_year` |
-| **L5 离线支持集判定** | DNF 完整支持集检查与撤回重算 | 纯离线确定性执行（不调用模型、不联网），只有满足完整证据支持集并通过 L4 的结论才进入正式发布状态 |
-
-### 基于 DNF 支持集的离线发布与自动撤回（`publication.py`）
-
-- **析取范式（DNF）证据表示**：每条 `Claim` 的支撑证据表示为 `support_sets: List[List[evidence_id]]`，即一组最小完整支持集的逻辑“或”（任意一组完整成立即可支撑该结论）。
-- **单一支持集的有效条件**：同一个最小支持集内的所有证据必须均处于有效状态、来自**同一份文档快照（`snapshot_id` 相同，不允许跨不同 PDF 版本拼凑证据）**，且同时包含至少一条正文句子证据（`body`）和一条参考文献条目证据（`reference_entry`）。
-- **证据失效时的离线撤回**：当某条底层证据（如页码解析有误或版本不符）被标记为失效时，无需重新调用大模型，直接离线重新计算 `support_sets` 的可满足性，即可确定性地撤回失去支撑的 `Claim` 及对应的 `ReportItem`。
-- **报告渲染与离线回放（`report.py`）**：报告中的逐篇引用事实全部由代码模板直接生成；模型撰写的综合小结必须逐句关联已发布的 `claim_id`（校验不通过则自动退回代码生成的统计摘要）。导出的快照包含 `manifest.json` 文件哈希清单，支持 `--offline` 离线回放核对。
-
-## 代码结构
-
-- `agent/config/sjtu.json`：学者消歧线索、三个研究方向、分层抽样配额与调用预算配置
-- `agent/schemas.py`：Pydantic v2 数据结构、状态机动作协议与快照导出格式定义
-- `agent/sources.py`：`ScholarTools` 本地数据适配与 PDF 文件哈希校验
-- `agent/selection.py`：同名作者消歧、代表作筛选、核心贡献整理与分层抽样
-- `agent/reading.py`：PDF 页文本规范化、文档结构与引用位置索引、页内字符区间提取
-- `agent/gateway.py` & `store.py`：`AsyncOpenAI` 调用封装、异常响应分类与 SQLite 状态记录
-- `agent/review.py`：单条引用关系状态机、L1–L3 规则检查、L4 独立证伪复核与作者头衔年份检查
-- `agent/publication.py`：L5 纯离线 DNF 支持集判定与证据失效撤回
-- `agent/report.py` & `run.py`：覆盖率统计、HTML 报告渲染、异步批量运行、断点恢复与离线回放
-- `agent/tests/`：各模块的单元测试与真实 PDF 回归测试
-
-## 运行方式
-
-安装依赖并在仓库根目录 `.env` 配置 `LLM_BASE_URL` 与 `LLM_API_KEY`：
-
-```bash
-.venv/bin/python -m pip install -r agent/requirements.txt
+```text
+agent/
+├── run.py / __main__.py     # CLI 命令入口与四阶段运行编排
+├── review.py / runtime.py   # 单条引用调查主循环（核心执行器）与单篇调用封装
+├── gateway.py / store.py    # AsyncOpenAI 网关封装、预算控制与 SQLite 账本
+├── schemas.py               # Pydantic 数据模型、引用语义结构与导出文件契约
+├── sources.py / selection.py# A 部分数据适配、代表作筛选与抽样
+├── acquisition.py           # PDF 获取与论文身份核对
+├── pdf_norm.py / biblio.py  # PDF 文本规范化、参考文献切分与目标绑定
+├── reading.py / retrieval.py# 句段索引、BM25 检索、表格提取与图像渲染
+├── context.py               # 每轮上下文组装与已读材料追踪
+├── verification.py          # 原文坐标校验、去重与独立上下文语义复核
+├── publication.py / audit.py# 离线发布、证据撤回传播与 PDF 切片复验
+├── metrics.py / report.py   # 统计汇总与中文 HTML 报告导出
+├── blind_eval.py            # 独立盲测集预测与人工标注配对评测
+├── experiments.py           # 配对消融、验证器消融与材料遮蔽实验
+└── config/ · tests/         # 调查配置（sjtu.json）与离线/联网测试集
 ```
 
-在仓库根目录执行：
+## 环境配置与运行方式
+
+在仓库根目录执行。运行联网命令前，先在根目录 `.env` 中配置交大网关地址与密钥（`LLM_BASE_URL`、`LLM_API_KEY`）：
 
 ```bash
-# 运行测试
-.venv/bin/python -m unittest discover -s agent/tests -v
+# 安装依赖
+.venv/bin/python -m pip install -r agent/requirements.txt
 
-# 执行完整核查并导出快照与 report.html
-.venv/bin/python -m agent run --config agent/config/sjtu.json
-
-# 断点恢复运行 / 纯离线回放校验
+# 1. 启动一次完整调研 / 中断后继续运行
+.venv/bin/python -m agent run --config agent/config/sjtu.json --study <STUDY_ID>
 .venv/bin/python -m agent resume --study <STUDY_ID>
-.venv/bin/python -m agent replay --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --offline
+
+# 2. 离线回放快照 / 复验 PDF 原文切片 / 单证据撤回测试（均无需联网）
+.venv/bin/python -m agent replay --study sjtu_yukai_20261216_f9_final --snapshot snap_20261216T131851Z --offline
+.venv/bin/python -m agent audit-snapshot --study sjtu_yukai_20261216_f9_final --snapshot snap_20261216T131851Z
+.venv/bin/python -m agent run-retraction --study sjtu_yukai_20261216_f9_final --snapshot snap_20261216T131851Z
+
+# 3. 运行配对消融实验
+.venv/bin/python -m agent run-ablation --study sjtu_yukai_20261216_f9_final --snapshot snap_20261216T131851Z --max-cases 3
+
+# 4. 运行测试（A 层 17 项 / B 层离线 133 项 / B 层真实网关 3 项）
+.venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
+.venv/bin/python -m unittest discover -s agent/tests -p "test_*.py" -v
+.venv/bin/python -m unittest discover -s agent/tests/live -p "test_*.py" -v
+```
+
+## C 部分对接建议
+
+B 部分产出了两套用途不同的数据，建议按场景分别选用：
+
+### 1. 前端展示、课程报告与答辩：建议使用正式运行快照
+
+快照目录：`outputs/sjtu_yukai_20261216_f9_final/agent/snap_20261216T131851Z/`
+
+- **核心展示数据（`evidence.json`）**：包含论文信息、引用关系、原文摘录与 PDF 页码坐标（`locator`）、已发布结论（`claims`，同时提供简明分类 `action/sentiment` 与细粒度 `semantics`）以及知名学者署名（`attributions`），可直接用于看板渲染和点击跳回原文。
+- **过程与统计（`events.json` / `coverage.json` / `report.html`）**：`events.json` 记录了每篇论文的选读步骤，适合答辩案例展示；`coverage.json` 已汇总好各维度统计数字，前端可直接读取；`report.html` 为系统生成的中文报告。
+- **配置与校验（`manifest.json` / `input.json` / `selection.json`）**：加载快照时可先读 `manifest.json` 核对文件哈希，`selection.json` 可用于展示代表作入选理由。
+
+### 2. 人工盲标与准确率评测：建议使用独立盲测集
+
+盲测样本清单位于 `outputs/p2_semantics/blind_material_lock_27.json`（与正式运行样本无交集，含 19 篇可读 PDF 和 8 条无全文记录），推荐按以下流程配合评测：
+
+1. **查看原文与填写标注**：根据清单中 19 条可读样本的 `content_sha256` 在 `data/cache/` 中找到对应 PDF；两位标注同学可分别复制 `outputs/p2_semantics/blind_annotator_1_blank.json` 和 `blind_annotator_2_blank.json` 独立标注（建议保留原空白模板备份）。
+2. **汇总仲裁结果**：为保证设盲效果，建议在完成双人标注和分歧仲裁后再查看模型预测文件。仲裁结果可基于 `outputs/p2_semantics/blind_adjudication_blank.json` 填写（如存为 `blind_adjudicated_gold_27.json`，并将 `"human_labels_populated"` 设为 `true`）。
+3. **计算评测指标**：B 部分已冻结好对应的预测结果 `outputs/blind_predictions/sjtu_yukai_blind27_locked_20261216/frozen_locked_predictions.json`，运行下面命令即可自动配对并生成 Precision / Recall / F1 与误差分析报告：
+
+```bash
+.venv/bin/python -m agent evaluate-locked \
+  --predictions outputs/blind_predictions/sjtu_yukai_blind27_locked_20261216/frozen_locked_predictions.json \
+  --gold outputs/p2_semantics/blind_adjudicated_gold_27.json \
+  --out-file outputs/blind_predictions/sjtu_yukai_blind27_locked_20261216/locked_blind_evaluation_report.json
 ```

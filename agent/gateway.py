@@ -12,21 +12,26 @@ Key behaviors:
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import json
 import os
 import re
 from typing import Any, Callable, Generic, Literal, TypeVar
 
 from dotenv import load_dotenv
+import httpx
 import openai
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, ValidationError
 
 from backend.storage import ROOT as REPO_ROOT
 
+from .retrieval import DEFAULT_TOKEN_ESTIMATOR, CalibratedTokenEstimator
 from .schemas import ModelGatewayConfig, StrictModel
 from .store import (
     AttemptKind,
+    EdgeBudgetController,
     RequestRole,
     StudyStore,
     make_request_key,
@@ -52,8 +57,7 @@ def extract_json_object_text(raw_content: str) -> str:
 
 
 def estimate_messages_tokens(messages: list[dict[str, Any]]) -> int:
-    total_chars = sum(len(json.dumps(m, ensure_ascii=False)) for m in messages)
-    return max(64, (total_chars // 3) + 64)
+    return max(64, DEFAULT_TOKEN_ESTIMATOR.estimate(messages) + 32)
 
 
 GatewayOutcomeKind = Literal[
@@ -188,6 +192,14 @@ def inspect_chat_completion_payload(raw_resp: Any) -> RawCompletionInspection:
     )
 
 
+FORMAT_REPAIR_PROMPT_TEMPLATE = (
+    "Your previous output failed L1 JSON protocol validation. "
+    "Diagnostic: {diagnostic}\n"
+    "Return ONLY a single valid JSON object strictly conforming to the schema "
+    "and using ONLY registered IDs from the provided context."
+)
+
+
 class OpenAICompatibleGateway:
     """Bounded, SQLite-accounted async LLM gateway using `AsyncOpenAI(max_retries=0)`."""
 
@@ -199,15 +211,33 @@ class OpenAICompatibleGateway:
         client: Any | None = None,
         max_transport_retries: int = 1,
         retry_backoff_seconds: float = 1.0,
+        max_rate_limit_retries: int | None = None,
+        rate_limit_backoff_seconds: float | None = None,
     ) -> None:
         self.config = config
         self.store = store
+        self._token_estimator = CalibratedTokenEstimator()
         self.max_transport_retries = max_transport_retries
         self.retry_backoff_seconds = retry_backoff_seconds
+        self.max_rate_limit_retries = (
+            max_rate_limit_retries
+            if max_rate_limit_retries is not None
+            else (4 if client is None else max_transport_retries)
+        )
+        self.rate_limit_backoff_seconds = (
+            rate_limit_backoff_seconds
+            if rate_limit_backoff_seconds is not None
+            else (10.0 if client is None else retry_backoff_seconds)
+        )
 
-        load_dotenv(REPO_ROOT / ".env", interpolate=False)
-        api_key = os.getenv(config.api_key_env, "")
-        base_url = os.getenv(config.base_url_env) or None
+        if (
+            client is None
+            and os.getenv("PYTHON_DOTENV_DISABLED") != "1"
+            and os.getenv("AGENT_OFFLINE_ONLY") != "1"
+        ):
+            load_dotenv(REPO_ROOT / ".env", interpolate=False)
+        api_key = os.getenv(config.api_key_env, "") if client is None else ""
+        base_url = (os.getenv(config.base_url_env) or None) if client is None else None
         self._secrets: tuple[str, ...] = tuple(s for s in (api_key,) if s)
 
         if client is not None:
@@ -271,6 +301,10 @@ class OpenAICompatibleGateway:
         max_tokens: int,
         use_json_object_format: bool,
         isolation_meta: dict[str, Any] | None,
+        model_override: str | None = None,
+        redacted_messages_override: list[dict[str, Any]] | None = None,
+        estimated_input_tokens_override: int | None = None,
+        budget_controller: EdgeBudgetController | None = None,
     ) -> tuple[
         str,
         Literal["completed", "reused", "budget_exhausted", "halted_in_flight", "transport_failed"],
@@ -278,18 +312,37 @@ class OpenAICompatibleGateway:
         GatewayOutcomeKind | None,
         str | None,
     ]:
+        eff_model = model_override or self.config.model_name
+        key_messages = (
+            redacted_messages_override
+            if redacted_messages_override is not None
+            else messages
+        )
         request_key = make_request_key(
             study_id=study_id,
             edge_id=edge_id,
             step_id=step_id,
             role=role,
-            model_name=self.config.model_name,
-            messages=messages,
+            model_name=eff_model,
+            messages=key_messages,
             attempt_tag=attempt_tag,
             isolation_meta=isolation_meta,
         )
+        if budget_controller is not None:
+            edge_budget_err = budget_controller.check_can_consume(
+                role, attempt_kind=attempt_kind
+            )
+            if edge_budget_err is not None:
+                return (
+                    request_key,
+                    "budget_exhausted",
+                    None,
+                    "budget_exhausted",
+                    edge_budget_err,
+                )
+
         params: dict[str, Any] = {
-            "model": self.config.model_name,
+            "model": eff_model,
             "temperature": self.config.temperature,
             "max_tokens": max_tokens,
         }
@@ -297,11 +350,29 @@ class OpenAICompatibleGateway:
             params["response_format"] = {"type": "json_object"}
 
         redacted_req = redact_sensitive_obj(
-            {"params": params, "messages": messages},
+            {"params": params, "messages": key_messages},
             extra_secrets=self._secrets,
         )
-        est_in = estimate_messages_tokens(messages)
+        est_in = (
+            estimated_input_tokens_override
+            if estimated_input_tokens_override is not None
+            else max(64, self._token_estimator.estimate(key_messages) + 32)
+        )
 
+        # Phase 1 (`pending`): stage request record before reservation or network dispatch
+        self.store.stage_pending_llm_request(
+            request_key=request_key,
+            study_id=study_id,
+            edge_id=edge_id,
+            step_id=step_id,
+            role=role,
+            attempt_kind=attempt_kind,
+            model_name=eff_model,
+            params=params,
+            redacted_request=redacted_req,
+        )
+
+        # Phase 2 (`pending -> in_flight` or reuse `completed` / settle `response_archived`)
         reservation = self.store.reserve_llm_request(
             request_key=request_key,
             study_id=study_id,
@@ -309,7 +380,7 @@ class OpenAICompatibleGateway:
             step_id=step_id,
             role=role,
             attempt_kind=attempt_kind,
-            model_name=self.config.model_name,
+            model_name=eff_model,
             params=params,
             redacted_request=redacted_req,
             estimated_input_tokens=est_in,
@@ -334,17 +405,26 @@ class OpenAICompatibleGateway:
                 reservation.reason,
             )
 
-        if reservation.action == "reuse_completed":
+        if reservation.action in {"reuse_completed", "reuse_failed_settled"}:
             assert reservation.existing_record is not None
+            if budget_controller is not None:
+                budget_controller.check_and_consume(
+                    role, request_key=request_key, attempt_kind=attempt_kind
+                )
             inspected = inspect_chat_completion_payload(
                 reservation.existing_record.raw_response or {}
             )
-            return request_key, "reused", inspected, None, None
+            return request_key, "reused", inspected, None, inspected.diagnostic
 
-        # Outside SQLite transaction: execute async network request
+        if budget_controller is not None:
+            budget_controller.check_and_consume(
+                role, request_key=request_key, attempt_kind=attempt_kind
+            )
+
+        # Outside SQLite transaction: execute async network request (ZERO DB lock held during HTTP wait!)
         try:
             create_kwargs: dict[str, Any] = {
-                "model": self.config.model_name,
+                "model": eff_model,
                 "messages": messages,
                 "temperature": self.config.temperature,
                 "max_tokens": max_tokens,
@@ -354,9 +434,28 @@ class OpenAICompatibleGateway:
 
             raw_resp = await self.client.chat.completions.create(**create_kwargs)
             inspected = inspect_chat_completion_payload(raw_resp)
+            if inspected.prompt_tokens > 0 and role != "visual_verifier":
+                self._token_estimator.calibrate_from_usage(
+                    est_in, inspected.prompt_tokens
+                )
+            if budget_controller is not None:
+                budget_controller.record_token_usage(
+                    inspected.prompt_tokens, inspected.completion_tokens
+                )
             redacted_raw = redact_sensitive_obj(
                 inspected.raw_dict, extra_secrets=self._secrets
             )
+            # Phase 3 (`in_flight -> response_archived`): archive raw response immediately before settlement
+            self.store.archive_llm_response(
+                request_key=request_key,
+                outcome_kind=inspected.outcome_kind,
+                finish_reason=inspected.finish_reason,
+                raw_response=redacted_raw,
+                prompt_tokens=inspected.prompt_tokens,
+                completion_tokens=inspected.completion_tokens,
+                error_text=inspected.diagnostic,
+            )
+            # Phase 4 (`response_archived -> completed | failed_settled`): settle local budget atomically
             self.store.settle_llm_request(
                 request_key=request_key,
                 study_id=study_id,
@@ -396,7 +495,7 @@ class OpenAICompatibleGateway:
             )
             return request_key, "transport_failed", None, "rate_limited", err_msg
 
-        except Exception as exc:
+        except (openai.APIError, httpx.HTTPError, OSError) as exc:
             err_msg = redact_sensitive_obj(
                 f"{type(exc).__name__}:{exc}", extra_secrets=self._secrets
             )
@@ -422,6 +521,7 @@ class OpenAICompatibleGateway:
         use_json_object_format: bool = True,
         semantic_id_validator: Callable[[TModel], str | None] | None = None,
         isolation_meta: dict[str, Any] | None = None,
+        budget_controller: EdgeBudgetController | None = None,
     ) -> GatewayCallResult[TModel]:
         """Invoke gateway with bounded transport retry, protocol classification, and <=1 format repair."""
         base_kind: AttemptKind = (
@@ -440,7 +540,8 @@ class OpenAICompatibleGateway:
         last_req_key = ""
         inspected: RawCompletionInspection | None = None
 
-        for t_idx in range(self.max_transport_retries + 1):
+        max_loop = max(self.max_transport_retries, self.max_rate_limit_retries)
+        for t_idx in range(max_loop + 1):
             attempt_tag = "primary" if t_idx == 0 else f"retry_{t_idx}"
             attempt_kind: AttemptKind = (
                 base_kind if t_idx == 0 else "transport_retry"
@@ -456,6 +557,7 @@ class OpenAICompatibleGateway:
                 max_tokens=max_tokens,
                 use_json_object_format=use_json_object_format,
                 isolation_meta=isolation_meta,
+                budget_controller=budget_controller,
             )
             last_req_key = req_key
             if status in {"budget_exhausted", "halted_in_flight"}:
@@ -494,8 +596,14 @@ class OpenAICompatibleGateway:
                 total_comp += insp.completion_tokens
 
             if status == "transport_failed":
+                if fail_kind == "rate_limited" and t_idx < self.max_rate_limit_retries:
+                    if self.rate_limit_backoff_seconds > 0:
+                        await asyncio.sleep(
+                            min(30.0, self.rate_limit_backoff_seconds * (1.5**t_idx))
+                        )
+                    continue
                 if (
-                    fail_kind in {"timeout", "rate_limited", "transport_error"}
+                    fail_kind in {"timeout", "transport_error"}
                     and t_idx < self.max_transport_retries
                 ):
                     if self.retry_backoff_seconds > 0:
@@ -565,12 +673,7 @@ class OpenAICompatibleGateway:
             {"role": "assistant", "content": inspected.content_text},
             {
                 "role": "user",
-                "content": (
-                    "Your previous output failed L1 JSON protocol validation. "
-                    f"Diagnostic: {v_diag}\n"
-                    "Return ONLY a single valid JSON object strictly conforming to the schema "
-                    "and using ONLY registered IDs from the provided context."
-                ),
+                "content": FORMAT_REPAIR_PROMPT_TEMPLATE.format(diagnostic=v_diag),
             },
         ]
         rep_key, rep_status, rep_insp, rep_fail, rep_diag = (
@@ -585,6 +688,7 @@ class OpenAICompatibleGateway:
                 max_tokens=max_tokens,
                 use_json_object_format=use_json_object_format,
                 isolation_meta=isolation_meta,
+                budget_controller=budget_controller,
             )
         )
         if rep_status in {"budget_exhausted", "halted_in_flight", "transport_failed"}:
@@ -637,4 +741,156 @@ class OpenAICompatibleGateway:
             total_tokens=total_prompt + total_comp,
             attempts_made=attempts,
             diagnostic=f"L1 REJECT after 1 repair attempt: {v_diag or rep_insp.diagnostic}",
+        )
+
+    async def invoke_vision_text(
+        self,
+        *,
+        study_id: str,
+        step_id: str,
+        question: str,
+        png_bytes: bytes,
+        edge_id: str | None = None,
+        vision_model_name: str = "qwen3.8-27b",
+        max_tokens: int = 350,
+        isolation_meta: dict[str, Any] | None = None,
+        budget_controller: EdgeBudgetController | None = None,
+    ) -> GatewayCallResult[Any]:
+        """Execute an audited Level C multimodal check in `StudyStore` (`llm_requests` + `budget_ledger`)."""
+        png_sha = hashlib.sha256(png_bytes).hexdigest()
+        b64 = base64.b64encode(png_bytes).decode("ascii")
+        wire_messages: list[dict[str, Any]] = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": question},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{b64}"},
+                    },
+                ],
+            }
+        ]
+        redacted_messages: list[dict[str, Any]] = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": question},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"[REDACTED_PNG_SHA256:{png_sha}]"},
+                    },
+                ],
+            }
+        ]
+        est_in = max(512, estimate_messages_tokens(redacted_messages) + 1200)
+
+        total_prompt = 0
+        total_comp = 0
+        attempts = 0
+        last_req_key = ""
+        inspected: RawCompletionInspection | None = None
+        max_loop = max(self.max_transport_retries, self.max_rate_limit_retries)
+
+        for t_idx in range(max_loop + 1):
+            attempt_tag = "primary" if t_idx == 0 else f"retry_{t_idx}"
+            attempt_kind: AttemptKind = (
+                "visual_check" if t_idx == 0 else "transport_retry"
+            )
+            req_key, status, insp, fail_kind, diag = await self._dispatch_single_attempt(
+                study_id=study_id,
+                edge_id=edge_id,
+                step_id=step_id,
+                role="visual_verifier",
+                attempt_kind=attempt_kind,
+                attempt_tag=attempt_tag,
+                messages=wire_messages,
+                max_tokens=max_tokens,
+                use_json_object_format=False,
+                isolation_meta=isolation_meta,
+                model_override=vision_model_name,
+                redacted_messages_override=redacted_messages,
+                estimated_input_tokens_override=est_in,
+                budget_controller=budget_controller,
+            )
+            last_req_key = req_key
+            if status in {"budget_exhausted", "halted_in_flight"}:
+                assert fail_kind is not None
+                return GatewayCallResult(
+                    ok=False,
+                    outcome_kind=fail_kind,
+                    request_key=req_key,
+                    attempts_made=attempts,
+                    diagnostic=diag,
+                )
+            if status == "reused":
+                assert insp is not None
+                return GatewayCallResult(
+                    ok=(insp.outcome_kind == "candidate_text"),
+                    outcome_kind=(
+                        "reused_cached"
+                        if insp.outcome_kind == "candidate_text"
+                        else insp.outcome_kind
+                    ),
+                    parsed=insp.content_text,
+                    request_key=req_key,
+                    finish_reason=insp.finish_reason,
+                    prompt_tokens=insp.prompt_tokens,
+                    completion_tokens=insp.completion_tokens,
+                    total_tokens=insp.prompt_tokens + insp.completion_tokens,
+                    attempts_made=0,
+                    reused_from_store=True,
+                    diagnostic=insp.diagnostic,
+                )
+
+            attempts += 1
+            if insp is not None:
+                total_prompt += insp.prompt_tokens
+                total_comp += insp.completion_tokens
+
+            if status == "transport_failed":
+                if fail_kind == "rate_limited" and t_idx < self.max_rate_limit_retries:
+                    if self.rate_limit_backoff_seconds > 0:
+                        await asyncio.sleep(
+                            min(30.0, self.rate_limit_backoff_seconds * (1.5**t_idx))
+                        )
+                    continue
+                if (
+                    fail_kind in {"timeout", "transport_error"}
+                    and t_idx < self.max_transport_retries
+                ):
+                    if self.retry_backoff_seconds > 0:
+                        await asyncio.sleep(self.retry_backoff_seconds * (2**t_idx))
+                    continue
+                assert fail_kind is not None
+                return GatewayCallResult(
+                    ok=False,
+                    outcome_kind=fail_kind,
+                    request_key=req_key,
+                    prompt_tokens=total_prompt,
+                    completion_tokens=total_comp,
+                    total_tokens=total_prompt + total_comp,
+                    attempts_made=attempts,
+                    diagnostic=diag,
+                )
+
+            inspected = insp
+            break
+
+        assert inspected is not None
+        return GatewayCallResult(
+            ok=(inspected.outcome_kind == "candidate_text"),
+            outcome_kind=(
+                "complete_json"
+                if inspected.outcome_kind == "candidate_text"
+                else inspected.outcome_kind
+            ),
+            parsed=inspected.content_text,
+            request_key=last_req_key,
+            finish_reason=inspected.finish_reason,
+            prompt_tokens=total_prompt,
+            completion_tokens=total_comp,
+            total_tokens=total_prompt + total_comp,
+            attempts_made=attempts,
+            diagnostic=inspected.diagnostic,
         )

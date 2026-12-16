@@ -25,8 +25,8 @@ from pydantic import Field
 from .schemas import AgentEvent, BudgetConfig, StrictModel, StudyInputContract
 
 _SECRET_PATTERNS = [
-    re.compile(r"sk-[A-Za-z0-9_\-]{8,}"),
-    re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{8,}"),
+    re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{12,}"),
+    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}"),
 ]
 
 
@@ -100,6 +100,7 @@ RequestRole = Literal[
     "explorer",
     "l4_falsifier",
     "person_verifier",
+    "visual_verifier",
     "report_synthesizer",
     "gateway_probe",
 ]
@@ -109,12 +110,15 @@ AttemptKind = Literal[
     "format_repair",
     "l4_review",
     "person_check",
+    "visual_check",
     "report_synthesis",
     "transport_retry",
 ]
 
 LedgerStatus = Literal[
+    "pending",
     "in_flight",
+    "response_archived",
     "completed",
     "failed_settled",
     "needs_reconciliation",
@@ -156,12 +160,202 @@ class ReservationOutcome(StrictModel):
     action: Literal[
         "proceed",
         "reuse_completed",
+        "reuse_failed_settled",
         "halt_unknown_in_flight",
         "budget_exhausted",
     ]
     request_key: str
     reason: str | None = None
     existing_record: StoredLLMRequest | None = None
+
+
+class StoredToolExecution(StrictModel):
+    """Tier-2 persistent tool execution record in `tool_executions` correlated to `llm_requests`."""
+
+    tool_call_id: str
+    study_id: str
+    edge_id: str | None = None
+    version_id: str | None = None
+    source_request_key: str | None = None
+    tool_name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    returned_material_ids: list[str] = Field(default_factory=list)
+    estimated_tokens: int = 0
+    status: Literal["ok", "invalid_arg", "disabled", "error"] = "ok"
+    error_text: str | None = None
+    created_at: str = ""
+
+
+class EdgeBudgetExhaustedError(RuntimeError):
+    """Raised when an investigation edge exhausts its shared per-edge or study-wide hard budget."""
+
+
+class EdgeBudgetController:
+    """Single shared per-edge hard budget controller across exploration, follow-up, repair, vision, & L4."""
+
+    def __init__(
+        self,
+        *,
+        study_id: str,
+        edge_id: str,
+        version_id: str,
+        max_rounds: int = 6,
+        max_explorer_requests: int = 6,
+        max_l4_requests: int = 8,
+        max_transport_retries_per_edge: int = 12,
+    ) -> None:
+        self.study_id = study_id
+        self.edge_id = edge_id
+        self.version_id = version_id
+        self.max_rounds = max(1, int(max_rounds))
+        self.max_explorer_requests = max(1, int(max_explorer_requests))
+        self.max_l4_requests = max(0, int(max_l4_requests))
+        self.max_transport_retries_per_edge = max(0, int(max_transport_retries_per_edge))
+        self.explorer_requests_used = 0
+        self.followup_requests_used = 0
+        self.format_repair_requests_used = 0
+        self.vision_requests_used = 0
+        self.l4_requests_used = 0
+        self.transport_retries_used = 0
+        self.prompt_tokens_used = 0
+        self.completion_tokens_used = 0
+        self.tool_seq = 0
+        self.round_index = 1
+        self.in_followup_round = False
+        self.last_request_key: str | None = None
+        self.round_request_keys: list[str] = []
+        self.round_tool_call_ids: list[str] = []
+        self.all_request_keys: list[str] = []
+        self.all_tool_call_ids: list[str] = []
+
+    @property
+    def remaining_explorer_requests(self) -> int:
+        return max(
+            0,
+            self.max_explorer_requests
+            - self.explorer_requests_used
+            - self.vision_requests_used,
+        )
+
+    @property
+    def remaining_l4_requests(self) -> int:
+        return max(0, self.max_l4_requests - self.l4_requests_used)
+
+    def switch_version(self, new_version_id: str) -> None:
+        """Update active version ID without resetting any already-consumed budget counters."""
+        self.version_id = new_version_id
+
+    def advance_round(self, *, is_followup: bool = False) -> None:
+        self.round_index += 1
+        self.in_followup_round = is_followup
+        self.round_request_keys = []
+        self.round_tool_call_ids = []
+
+    def check_can_consume(
+        self,
+        role: RequestRole,
+        *,
+        attempt_kind: AttemptKind = "academic_step",
+    ) -> str | None:
+        """Return diagnostic string if per-edge budget is exhausted for `(role, attempt_kind)`, else `None`."""
+        if attempt_kind == "transport_retry":
+            if self.transport_retries_used >= self.max_transport_retries_per_edge:
+                return (
+                    f"Edge {self.edge_id} exhausted transport retry cap "
+                    f"({self.max_transport_retries_per_edge})"
+                )
+            return None
+        if role == "l4_falsifier":
+            if self.remaining_l4_requests <= 0:
+                return (
+                    f"Edge {self.edge_id} exhausted L4 review budget ({self.max_l4_requests})"
+                )
+            return None
+        if role == "visual_verifier":
+            if self.remaining_explorer_requests <= 0:
+                return (
+                    f"Edge {self.edge_id} exhausted shared explorer+vision budget "
+                    f"({self.max_explorer_requests})"
+                )
+            return None
+        if self.remaining_explorer_requests <= 0:
+            return (
+                f"Edge {self.edge_id} exhausted shared explorer budget "
+                f"({self.max_explorer_requests})"
+            )
+        return None
+
+    def check_and_consume(
+        self,
+        role: RequestRole,
+        *,
+        request_key: str,
+        attempt_kind: AttemptKind = "academic_step",
+    ) -> None:
+        err = self.check_can_consume(role, attempt_kind=attempt_kind)
+        if err is not None:
+            raise EdgeBudgetExhaustedError(err)
+
+        if attempt_kind == "transport_retry":
+            self.transport_retries_used += 1
+        elif role == "l4_falsifier":
+            self.l4_requests_used += 1
+            if attempt_kind == "format_repair":
+                self.format_repair_requests_used += 1
+        elif role == "visual_verifier":
+            self.vision_requests_used += 1
+        else:
+            self.explorer_requests_used += 1
+            if attempt_kind == "format_repair":
+                self.format_repair_requests_used += 1
+            elif self.in_followup_round:
+                self.followup_requests_used += 1
+
+        self.last_request_key = request_key
+        if request_key not in self.round_request_keys:
+            self.round_request_keys.append(request_key)
+        if request_key not in self.all_request_keys:
+            self.all_request_keys.append(request_key)
+
+    def record_token_usage(self, prompt_tokens: int, completion_tokens: int) -> None:
+        self.prompt_tokens_used += max(0, int(prompt_tokens))
+        self.completion_tokens_used += max(0, int(completion_tokens))
+
+    def next_tool_call_id(self) -> str:
+        self.tool_seq += 1
+        tc_id = f"{self.study_id}:{self.edge_id}:{self.version_id}:r{self.round_index}:tc{self.tool_seq:03d}"
+        self.round_tool_call_ids.append(tc_id)
+        self.all_tool_call_ids.append(tc_id)
+        return tc_id
+
+    def snapshot_current_round_links(self) -> tuple[list[str], list[str]]:
+        reqs = list(self.round_request_keys) or (
+            [self.last_request_key] if self.last_request_key else []
+        )
+        tools = list(self.round_tool_call_ids)
+        return reqs, tools
+
+    def to_summary_dict(self) -> dict[str, Any]:
+        return {
+            "study_id": self.study_id,
+            "edge_id": self.edge_id,
+            "active_version_id": self.version_id,
+            "max_rounds": self.max_rounds,
+            "rounds_reached": self.round_index,
+            "max_explorer_requests": self.max_explorer_requests,
+            "explorer_requests_used": self.explorer_requests_used,
+            "followup_requests_used": self.followup_requests_used,
+            "format_repair_requests_used": self.format_repair_requests_used,
+            "vision_requests_used": self.vision_requests_used,
+            "remaining_explorer_requests": self.remaining_explorer_requests,
+            "max_l4_requests": self.max_l4_requests,
+            "l4_requests_used": self.l4_requests_used,
+            "remaining_l4_requests": self.remaining_l4_requests,
+            "transport_retries_used": self.transport_retries_used,
+            "prompt_tokens_used": self.prompt_tokens_used,
+            "completion_tokens_used": self.completion_tokens_used,
+            "tool_calls_executed": self.tool_seq,
+        }
 
 
 class StudyStore:
@@ -257,6 +451,21 @@ class StudyStore:
                     payload_json TEXT NOT NULL,
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (study_id, kind, record_id)
+                );
+
+                CREATE TABLE IF NOT EXISTS tool_executions (
+                    tool_call_id TEXT PRIMARY KEY,
+                    study_id TEXT NOT NULL,
+                    edge_id TEXT,
+                    version_id TEXT,
+                    source_request_key TEXT,
+                    tool_name TEXT NOT NULL,
+                    arguments_json TEXT NOT NULL,
+                    returned_material_ids_json TEXT NOT NULL,
+                    estimated_tokens INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL,
+                    error_text TEXT,
+                    created_at TEXT NOT NULL
                 );
                 """
             )
@@ -370,6 +579,124 @@ class StudyStore:
             - cfg.reserved_report_synthesis_requests,
         )
 
+    def stage_pending_llm_request(
+        self,
+        *,
+        request_key: str,
+        study_id: str,
+        edge_id: str | None,
+        step_id: str,
+        role: RequestRole,
+        attempt_kind: AttemptKind,
+        model_name: str,
+        params: dict[str, Any],
+        redacted_request: dict[str, Any],
+    ) -> bool:
+        """State 1 (`pending` / 尚未发出): stage request record before reservation or network dispatch."""
+        now = utc_now_iso()
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            existing = conn.execute(
+                "SELECT request_key FROM llm_requests WHERE request_key = ?",
+                (request_key,),
+            ).fetchone()
+            if existing is not None:
+                conn.execute("COMMIT;")
+                return False
+            conn.execute(
+                """
+                INSERT INTO llm_requests (
+                    request_key, study_id, edge_id, step_id, role, attempt_kind, status,
+                    model_name, params_json, redacted_request_json,
+                    reserved_req_units, reserved_in_tokens, reserved_out_tokens,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 0, 0, 0, ?, ?)
+                """,
+                (
+                    request_key,
+                    study_id,
+                    edge_id,
+                    step_id,
+                    role,
+                    attempt_kind,
+                    model_name,
+                    json.dumps(params, ensure_ascii=False),
+                    json.dumps(redacted_request, ensure_ascii=False),
+                    now,
+                    now,
+                ),
+            )
+            conn.execute("COMMIT;")
+            return True
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    def archive_llm_response(
+        self,
+        *,
+        request_key: str,
+        outcome_kind: str,
+        finish_reason: str | None = None,
+        raw_response: dict[str, Any] | None = None,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        error_text: str | None = None,
+    ) -> None:
+        """State 3 (`response_archived` / 响应已归档但尚未结算): persist raw response prior to budget settlement."""
+        now = utc_now_iso()
+        total_tokens = prompt_tokens + completion_tokens
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            existing = conn.execute(
+                "SELECT status FROM llm_requests WHERE request_key = ?",
+                (request_key,),
+            ).fetchone()
+            if existing is None:
+                conn.execute("ROLLBACK;")
+                raise KeyError(f"Unknown request_key: {request_key}")
+            if existing["status"] in {"completed", "failed_settled"}:
+                conn.execute("COMMIT;")
+                return
+            conn.execute(
+                """
+                UPDATE llm_requests
+                SET status = 'response_archived',
+                    raw_response_json = ?,
+                    outcome_kind = ?,
+                    finish_reason = ?,
+                    prompt_tokens = ?,
+                    completion_tokens = ?,
+                    total_tokens = ?,
+                    error_text = ?,
+                    updated_at = ?
+                WHERE request_key = ?
+                """,
+                (
+                    json.dumps(raw_response, ensure_ascii=False)
+                    if raw_response is not None
+                    else None,
+                    outcome_kind,
+                    finish_reason,
+                    prompt_tokens,
+                    completion_tokens,
+                    total_tokens,
+                    error_text,
+                    now,
+                    request_key,
+                ),
+            )
+            conn.execute("COMMIT;")
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
     def reserve_llm_request(
         self,
         *,
@@ -385,7 +712,7 @@ class StudyStore:
         estimated_input_tokens: int,
         estimated_output_tokens: int = 512,
     ) -> ReservationOutcome:
-        """Short Tx 1: reuse completed, halt on unknown in-flight, or pre-deduct budget."""
+        """Short Tx 1: settle & reuse `response_archived`, reuse `completed`, isolate unknown `in_flight`, or reserve `pending -> in_flight`."""
         now = utc_now_iso()
         conn = self._connect()
         try:
@@ -400,6 +727,56 @@ class StudyStore:
                     return ReservationOutcome(
                         action="reuse_completed",
                         request_key=request_key,
+                        existing_record=stored,
+                    )
+                if stored.status == "response_archived":
+                    # Settle archived response atomically ONCE without re-sending or double-billing!
+                    succeeded_arch = stored.outcome_kind == "candidate_text"
+                    settled_status: LedgerStatus = (
+                        "completed" if succeeded_arch else "failed_settled"
+                    )
+                    conn.execute(
+                        """
+                        UPDATE budget_ledger
+                        SET reserved_requests = MAX(0, reserved_requests - ?),
+                            reserved_input_tokens = MAX(0, reserved_input_tokens - ?),
+                            reserved_output_tokens = MAX(0, reserved_output_tokens - ?),
+                            used_requests = used_requests + 1,
+                            used_input_tokens = used_input_tokens + ?,
+                            used_output_tokens = used_output_tokens + ?
+                        WHERE study_id = ?
+                        """,
+                        (
+                            existing["reserved_req_units"],
+                            existing["reserved_in_tokens"],
+                            existing["reserved_out_tokens"],
+                            stored.prompt_tokens,
+                            stored.completion_tokens,
+                            study_id,
+                        ),
+                    )
+                    conn.execute(
+                        """
+                        UPDATE llm_requests
+                        SET status = ?,
+                            reserved_req_units = 0,
+                            reserved_in_tokens = 0,
+                            reserved_out_tokens = 0,
+                            updated_at = ?
+                        WHERE request_key = ?
+                        """,
+                        (settled_status, now, request_key),
+                    )
+                    stored.status = settled_status
+                    conn.execute("COMMIT;")
+                    return ReservationOutcome(
+                        action=(
+                            "reuse_completed"
+                            if succeeded_arch
+                            else "reuse_failed_settled"
+                        ),
+                        request_key=request_key,
+                        reason="settled_from_response_archived_on_resume",
                         existing_record=stored,
                     )
                 if stored.status in {"in_flight", "needs_reconciliation"}:
@@ -560,6 +937,10 @@ class StudyStore:
             if existing is None:
                 conn.execute("ROLLBACK;")
                 raise KeyError(f"Unknown request_key: {request_key}")
+            if existing["status"] in {"completed", "failed_settled"}:
+                # Idempotent guard: never double-settle local budget!
+                conn.execute("COMMIT;")
+                return
 
             res_req = existing["reserved_req_units"]
             res_in = existing["reserved_in_tokens"]
@@ -688,6 +1069,8 @@ class StudyStore:
         cost: dict[str, Any] | None = None,
         stop_reason: str | None = None,
         raw_output_ref: str | None = None,
+        source_request_ids: list[str] | None = None,
+        dependent_tool_call_ids: list[str] | None = None,
         edge_status: str | None = None,
         edge_round: int | None = None,
         edge_state_payload: dict[str, Any] | None = None,
@@ -716,6 +1099,12 @@ class StudyStore:
                 cost=dict(cost or {}),
                 stop_reason=stop_reason,
                 raw_output_ref=raw_output_ref,
+                source_request_ids=list(
+                    source_request_ids
+                    if source_request_ids is not None
+                    else ([raw_output_ref] if raw_output_ref else [])
+                ),
+                dependent_tool_call_ids=list(dependent_tool_call_ids or []),
             )
             conn.execute(
                 """
@@ -786,13 +1175,24 @@ class StudyStore:
         finally:
             conn.close()
 
-    def list_llm_requests(self, study_id: str) -> list[StoredLLMRequest]:
+    def list_llm_requests(
+        self,
+        study_id: str,
+        *,
+        edge_id: str | None = None,
+    ) -> list[StoredLLMRequest]:
         conn = self._connect()
         try:
-            rows = conn.execute(
-                "SELECT * FROM llm_requests WHERE study_id = ? ORDER BY created_at ASC",
-                (study_id,),
-            ).fetchall()
+            if edge_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM llm_requests WHERE study_id = ? AND edge_id = ? ORDER BY rowid ASC",
+                    (study_id, edge_id),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM llm_requests WHERE study_id = ? ORDER BY rowid ASC",
+                    (study_id,),
+                ).fetchall()
             return [self._row_to_stored_request(r) for r in rows]
         finally:
             conn.close()
@@ -836,5 +1236,108 @@ class StudyStore:
                 (study_id, kind),
             ).fetchall()
             return [json.loads(r["payload_json"]) for r in rows]
+        finally:
+            conn.close()
+
+    def record_tool_execution(
+        self,
+        *,
+        tool_call_id: str,
+        study_id: str,
+        tool_name: str,
+        edge_id: str | None = None,
+        version_id: str | None = None,
+        source_request_key: str | None = None,
+        arguments: dict[str, Any] | None = None,
+        returned_material_ids: list[str] | None = None,
+        estimated_tokens: int = 0,
+        status: Literal["ok", "invalid_arg", "disabled", "error"] = "ok",
+        error_text: str | None = None,
+    ) -> StoredToolExecution:
+        """Persist a Tier-2 scholarly tool execution atomically in `tool_executions`."""
+        now = utc_now_iso()
+        rec = StoredToolExecution(
+            tool_call_id=tool_call_id,
+            study_id=study_id,
+            edge_id=edge_id,
+            version_id=version_id,
+            source_request_key=source_request_key,
+            tool_name=tool_name,
+            arguments=dict(arguments or {}),
+            returned_material_ids=list(returned_material_ids or []),
+            estimated_tokens=max(0, int(estimated_tokens)),
+            status=status,
+            error_text=error_text,
+            created_at=now,
+        )
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE;")
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO tool_executions (
+                    tool_call_id, study_id, edge_id, version_id, source_request_key,
+                    tool_name, arguments_json, returned_material_ids_json,
+                    estimated_tokens, status, error_text, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rec.tool_call_id,
+                    rec.study_id,
+                    rec.edge_id,
+                    rec.version_id,
+                    rec.source_request_key,
+                    rec.tool_name,
+                    json.dumps(rec.arguments, ensure_ascii=False),
+                    json.dumps(rec.returned_material_ids, ensure_ascii=False),
+                    rec.estimated_tokens,
+                    rec.status,
+                    rec.error_text,
+                    rec.created_at,
+                ),
+            )
+            conn.execute("COMMIT;")
+            return rec
+        except Exception:
+            conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    def list_tool_executions(
+        self,
+        study_id: str,
+        *,
+        edge_id: str | None = None,
+    ) -> list[StoredToolExecution]:
+        conn = self._connect()
+        try:
+            if edge_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM tool_executions WHERE study_id = ? AND edge_id = ? ORDER BY created_at ASC, tool_call_id ASC",
+                    (study_id, edge_id),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM tool_executions WHERE study_id = ? ORDER BY created_at ASC, tool_call_id ASC",
+                    (study_id,),
+                ).fetchall()
+            return [
+                StoredToolExecution(
+                    tool_call_id=r["tool_call_id"],
+                    study_id=r["study_id"],
+                    edge_id=r["edge_id"],
+                    version_id=r["version_id"],
+                    source_request_key=r["source_request_key"],
+                    tool_name=r["tool_name"],
+                    arguments=json.loads(r["arguments_json"]),
+                    returned_material_ids=json.loads(r["returned_material_ids_json"]),
+                    estimated_tokens=r["estimated_tokens"],
+                    status=r["status"],
+                    error_text=r["error_text"],
+                    created_at=r["created_at"],
+                )
+                for r in rows
+            ]
         finally:
             conn.close()

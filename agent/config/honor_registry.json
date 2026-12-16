@@ -267,6 +267,28 @@
       "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
       "source_locator": "ISCA Fellow (2022) & IEEE Fellow official roster (Junichi Yamagishi, NII)",
       "checked_at": "2026-12-15"
+    },
+    {
+      "person_id": "person:jinyu_li",
+      "canonical_name": "Jinyu Li",
+      "name_aliases": [],
+      "affiliation_keywords": ["microsoft"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2025",
+      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
+      "source_locator": "IEEE Fellow (2025) & ISCA Fellow (2026) official roster (Jinyu Li, Microsoft)",
+      "checked_at": "2026-12-16"
+    },
+    {
+      "person_id": "person:jason_d_williams",
+      "canonical_name": "Jason D. Williams",
+      "name_aliases": ["J. D. Williams", "J.D. Williams", "Jason Williams"],
+      "affiliation_keywords": ["at&t", "microsoft", "apple"],
+      "honor": "IEEE Fellow",
+      "awarded_at": "2023",
+      "source_url": "https://www.ieee.org/membership/fellows/index.html",
+      "source_locator": "IEEE Signal Processing Society Fellow Class of 2023 (Jason D. Williams, spoken dialogue systems)",
+      "checked_at": "2026-12-16"
     }
   ]
 }

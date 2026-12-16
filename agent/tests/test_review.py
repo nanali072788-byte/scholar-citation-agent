@@ -1,27 +1,23 @@
-"""Tests: bounded state machine, 8 actions, L3 group-citation rules, L4 debiased falsification, and live StateNet + NBT runs."""
+"""Offline deterministic tests: bounded state machine, 8 actions, L3 group-citation rules, L4 debiased falsification.
+
+Live StateNet + NBT trajectories are isolated in `agent/tests/live/test_live_gateway.py`.
+"""
 from __future__ import annotations
 
-import hashlib
 import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock
 
-from dotenv import load_dotenv
-
-from backend.storage import CACHE, ROOT
-
 from agent.gateway import OpenAICompatibleGateway
-from agent.publication import PublicationPolicy, evaluate
+from agent.publication import evaluate
 from agent.reading import (
     ReadingContextBudget,
     ReadingFindingsState,
     ReadingTaskSpec,
     build_context,
     index_raw_pages,
-    load_pdf_into_snapshot_and_index,
 )
 from agent.review import investigate_edge
 from agent.schemas import (
@@ -36,6 +32,9 @@ from agent.schemas import (
 )
 from agent.sources import load_study_input
 from agent.store import StudyStore
+from agent.tests._offline_guard import install_offline_network_guard
+
+install_offline_network_guard()
 
 
 def _chat_json(payload_str: str, prompt_tokens: int = 120, completion_tokens: int = 60) -> dict:
@@ -285,271 +284,6 @@ class StateMachineAndL4Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(outcome.claims[0].status, "abstained")
         # Strictly 3 LLM calls total: 1 explorer + 1 L4 initial + 1 L4 restricted (no endless rewrite!)
         self.assertEqual(create_mock.await_count, 3)
-
-    async def test_live_statenet_and_ambiguous_nbt_model_trajectories(self) -> None:
-        load_dotenv(ROOT / ".env", interpolate=False)
-        if not os.getenv(self.contract.model.api_key_env):
-            self.skipTest("LLM_API_KEY not configured in .env")
-
-        statenet_citing_url = "https://arxiv.org/pdf/1809.08267"
-        statenet_pdf = CACHE / (
-            hashlib.sha256(statenet_citing_url.encode("utf-8")).hexdigest() + ".pdf"
-        )
-        nbt_url = "https://aclanthology.org/P17-1163.pdf"
-        nbt_pdf = CACHE / (
-            hashlib.sha256(nbt_url.encode("utf-8")).hexdigest() + ".pdf"
-        )
-        if not statenet_pdf.is_file() or not nbt_pdf.is_file():
-            self.skipTest("Cached PDFs for StateNet / NBT not found in data/cache/")
-
-        gw = OpenAICompatibleGateway(self.contract.model, self.store)
-        self.addAsyncCleanup(gw.aclose)
-
-        # 1. Live StateNet investigation (95-page survey `arXiv:1809.08267v3` citing `W2963641152`)
-        _, sn_doc = load_pdf_into_snapshot_and_index(
-            statenet_pdf,
-            work_id="W4205671217",
-            version_id="arXiv:1809.08267v3",
-            expected_title="Neural Approaches to Conversational AI",
-            source_url=statenet_citing_url,
-            excluded_markers=[
-                ExcludedMarker(page=33, marker="Ren et al., 2018a", reason="reference_suffix_conflict", expected="2018b"),
-                ExcludedMarker(page=66, marker="Ren et al., 2018a", reason="reference_suffix_conflict", expected="2018b"),
-                ExcludedMarker(page=67, marker="Ren et al. (2018a", reason="reference_suffix_conflict", expected="2018b"),
-            ],
-        )
-        sn_target = Work(
-            work_id="W2963641152",
-            source_ids={"doi": "10.18653/v1/d18-1299"},
-            title="Towards Universal Dialogue State Tracking",
-            authors=["Liliang Ren", "Kaige Xie", "Chen Lü", "Kai Yu"],
-            year=2018,
-            role="target",
-        )
-        sn_citing = Work(
-            work_id="W4205671217",
-            title="Neural Approaches to Conversational AI",
-            authors=["Jianfeng Gao", "Michel Galley", "Lihong Li"],
-            year=2019,
-            role="citing",
-        )
-        sn_contribs = [
-            Contribution(
-                contribution_id="contrib:statenet",
-                work_id="W2963641152",
-                name="StateNet",
-                kind="model",
-                aliases=["universal dialogue state tracker"],
-            )
-        ]
-        sn_target_evs = [
-            Evidence(
-                evidence_id="ev:target:statenet",
-                kind="work_contribution",
-                work_id="W2963641152",
-                version_id="acl:D18-1299",
-                source_url="https://aclanthology.org/D18-1299.pdf#page=1",
-                locator=EvidenceLocator(kind="pdf_page_note", page=1),
-                quote="Towards Universal Dialogue State Tracking proposes StateNet (Kai Yu).",
-                verified=True,
-            ),
-            Evidence(
-                evidence_id="ev:pub:statenet",
-                kind="date",
-                work_id="W2963641152",
-                version_id="acl:D18-1299",
-                source_url="https://aclanthology.org/D18-1299/",
-                locator=EvidenceLocator(kind="web_snapshot", note="EMNLP 2018 Oct-Nov"),
-                quote="EMNLP 2018 (October–November 2018)",
-                verified=True,
-            ),
-        ]
-        sn_edge = CitationEdge(
-            edge_id="edge:W2963641152<-W4205671217",
-            target_work_id="W2963641152",
-            citing_work_id="W4205671217",
-            sample_group="honor_lead",
-            access="ok",
-            chronology="strict_post_publication",
-        )
-        sn_versions = {
-            "arXiv:1809.08267v3": WorkVersion(
-                version_id="arXiv:1809.08267v3",
-                work_id="W4205671217",
-                version_label="v3",
-                date_range=DateRange(
-                    date_from="2019-09-10",
-                    date_to="2019-09-10",
-                    date_basis="submission_history",
-                ),
-                publication_stage="preprint",
-                source_url="https://arxiv.org/abs/1809.08267",
-            )
-        }
-
-        sn_outcome = await investigate_edge(
-            study_id=self.study_id,
-            edge=sn_edge,
-            target_work=sn_target,
-            citing_work=sn_citing,
-            contributions=sn_contribs,
-            target_evidences=sn_target_evs,
-            registered_docs={"arXiv:1809.08267v3": sn_doc},
-            registered_versions=sn_versions,
-            gateway=gw,
-            store=self.store,
-        )
-
-        # Verify real `source="model"` events exist and published claim anchors on Page 43!
-        sn_events = [
-            e
-            for e in self.store.list_events(self.study_id)
-            if e.edge_id == sn_edge.edge_id and e.source == "model"
-        ]
-        self.assertGreaterEqual(len(sn_events), 1)
-        self.assertGreaterEqual(len(sn_outcome.publication.published_claim_ids), 1)
-
-        body_evs = [
-            ev
-            for ev in sn_outcome.evidence
-            if ev.kind == "body" and ev.work_id == "W4205671217"
-        ]
-        self.assertTrue(any(ev.locator.page == 43 for ev in body_evs))
-        self.assertTrue(
-            any("scalable" in ev.quote.lower() for ev in body_evs)
-        )
-
-        # Verify Jianfeng Gao 2024 ACL Fellow attribution is published with `subsequent_to_version`!
-        gao_attrs = [
-            a
-            for a in sn_outcome.attributions
-            if a.status == "published" and a.person_name == "Jianfeng Gao"
-        ]
-        self.assertEqual(len(gao_attrs), 1)
-        self.assertEqual(gao_attrs[0].temporal_relation, "subsequent_to_version")
-        self.assertEqual(gao_attrs[0].awarded_at, "2024")
-
-        # Verify live-generated claims & attributions obey retraction ablations!
-        honor_eids = [ev.evidence_id for ev in sn_outcome.evidence if ev.kind == "honor"]
-        body_eids = [ev.evidence_id for ev in body_evs]
-        pol = PublicationPolicy(require_l4_for_strong_claims=True)
-
-        no_honor_pub = evaluate(
-            sn_outcome.claims,
-            sn_outcome.evidence,
-            pol,
-            attributions=sn_outcome.attributions,
-            edges=[sn_outcome.edge],
-            versions=list(sn_versions.values()),
-            removed_evidence_ids=honor_eids,
-        )
-        self.assertGreaterEqual(len(no_honor_pub.published_claim_ids), 1)
-        self.assertEqual(no_honor_pub.published_attribution_ids, [])
-
-        no_body_pub = evaluate(
-            sn_outcome.claims,
-            sn_outcome.evidence,
-            pol,
-            attributions=sn_outcome.attributions,
-            edges=[sn_outcome.edge],
-            versions=list(sn_versions.values()),
-            removed_evidence_ids=body_eids,
-        )
-        self.assertEqual(no_body_pub.published_claim_ids, [])
-        self.assertEqual(no_body_pub.published_attribution_ids, [gao_attrs[0].attribution_id])
-        self.assertEqual(no_body_pub.substantive_positive_citing_work_ids, [])
-
-        # 2. Live genuinely ambiguous grouped-citation relationship:
-        #    `W2243491634` (Recurrent Polynomial Network, Sun et al., 2016) <- `W2432549722` (Neural Belief Tracker, P17-1163)
-        _, nbt_doc = load_pdf_into_snapshot_and_index(
-            nbt_pdf,
-            work_id="W2432549722",
-            version_id="acl:P17-1163",
-            expected_title="Neural Belief Tracker: Data-Driven Dialogue State Tracking",
-            source_url=nbt_url,
-        )
-        rpn_target = Work(
-            work_id="W2243491634",
-            source_ids={"doi": "10.5087/dad.2016.303"},
-            title="Recurrent Polynomial Network for Dialogue State Tracking",
-            authors=["Kai Sun", "Qizhe Xie", "Kai Yu"],
-            year=2016,
-            role="target",
-        )
-        nbt_citing = Work(
-            work_id="W2432549722",
-            title="Neural Belief Tracker: Data-Driven Dialogue State Tracking",
-            authors=["Nikola Mrkšić", "Diarmuid Ó Séaghdha", "Tsung-Hsien Wen", "Blaise Thomson", "S.J. Young"],
-            year=2017,
-            role="citing",
-        )
-        rpn_contribs = [
-            Contribution(
-                contribution_id="contrib:rpn",
-                work_id="W2243491634",
-                name="Recurrent Polynomial Network",
-                kind="model",
-                aliases=["RPN"],
-            )
-        ]
-        rpn_target_evs = [
-            Evidence(
-                evidence_id="ev:target:rpn",
-                kind="work_contribution",
-                work_id="W2243491634",
-                version_id="acl:2016.dnd-7.2",
-                source_url="https://aclanthology.org/2016.dnd-7.2.pdf#page=1",
-                locator=EvidenceLocator(kind="pdf_page_note", page=1),
-                quote="Recurrent Polynomial Network for Dialogue State Tracking (Sun, Xie, Yu 2016).",
-                verified=True,
-            )
-        ]
-        nbt_edge = CitationEdge(
-            edge_id="edge:W2243491634<-W2432549722",
-            target_work_id="W2243491634",
-            citing_work_id="W2432549722",
-            access="ok",
-        )
-        nbt_versions = {
-            "acl:P17-1163": WorkVersion(
-                version_id="acl:P17-1163",
-                work_id="W2432549722",
-                date_range=DateRange(
-                    date_from="2017-07-01",
-                    date_to="2017-07-31",
-                    date_basis="proceedings_month",
-                ),
-                publication_stage="published",
-                source_url=nbt_url,
-            )
-        }
-
-        nbt_outcome = await investigate_edge(
-            study_id=self.study_id,
-            edge=nbt_edge,
-            target_work=rpn_target,
-            citing_work=nbt_citing,
-            contributions=rpn_contribs,
-            target_evidences=rpn_target_evs,
-            registered_docs={"acl:P17-1163": nbt_doc},
-            registered_versions=nbt_versions,
-            gateway=gw,
-            store=self.store,
-        )
-
-        # Because P17-1163 only cites Sun et al., 2016 inside a grouped related-work list on p. 2
-        # without adopting/extending RPN, system MUST NOT publish a false substantive positive claim!
-        self.assertEqual(
-            nbt_outcome.publication.substantive_positive_claim_ids,
-            [],
-            f"Grouped background citation in NBT must not produce positive adoption claim: {nbt_outcome.claims}",
-        )
-        nbt_events = [
-            e
-            for e in self.store.list_events(self.study_id)
-            if e.edge_id == nbt_edge.edge_id and e.source == "model"
-        ]
-        self.assertGreaterEqual(len(nbt_events), 1)
 
     async def test_numeric_citation_never_triggers_vacuous_author_year_suffix_conflict(
         self,
@@ -978,6 +712,38 @@ class StateMachineAndL4Tests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual([a.person_name for a in p_attrs], ["Shrikanth Narayanan"])
         self.assertEqual(p_attrs[0].awarded_at, "2009")
+
+        # Target scholar himself on a self-citing work must NOT be emitted as an external PersonAttribution
+        self_doc = index_raw_pages(
+            [
+                "Audio-visual Speech Synthesis Survey\n"
+                "Ziyang Ma, Xie Chen, Kai Yu, Fellow, IEEE\n"
+                "Shanghai Jiao Tong University\n"
+            ],
+            version_id="arXiv:2502.06490v4",
+            work_id="W4417305271",
+        )
+        _, self_attrs = verify_person_attributions_for_version(
+            edge=CitationEdge(
+                edge_id="edge:W4412945617<-W4417305271",
+                target_work_id="W4412945617",
+                citing_work_id="W4417305271",
+                overlap="self_citation",
+            ),
+            citing_work=Work(
+                work_id="W4417305271",
+                title="Audio-visual Speech Synthesis Survey",
+                authors=["Ziyang Ma", "Xie Chen", "Kai Yu"],
+                year=2025,
+            ),
+            citing_version=WorkVersion(
+                version_id="arXiv:2502.06490v4", work_id="W4417305271"
+            ),
+            doc=self_doc,
+            version_date_evidence_id=None,
+            excluded_scholar_names=["俞凯", "Kai Yu"],
+        )
+        self.assertEqual([a.person_name for a in self_attrs], [])
 
 
 if __name__ == "__main__":

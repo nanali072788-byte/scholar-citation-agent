@@ -869,6 +869,8 @@ def load_backend_parsed_archive(
     upstream_sha = raw.get("sha256")
     url = raw.get("url")
 
+    from .acquisition import verify_document_identity
+
     doc_idx = index_raw_pages(
         raw_pages,
         version_id=version_id,
@@ -877,17 +879,34 @@ def load_backend_parsed_archive(
         source_url=url,
         excluded_markers=excluded_markers or [],
     )
-    identity_status: Literal["confirmed", "title_mismatch"] = "confirmed"
     if expected_title:
-        t_words = re.findall(r"[a-z0-9]+", expected_title.lower())
-        f_words = "".join(
-            re.findall(
-                r"[a-z0-9]+",
-                " ".join(p.normalized_page_text.lower() for p in doc_idx.pages[:2]),
-            )
+        id_res = verify_document_identity(
+            work=Work(
+                work_id=work_id,
+                title=expected_title,
+                authors=list(byline_authors or []),
+            ),
+            pages=doc_idx.pages,
+            source_url=url,
         )
-        if not t_words or "".join(t_words) not in f_words:
-            identity_status = "title_mismatch"
+        identity_rec = DocumentIdentityRecord(
+            status="confirmed" if id_res.verdict == "confirmed" else (
+                "unverified" if id_res.verdict == "ambiguous" else "title_mismatch"
+            ),
+            verification_verdict=id_res.verdict,
+            matched_title=expected_title if id_res.verdict == "confirmed" else None,
+            byline_authors=list(id_res.verified_byline_authors),
+            pdf_byline_excerpt=id_res.pdf_byline_excerpt,
+            signals_matched=list(id_res.signals_matched),
+            conflict_signals=list(id_res.conflict_signals),
+            note=id_res.explanation,
+        )
+    else:
+        identity_rec = DocumentIdentityRecord(
+            status="confirmed",
+            verification_verdict="confirmed",
+            byline_authors=list(byline_authors or []),
+        )
 
     snap = DocumentSnapshot(
         snapshot_doc_id=f"snap:{work_id}:{version_id}",
@@ -899,13 +918,9 @@ def load_backend_parsed_archive(
         access=AccessRecord(
             status="ok",
             source_url=url,
-            checked_url=url if identity_status == "confirmed" else None,
+            checked_url=url if identity_rec.status == "confirmed" else None,
         ),
-        identity=DocumentIdentityRecord(
-            status=identity_status,
-            matched_title=expected_title if identity_status == "confirmed" else None,
-            byline_authors=list(byline_authors or []),
-        ),
+        identity=identity_rec,
         parse=ParseRecord(
             status="ok",
             readable_fulltext=True,
