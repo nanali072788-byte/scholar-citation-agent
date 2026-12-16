@@ -561,20 +561,17 @@ def _parse_reference_entry_metadata(
 # ---------------------------------------------------------------------------
 
 
-def index_raw_pages(
-    raw_pages: Sequence[str],
+def index_normalized_document(
+    norm_doc: NormalizedDocumentPages,
     *,
     version_id: str,
     work_id: str,
     content_sha256: str | None = None,
     source_url: str | None = None,
     excluded_markers: Sequence[ExcludedMarker] = (),
-    normalizer_version: str = NORMALIZER_VERSION,
 ) -> ParsedDocumentIndex:
-    """Build a deterministic `ParsedDocumentIndex` from 1-ordered raw PDF page strings."""
-    norm_doc = normalize_document_pages(
-        raw_pages, normalizer_version=normalizer_version
-    )
+    """Build a deterministic `ParsedDocumentIndex` from an already-normalized `NormalizedDocumentPages`."""
+    normalizer_version = norm_doc.normalizer_version
     page_snapshots = norm_doc.pages
     sections: list[SectionSpan] = []
     paragraphs: list[IndexedParagraph] = []
@@ -640,9 +637,12 @@ def index_raw_pages(
             elif blk.kind == "reference":
                 ref_counter += 1
                 ref_num = blk.meta.get("ref_number")
-                entry_id = f"REF_{ref_num}" if ref_num and not any(
-                    r.entry_id == f"REF_{ref_num}" for r in references
-                ) else f"REF_p{page_num}_{ref_counter:03d}"
+                entry_id = (
+                    f"REF_{ref_num}"
+                    if ref_num
+                    and not any(r.entry_id == f"REF_{ref_num}" for r in references)
+                    else f"REF_p{page_num}_{ref_counter:03d}"
+                )
                 references.append(
                     _parse_reference_entry_metadata(
                         entry_id=entry_id,
@@ -700,7 +700,6 @@ def index_raw_pages(
     if sections and page_snapshots:
         sections[-1].end_page = len(page_snapshots)
 
-    # Flag duplicate normalized sentence strings so ambiguous substring matching is prevented
     counts: dict[str, int] = {}
     for s in sentences:
         counts[s.text] = counts.get(s.text, 0) + 1
@@ -708,14 +707,12 @@ def index_raw_pages(
         if counts[s.text] > 1:
             s.is_duplicate_text = True
 
-    doc_text_digest = norm_doc.text_sha256
-
     return ParsedDocumentIndex(
         version_id=version_id,
         work_id=work_id,
         normalizer_version=normalizer_version,
         content_sha256=content_sha256,
-        text_sha256=doc_text_digest,
+        text_sha256=norm_doc.text_sha256,
         source_url=source_url,
         pages=page_snapshots,
         sections=sections,
@@ -725,6 +722,30 @@ def index_raw_pages(
         references=references,
         footnotes=footnotes,
         excluded_markers=list(excluded_markers),
+    )
+
+
+def index_raw_pages(
+    raw_pages: Sequence[str],
+    *,
+    version_id: str,
+    work_id: str,
+    content_sha256: str | None = None,
+    source_url: str | None = None,
+    excluded_markers: Sequence[ExcludedMarker] = (),
+    normalizer_version: str = NORMALIZER_VERSION,
+) -> ParsedDocumentIndex:
+    """Build a deterministic `ParsedDocumentIndex` from 1-ordered raw PDF page strings."""
+    norm_doc = normalize_document_pages(
+        raw_pages, normalizer_version=normalizer_version
+    )
+    return index_normalized_document(
+        norm_doc,
+        version_id=version_id,
+        work_id=work_id,
+        content_sha256=content_sha256,
+        source_url=source_url,
+        excluded_markers=excluded_markers,
     )
 
 
@@ -757,17 +778,19 @@ def load_pdf_into_snapshot_and_index(
     byline_authors: Sequence[str] = (),
     excluded_markers: Sequence[ExcludedMarker] = (),
 ) -> tuple[DocumentSnapshot, ParsedDocumentIndex]:
-    """Read a local PDF with `pypdf`, verify SHA-256 & title, and build snapshot + index."""
+    """Read a local PDF with `pypdf`, verify SHA-256 & multi-signal identity, and build snapshot + index."""
+    from .acquisition import verify_document_identity
+
     path = Path(pdf_path)
-    raw_bytes = path.read_bytes()
-    content_sha256 = hashlib.sha256(raw_bytes).hexdigest()
-    reader = PdfReader(path)
-    raw_pages = [page.extract_text() or "" for page in reader.pages]
+    _raw_bytes, content_sha256, raw_pages = extract_raw_pages_from_pdf(path)
     if not raw_pages or not any(p.strip() for p in raw_pages):
         raise ValueError("no_text")
 
-    doc_index = index_raw_pages(
-        raw_pages,
+    norm_doc = normalize_document_pages(
+        raw_pages, normalizer_version=NORMALIZER_VERSION
+    )
+    doc_index = index_normalized_document(
+        norm_doc,
         version_id=version_id,
         work_id=work_id,
         content_sha256=content_sha256,
@@ -775,18 +798,56 @@ def load_pdf_into_snapshot_and_index(
         excluded_markers=excluded_markers,
     )
 
-    identity_status: Literal["confirmed", "title_mismatch", "unverified"] = "confirmed"
     if expected_title:
-        title_words = re.findall(r"[a-z0-9]+", expected_title.lower())
-        # Check first 2 pages to handle cover-page journals (e.g. FnTIR / HAL cover sheets)
-        front_alnum = "".join(
-            re.findall(
-                r"[a-z0-9]+",
-                " ".join(p.normalized_page_text.lower() for p in doc_index.pages[:2]),
-            )
+        probe_work = Work(
+            work_id=work_id,
+            title=expected_title,
+            authors=list(byline_authors),
         )
-        if not title_words or "".join(title_words) not in front_alnum:
-            identity_status = "title_mismatch"
+        id_res = verify_document_identity(
+            work=probe_work,
+            pages=norm_doc.pages,
+            source_url=source_url,
+        )
+        if id_res.verdict == "confirmed":
+            identity_rec = DocumentIdentityRecord(
+                status="confirmed",
+                verification_verdict="confirmed",
+                matched_title=expected_title,
+                byline_authors=list(id_res.verified_byline_authors),
+                pdf_byline_excerpt=id_res.pdf_byline_excerpt,
+                signals_matched=list(id_res.signals_matched),
+                note=id_res.explanation,
+            )
+        elif id_res.verdict == "ambiguous":
+            identity_rec = DocumentIdentityRecord(
+                status="unverified",
+                verification_verdict="ambiguous",
+                matched_title=expected_title,
+                byline_authors=list(id_res.verified_byline_authors),
+                pdf_byline_excerpt=id_res.pdf_byline_excerpt,
+                signals_matched=list(id_res.signals_matched),
+                conflict_signals=list(id_res.conflict_signals),
+                note=id_res.explanation,
+            )
+        else:
+            identity_rec = DocumentIdentityRecord(
+                status="title_mismatch",
+                verification_verdict="mismatch",
+                matched_title=None,
+                byline_authors=list(id_res.verified_byline_authors),
+                pdf_byline_excerpt=id_res.pdf_byline_excerpt,
+                signals_matched=list(id_res.signals_matched),
+                conflict_signals=list(id_res.conflict_signals),
+                note=id_res.explanation,
+            )
+    else:
+        identity_rec = DocumentIdentityRecord(
+            status="confirmed",
+            verification_verdict="confirmed",
+            matched_title=None,
+            byline_authors=list(byline_authors),
+        )
 
     snapshot = DocumentSnapshot(
         snapshot_doc_id=f"snap:{work_id}:{version_id}",
@@ -802,14 +863,10 @@ def load_pdf_into_snapshot_and_index(
         access=AccessRecord(
             status="ok",
             source_url=source_url,
-            checked_url=source_url if identity_status == "confirmed" else None,
+            checked_url=source_url if identity_rec.status == "confirmed" else None,
             local_path=str(path.name),
         ),
-        identity=DocumentIdentityRecord(
-            status=identity_status,
-            matched_title=expected_title if identity_status == "confirmed" else None,
-            byline_authors=list(byline_authors),
-        ),
+        identity=identity_rec,
         parse=ParseRecord(
             status="ok",
             readable_fulltext=True,

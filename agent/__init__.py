@@ -1,4 +1,13 @@
 """Scholar Citation Investigation Agent (`agent/`)."""
+from .acquisition import (
+    CandidateMaterialSource,
+    IdentityVerificationResult,
+    MaterialAcquisitionResult,
+    acquire_and_register_work_material,
+    generate_candidate_sources,
+    ingest_pdf_with_strict_identity,
+    verify_document_identity,
+)
 from .audit import (
     PdfSliceFailure,
     PdfSliceVerificationError,
@@ -32,8 +41,11 @@ from .sources import (
 )
 
 __all__ = [
+    "CandidateMaterialSource",
     "EdgeFactRow",
     "EventBreakdownSummary",
+    "IdentityVerificationResult",
+    "MaterialAcquisitionResult",
     "ObservationBatch",
     "ObservationRequest",
     "ParameterOrderError",
@@ -45,6 +57,7 @@ __all__ = [
     "SnapshotPdfAuditResult",
     "StratifiedFactCounts",
     "StudyFactTable",
+    "acquire_and_register_work_material",
     "build_context",
     "build_edge_fact_row",
     "build_study_fact_table",
@@ -52,6 +65,8 @@ __all__ = [
     "compute_agent_source_sha256",
     "evaluate",
     "execute",
+    "generate_candidate_sources",
+    "ingest_pdf_with_strict_identity",
     "investigate_edge",
     "load_study_input",
     "observe",
@@ -62,5 +77,6 @@ __all__ = [
     "step",
     "summarize_agent_events",
     "summarize_fact_rows",
+    "verify_document_identity",
     "verify_snapshot_pdf_slices",
 ]

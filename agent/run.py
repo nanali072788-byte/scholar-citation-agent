@@ -32,8 +32,16 @@ from backend.storage import CACHE, ROOT as REPO_ROOT, RUNS as DEFAULT_OUTPUTS_DI
 from backend.tools.pdf import public_url
 from backend.tools.scholar import ScholarTools
 
+from .acquisition import (
+    MaterialAcquisitionResult,
+    acquire_and_register_work_material,
+    download_authorized_pdf,
+    infer_base_version_id as _infer_version_id,
+    resolve_authorized_open_pdf_url,
+)
 from .audit import (
     SnapshotPdfAuditResult,
+    index_pdf_cache_by_sha256,
     verify_snapshot_pdf_slices,
 )
 from .gateway import OpenAICompatibleGateway
@@ -151,49 +159,6 @@ def _prompt_bundle_sha256() -> str:
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
-_AUTHORIZED_OPEN_PDF_HOSTS: frozenset[str] = frozenset(
-    {
-        "aclanthology.org",
-        "www.aclweb.org",
-        "aclweb.org",
-        "arxiv.org",
-        "www.isca-archive.org",
-        "isca-archive.org",
-        "proceedings.neurips.cc",
-        "hal.science",
-        "openreview.net",
-        "proceedings.mlr.press",
-        "raw.githubusercontent.com",
-        "openaccess.thecvf.com",
-    }
-)
-
-
-def resolve_authorized_open_pdf_url(raw_url: str | None) -> str | None:
-    """Normalize known legal open-access PDF links (extending A's ACL/arXiv helper with ISCA/NeurIPS/HAL)."""
-    if not raw_url:
-        return None
-    base = public_url(raw_url)
-    if base:
-        return base
-    try:
-        parts = urlsplit(raw_url.strip())
-    except ValueError:
-        return None
-    if parts.scheme not in {"https", "http"}:
-        return None
-    host = parts.netloc.lower()
-    if host not in _AUTHORIZED_OPEN_PDF_HOSTS:
-        return None
-    path_str = parts.path
-    if host == "arxiv.org" and path_str.startswith("/abs/"):
-        path_str = "/pdf/" + path_str[len("/abs/") :]
-    normalized_scheme = "https"
-    return f"{normalized_scheme}://{host}{path_str}" + (
-        f"?{parts.query}" if parts.query else ""
-    )
-
-
 def fetch_or_locate_authorized_pdf(
     raw_url: str | None,
     *,
@@ -202,91 +167,28 @@ def fetch_or_locate_authorized_pdf(
     study_id: str,
     cache_dir: Path = CACHE,
 ) -> tuple[Path | None, str, str | None]:
-    """Locate cached PDF or download from an authorized open host within fulltext budget."""
+    """Compatibility wrapper delegating PDF lookup & download to `agent.acquisition`."""
     if not raw_url:
         return None, "no_link", None
     norm_url = resolve_authorized_open_pdf_url(raw_url)
     if not norm_url:
         return None, "unsupported_source", None
-
-    # Check both normalized URL hash and raw URL hash in cache
-    candidates = [norm_url]
-    if raw_url != norm_url:
-        candidates.append(raw_url)
-    for u in candidates:
+    for u in ([norm_url, raw_url] if raw_url != norm_url else [norm_url]):
         cpath = cache_dir / (hashlib.sha256(u.encode("utf-8")).hexdigest() + ".pdf")
         if cpath.is_file() and cpath.read_bytes()[:5] == b"%PDF-":
-            return cpath, "ok", u
-
+            return cpath, "ok", norm_url
     if not allow_network:
         return None, "not_cached", norm_url
-
     if not store.record_fulltext_or_external_usage(study_id, fulltext_delta=1):
         return None, "outside_budget", norm_url
-
-    # Up to 2 attempts (initial + 1 transient backoff retry on timeout / connection reset / 429 / 5xx)
-    for attempt in (1, 2):
-        if attempt > 1:
-            time.sleep(1.5)
-        try:
-            t0 = time.monotonic()
-            with requests.get(
-                norm_url,
-                timeout=(10, 30),
-                allow_redirects=True,
-                stream=True,
-                headers={"User-Agent": "SJTU-NLP-ScholarCitationAgent/1.0"},
-            ) as resp:
-                if resp.status_code in {429, 500, 502, 503, 504}:
-                    if attempt == 1:
-                        continue
-                    return None, "download_failed", norm_url
-                if resp.status_code != 200:
-                    return None, "download_failed", norm_url
-                buf = bytearray()
-                timed_out = False
-                too_large = False
-                for chunk in resp.iter_content(65536):
-                    if time.monotonic() - t0 > 45.0:
-                        timed_out = True
-                        break
-                    buf.extend(chunk)
-                    if len(buf) > 25 * 1024 * 1024:
-                        too_large = True
-                        break
-                if too_large:
-                    return None, "download_failed", norm_url
-                if timed_out or not bytes(buf).startswith(b"%PDF-"):
-                    if attempt == 1:
-                        continue
-                    return None, "download_failed", norm_url
-            cache_dir.mkdir(parents=True, exist_ok=True)
-            dest = cache_dir / (
-                hashlib.sha256(norm_url.encode("utf-8")).hexdigest() + ".pdf"
-            )
-            dest.write_bytes(bytes(buf))
-            return dest, "ok", norm_url
-        except requests.RequestException:
-            if attempt == 1:
-                continue
-            return None, "download_failed", norm_url
-        except Exception:
-            return None, "download_failed", norm_url
+    dest, dl_log = download_authorized_pdf(
+        norm_url, allow_network=allow_network, cache_dir=cache_dir
+    )
+    if dest is not None:
+        return dest, "ok", norm_url
+    if dl_log.outcome == "redirect_out_of_scope":
+        return None, "unsupported_source", norm_url
     return None, "download_failed", norm_url
-
-
-def _infer_version_id(work_id: str, url: str | None, year: int | None) -> str:
-    if url:
-        arxiv_m = re.search(r"arxiv\.org/pdf/(\d{4}\.\d{4,5}(?:v\d+)?)", url)
-        if arxiv_m:
-            return f"arXiv:{arxiv_m.group(1)}"
-        acl_m = re.search(r"aclanthology\.org/([A-Za-z0-9._\-]+)\.pdf", url)
-        if acl_m:
-            return f"acl:{acl_m.group(1)}"
-        isca_m = re.search(r"isca-archive\.org/([^/]+/[^/]+)\.pdf", url)
-        if isca_m:
-            return f"isca:{isca_m.group(1)}"
-    return f"ver:{work_id}:{year or 'unknown'}"
 
 
 def _year_date_range(year: int | None) -> DateRange:
@@ -413,6 +315,7 @@ async def _run_study_pipeline(
             per_seed_limit = min(
                 100, contract.citation_sampling.per_seed_query_limit
             )
+            sha_cache_idx = index_pdf_cache_by_sha256(CACHE)
             for tid in selection_plan.selected_work_ids:
                 t_raw = raw_candidates_by_id[tid]
                 t_work = _paper_dict_to_work(t_raw, role="target")
@@ -421,55 +324,19 @@ async def _run_study_pipeline(
                     study_id, "work", tid, t_work.model_dump(mode="json")
                 )
 
-                t_pdf_path, _, t_resolved_url = fetch_or_locate_authorized_pdf(
-                    t_raw.get("pdf_url"),
+                t_acq: MaterialAcquisitionResult = acquire_and_register_work_material(
+                    t_work,
+                    raw_row=t_raw,
                     allow_network=allow_pdf_network,
                     store=store,
                     study_id=study_id,
+                    cache_dir=CACHE,
+                    sha_cache_index=sha_cache_idx,
+                    source_run_id=study_id,
                 )
-                t_doc: ParsedDocumentIndex | None = None
-                _, _, t_pub_range = extract_pdf_version_and_date(
-                    None,
-                    source_url=t_resolved_url or t_raw.get("pdf_url"),
-                    fallback_year=t_work.year,
-                )
-                if t_pdf_path is not None:
-                    t_ver_id = _infer_version_id(
-                        tid, t_resolved_url, t_work.year
-                    )
-                    try:
-                        _, t_doc = load_pdf_into_snapshot_and_index(
-                            t_pdf_path,
-                            work_id=tid,
-                            version_id=t_ver_id,
-                            expected_title=t_work.title.split(":", 1)[0],
-                            source_url=t_resolved_url,
-                        )
-                        t_ref_vid, t_vlabel, t_pub_range = extract_pdf_version_and_date(
-                            t_doc,
-                            source_url=t_resolved_url,
-                            fallback_year=t_work.year,
-                        )
-                        if t_ref_vid and t_ref_vid != t_ver_id:
-                            t_ver_id = t_ref_vid
-                            t_doc = t_doc.model_copy(update={"version_id": t_ver_id})
-                        t_ver = WorkVersion(
-                            version_id=t_ver_id,
-                            work_id=tid,
-                            version_label=t_vlabel,
-                            date_range=t_pub_range,
-                            publication_stage="published",
-                            source_url=t_resolved_url,
-                        )
-                        versions_map[t_ver_id] = t_ver
-                        store.upsert_record(
-                            study_id,
-                            "version",
-                            t_ver_id,
-                            t_ver.model_dump(mode="json"),
-                        )
-                    except Exception:
-                        t_doc = None
+                t_doc: ParsedDocumentIndex | None = t_acq.doc_index
+                if t_acq.version is not None and t_acq.doc_index is not None:
+                    versions_map[t_acq.version.version_id] = t_acq.version
 
                 contribs, t_evs = extract_work_contributions(
                     t_work,
@@ -573,6 +440,8 @@ async def _run_study_pipeline(
             *contract.disambiguation.english_names,
         ]
 
+        sha_cache_runtime = index_pdf_cache_by_sha256(CACHE)
+
         async def _process_sampled_row(
             tid: str, s_row: SampledCitationRow
         ) -> EdgeInvestigationOutcome:
@@ -609,96 +478,61 @@ async def _run_study_pipeline(
                     if t_vers_for_tid
                     else _year_date_range(t_work.year)
                 )
-                raw_c_url = raw_c.get("checked_url") or raw_c.get("pdf_url")
-                _, _, c_range = extract_pdf_version_and_date(
-                    None, source_url=raw_c_url, fallback_year=c_work.year
-                )
                 overlap = classify_author_overlap(t_work, c_work, scholar_names)
 
-                pdf_path, access_status, resolved_url = await asyncio.to_thread(
-                    fetch_or_locate_authorized_pdf,
-                    raw_c_url,
+                excluded = [
+                    ExcludedMarker(
+                        id=it.get("id"),
+                        page=int(it["page"]),
+                        marker=it.get("marker"),
+                        reason=str(it["reason"]),
+                        expected=it.get("expected"),
+                        excluded_by="backend_rule",
+                    )
+                    for it in (raw_c.get("excluded") or [])
+                ]
+
+                c_acq: MaterialAcquisitionResult = await asyncio.to_thread(
+                    acquire_and_register_work_material,
+                    c_work,
+                    raw_row=raw_c,
                     allow_network=allow_pdf_network,
                     store=store,
                     study_id=study_id,
+                    cache_dir=CACHE,
+                    sha_cache_index=sha_cache_runtime,
+                    excluded_markers=excluded,
+                    source_run_id=study_id,
+                )
+
+                access_status = c_acq.access_status
+                stop_override = c_acq.stop_reason
+                c_range = (
+                    c_acq.version.date_range
+                    if c_acq.version is not None
+                    else _year_date_range(c_work.year)
                 )
 
                 reg_docs: dict[str, ParsedDocumentIndex] = {}
                 reg_vers: dict[str, WorkVersion] = {}
-                stop_override: str | None = None
                 bound_ref_texts: list[str] = []
 
-                if pdf_path is not None:
-                    ver_id = _infer_version_id(cid, resolved_url, c_work.year)
-                    excluded = [
-                        ExcludedMarker(
-                            id=it.get("id"),
-                            page=int(it["page"]),
-                            marker=it.get("marker"),
-                            reason=str(it["reason"]),
-                            expected=it.get("expected"),
-                            excluded_by="backend_rule",
-                        )
-                        for it in (raw_c.get("excluded") or [])
+                if c_acq.doc_index is not None and c_acq.version is not None:
+                    v_obj = c_acq.version
+                    doc_idx = c_acq.doc_index
+                    assert doc_idx.version_id == v_obj.version_id
+                    t_bind_preview = bind_target_references(
+                        doc_idx, target_work=t_work
+                    )
+                    rmap_preview = doc_idx.reference_map()
+                    bound_ref_texts = [
+                        rmap_preview[rid].text
+                        for rid in t_bind_preview.matched_entry_ids
+                        if rid in rmap_preview
                     ]
-                    try:
-                        snap, doc_idx = await asyncio.to_thread(
-                            load_pdf_into_snapshot_and_index,
-                            pdf_path,
-                            work_id=cid,
-                            version_id=ver_id,
-                            expected_title=c_work.title,
-                            source_url=resolved_url,
-                            byline_authors=c_work.authors,
-                            excluded_markers=excluded,
-                        )
-                        if snap.identity.status == "title_mismatch":
-                            access_status = "parse_failed"
-                            stop_override = "parse_failed:title_mismatch"
-                        else:
-                            ref_vid, v_label, c_range = extract_pdf_version_and_date(
-                                doc_idx,
-                                source_url=resolved_url,
-                                fallback_year=c_work.year,
-                            )
-                            if ref_vid and ref_vid != ver_id:
-                                ver_id = ref_vid
-                                doc_idx = doc_idx.model_copy(
-                                    update={"version_id": ver_id}
-                                )
-                            t_bind_preview = bind_target_references(
-                                doc_idx, target_work=t_work
-                            )
-                            rmap_preview = doc_idx.reference_map()
-                            bound_ref_texts = [
-                                rmap_preview[rid].text
-                                for rid in t_bind_preview.matched_entry_ids
-                                if rid in rmap_preview
-                            ]
-                            reg_docs[ver_id] = doc_idx
-                            v_obj = WorkVersion(
-                                version_id=ver_id,
-                                work_id=cid,
-                                version_label=v_label,
-                                date_range=c_range,
-                                publication_stage=(
-                                    "preprint"
-                                    if "arxiv:" in ver_id.lower()
-                                    else "published"
-                                ),
-                                source_url=resolved_url,
-                            )
-                            reg_vers[ver_id] = v_obj
-                            versions_map[ver_id] = v_obj
-                            store.upsert_record(
-                                study_id,
-                                "version",
-                                ver_id,
-                                v_obj.model_dump(mode="json"),
-                            )
-                    except Exception as exc:
-                        access_status = "parse_failed"
-                        stop_override = f"parse_failed:{type(exc).__name__}"
+                    reg_docs[v_obj.version_id] = doc_idx
+                    reg_vers[v_obj.version_id] = v_obj
+                    versions_map[v_obj.version_id] = v_obj
 
                 t_preprint_range = extract_preprint_date_range_from_texts(
                     [

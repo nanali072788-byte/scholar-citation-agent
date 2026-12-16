@@ -311,12 +311,35 @@ class DocumentIdentityRecord(StrictModel):
         "unverified",
         "conflict",
     ] = "unverified"
+    verification_verdict: Literal[
+        "confirmed",
+        "ambiguous",
+        "mismatch",
+        "unverified",
+    ] = "unverified"
     matched_title: str | None = None
     byline_authors: list[str] = Field(default_factory=list)
+    pdf_byline_excerpt: str | None = None
     affiliations: list[str] = Field(default_factory=list)
     author_id_match: bool | None = None
     affiliation_match: bool | None = None
+    signals_matched: list[str] = Field(default_factory=list)
+    conflict_signals: list[str] = Field(default_factory=list)
     note: str | None = None
+
+    @model_validator(mode="after")
+    def _sync_verdict_and_status(self) -> "DocumentIdentityRecord":
+        if self.verification_verdict == "unverified":
+            if self.status == "confirmed":
+                self.verification_verdict = "confirmed"
+            elif self.status in {"title_mismatch", "conflict"}:
+                self.verification_verdict = "mismatch"
+        if self.verification_verdict in {"ambiguous", "mismatch"} and self.status == "confirmed":
+            raise ValueError(
+                f"DocumentIdentityRecord with verification_verdict={self.verification_verdict!r} "
+                "must never carry status='confirmed'"
+            )
+        return self
 
 
 class ParseRecord(StrictModel):
@@ -422,6 +445,7 @@ class DocumentSnapshot(StrictModel):
         return (
             self.access.status == "ok"
             and self.identity.status == "confirmed"
+            and self.identity.verification_verdict == "confirmed"
             and self.parse.status == "ok"
             and self.parse.readable_fulltext
             and len(self.pages) > 0
