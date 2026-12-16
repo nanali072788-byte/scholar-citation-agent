@@ -1220,8 +1220,16 @@ def read(
                 if c.page in touched_pages and c not in selected_captions:
                     selected_captions.append(c)
 
-        sentences_out = [
-            {
+        from .retrieval import DEFAULT_TOKEN_ESTIMATOR
+
+        max_sentences_per_call = 30
+        max_tokens_per_call = 4500
+        sentences_out: list[dict[str, Any]] = []
+        used_toks = 0
+        for sid in selected_sids:
+            if len(sentences_out) >= max_sentences_per_call:
+                break
+            entry = {
                 "sentence_id": smap[sid].sentence_id,
                 "paragraph_id": smap[sid].paragraph_id,
                 "page": smap[sid].page,
@@ -1231,9 +1239,15 @@ def read(
                 "text": smap[sid].text,
                 "mentions": [m.model_dump() for m in smap[sid].mentions],
             }
-            for sid in selected_sids
-        ]
-        captions_out = [c.model_dump() for c in selected_captions]
+            entry_toks = DEFAULT_TOKEN_ESTIMATOR.estimate(entry) + 4
+            if sentences_out and (used_toks + entry_toks) > max_tokens_per_call:
+                break
+            sentences_out.append(entry)
+            used_toks += entry_toks
+
+        total_matched_sents = len(selected_sids)
+        truncated_count = max(0, total_matched_sents - len(sentences_out))
+        captions_out = [c.model_dump() for c in selected_captions[:15]]
         observed = [
             *[s["sentence_id"] for s in sentences_out],
             *[c["caption_id"] for c in captions_out],
@@ -1247,6 +1261,13 @@ def read(
                 "sentences": sentences_out,
                 "captions": captions_out,
                 "unknown_ids": unknown_ids,
+                "total_matching_sentences": total_matched_sents,
+                "has_more": truncated_count > 0,
+                "remaining_sentence_count": truncated_count,
+                "remaining_sentence_ids_preview": selected_sids[
+                    len(sentences_out) : len(sentences_out) + 15
+                ],
+                "estimated_tokens": used_toks,
             },
         )
 

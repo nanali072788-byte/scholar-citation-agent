@@ -32,11 +32,63 @@ from .reading import (
     ParsedDocumentIndex,
     bind_target_references,
 )
+from .retrieval import (
+    DEFAULT_TOKEN_ESTIMATOR,
+    CalibratedTokenEstimator,
+)
 from .schemas import (
     Contribution,
     StrictModel,
     Work,
 )
+
+
+class MaterialLedger(StrictModel):
+    """Per-version three-state material visibility ledger (`observed` / `visible` / `pinned`).
+
+    Prevents faded-summary citations after history compaction:
+    - `observed_material_ids`: ever delivered verbatim in this version session.
+    - `visible_material_ids`: verbatim text actually present in the current model request.
+    - `pinned_material_ids`: critical supporting/limiting/counterexample materials retained across compaction.
+    """
+
+    version_id: str
+    observed_material_ids: list[str] = Field(default_factory=list)
+    visible_material_ids: list[str] = Field(default_factory=list)
+    pinned_material_ids: list[str] = Field(default_factory=list)
+
+    def record_delivered(self, material_ids: Sequence[str], *, pin: bool = False) -> None:
+        for mid in material_ids:
+            if not mid:
+                continue
+            if mid not in self.observed_material_ids:
+                self.observed_material_ids.append(mid)
+            if mid not in self.visible_material_ids:
+                self.visible_material_ids.append(mid)
+            if pin and mid not in self.pinned_material_ids:
+                self.pinned_material_ids.append(mid)
+
+    def pin(self, material_ids: Sequence[str]) -> None:
+        for mid in material_ids:
+            if mid and mid not in self.pinned_material_ids:
+                self.pinned_material_ids.append(mid)
+
+    def compact_visible(self, keep_recent_ids: Sequence[str] = ()) -> list[str]:
+        """Evict non-pinned, non-recent items from `visible_material_ids` while keeping `observed` intact."""
+        keep = set(self.pinned_material_ids) | set(keep_recent_ids)
+        evicted = [mid for mid in self.visible_material_ids if mid not in keep]
+        self.visible_material_ids = [mid for mid in self.visible_material_ids if mid in keep]
+        return evicted
+
+    def needs_verbatim_reload(self, material_id: str) -> bool:
+        """True whenever `material_id` is NOT currently verbatim in `visible_material_ids`."""
+        return material_id not in set(self.visible_material_ids)
+
+    def evicted_cited_ids(self, cited_ids: Sequence[str]) -> list[str]:
+        """Return cited IDs that were observed earlier but evicted from current `visible_material_ids`."""
+        obs = set(self.observed_material_ids)
+        vis = set(self.visible_material_ids)
+        return [mid for mid in cited_ids if mid in obs and mid not in vis]
 
 
 class ReadingTaskSpec(StrictModel):
@@ -80,16 +132,13 @@ class ContextAssembly(StrictModel):
     unread_anchor_sentence_ids: list[str] = Field(default_factory=list)
 
 
-def estimate_serialized_tokens(payload: Any) -> int:
-    """Deterministic token estimate on actual UTF-8 serialized JSON (~3.8 ASCII chars / ~1.5 CJK chars)."""
-    text = (
-        payload
-        if isinstance(payload, str)
-        else json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-    )
-    cjk_chars = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
-    other_chars = len(text) - cjk_chars
-    return max(1, int(cjk_chars / 1.5 + other_chars / 3.8))
+def estimate_serialized_tokens(
+    payload: Any,
+    *,
+    estimator: CalibratedTokenEstimator = DEFAULT_TOKEN_ESTIMATOR,
+) -> int:
+    """Unified serialized-JSON token estimate via `CalibratedTokenEstimator`."""
+    return estimator.estimate(payload)
 
 
 def find_explicit_anchor_sentences(
@@ -334,9 +383,11 @@ def assemble_context(
         if sid in smap
     ]
 
-    # Decide full-short-document vs structured-long-document using BOTH char threshold AND real token budget!
+    # Decide full-short-document vs structured-long-document using unified CalibratedTokenEstimator!
     total_chars = sum(len(p.normalized_page_text) for p in document.pages)
-    approx_full_doc_tokens = max(1, int(total_chars / 3.4) + 1800)
+    approx_full_doc_tokens = estimate_serialized_tokens(
+        {"pages_len_proxy": "x" * total_chars}
+    ) + 1800
     usable_token_ceiling = max(
         1024,
         min(
@@ -349,6 +400,49 @@ def assemble_context(
         and total_chars <= budget.short_doc_char_threshold
         and approx_full_doc_tokens <= usable_token_ceiling
     )
+
+    # Deduplicate `latest_tool_result` vs `read_passages`: strip verbatim sentence bodies already
+    # serialized in `read_view` so long `read_passages` calls never double-deliver 400+ sentences!
+    read_view_id_set = {item["sentence_id"] for item in read_view}
+    sanitized_latest_tool = findings.latest_action_result
+    if isinstance(findings.latest_action_result, dict) and isinstance(
+        findings.latest_action_result.get("payload"), dict
+    ):
+        raw_pl = findings.latest_action_result["payload"]
+        if isinstance(raw_pl.get("sentences"), list) and read_view_id_set:
+            dedup_pl = {
+                k: v for k, v in raw_pl.items() if k != "sentences"
+            }
+            dedup_pl["sentence_ids_delivered_in_read_passages"] = [
+                str(s.get("sentence_id"))
+                for s in raw_pl["sentences"]
+                if isinstance(s, dict) and s.get("sentence_id")
+            ]
+            sanitized_latest_tool = {
+                **findings.latest_action_result,
+                "payload": dedup_pl,
+            }
+
+    # Bound `read_view` to the usable token ceiling while always preserving pinned/supporting/limiting items
+    pinned_ids = set(findings.supporting_sentence_ids) | set(merged_counter_limiting)
+    bounded_read_view: list[dict[str, Any]] = []
+    read_tok_budget = max(2000, usable_token_ceiling - 6000)
+    used_read_toks = 0
+    # Prioritize pinned sentences first, then most recently read sentences
+    prioritized_read = [r for r in read_view if r["sentence_id"] in pinned_ids] + [
+        r for r in reversed(read_view) if r["sentence_id"] not in pinned_ids
+    ]
+    for r_item in prioritized_read:
+        item_toks = estimate_serialized_tokens(r_item) + 4
+        if (
+            r_item["sentence_id"] not in pinned_ids
+            and bounded_read_view
+            and (used_read_toks + item_toks) > read_tok_budget
+        ):
+            continue
+        bounded_read_view.append(r_item)
+        used_read_toks += item_toks
+    read_view = bounded_read_view
 
     base_ctx: dict[str, Any] = {
         "role": role,
@@ -374,7 +468,7 @@ def assemble_context(
         },
         "open_gaps": findings.open_gaps,
         "history_notes_non_evidentiary": findings.history_summary[-8:],
-        "latest_tool_result": findings.latest_action_result,
+        "latest_tool_result": sanitized_latest_tool,
         "budget": {
             "remaining_rounds": budget.remaining_rounds,
             "remaining_llm_requests": budget.remaining_llm_requests,
