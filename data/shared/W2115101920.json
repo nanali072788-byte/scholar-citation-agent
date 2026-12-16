@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "retrieved_at": "2026-12-16T14:34:04.289735+00:00",
+  "retrieved_at": "2026-12-16T15:42:20.956429+00:00",
   "scholar": {
     "name": "俞凯",
     "english_name": "Kai Yu",
@@ -9,7 +9,26 @@
     "seed_doi": "10.5087/dad.2016.303",
     "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
     "candidate_author_id": "A5043098653",
-    "identity_status": "seed_only"
+    "identity_status": "confirmed",
+    "identity_evidence": {
+      "verified_at": "2026-12-16",
+      "orcid": "https://orcid.org/0000-0002-7102-9826",
+      "signals": [
+        {
+          "source": "https://api.openalex.org/authors/A5043098653",
+          "fact": "display_name=Kai Yu，display_name_alternatives 含 俞凯；orcid=0000-0002-7102-9826；机构时间线：University of Cambridge 2004–2012，Shanghai Jiao Tong University 2012–2026；研究领域为语音识别、自然语言处理。"
+        },
+        {
+          "source": "https://pub.orcid.org/v3.0/0000-0002-7102-9826",
+          "fact": "ORCID 公开记录：given-names=Kai，family-name=Yu；employments 均为 Shanghai Jiao Tong University，role-title=Professor，至今在职。"
+        },
+        {
+          "source": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+          "fact": "上海交通大学计算机学院教师主页：俞凯，特聘教授、博导，邮箱 kai.yu@sjtu.edu.cn；2002–2006 剑桥大学工程系博士，2012 年回国在上海交通大学创立智能语音实验室；ISCA Fellow、IEEE Fellow；研究方向涵盖语音信号处理、语音识别及合成、语言理解、对话管理。与 OpenAlex 机构时间线（剑桥 2004–2012 → 交大 2012 起）一致。"
+        }
+      ],
+      "residual_uncertainty": "OpenAlex 索引中仍可能存在同名作者的个别误挂论文；代表作与施引论文的作者归属由 agent/selection.py 的机构与时间窗规则进一步逐条审计，不以本配置代替逐篇核验。"
+    }
   },
   "seed": {
     "id": "W2115101920",
@@ -57,6 +76,12 @@
       "pdf_url": "https://arxiv.org/pdf/1708.02709",
       "source": "https://openalex.org/W2884001105",
       "arxiv_id": "1708.02709",
+      "s2_contexts": [
+        "To make reinforcement learning tractable, it is desired to carefully handle the state and action space [114, 115], which in the end may restrict expressive power and learning capacity of the model."
+      ],
+      "s2_intents": [
+        "background"
+      ],
       "attempted_url": "https://arxiv.org/pdf/1708.02709",
       "status": "parse_failed",
       "error": "title_mismatch"
@@ -81,7 +106,18 @@
         "https://arxiv.org/pdf/1510.03055"
       ],
       "arxiv_id": "1510.03055",
+      "s2_contexts": [
+        "This stands in contrast to conventional dialog systems, which typically are template- or heuristicdriven even where there is a statistical component (Levin et al., 2000; Oh and Rudnicky, 2000; Ratnaparkhi, 2002; Walker et al., 2003; Pieraccini et al., 2009; Young et al., 2010; Wang et al., 2011; Banchs and Li, 2012; Chen et al., 2013; Ameixa et al., 2014; Nio et al., 2014).",
+        "…heuristic-driven even where there is a statistical component (Levin et al., 2000; Oh and Rudnicky, 2000; Ratna-parkhi, 2002; Walker et al., 2003; Pieraccini et al., 2009; Young et al., 2010; Wang et al., 2011; Banchs and Li, 2012; Chen et al., 2013; Ameixa et al., 2014; Nio et al., 2014)."
+      ],
+      "s2_intents": [
+        "background"
+      ],
       "attempted_url": "https://aclanthology.org/N16-1014.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://aclanthology.org/N16-1014.pdf",
       "sha256": "af17acc315d3d5e3ed417c04b420ab826d967ee3ca561a929140295dfcfcc570",
       "status": "matched"
@@ -107,6 +143,10 @@
       ],
       "arxiv_id": "1606.01541",
       "attempted_url": "https://aclanthology.org/D16-1127.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://aclanthology.org/D16-1127.pdf",
       "sha256": "61c3841a975c3787e09b7087f944d9963e563d1a1ddc535f79927e68bebf488c",
       "status": "matched"
@@ -132,7 +172,18 @@
         "https://arxiv.org/pdf/1603.06155"
       ],
       "arxiv_id": "1603.06155",
+      "s2_contexts": [
+        "…relies extensively on hand-coded rules, typically either building statistical models on top of heuristic rules or templates (Levin et al., 2000; Young et al., 2010; Walker et al., 2003; Pieraccini et al., 2009; Wang et al., 2011) or learning generation rules from a minimal set of authored…",
+        "eak with previous and contemporaneous dialog work that relies extensively on hand-coded rules, typically either building statistical models on top of heuristic rules or templates (Levin et al., 2000; Young et al., 2010; Walker et al., 2003; Pieraccini et al., 2009; Wang et al., 2011) or learning generation rules from a minimal set of authored rules or labels (Oh and Rudnicky, 2000; Ratnaparkhi, 2002; Banchs and Li,"
+      ],
+      "s2_intents": [
+        "background"
+      ],
       "attempted_url": "https://aclanthology.org/P16-1094.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://aclanthology.org/P16-1094.pdf",
       "sha256": "3f017ae099feff6181f73cefd16226c5a93222a9027a3242bfc6331884484879",
       "status": "matched"
@@ -151,6 +202,17 @@
       "cited_by_count": 1175,
       "pdf_url": null,
       "source": "https://openalex.org/W1975244201",
+      "s2_contexts": [
+        "These include: voice dialing [121], tourist information [28], [42], appointment scheduling [122], and car navigation [24].",
+        "entries; an indication of which system actions are available; properties of the dialog history, such as whether the top user goal/partition has been confirmed; the most likely previous user action; or combinations of these features [28], [37], [40], [42], [43].",
+        "Intermediate methods are possible as well, such as allowing every dialog act to be a candidate action, but constraining the slots that the act operates on using handcrafted heuristics [42].",
+        "For building practical systems with five summary-state components and ten distinct summary actions, 750–1000 grid points have been found to be sufficient when trained with around 100 000 simulated dialogs [42].",
+        "As in the value iteration case, the state discretization can be done by clustering neighboring points into distinct hard clusters [42], or soft clusters where the contribution of a belief point b̂ to the tallies qði; âÞ and nði; âÞ is reduced in proportion to its distance from the template point b̂i [64]."
+      ],
+      "s2_intents": [
+        "background"
+      ],
+      "s2_is_influential": true,
       "status": "no_link"
     },
     {
@@ -168,10 +230,20 @@
       "pdf_url": "https://arxiv.org/pdf/1711.01731",
       "source": "https://openalex.org/W4290742115",
       "arxiv_id": "1711.01731",
+      "s2_contexts": [
+        "A statistical dialog system maintains a distribution over multiple hypotheses of the true dialog state, facing with noisy conditions and ambiguity [104]."
+      ],
+      "s2_intents": [
+        "background"
+      ],
       "attempted_url": "https://arxiv.org/pdf/1711.01731",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/1711.01731",
       "sha256": "a514a3da23334ece899cf6965517664f1aa5e1229cdfcdc8a2dbbc97e9aa226d",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W1518951372",
@@ -194,6 +266,10 @@
       "source": "https://openalex.org/W1518951372",
       "index_pdf_url": "https://www.aclweb.org/anthology/N15-1020.pdf",
       "attempted_url": "https://aclanthology.org/N15-1020.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://aclanthology.org/N15-1020.pdf",
       "sha256": "8fe13fd1bde4eebfea1b6380ca606dbab7e3239573679d9c8fd9a9ca02e8a1e4",
       "status": "matched"
@@ -219,6 +295,10 @@
       ],
       "arxiv_id": "1606.03777",
       "attempted_url": "https://aclanthology.org/P17-1163.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://aclanthology.org/P17-1163.pdf",
       "sha256": "57e5cc2fbb9d58a4c22423c299b6bd08846b9aec770216869dfa95718daf6012",
       "status": "matched"
@@ -243,7 +323,14 @@
         "https://arxiv.org/pdf/1612.01627"
       ],
       "arxiv_id": "1612.01627",
+      "s2_contexts": [
+        "Dialog systems focus on helping people complete specific tasks in vertical domains (Young et al., 2010), while chatbots aim to naturally and meaningfully converse with humans on open domain topics (Ritter et al., 2011)."
+      ],
       "attempted_url": "https://aclanthology.org/P17-1046.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://aclanthology.org/P17-1046.pdf",
       "sha256": "2257209d11fcf90bb1a87024a9070f78d74c07ec8dd4e69e702adbc1ce7051c2",
       "status": "matched"
@@ -268,6 +355,10 @@
       "index_pdf_url": "https://link.springer.com/content/pdf/10.1007/s10462-020-09866-x.pdf",
       "arxiv_id": "1905.04071",
       "attempted_url": "https://arxiv.org/pdf/1905.04071",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/1905.04071",
       "sha256": "854c06789c1099f4d3fa1f598ab5ccdafc5b4fe220642d467ac376d6b7ba5048",
       "status": "matched"
@@ -286,7 +377,14 @@
       "pdf_url": "https://arxiv.org/pdf/1809.08267",
       "source": "https://openalex.org/W4205671217",
       "arxiv_id": "1809.08267",
+      "s2_contexts": [
+        "” Since exact optimization in POMDPs is computationally intractable, authors have studied approximation techniques (Roy et al., 2000; Williams and Young, 2007; Young et al., 2010; Li et al., 2009; Gašić and Young, 2014) and alternative representations such as the information states framework (Larsson and Traum, 2000; Daubigney et al."
+      ],
       "attempted_url": "https://arxiv.org/pdf/1809.08267",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/1809.08267",
       "sha256": "315dfbb56839d898a958d239f73acde9c7aba38ae3bac915240b2c99c5cccc7d",
       "status": "matched"
@@ -307,7 +405,19 @@
       "pdf_url": "https://arxiv.org/pdf/2105.04387",
       "source": "https://openalex.org/W3161207330",
       "arxiv_id": "2105.04387",
+      "s2_contexts": [
+        "Statistical methods (Lee, 2013; Lee and Eskenazi, 2013; Ren et al., 2013; Williams, 2013, 2014) also suffer from noisy conditions and ambiguity (Young et al., 2010).",
+        ", 2013; Williams, 2013, 2014) also suffer from noisy conditions and ambiguity (Young et al., 2010)."
+      ],
+      "s2_intents": [
+        "background",
+        "methodology"
+      ],
       "attempted_url": "https://arxiv.org/pdf/2105.04387",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2105.04387",
       "sha256": "fb53d97dd2ba5d69fcac7254f6a5d2c5c4a3bf543d3ebef3183b1bb57c7f0d16",
       "status": "matched"
@@ -341,6 +451,13 @@
       "cited_by_count": 390,
       "pdf_url": null,
       "source": "https://openalex.org/W2798914047",
+      "s2_contexts": [
+        "Recent experiments suggest that reinforcement learning is a promising paradigm to accomplish this task (Young et al., 1 http://github.com/WING-NUS/sequicity 2013a; Cuay´ahuitl et al., 2015; Liu and Lane, 2017), when state and action spaces are carefully designed (Young et al., 2010).",
+        ", 2015; Liu and Lane, 2017), when state and action spaces are carefully designed (Young et al., 2010)."
+      ],
+      "s2_intents": [
+        "background"
+      ],
       "status": "no_link"
     },
     {
@@ -357,6 +474,10 @@
       "pdf_url": "https://aclanthology.org/W14-4340.pdf",
       "source": "https://openalex.org/W2250297846",
       "attempted_url": "https://aclanthology.org/W14-4340.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://aclanthology.org/W14-4340.pdf",
       "sha256": "8c859c7479bed7371f8e13b35d2379bb63459177af3e5ffe4e48ad4798aac7f8",
       "status": "matched"
@@ -406,6 +527,18 @@
       "cited_by_count": 304,
       "pdf_url": "https://journals.uic.edu/ojs/index.php/dad/article/download/10729/9497",
       "source": "https://openalex.org/W2468710617",
+      "s2_contexts": [
+        "DSTC3 used all the data from DSTC2 as training set, as well as a new set of dialogs (also collected by Cambridge University researchers (Jurˇc´ıˇcek et al., 2011)) on a broader tourist information domain, covering bars and cafes in addition to restaurants.",
+        "However, the true state is typically not directly observable from the inputs, for a variety of reasons: errors in speech recognition and language understanding, ambiguous or underspeciﬁed utterances, unsignaled changes in the user’s goal, etc.",
+        "In end-to-end evaluations, generative approaches have been shown to yield better dialog performance than hand-crafted rules (Young et al., 2010; Thomson and Young, 2010).",
+        "Techniques have been ﬁelded which scale to realistically sized dialog problems and operate in real time (Young et al., 2010; Thomson and Young, 2010; Williams, 2010; Mehta et al., 2010).",
+        "In end-to-end dialog systems, dialog state tracking has been shown to improve overall system performance (Young et al., 2010; Thomson and Young, 2010)."
+      ],
+      "s2_intents": [
+        "background",
+        "methodology"
+      ],
+      "s2_is_influential": true,
       "status": "unsupported_source"
     },
     {
@@ -423,6 +556,18 @@
       "source": "https://openalex.org/W2914397182",
       "index_pdf_url": "https://www.sciencedirect.com/science/article/pii/S0885230819300919/pdf",
       "arxiv_id": "1901.07931",
+      "s2_contexts": [
+        "…complexities.4 We then implemented several automatic validation procedures for filtering the crowdsourced data in order to ad-\n2 Most dialogue systems also include a general intent of the utterance, such as inform, confirm, or request (Young et al. 2010; Wen et al. 2015b; Liu and Lane 2016).",
+        "In previous crowdsourcing tasks involving MRs, these were typically presented to workers in a textual form of dialogue acts (Young et al., 2010), such as the following:",
+        "…found in task-oriented domain-specific spoken dialogue systems – unordered sets of attributes (slots) and their values, e.g. (Mairesse et al. 2010; Young et al. 2010; Liu and Lane 2016).2 The list of possible attributes used in the MRs in our dataset with example values is shown in Table 1.",
+        "We focus on restaurant recommendations in our experiments, which, previously, have been widely explored in dialogue systems research, e.g. (Young et al. 2010; Henderson, Thomson, and Williams 2014; Wen et al. 2017).",
+        "In previous crowdsourcing tasks involving MRs, these were typically presented to workers in a textual form of dialogue acts (Young et al. 2010), such as the following:\ninform(type=hotel, pricerange=expensive)\nHowever, there is a limit in the semantic complexity that crowd workers can handle when…"
+      ],
+      "s2_intents": [
+        "background",
+        "methodology"
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -498,6 +643,12 @@
       "source": "https://openalex.org/W3156829097",
       "index_pdf_url": "https://link.springer.com/content/pdf/10.1007/s10462-022-10205-5.pdf",
       "arxiv_id": "2104.05565",
+      "s2_contexts": [
+        "For instance, POMDP-based conversational systems [135, 142, 127, 143, 22] emerged as a strategy to cope with uncertainty originating from the perceptual and semantic decoder components."
+      ],
+      "s2_intents": [
+        "background"
+      ],
       "status": "outside_budget"
     },
     {
@@ -552,6 +703,12 @@
         "https://arxiv.org/pdf/1606.05491"
       ],
       "arxiv_id": "1606.05491",
+      "s2_contexts": [
+        "The input to our generator are dialogue acts (DA) (Young et al., 2010) representing an action, such as inform or request, along with one or more attributes (slots) and their values."
+      ],
+      "s2_intents": [
+        "background"
+      ],
       "status": "outside_budget"
     }
   ],
@@ -566,17 +723,17 @@
       "fetched": 551,
       "unique_dois": 407,
       "matched": 21,
+      "with_contexts": 13,
       "has_more": false
     },
     "pdf_attempted": 12,
     "pdf_checked": 11,
-    "papers_with_hits": 10,
-    "marker_hits": 13,
+    "papers_with_hits": 11,
+    "marker_hits": 14,
     "statuses": {
       "parse_failed": 1,
-      "matched": 10,
+      "matched": 11,
       "no_link": 7,
-      "no_marker": 1,
       "unsupported_source": 1,
       "outside_budget": 5
     }
@@ -613,6 +770,19 @@
         10
       ],
       "snippet": "heuristic rules or templates (Levin et al., 2000; Young et al., 2010; Walker et al., 2003; Pieraccini et al.,",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4290742115-p2-4534",
+      "citing_id": "W4290742115",
+      "page": 2,
+      "marker": "[117]",
+      "title_pages": [],
+      "snippet": "dialog state, facing with noisy conditions and ambiguity [117]. In Dialog State Track - ing Challenge",
+      "style": "numeric",
+      "reference_numbers": [
+        117
+      ],
       "excerpt_only": true
     },
     {

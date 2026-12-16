@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "retrieved_at": "2026-12-16T14:34:37.249977+00:00",
+  "retrieved_at": "2026-12-16T15:42:36.810039+00:00",
   "scholar": {
     "name": "俞凯",
     "english_name": "Kai Yu",
@@ -9,7 +9,26 @@
     "seed_doi": "10.5087/dad.2016.303",
     "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
     "candidate_author_id": "A5043098653",
-    "identity_status": "seed_only"
+    "identity_status": "confirmed",
+    "identity_evidence": {
+      "verified_at": "2026-12-16",
+      "orcid": "https://orcid.org/0000-0002-7102-9826",
+      "signals": [
+        {
+          "source": "https://api.openalex.org/authors/A5043098653",
+          "fact": "display_name=Kai Yu，display_name_alternatives 含 俞凯；orcid=0000-0002-7102-9826；机构时间线：University of Cambridge 2004–2012，Shanghai Jiao Tong University 2012–2026；研究领域为语音识别、自然语言处理。"
+        },
+        {
+          "source": "https://pub.orcid.org/v3.0/0000-0002-7102-9826",
+          "fact": "ORCID 公开记录：given-names=Kai，family-name=Yu；employments 均为 Shanghai Jiao Tong University，role-title=Professor，至今在职。"
+        },
+        {
+          "source": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+          "fact": "上海交通大学计算机学院教师主页：俞凯，特聘教授、博导，邮箱 kai.yu@sjtu.edu.cn；2002–2006 剑桥大学工程系博士，2012 年回国在上海交通大学创立智能语音实验室；ISCA Fellow、IEEE Fellow；研究方向涵盖语音信号处理、语音识别及合成、语言理解、对话管理。与 OpenAlex 机构时间线（剑桥 2004–2012 → 交大 2012 起）一致。"
+        }
+      ],
+      "residual_uncertainty": "OpenAlex 索引中仍可能存在同名作者的个别误挂论文；代表作与施引论文的作者归属由 agent/selection.py 的机构与时间窗规则进一步逐条审计，不以本配置代替逐篇核验。"
+    }
   },
   "seed": {
     "id": "W3175488485",
@@ -72,10 +91,22 @@
       "source": "https://openalex.org/W7133239790",
       "index_pdf_url": "https://proceedings.neurips.cc/paper_files/paper/2023/file/83fc8fab1710363050bbd1d4b8cc0021-Paper-Datasets_and_Benchmarks.pdf",
       "arxiv_id": "2305.03111",
+      "s2_contexts": [
+        "While seq2AST-based methods [44, 4] are also effective in text-to-SQL, actually their grammar rules utilized during decoding are constrained on specific datasets [26].",
+        "RATSQL [43], SDSQL [17], LGESQL [5], and S 2 SQL [18], Proton [44] enhance the representation learning of natural language questions and database schema via relational graph neural network.",
+        "RATSQL [44], SDSQL [17], LGESQL [4], and S(2)SQL [18], Proton [45] enhance the representation learning of natural language questions and database schema via relational graph neural network."
+      ],
+      "s2_intents": [
+        "methodology"
+      ],
       "attempted_url": "https://arxiv.org/pdf/2305.03111",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2305.03111",
       "sha256": "5cdc69d8a7fbd9013efa221aeb9f8f917d43b9790d02a173635455e69403e28c",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W7133205963",
@@ -91,7 +122,23 @@
       "source": "https://openalex.org/W7133205963",
       "index_pdf_url": "https://proceedings.neurips.cc/paper_files/paper/2023/file/72223cc66f63ca1aa59edaec1b3670e6-Paper-Conference.pdf",
       "arxiv_id": "2304.11015",
+      "s2_contexts": [
+        "…LSTM in IRNet (Graves and Graves, 2012), convolutional neural networks in RYANSQL (Choi et al., 2021), pretrained language models such as BERT in SQLova (Hwang et al., 2019) and graph neural networks in RATSQL (Wang et al., 2019), SADGA (Cai et al., 2021), and LGESQL (Cao et al., 2021).",
+        "It is shown to help with the generalizability across domains and the synthesis of complex queries (Lei et al., 2020), making it a critical preliminary step in almost all existing text-to-SQL methods (Cao et al., 2021; Wang et al., 2019; Guo et al., 2019; Xuan et al., 2021).",
+        "Sequence-to-sequence models (Sutskever et al., 2014) have shown great potential in code generation tasks including text-to-SQL The key idea is to jointly encode a given natural language question together with the database schema and leverage a decoder to predict the target SQL On the encoder side, learning a representation for the question and the database schema is carried out using bidirectional LSTM in IRNet (Graves and Graves, 2012), convolutional neural networks in RYANSQL (Choi et al., 2021), pretrained language models such as BERT in SQLova (Hwang et al., 2019) and graph neural networks",
+        "The generation-based methods (Guo et al., 2019; Wang et al., 2019; Cao et al., 2021; Huang et al., 2021) decode the SQL query as an abstract syntax tree.",
+        ", 2020), making it a critical preliminary step in almost all existing text-to-SQL methods (Cao et al., 2021; Wang et al., 2019; Guo et al., 2019; Xuan et al., 2021)."
+      ],
+      "s2_intents": [
+        "methodology",
+        "background"
+      ],
+      "s2_is_influential": true,
       "attempted_url": "https://arxiv.org/pdf/2304.11015",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2304.11015",
       "sha256": "ceee8729821dcd776c559baff20f6f1af0e1c0372fef895024b52d9ef76db283",
       "status": "matched"
@@ -113,7 +160,19 @@
         "https://arxiv.org/pdf/2109.05093"
       ],
       "arxiv_id": "2109.05093",
+      "s2_contexts": [
+        "These numbers are on par or higher than those of the closest competitor, LGESQL + ELECTRA (Cao et al., 2021) (see Table 1).",
+        "In order to compare P ICARD with the ﬁltering-by-validity approach of Suhr et al. (2020) (Xu et al., 2021) 75.0 - 70.9 - LGESQL + ELECTRA † (Cao et al., 2021) 75.1 - 72.0 - T5-Base (Shaw et al., 2021) 57.1 - - - T5-3B (Shaw et al., 2021) 70.0 - - -"
+      ],
+      "s2_intents": [
+        "background"
+      ],
+      "s2_is_influential": true,
       "attempted_url": "https://aclanthology.org/2021.emnlp-main.779.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://aclanthology.org/2021.emnlp-main.779.pdf",
       "sha256": "500a85a62dd245a2a3ce17e2117e22c35a4a6fb38dc02a4f5e51e7f0ea5cc4d6",
       "status": "matched"
@@ -135,6 +194,10 @@
       "index_pdf_url": "https://ojs.aaai.org/index.php/AAAI/article/download/26535/26307",
       "arxiv_id": "2302.05965",
       "attempted_url": "https://arxiv.org/pdf/2302.05965",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2302.05965",
       "sha256": "0103be09f523b09c1a76351829f8bf33f9b27e761482e65ca2b6b8fc521f57f4",
       "status": "matched"
@@ -162,9 +225,13 @@
       "index_pdf_url": "https://dl.acm.org/doi/pdf/10.1145/3654930",
       "arxiv_id": "2402.16347",
       "attempted_url": "https://arxiv.org/pdf/2402.16347",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2402.16347",
       "sha256": "3e42f4ff6f976539dec574db23445c8a49169878aa4c00220f9bc15efd7f6deb",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W4384615768",
@@ -185,7 +252,17 @@
       "pdf_url": "https://arxiv.org/pdf/2307.07306",
       "source": "https://openalex.org/W4384615768",
       "arxiv_id": "2307.07306",
+      "s2_contexts": [
+        "To tackle these constraints, researchers utilize graph neural networks, treating the database schema as a graph, to better integrate structural information (Wang et al., 2020; Cao et al., 2021)."
+      ],
+      "s2_intents": [
+        "methodology"
+      ],
       "attempted_url": "https://arxiv.org/pdf/2307.07306",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2307.07306",
       "sha256": "f1e2e1f886f2c541c8eda3de526a814dfe3595112fdddb8c5c5e83ee1545a2a0",
       "status": "matched"
@@ -206,7 +283,17 @@
       "pdf_url": "https://arxiv.org/pdf/2405.16755",
       "source": "https://openalex.org/W4399115971",
       "arxiv_id": "2405.16755",
+      "s2_contexts": [
+        "Additionally, SADGA [Cai et al., 2021] and LGESQL [Cao et al., 2021] have adopted graph neural networks to represent the relational structures between the database schema and the queries."
+      ],
+      "s2_intents": [
+        "methodology"
+      ],
       "attempted_url": "https://arxiv.org/pdf/2405.16755",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2405.16755",
       "sha256": "6013e706475b22826b1793e5471fcd5af4c33097f2e885f5e1db38d0300a1a79",
       "status": "matched"
@@ -232,10 +319,17 @@
       "pdf_url": "https://arxiv.org/pdf/2408.05109",
       "source": "https://openalex.org/W4412623423",
       "arxiv_id": "2408.05109",
+      "s2_contexts": [
+        "G 3 R [73] uses the LGESQL [107] encoder and Graph Attention Network (GAT) [108] to capture multi-source heterogeneous information."
+      ],
       "attempted_url": "https://arxiv.org/pdf/2408.05109",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2408.05109",
       "sha256": "5f9f6d02c11493e36ba929c9964c4ddc3238d69884430f5ec0734aaf1717ddf1",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W4317716303",
@@ -273,7 +367,15 @@
       "source": "https://openalex.org/W4403854021",
       "index_pdf_url": "https://proceedings.iclr.cc/paper_files/paper/2025/file/974ff7b5bf08dbf9400b5d599a39c77f-Paper-Conference.pdf",
       "arxiv_id": "2410.01943",
+      "s2_contexts": [
+        "In the broader code generation domain, utilizing LLMs to generate a wide range of diverse candidates and select the best one has proven to be effective (Li et al., 2022; Ni et al., 2023; Chen et al., 2021).",
+        "…sequence-to-sequence architectures, encoding user queries and database schemas using models such as Graph Neural Networks (GNNs), Recurrent Neural Networks (RNNs), Long Short-Term Memory (LSTM) networks, and pre-trained transformer encoders (Hwang et al., 2019; Cai et al., 2021; Cao et al., 2021)."
+      ],
       "attempted_url": "https://arxiv.org/pdf/2410.01943",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2410.01943",
       "sha256": "61d1e379e733c38ed68a5a59cf3c96ac13941757957420ebc646883a03357fea",
       "status": "matched"
@@ -293,7 +395,22 @@
       "pdf_url": "https://arxiv.org/pdf/2303.13547",
       "source": "https://openalex.org/W4361019453",
       "arxiv_id": "2303.13547",
+      "s2_contexts": [
+        ", 2019) and LGESQL (Cao et al., 2021), which generate only SQL skeletons without generating values.",
+        "Due to our exclusive reliance on execution-based evaluation, we did not employ baselines such as RatSQL (Wang et al., 2019) and LGESQL (Cao et al., 2021), which generate only SQL skeletons without generating values.",
+        ", 2019) and LGESQL (Cao et al., 2021) have achieved excellent results.",
+        "On the classic Spider dataset (Yu et al., 2018), many classic works such as RatSQL (Wang et al., 2019) and LGESQL (Cao et al., 2021) have achieved excellent results."
+      ],
+      "s2_intents": [
+        "methodology",
+        "background"
+      ],
+      "s2_is_influential": true,
       "attempted_url": "https://arxiv.org/pdf/2303.13547",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2303.13547",
       "sha256": "db79ddf4411915f6c129f4a707b8476912c1585734698688584ffdac8f64d11d",
       "status": "matched"
@@ -320,7 +437,23 @@
       "source": "https://openalex.org/W4382202695",
       "index_pdf_url": "https://ojs.aaai.org/index.php/AAAI/article/download/26536/26308",
       "arxiv_id": "2301.07507",
+      "s2_contexts": [
+        "Later, the graph-based encoders have been successfully proved its effectiveness in text-to-SQL tasks, for example, some works (Bogin, Berant, and Gardner 2019; Chen et al. 2021) construct the schema graph and enhance the representations of inputs.",
+        "RATSQL (Wang et al. 2020a), SDSQL (Hui et al. 2021b), LGESQL (Cao et al. 2021), S 2 SQL (Hui et al. 2022) further improve structural reasoning through modelling relations between schema and questions.",
+        "B RIDGE Mode Previous works (Cao et al. 2021; Hui et al. 2022) through adding the dummy edges called N O -",
+        "Inspired by (Wang et al. 2020a; Cao et al. 2021; Qin et al. 2022b; Hui et al. 2022), we enumerated a list of pre-defined relations to connect nodes.",
+        "The major challenge towards domain generalization (Wang et al. 2020a; Cao et al. 2021; Wang et al. 2022; Cai et al. 2021; Hui et al. 2022) is that generating structure-rich SQLs requires (potentially multi-hop) reasoning , i.e. the ability to properly contextualize a user question against a given…"
+      ],
+      "s2_intents": [
+        "methodology",
+        "background"
+      ],
+      "s2_is_influential": true,
       "attempted_url": "https://arxiv.org/pdf/2301.07507",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2301.07507",
       "sha256": "d41ef23656bb388829ab567ee3bc1b74e75732fda720483d075f23c6406bd084",
       "status": "matched"
@@ -348,10 +481,17 @@
       "pdf_url": "https://arxiv.org/pdf/2503.02240",
       "source": "https://openalex.org/W4413978227",
       "arxiv_id": "2503.02240",
+      "s2_contexts": [
+        "Some studies enhance encoders by incorporating graph relation information [6, 7, 44, 75] or by leveraging pre-training techniques [12, 84, 85]."
+      ],
       "attempted_url": "https://arxiv.org/pdf/2503.02240",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2503.02240",
       "sha256": "768f451fb418e4c2925cbb71e527028fb9a454322c6714214e49ebb55f291a3e",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W4404782579",
@@ -369,6 +509,12 @@
         "https://arxiv.org/pdf/2402.01117"
       ],
       "arxiv_id": "2402.01117",
+      "s2_contexts": [
+        "In prior studies, schema linking has primarily been accomplished through in-context learning methods or implicitly during the fine-tuning process for SQL generation (Pourreza and Rafiei, 2023; Cao et al., 2021; Guo et al., 2019; Xu et al., 2021)."
+      ],
+      "s2_intents": [
+        "background"
+      ],
       "status": "outside_budget"
     },
     {
@@ -394,6 +540,18 @@
         "https://arxiv.org/pdf/2205.06983"
       ],
       "arxiv_id": "2205.06983",
+      "s2_contexts": [
+        "Previous works use an extra step to aggregate multiple subword tokens to obtain a single embedding for each item in the interaction graph, such as mean pooling, attentive pooling, or with BiLSTMs (Wang et al., 2020a; Cao et al., 2021).",
+        ", 2021), SmBoP (Rubin and Berant, 2021), LGESQL (Cao et al., 2021), S(2)SQL (Hui et al.",
+        "Existing methods either use BERT output as the input embedding of the speciﬁ-cally designed model (Cao et al., 2021; Choi et al., 2021; Wang et al., 2020a; Guo et al., 2019), or stack a speciﬁc decoder on top of BERT (Lin et al., 2020a).",
+        "1 and is also widely used in many graph-structured models (Wang et al., 2020a; Cao et al., 2021).",
+        "This relation is denoted as VALUE-MATCH in Table 1 and is also widely used in many graph-structured models (Wang et al., 2020a; Cao et al., 2021)."
+      ],
+      "s2_intents": [
+        "methodology",
+        "background"
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -440,6 +598,14 @@
         "https://arxiv.org/pdf/2310.17342"
       ],
       "arxiv_id": "2310.17342",
+      "s2_contexts": [
+        "Schema linking (Bogin et al., 2019; Wang et al., 2020; Cao et al., 2021) is a commonly used algorithm for building the input graph.",
+        "RATSQL model (Wang et al., 2020) and LGESQL model (Cao et al., 2021) are AST-based approaches, where AST is the ab-breviation of the abstract syntax tree."
+      ],
+      "s2_intents": [
+        "methodology",
+        "background"
+      ],
       "status": "outside_budget"
     },
     {
@@ -457,6 +623,17 @@
       "cited_by_count": 148,
       "pdf_url": null,
       "source": "https://openalex.org/W4389495228",
+      "s2_contexts": [
+        "To establish a strong foundation, our model integrates two cutting-edge graph-based representation models: 1) RAT-SQL [10]; and 2) LGESQL [16].",
+        "The most cutting-edge method, RATSQL [10], [16], used a complete relation-based GAT and achieves the best results by employing a relation-aware transformer.",
+        "LGESQL is a seq-to-seq line graph-enhanced model for mining underlying relational features without constructing metapaths [16].",
+        "The Spider dataset encompasses various domain-speciﬁc datasets, including but not limited to Restaurants [44], GeoQuery [45], Scholar [4], Academic [46], Yelp , and IMDB [47] 2) Baselines: Three baseline models were selected for this study, namely RAT-SQL [10], LGESQL [16], and SADGA [17].",
+        "Subsequently,researchersdevelopedenhancedmodelsdrawing uponRATSQL,includingLGESQL[16],andSADGA[17]."
+      ],
+      "s2_intents": [
+        "methodology"
+      ],
+      "s2_is_influential": true,
       "status": "no_link"
     },
     {
@@ -480,6 +657,14 @@
         "https://arxiv.org/pdf/2405.15307"
       ],
       "arxiv_id": "2405.15307",
+      "s2_contexts": [
+        "Text-to-SQL, which aims to convert natural language (NL) queries to executable SQL queries, facilitates access to ubiquitous relational data for a broader range of non-technical users, thereby at-tracting remarkable attention (Cai et al., 2018; Yu et al., 2018a; Wang et al., 2020; Cao et al., 2021).",
+        "Based on this strategy, we further propose TA-SQL, a framework to mitigate hallucinations at each stage of this process."
+      ],
+      "s2_intents": [
+        "methodology",
+        "background"
+      ],
       "status": "outside_budget"
     },
     {
@@ -502,6 +687,12 @@
         "https://arxiv.org/pdf/2408.03256"
       ],
       "arxiv_id": "2408.03256",
+      "s2_contexts": [
+        "…early methods like IRNET (Guo et al., 2019) focused on learning representations using attention-based models, while subsequent works introduced fine-tuning based models (Bogin et al., 2019; Wang et al., 2020; Cao et al., 2021; Hui et al., 2022; Li et al., 2023a; Liu et al., 2021; Shi et al., 2021)."
+      ],
+      "s2_intents": [
+        "methodology"
+      ],
       "status": "outside_budget"
     },
     {
@@ -526,6 +717,18 @@
         "https://arxiv.org/pdf/2203.06958"
       ],
       "arxiv_id": "2203.06958",
+      "s2_contexts": [
+        "many state-of-the-art models have been further developed (Chen et al., 2021; Cao et al., 2021).",
+        "Similarity, the accuracy of the SOTA model LGESQL + ELECTRA is 72.0% on the hidden test set, and 75.1% on the development set, while S 2 SQL + ELECTRA can reach 72.1% test and 76.4 development accuracy.",
+        "For a detailed description of the decoder, please refer to the work of (Wang et al., 2020; Cao et al., 2021).",
+        "• LGESQL (Cao et al., 2021) a line graph enModel Dev.",
+        "…and Berant, 2021; Hui et al., 2021b) as well as table-based pre-training (Yin et al., 2020; Yu et al., 2021; Deng et al., 2020; Shi et al., 2021; Wang et al., 2021b The most recent approaches (Wang et al., 2020; Cao et al., 2021) achieved the best performance through relation-aware transformer."
+      ],
+      "s2_intents": [
+        "methodology",
+        "background"
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -547,6 +750,14 @@
       "pdf_url": "https://arxiv.org/pdf/2401.10506",
       "source": "https://openalex.org/W4398234583",
       "arxiv_id": "2401.10506",
+      "s2_contexts": [
+        "In this section, we formalize the problem of Text-to-SQL for finance and introduce the related techniques employed in our proposed method, including data augment based on LLMs, schema linking, large language models, low-rank adaption, and self-consistency.",
+        "Consequently, it can effectively enhance the quality of generated SQL queries."
+      ],
+      "s2_intents": [
+        "methodology",
+        "background"
+      ],
       "status": "outside_budget"
     },
     {
@@ -564,6 +775,12 @@
       "pdf_url": "https://arxiv.org/pdf/2410.06011",
       "source": "https://openalex.org/W4403344290",
       "arxiv_id": "2410.06011",
+      "s2_contexts": [
+        "LGESQL [97] uses graph representation learning for schema linking in Text-to-SQL query generation."
+      ],
+      "s2_intents": [
+        "methodology"
+      ],
       "status": "outside_budget"
     },
     {
@@ -585,6 +802,9 @@
       "pdf_url": "https://arxiv.org/pdf/2503.23157",
       "source": "https://openalex.org/W4417222331",
       "arxiv_id": "2503.23157",
+      "s2_contexts": [
+        "Accurate SQL generation requires both deep understanding of natural language and sophisticated reasoning over complex database schemas (Cao et al., 2021; Talaei et al., 2024; Pourreza & Rafiei, 2024a)."
+      ],
       "status": "outside_budget"
     },
     {
@@ -608,6 +828,12 @@
       "pdf_url": "https://arxiv.org/pdf/2403.20014",
       "source": "https://openalex.org/W4400909566",
       "arxiv_id": "2403.20014",
+      "s2_contexts": [
+        "Such fine-tuning techniques empower the development of custom modules on the foundation of PLMs. Works like RAT-SQL [43], GNN [44], GlobalGNN [45] BIRDGE [19], LGESQL [46], S 2 SQL [47], RASAT [32] and Graphix-T5 [33] have introduced novel encoder architectures for enhanced semantic comprehension."
+      ],
+      "s2_intents": [
+        "methodology"
+      ],
       "status": "outside_budget"
     }
   ],
@@ -622,21 +848,51 @@
       "fetched": 254,
       "unique_dois": 237,
       "matched": 25,
+      "with_contexts": 21,
       "has_more": false
     },
     "pdf_attempted": 12,
     "pdf_checked": 12,
-    "papers_with_hits": 8,
-    "marker_hits": 21,
+    "papers_with_hits": 12,
+    "marker_hits": 26,
     "statuses": {
-      "no_marker": 4,
-      "matched": 8,
+      "matched": 12,
       "unsupported_source": 1,
       "outside_budget": 11,
       "no_link": 1
     }
   },
   "contexts": [
+    {
+      "id": "W7133239790-p22-2319",
+      "citing_id": "W7133239790",
+      "page": 22,
+      "marker": "[43, 5]",
+      "title_pages": [
+        11
+      ],
+      "snippet": "end-to-end fashion by easily fine-tuning. While seq2ASTbased methods [43, 5] are also effective in text-to-SQL, actually their grammar",
+      "style": "numeric",
+      "reference_numbers": [
+        5
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7133239790-p28-766",
+      "citing_id": "W7133239790",
+      "page": 28,
+      "marker": "[5]",
+      "title_pages": [
+        11
+      ],
+      "snippet": "encoded intermediate representations. RATSQL [43], SDSQL [17], LGESQL [5], and S2SQL [18], Proton [44] enhance the",
+      "style": "numeric",
+      "reference_numbers": [
+        5
+      ],
+      "excerpt_only": true
+    },
     {
       "id": "W7133205963-p3-678",
       "citing_id": "W7133205963",
@@ -744,6 +1000,19 @@
       "excerpt_only": true
     },
     {
+      "id": "W4399175046-p3-3915",
+      "citing_id": "W4399175046",
+      "page": 3,
+      "marker": "[5, 67]",
+      "title_pages": [],
+      "snippet": "tokens, tables, and columns using graph-relational neural networks [5, 67]. Some other efforts focus on injecting SQL",
+      "style": "numeric",
+      "reference_numbers": [
+        5
+      ],
+      "excerpt_only": true
+    },
+    {
       "id": "W4384615768-p2-1026",
       "citing_id": "W4384615768",
       "page": 2,
@@ -761,6 +1030,21 @@
         11
       ],
       "snippet": "SADGA (Cai et al., 2021) and LGESQL (Cao et al., 2021) employed graph neural networks for schema-query relationships.",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4412623423-p10-2511",
+      "citing_id": "W4412623423",
+      "page": 10,
+      "marker": "[107]",
+      "title_pages": [
+        20
+      ],
+      "snippet": "semantic understanding. G 3R [73] uses the LGESQL [107] encoder and Graph Attention Network (GAT) [108] to",
+      "style": "numeric",
+      "reference_numbers": [
+        107
+      ],
       "excerpt_only": true
     },
     {
@@ -856,6 +1140,19 @@
         8
       ],
       "snippet": "A Fine-grained Syntax Relations The previous work (Cao et al. 2021; Wang et al. 2020a), which employed distances",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4413978227-p3-1060",
+      "citing_id": "W4413978227",
+      "page": 3,
+      "marker": "[6, 7, 44, 75]",
+      "title_pages": [],
+      "snippet": "studies enhance encoders by incorporating graph relation information [6, 7, 44, 75] or by leveraging pre-training techniques [12, 84, 85].",
+      "style": "numeric",
+      "reference_numbers": [
+        7
+      ],
       "excerpt_only": true
     }
   ],

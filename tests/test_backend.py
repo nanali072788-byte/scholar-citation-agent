@@ -93,6 +93,40 @@ class AcquisitionTests(unittest.TestCase):
         self.assertEqual(arxiv_year("0704.0001"), 2007)
         self.assertIsNone(arxiv_id({"locations": [{"pdf_url": "https://example.org/a.pdf"}]}))
 
+    def test_numeric_citation_through_reference_entry(self):
+        from backend.tools.pdf import locate_numeric
+        seed = self.data["seed"]
+        pages = [
+            "We follow prior work [3] and compare with [2, 4]. Related lines cite [1-3].",
+            "References\n[1] A. Paper. 2020.\n[3] Kai Sun, Qizhe Xie, Kai Yu. "
+            + seed["title"] + ". In ACL. 2016.\n[4] B. Paper. 2017.",
+        ]
+        hits = locate_numeric(pages, seed, "W1")
+        self.assertEqual([(h["page"], h["marker"], h["style"]) for h in hits],
+                         [(1, "[3]", "numeric"), (1, "[1-3]", "numeric")])
+        self.assertEqual(hits[0]["reference_numbers"], [3])
+        self.assertEqual(hits[0]["title_pages"], [2])
+        self.assertIn(hits[0]["marker"], hits[0]["snippet"])
+        self.assertTrue(all(h["id"].startswith("W1-p1-") for h in hits))
+
+    def test_numeric_locate_matches_arxiv_id_and_ignores_reference_anchor(self):
+        from backend.tools.pdf import locate_numeric
+        seed = dict(self.data["seed"], arxiv_id="2410.06885")
+        pages = [
+            "As shown in [7], the method improves accuracy.",
+            "Bibliography\n[7] Yushen Chen et al. Some renamed title. CoRR, abs/2410.06885, 2024.\n"
+            "[8] Unrelated.",
+        ]
+        hits = locate_numeric(pages, seed, "W2")
+        self.assertEqual([(h["page"], h["marker"]) for h in hits], [(1, "[7]")])
+
+    def test_citation_status_marks_unsupported_edges(self):
+        from backend.tools.pdf import citation_status
+        self.assertEqual(citation_status({}, [{"id": "x"}]), "matched")
+        self.assertEqual(citation_status({"citation_check": {"title_in_text": False}}, []), "unverified_edge")
+        self.assertEqual(citation_status({"citation_check": {"title_in_text": True}}, []), "no_marker")
+        self.assertEqual(citation_status({}, []), "no_marker")
+
     def test_s2_falls_back_to_arxiv(self):
         from backend.tools import semantic_scholar
         bundle = {"seed": dict(self.data["seed"], doi="https://doi.org/10.1/missing", arxiv_id="2410.06885"),
@@ -101,15 +135,21 @@ class AcquisitionTests(unittest.TestCase):
         client = Mock()
         client.get.side_effect = [FetchError("http_404"),
                                   {"title": "T", "year": 2024},
-                                  {"data": [{"citingPaper": {"paperId": "p1", "externalIds": {"DOI": "10.2/cited"}}}],
+                                  {"data": [{"citingPaper": {"paperId": "p1", "externalIds": {"DOI": "10.2/cited"}},
+                                             "contexts": ["F5-TTS [32] improves naturalness."],
+                                             "intents": ["method"], "isInfluential": True}],
                                    "next": None}]
         with TemporaryDirectory() as d, patch.dict("os.environ", {"S2_API_KEY": "k"}):
             semantic_scholar.crosscheck(client, Path(d), bundle)
         self.assertEqual(client.get.call_args_list[1].args[0],
                          "https://api.semanticscholar.org/graph/v1/paper/ARXIV:2410.06885")
         s2 = bundle["coverage"]["s2"]
-        self.assertEqual((s2["status"], s2["lookup"], s2["matched"]), ("ok", "arxiv", 1))
+        self.assertEqual((s2["status"], s2["lookup"], s2["matched"], s2["with_contexts"]),
+                         ("ok", "arxiv", 1, 1))
         self.assertEqual(bundle["citing"][0]["s2_paper_id"], "p1")
+        self.assertEqual(bundle["citing"][0]["s2_contexts"], ["F5-TTS [32] improves naturalness."])
+        self.assertEqual(bundle["citing"][0]["s2_intents"], ["method"])
+        self.assertTrue(bundle["citing"][0]["s2_is_influential"])
         self.assertTrue(all(isinstance(y, int) for y in bundle["seed"]["alternate_years"]))
 
     def test_preferred_public_pdf(self):

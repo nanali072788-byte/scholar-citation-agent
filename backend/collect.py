@@ -9,7 +9,7 @@ from .storage import ROOT, event, load, new_run, now, save
 from .tools.http import Client, FetchError
 from .tools.openalex import OpenAlex
 from .tools.semantic_scholar import crosscheck
-from .tools.pdf import download, inspect_pdf, public_url
+from .tools.pdf import citation_status, download, inspect_pdf, public_url
 
 
 def scan(bundle, folder, client, budget, marker=None):
@@ -31,7 +31,7 @@ def scan(bundle, folder, client, budget, marker=None):
                 hits = inspect_pdf(row, bundle["seed"], path, url, marker,
                                    folder / "parsed" / (row["id"] + ".json"))
                 bundle["contexts"].extend(hits)
-                row["status"] = "matched" if hits else "no_marker"
+                row["status"] = citation_status(row, hits)
             except FetchError as exc:
                 row.update(status="download_failed", error=str(exc))
             except Exception as exc:
@@ -43,7 +43,8 @@ def scan(bundle, folder, client, budget, marker=None):
         event(folder, "pdf", citing_id=row["id"], status=row["status"],
               error=row.get("error"), cached=row.get("cached"))
     counts = Counter(row["status"] for row in bundle["citing"])
-    bundle["coverage"].update(pdf_attempted=attempted, pdf_checked=counts["matched"] + counts["no_marker"],
+    bundle["coverage"].update(pdf_attempted=attempted,
+                              pdf_checked=sum(1 for row in bundle["citing"] if row.get("checked_url")),
                               papers_with_hits=counts["matched"], marker_hits=len(bundle["contexts"]),
                               statuses=dict(counts))
 

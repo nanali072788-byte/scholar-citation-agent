@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "retrieved_at": "2026-12-16T14:33:28.196306+00:00",
+  "retrieved_at": "2026-12-16T15:43:22.099304+00:00",
   "scholar": {
     "name": "俞凯",
     "english_name": "Kai Yu",
@@ -9,7 +9,26 @@
     "seed_doi": "10.5087/dad.2016.303",
     "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
     "candidate_author_id": "A5043098653",
-    "identity_status": "seed_only"
+    "identity_status": "confirmed",
+    "identity_evidence": {
+      "verified_at": "2026-12-16",
+      "orcid": "https://orcid.org/0000-0002-7102-9826",
+      "signals": [
+        {
+          "source": "https://api.openalex.org/authors/A5043098653",
+          "fact": "display_name=Kai Yu，display_name_alternatives 含 俞凯；orcid=0000-0002-7102-9826；机构时间线：University of Cambridge 2004–2012，Shanghai Jiao Tong University 2012–2026；研究领域为语音识别、自然语言处理。"
+        },
+        {
+          "source": "https://pub.orcid.org/v3.0/0000-0002-7102-9826",
+          "fact": "ORCID 公开记录：given-names=Kai，family-name=Yu；employments 均为 Shanghai Jiao Tong University，role-title=Professor，至今在职。"
+        },
+        {
+          "source": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+          "fact": "上海交通大学计算机学院教师主页：俞凯，特聘教授、博导，邮箱 kai.yu@sjtu.edu.cn；2002–2006 剑桥大学工程系博士，2012 年回国在上海交通大学创立智能语音实验室；ISCA Fellow、IEEE Fellow；研究方向涵盖语音信号处理、语音识别及合成、语言理解、对话管理。与 OpenAlex 机构时间线（剑桥 2004–2012 → 交大 2012 起）一致。"
+        }
+      ],
+      "residual_uncertainty": "OpenAlex 索引中仍可能存在同名作者的个别误挂论文；代表作与施引论文的作者归属由 agent/selection.py 的机构与时间窗规则进一步逐条审计，不以本配置代替逐篇核验。"
+    }
   },
   "seed": {
     "id": "W4412945617",
@@ -72,6 +91,10 @@
       "source": "https://openalex.org/W4409051416",
       "arxiv_id": "2503.20215",
       "attempted_url": "https://arxiv.org/pdf/2503.20215",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2503.20215",
       "sha256": "95906505512440a3a32c37b10a6aeeef092c44d60fcfaebfb309950685b7cbf1",
       "status": "matched"
@@ -125,7 +148,16 @@
       "pdf_url": "https://arxiv.org/pdf/2509.17765",
       "source": "https://openalex.org/W4415255153",
       "arxiv_id": "2509.17765",
+      "s2_contexts": [
+        "Seed-TTS ICL (Anastassiou et al., 2024) 1.11 | 2.24 Seed-TTS RL (Anastassiou et al., 2024) 1.00 | 1.94 MaskGCT (Wang et al., 2024c) 2.27 | 2.62 E2 TTS (Eskimez et al., 2024) 1.97 | 2.19 F5-TTS (Chen et al., 2024c) 1.56 | 1.83 Spark TTS (Wang et al., 2025b) 1.20 | 1.98 CosyVoice 2 (Du et al., 2024) 1.45 | 2.57 CosyVoice 3 (Du et al., 2025) 0.71 | 1.45 Qwen2.",
+        "…| 2.24 Seed-TTS RL (Anastassiou et al., 2024) 1.00 | 1.94 MaskGCT (Wang et al., 2024c) 2.27 | 2.62 E2 TTS (Eskimez et al., 2024) 1.97 | 2.19 F5-TTS (Chen et al., 2024c) 1.56 | 1.83 Spark TTS (Wang et al., 2025b) 1.20 | 1.98 CosyVoice 2 (Du et al., 2024) 1.45 | 2.57 CosyVoice 3 (Du et al., 2025)…"
+      ],
+      "s2_is_influential": true,
       "attempted_url": "https://arxiv.org/pdf/2509.17765",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2509.17765",
       "sha256": "24486e19a59015a1ae450ba35a75e80054916561f66feba75e3932130e9e711b",
       "status": "matched"
@@ -160,10 +192,17 @@
       "pdf_url": "https://arxiv.org/pdf/2412.10117",
       "source": "https://openalex.org/W4405433404",
       "arxiv_id": "2412.10117",
+      "s2_contexts": [
+        "Recent research indicates simpler approaches for text-speech alignment in NAR TTS models, such as E2 TTS [31], F5-TTS [32] and Seed-TTS [33]."
+      ],
       "attempted_url": "https://arxiv.org/pdf/2412.10117",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2412.10117",
       "sha256": "b407f3e132f6ca73adb44f94b8d14963e005d6d61e80b47bc79615b7dddc3e74",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W7154947098",
@@ -178,6 +217,10 @@
       "source": "https://openalex.org/W7154947098",
       "arxiv_id": "2604.15804",
       "attempted_url": "https://arxiv.org/pdf/2604.15804",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2604.15804",
       "sha256": "ddd68086e90fa908d65731effdc345a1ac2d9a0c8ef8a15fb73463de95bcf364",
       "status": "matched"
@@ -215,10 +258,18 @@
       "pdf_url": "https://arxiv.org/pdf/2505.17589",
       "source": "https://openalex.org/W4415035377",
       "arxiv_id": "2505.17589",
+      "s2_contexts": [
+        "For the CFM, we adopt the recent diffusion transformer (DiT) [25,44] as the backbone, increasing the number of parameters from 100M to 300M. Preliminary experiments demonstrate the strong performance of the DiT architecture; hence, the complicated text encoder and the length regularization module…",
+        "Specifically, non-autoregressive (NAR) models include MaskGCT [15], E2 TTS [24], F5-TTS [25], and F5R-TTS [37], while autoregressive (AR) baselines are Seed-TTS [26], FireRedTTS [29], Qwen2."
+      ],
       "attempted_url": "https://arxiv.org/pdf/2505.17589",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2505.17589",
       "sha256": "fa563716e7f3035749e23da3f842b6f9950bf59de7a43ed60805fb283dc03a2a",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W7125488158",
@@ -248,6 +299,10 @@
       "source": "https://openalex.org/W7125488158",
       "arxiv_id": "2601.15621",
       "attempted_url": "https://arxiv.org/pdf/2601.15621",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2601.15621",
       "sha256": "4a857188ba3478a410faacc0045cf00b40a00ecb0499617b4e9d70e7cf4b87c8",
       "status": "matched"
@@ -275,9 +330,13 @@
       "index_pdf_url": "https://proceedings.iclr.cc/paper_files/paper/2025/file/74a31a3b862eb7f01defbbed8e5f0c69-Paper-Conference.pdf",
       "arxiv_id": "2409.00750",
       "attempted_url": "https://arxiv.org/pdf/2409.00750",
+      "citation_check": {
+        "style": null,
+        "title_in_text": false
+      },
       "checked_url": "https://arxiv.org/pdf/2409.00750",
       "sha256": "6dd855c9ae03d6e4c98c03b0ac227ef9b19b3f6640e61103e3794a240807b3c3",
-      "status": "no_marker"
+      "status": "unverified_edge"
     },
     {
       "id": "W4415085369",
@@ -315,6 +374,10 @@
       "pdf_url": "https://arxiv.org/pdf/2503.01710",
       "source": "https://openalex.org/W4415085369",
       "arxiv_id": "2503.01710",
+      "s2_contexts": [
+        "• F5-TTS (Chen et al., 2024b): A flow matching-based method that also uses Mel spectrograms as acoustic features.",
+        "On test-zh, Spark-TTS achieves a CER second only to the closed-source model Seed-TTS, while it ranks second only to F5-TTS (Chen et al., 2024b) for English WER."
+      ],
       "attempted_url": "https://arxiv.org/pdf/2503.01710",
       "excluded": [
         {
@@ -332,6 +395,10 @@
           "expected": "2024b"
         }
       ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2503.01710",
       "sha256": "d98eddfb60715247c860c2b9b5ea34699022ba26caef4bac11f0f4cf50087339",
       "status": "matched"
@@ -368,6 +435,10 @@
       "source": "https://openalex.org/W4407245277",
       "arxiv_id": "2502.04128",
       "attempted_url": "https://arxiv.org/pdf/2502.04128",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2502.04128",
       "sha256": "afd781aedb03993244b82b9f5399b68f4019bc359c8ad2b60d85e8a49fb430cb",
       "status": "matched"
@@ -442,6 +513,10 @@
           "expected": "2024b"
         }
       ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2501.13944",
       "sha256": "7d98e30d4c8f288e9563f9660dedc07c5d319d06ab3d8cccc62f857f68cd3a20",
       "status": "matched"
@@ -477,9 +552,13 @@
       "source": "https://openalex.org/W4404649925",
       "arxiv_id": "2411.13577",
       "attempted_url": "https://arxiv.org/pdf/2411.13577",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2411.13577",
       "sha256": "042edc0dc796b050d1050e809d3aa4a9eb7b402977baaba84097d2fc464de108",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W4404569231",
@@ -493,10 +572,17 @@
       "pdf_url": "https://arxiv.org/pdf/2411.09943",
       "source": "https://openalex.org/W4404569231",
       "arxiv_id": "2411.09943",
+      "s2_contexts": [
+        "In-context learning ability of transformers has been proved to largely increase speaker similarity in many zero-shot TTS models[22][23][24][25], but seldom used in VC task."
+      ],
       "attempted_url": "https://arxiv.org/pdf/2411.09943",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
       "checked_url": "https://arxiv.org/pdf/2411.09943",
       "sha256": "f7c83d3209ddc5acc57c72f9a3bc6adcb3b3b2395a0ca65993f78b0c9d27e7ad",
-      "status": "no_marker"
+      "status": "matched"
     },
     {
       "id": "W4414815232",
@@ -512,6 +598,9 @@
       "pdf_url": "https://arxiv.org/pdf/2510.01284",
       "source": "https://openalex.org/W4414815232",
       "arxiv_id": "2510.01284",
+      "s2_contexts": [
+        "For text-to-speech (TTS), we evaluate against Fish Speech (Liao et al., 2024) and F5-TTS (Chen et al., 2024b), CosyVoice (Du et al., 2024), FireRedTTS (Guo et al., 2024)."
+      ],
       "status": "outside_budget"
     },
     {
@@ -537,6 +626,9 @@
       "source": "https://openalex.org/W4407245114",
       "index_pdf_url": "https://raw.githubusercontent.com/mlresearch/v267/main/assets/jia25a/jia25a.pdf",
       "arxiv_id": "2502.03930",
+      "s2_contexts": [
+        "Diffusion based on the non-causal attention transformer is the primary method employed[9, 14, 16, 29]."
+      ],
       "status": "outside_budget"
     },
     {
@@ -558,6 +650,14 @@
         "https://arxiv.org/pdf/2412.06602"
       ],
       "arxiv_id": "2412.06602",
+      "s2_contexts": [
+        "F5-TTS (Chen et al., 2024d) builds on this with ConvNeXt v2 (Woo et al., 2023) to enhance text-speech alignment by directly learning flows conditioned on text and reference speech.",
+        "CosyVoice, CosyVoice 2, and F5-TTS follow closely with similar scores ( 4.2), while SparkTTS and MaskGCT lag behind, especially in naturalness.",
+        "Zero-shot TTS enables voice cloning and style transfer without fine-tuning (Wang et al., 2025b; Chen et al., 2024d; Du et al., 2024), yet struggles with generating long, content-emotion consistent speech due to limited reference input.",
+        "Language Control aims to enable TTS systems to synthesize speech in multiple languages (Zhang et al., 2023d), dialects (Di et al., 2024), or code-switched contexts (Chen et al., 2024d).",
+        "Flow-based models (e.g., Matcha-TTS, F5-TTS) enable non-autoregressive, parallel synthesis with probabilistic control over acoustic features, improving speed and flexibility but increasing training complexity and dataset requirements."
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -581,6 +681,9 @@
       "pdf_url": "https://arxiv.org/pdf/2502.06490",
       "source": "https://openalex.org/W4417305271",
       "arxiv_id": "2502.06490",
+      "s2_contexts": [
+        "Therefore, ofﬂine clustering is prone to discard these prosody characteristics."
+      ],
       "status": "outside_budget"
     },
     {
@@ -634,6 +737,14 @@
       "pdf_url": "https://arxiv.org/pdf/2502.18924",
       "source": "https://openalex.org/W4416416061",
       "arxiv_id": "2502.18924",
+      "s2_contexts": [
+        "For this evaluation, we used the official checkpoint of F5-TTS (Chen et al., 2024b)",
+        "…test-clean set following NaturalSpeech 3 (Ju et al., 2024) for zero-shot TTS evaluation; 2) the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b) for zero-shot TTS evaluation; 3) the L2-arctic dataset (Zhao et al., 2018) following (Melechovsky et al., 2022; Liu et al.,…",
+        "We utilize three benchmark datasets: 1) the librispeech (Panayotov et al., 2015) test-clean set following NaturalSpeech 3 (Ju et al., 2024) for zero-shot TTS evaluation; 2) the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b) for zero-shot TTS evaluation; 3) the L2-arctic dataset (Zhao et al., 2018) following (Melechovsky et al., 2022; Liu et al., 2024a) for accented TTS evaluation. jective evaluation, and each audio is listened to by at least 10 testers.",
+        "• F5-TTS (Chen et al., 2024b) proposes a fully non-autoregressive text-to-speech sys-tem based on flow matching with Diffusion Transformer (DiT).",
+        "To address these issues, some subsequent works explore solutions based on continuous vectors and non-autoregressive diffusion models (Shen et al., 2023; Matthew et al., 2023; Lee et al., 2024a; Eskimez et al., 2024; Yang et al., 2024d,b; Chen et al., 2024b)."
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -658,6 +769,14 @@
       "source": "https://openalex.org/W7148483669",
       "index_pdf_url": "https://www.isca-archive.org/interspeech_2026/zhu26e_interspeech.pdf",
       "arxiv_id": "2604.00688",
+      "s2_contexts": [
+        "OmniVoice-Emilia surpasses all NAR baselines (F5-TTS [14], ZipVoice [16], MaskGCT [19]) trained on the same Emilia corpus, verifying the effectiveness of our proposed architecture.",
+        "We evaluate OmniVoice on four benchmarks covering standard Chinese/English settings and massively multilingual scenarios: • LibriSpeech-PC [50, 14]: A standard English zero-shot TTS benchmark.",
+        "In the pursuit of such scalable and high-quality TTS, current research primarily adheres to two paradigms: autoregressive (AR) [3, 4, 5, 6, 7, 8, 9, 10, 11] and non-autoregressive (NAR) models [12, 13, 14].",
+        "NAR models offer advantages in both inference speed (via parallel decoding) and robustness (owing to bidirectional context) [12, 14, 15].",
+        "Following the identical experimental setup in [16, 14], we use a 3-second audio prompt to generate 10-second audio clips, and report the real-time factor (RTF) across different batch sizes and inference steps."
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -689,6 +808,13 @@
       "pdf_url": "https://arxiv.org/pdf/2606.06928",
       "source": "https://openalex.org/W7163894534",
       "arxiv_id": "2606.06928",
+      "s2_contexts": [
+        "We compare VoxCPM2 against a diverse set of representative systems, including strong open-source baselines and recent state-of-the-art models (CosyVoice family, MaskGCT, Spark-TTS, FireRedTTS series, F5-TTS, Qwen3-TTS, IndexTTS2, VibeVoice, HiggsAudio-v2, MOSS-TTS, Fish Audio S2, LongCat-Audio-DiT, as well as closed-source systems such as MegaTTS3, DiTAR, Seed-TTS, MiniMax-Speech, ElevenLabs, and Hume).",
+        "We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025) to reduce early-step artifacts.",
+        "More end-to-end approaches include E2 TTS (Eskimez et al., 2024) and F5-TTS (Chen et al., 2025b), which remove explicit alignment and duration modules, as well as LongCat-AudioDiT (Meituan LongCat Team, 2026), which operates directly in waveform latent space using a Wav-VAE.",
+        "These approaches include both non-autoregressive diffusion models (Shen et al., 2023; Le et al., 2023; Chen et al., 2025b) and diffusion-autoregressive hybrids (Li et al., 2024; Jia et al., 2025; Peng et al., 2025; Wu et al., 2025; Turetzky et al., 2025)."
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -713,6 +839,11 @@
         "https://arxiv.org/pdf/2502.17810"
       ],
       "arxiv_id": "2502.17810",
+      "s2_contexts": [
+        "For datasets that require output expressiveness, we use Gemini 2.0 Flash (Google, 2025), GPT-4o-Audio-Preview (OpenAI, 2024b) or emotion2vec(Ma et al., 2024) to (Chen et al., 2024c).",
+        "Speech Synthesis: We leveraged state-of-the-art TTS systems (Chen et al., 2024c; Du et al., 2024a,b; OpenAI, 2024b) to process the input text and generate the corresponding audio."
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -734,6 +865,11 @@
       "source": "https://openalex.org/W7138857012",
       "index_pdf_url": "https://ojs.aaai.org/index.php/AAAI/article/download/40820/44781",
       "arxiv_id": "2506.21619",
+      "s2_contexts": [
+        "F5-TTS [8] estimates durations based on the ratio of the lengths of the text and speech cues.",
+        "We compared our model with state-of-the-art zeroshot TTS systems, including MaskGCT [10], F5-TTS [8], CosyVocie2 [7], SparkTTS [23] and the original IndexTTS [40] model.",
+        "We then compared our results with four representative models, including MaskGCT [10], F5-TTS [8], CosyVoice2 [7], SparkTTS [23] and the original IndexTTS [40] model."
+      ],
       "status": "outside_budget"
     },
     {
@@ -756,6 +892,14 @@
       "pdf_url": "https://arxiv.org/pdf/2506.13053",
       "source": "https://openalex.org/W7148430036",
       "arxiv_id": "2506.13053",
+      "s2_contexts": [
+        "…since the practice of padding text tokens with filler tokens in E2-TTS results in suboptimal speech-text alignment and compromised intelligibility [4], to ensure the intelligibility of ZipVoice, on the one hand, we propose an average upsampling approach that assumes uniform token durations within…",
+        "…CFG. Experimental results demonstrate that, despite having a model size 3 times smaller and an inference speed up to 30 times faster than a DiT-based flow-matching baseline [4], ZipVoice achieves intelligibility, speaker similarity, and naturalness comparable to existing SOTA zero-shot TTS systems.",
+        "Recently, flow-matching [12], a variant of diffusion models, has been widely adopted in TTS [2]–[4], [13], [14] due to its reduced sampling steps compared to previous diffusion-based models.",
+        "Specifically, we benchmark against three AR models (Cosyvoice [51], Cosyvoice 2 [52], and Spark-TTS [53]) and three NAR model (MaskGCT [5], E2-TTS [3], and F5-TTS [4]).",
+        "We also tested the ConvNext-based text condition refinement method proposed in [4]."
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     },
     {
@@ -798,6 +942,9 @@
       "pdf_url": "https://arxiv.org/pdf/2412.09596",
       "source": "https://openalex.org/W4405355498",
       "arxiv_id": "2412.09596",
+      "s2_contexts": [
+        "An additional TTS thread ( e.g ., F5-TTS [20], MeloTTS [154]) will convert the text from the TTS Todo Queue into audio and send it to the frontend."
+      ],
       "status": "outside_budget"
     },
     {
@@ -820,6 +967,12 @@
       "pdf_url": "https://arxiv.org/pdf/2411.15262",
       "source": "https://openalex.org/W4413145486",
       "arxiv_id": "2411.15262",
+      "s2_contexts": [
+        "↓ SIM-o ↑ YourTTS [2] 8.41 0.26 0.97 xTTS [3] 8.31 0.28 0.98 VALL-E-X [17] 4.48 1.25 0.97 F5-TTS [4] 3.12 0.20 0.98",
+        "The four audio customization methods—YourTTS [2], xTTS [3], VALL-E-X [17], and F5-TTS [4] were used in MovieBench for evaluation.",
+        "Following prior works [3, 4], we evaluate performance on a cross-sentence task, where the model synthesizes a reading of a reference text in the style of a given speech prompt."
+      ],
+      "s2_is_influential": true,
       "status": "outside_budget"
     }
   ],
@@ -834,15 +987,16 @@
       "fetched": 743,
       "unique_dois": 623,
       "matched": 22,
+      "with_contexts": 17,
       "has_more": false
     },
     "pdf_attempted": 12,
     "pdf_checked": 12,
-    "papers_with_hits": 7,
-    "marker_hits": 25,
+    "papers_with_hits": 11,
+    "marker_hits": 34,
     "statuses": {
-      "matched": 7,
-      "no_marker": 5,
+      "matched": 11,
+      "unverified_edge": 1,
       "outside_budget": 13
     }
   },
@@ -956,6 +1110,36 @@
       "excerpt_only": true
     },
     {
+      "id": "W4405433404-p2-650",
+      "citing_id": "W4405433404",
+      "page": 2,
+      "marker": "[32]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "TTS models, such as E2 TTS [31], F5-TTS [32] and Seed-TTS [33]. In these models, input text",
+      "style": "numeric",
+      "reference_numbers": [
+        32
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4405433404-p11-2015",
+      "citing_id": "W4405433404",
+      "page": 11,
+      "marker": "[32]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "0.730 2.19 0.710 - - F5-TTS (32 NFE) [32] 1.56 0.741 (0.794) 1.83 0.647 (0.742) 8.67 0.713",
+      "style": "numeric",
+      "reference_numbers": [
+        32
+      ],
+      "excerpt_only": true
+    },
+    {
       "id": "W7154947098-p9-2504",
       "citing_id": "W7154947098",
       "page": 9,
@@ -980,6 +1164,66 @@
       "marker": "Chen et al., 2024c",
       "title_pages": [],
       "snippet": "et al., 2024) 1.97 | 2.19 F5-TTS (Chen et al., 2024c) 1.56 | 1.83 Spark TTS (Wang et",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415035377-p1-2801",
+      "citing_id": "W4415035377",
+      "page": 1,
+      "marker": "[18–26]",
+      "title_pages": [
+        20
+      ],
+      "snippet": "automatically learn internal alignments between speech and text [18–26], and coarse-to-fine hybrid systems that use auto-regressive",
+      "style": "numeric",
+      "reference_numbers": [
+        25
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415035377-p9-1449",
+      "citing_id": "W4415035377",
+      "page": 9,
+      "marker": "[25, 44]",
+      "title_pages": [
+        20
+      ],
+      "snippet": "CFM, we adopt the recent diffusion transformer (DiT) [25, 44] as the backbone, increasing the number of parameters",
+      "style": "numeric",
+      "reference_numbers": [
+        25
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415035377-p9-3516",
+      "citing_id": "W4415035377",
+      "page": 9,
+      "marker": "[25]",
+      "title_pages": [
+        20
+      ],
+      "snippet": "models include MaskGCT [15], E2 TTS [24], F5-TTS [25], and F5R-TTS [37], while autoregressive (AR) baselines",
+      "style": "numeric",
+      "reference_numbers": [
+        25
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415035377-p11-311",
+      "citing_id": "W4415035377",
+      "page": 11,
+      "marker": "[25]",
+      "title_pages": [
+        20
+      ],
+      "snippet": "0.730 2.19 0.710 - - F5-TTS (32 NFE)[25] 1.56 0.741 (0.794) 1.83 0.647 (0.742) 8.67 0.713",
+      "style": "numeric",
+      "reference_numbers": [
+        25
+      ],
       "excerpt_only": true
     },
     {
@@ -1086,6 +1330,51 @@
         52
       ],
       "snippet": "mel spectrogram using diffusion transformer model (DiT) (Chen et al., 2024b; Eskimez et al., 2024). To generate the",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4404649925-p9-2640",
+      "citing_id": "W4404649925",
+      "page": 9,
+      "marker": "[30]",
+      "title_pages": [
+        44
+      ],
+      "snippet": "ChatTTS9, FishSpeech10, ParlerTTS [141], MaskGCT [217] and F5-TTS [30]. In addition, there has been significant progress",
+      "style": "numeric",
+      "reference_numbers": [
+        30
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4404649925-p25-973",
+      "citing_id": "W4404649925",
+      "page": 25,
+      "marker": "[30]",
+      "title_pages": [
+        44
+      ],
+      "snippet": "method also utilized in recent speech synthesis work [30]. Moshi [44], on the other hand, uses",
+      "style": "numeric",
+      "reference_numbers": [
+        30
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4404569231-p2-2448",
+      "citing_id": "W4404569231",
+      "page": 2,
+      "marker": "[25]",
+      "title_pages": [
+        13
+      ],
+      "snippet": "speaker similarity in many zero-shot TTS models[ 22][23][24][25], but seldom used in VC task. By",
+      "style": "numeric",
+      "reference_numbers": [
+        25
+      ],
       "excerpt_only": true
     }
   ],
