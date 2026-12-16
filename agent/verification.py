@@ -59,7 +59,7 @@ from .schemas import (
     VerificationRecord,
     Work,
 )
-from .store import StudyStore
+from .store import EdgeBudgetController, StudyStore
 
 ProposalAdjudicationVerdict = Literal[
     "PASS",
@@ -193,6 +193,17 @@ class ResolvedEvidenceBundle(StrictModel):
         )
 
 
+class DirectedEvidenceGap(StrictModel):
+    """Anti-confirmation-bias directed gap returned to the model (NEVER auto-attaches evidence)."""
+
+    verdict: Literal["NEEDS_EVIDENCE"] = "NEEDS_EVIDENCE"
+    gap: str
+    candidate_material_ids: list[str] = Field(default_factory=list)
+    allowed_outcomes: list[Literal["add_evidence", "restrict_scope", "withdraw"]] = Field(
+        default_factory=lambda: ["add_evidence", "restrict_scope", "withdraw"]
+    )
+
+
 class AdjudicatedProposal(StrictModel):
     proposal_id: str
     version_id: str
@@ -203,6 +214,7 @@ class AdjudicatedProposal(StrictModel):
     l3_risk_flags: list[str] = Field(default_factory=list)
     verification_records: list[VerificationRecord] = Field(default_factory=list)
     gap_message: str | None = None
+    directed_gap: DirectedEvidenceGap | None = None
     fingerprint: str
 
 
@@ -380,17 +392,6 @@ def check_claim_proof_obligations(
             missing.append("missing_specific_modification_or_inheritance_scope")
 
     return (len(missing) == 0), missing
-
-
-class DirectedEvidenceGap(StrictModel):
-    """Anti-confirmation-bias directed gap returned to the model (NEVER auto-attaches evidence)."""
-
-    verdict: Literal["NEEDS_EVIDENCE"] = "NEEDS_EVIDENCE"
-    gap: str
-    candidate_material_ids: list[str] = Field(default_factory=list)
-    allowed_outcomes: list[Literal["add_evidence", "restrict_scope", "withdraw"]] = Field(
-        default_factory=lambda: ["add_evidence", "restrict_scope", "withdraw"]
-    )
 
 
 def detect_directed_evidence_gap(
@@ -1610,6 +1611,7 @@ def adjudicate_single_proposal(
                 verdict="NEEDS_EVIDENCE",
                 verification_records=records,
                 gap_message=msg,
+                directed_gap=dir_gap,
                 fingerprint=fp,
             )
 
@@ -1820,6 +1822,8 @@ async def run_l4_semantic_verification(
     target_exclusive_aliases: Sequence[str] = (),
     non_exclusive_generic_mechanisms: Sequence[str] = (),
     chronology_class: str | None = None,
+    budget_controller: EdgeBudgetController | None = None,
+    l4_request_keys_out: list[str] | None = None,
 ) -> tuple[L4FalsificationResult | None, VerificationRecord]:
     """Run independent debiased L4 semantic review against complete verbatim `ResolvedEvidenceBundle`."""
     prop, l4_payload, delivered_l4_ids = build_l4_payload_from_bundle(
@@ -1862,7 +1866,16 @@ async def run_l4_semantic_verification(
             "doc_text_sha256": doc.text_sha256,
             "version_id": doc.version_id,
         },
+        budget_controller=budget_controller,
     )
+
+    req_keys = [call_res.request_key]
+    if call_res.repair_request_key:
+        req_keys.append(call_res.repair_request_key)
+    if l4_request_keys_out is not None:
+        for rk in req_keys:
+            if rk and rk not in l4_request_keys_out:
+                l4_request_keys_out.append(rk)
 
     store.append_event_and_edge_state(
         study_id,
@@ -1888,6 +1901,7 @@ async def run_l4_semantic_verification(
             "reused": call_res.reused_from_store,
         },
         raw_output_ref=call_res.request_key,
+        source_request_ids=req_keys,
     )
 
     ev_id_list = (
@@ -1969,6 +1983,8 @@ async def verify_and_materialize_approved_proposal(
     gateway: OpenAICompatibleGateway,
     store: StudyStore,
     enable_l4_verifier: bool = True,
+    budget_controller: EdgeBudgetController | None = None,
+    l4_request_keys_out: list[str] | None = None,
 ) -> Claim:
     """Slice exact PDF/caption/visual evidence from `ResolvedEvidenceBundle`, run L4, & materialize `Claim`."""
     active_prop = adj.proposal
@@ -2079,6 +2095,8 @@ async def verify_and_materialize_approved_proposal(
             target_exclusive_aliases=target_exclusive_aliases,
             non_exclusive_generic_mechanisms=non_exclusive_generic_mechanisms,
             chronology_class=edge.chronology,
+            budget_controller=budget_controller,
+            l4_request_keys_out=l4_request_keys_out,
         )
         l4_rec.target_object_id = claim_id
         review_records.append(l4_rec)
@@ -2115,6 +2133,8 @@ async def verify_and_materialize_approved_proposal(
                     target_exclusive_aliases=target_exclusive_aliases,
                     non_exclusive_generic_mechanisms=non_exclusive_generic_mechanisms,
                     chronology_class=edge.chronology,
+                    budget_controller=budget_controller,
+                    l4_request_keys_out=l4_request_keys_out,
                 )
                 l4_rec2.target_object_id = claim_id
                 l4_rec2.round_index = 2

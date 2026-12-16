@@ -25,7 +25,7 @@ import re
 from typing import Any, Literal, Sequence
 import unicodedata
 
-from pydantic import Field, model_validator
+from pydantic import Field, PrivateAttr, model_validator
 
 from backend.storage import CACHE, ROOT as REPO_ROOT
 
@@ -86,11 +86,13 @@ from .schemas import (
     Work,
     WorkVersion,
 )
-from .store import StudyStore
+from .store import EdgeBudgetController, RequestRole, StudyStore
 from .verification import (
     AdjudicatedProposal,
+    DirectedEvidenceGap,
     L4_DEBIASED_SYSTEM_PROMPT,
     ProposalAdjudicationVerdict,
+    ResolvedEvidenceBundle,
     adjudicate_submitted_proposals,
     format_neutral_target_markers,
     materialize_non_published_claim,
@@ -268,6 +270,59 @@ STRICT ACADEMIC & DELIVERY-MODE RULES:
 # ---------------------------------------------------------------------------
 
 
+class ModelAttemptRecord(StrictModel):
+    """Tier 1: Transport/gateway LLM attempt record correlated to `llm_requests`."""
+
+    attempt_id: str
+    request_key: str | None = None
+    role: RequestRole = "explorer"
+    url: str = ""
+    method: str = "POST"
+    request_bytes: int = 0
+    response_bytes: int = 0
+    status: Literal[
+        "in_flight",
+        "completed",
+        "reused_completed",
+        "http_error",
+        "budget_exhausted",
+        "needs_reconciliation",
+    ] = "in_flight"
+    status_code: int | None = None
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    finish_reason: str | None = None
+    tool_calls_count: int = 0
+
+
+class ToolExecutionRecord(StrictModel):
+    """Tier 2: Local scholarly tool execution & returned material IDs correlated to `source_request_key`."""
+
+    tool_call_id: str
+    source_request_key: str | None = None
+    tool_name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    returned_material_ids: list[str] = Field(default_factory=list)
+    estimated_tokens: int = 0
+    status: Literal["ok", "invalid_arg", "disabled", "error"] = "ok"
+    error_text: str | None = None
+
+
+class AcademicDecisionRecord(StrictModel):
+    """Tier 3: Domain Harness verification & publication decision correlated to attempts & tools."""
+
+    decision_id: str
+    edge_id: str
+    version_id: str
+    verdict: Literal["PASS", "NEEDS_EVIDENCE", "RESTRICT_SCOPE", "REJECT", "ABSTAIN"]
+    reason: str
+    risk_flags: list[str] = Field(default_factory=list)
+    missing_obligations: list[str] = Field(default_factory=list)
+    directed_gap: DirectedEvidenceGap | None = None
+    attempt_ids: list[str] = Field(default_factory=list)
+    tool_call_ids: list[str] = Field(default_factory=list)
+
+
 class EdgeReviewState(StrictModel):
     study_id: str
     edge: CitationEdge
@@ -302,13 +357,35 @@ class EdgeReviewState(StrictModel):
     action_history_signatures: list[str] = Field(default_factory=list)
     requested_person_checks: list[str] = Field(default_factory=list)
     pending_proposals: list[CandidateClaimProposal] = Field(default_factory=list)
+    submit_request_keys_by_version: dict[str, list[str]] = Field(default_factory=dict)
+    decisions: list[AcademicDecisionRecord] = Field(default_factory=list)
+    approved_proposals_out: list[CandidateClaimProposal] = Field(default_factory=list)
+    resolved_bundles_out: list[ResolvedEvidenceBundle] = Field(default_factory=list)
     evidence_pool: dict[str, Evidence] = Field(default_factory=dict)
     candidate_claims: list[Claim] = Field(default_factory=list)
     candidate_attributions: list[PersonAttribution] = Field(default_factory=list)
     candidate_report_items: list[ReportItem] = Field(default_factory=list)
     l3_retry_used: bool = False
+    pending_followup_active: bool = False
     l4_scope_restrict_used: bool = False
     stop_reason: str | None = None
+    _budget_controller: EdgeBudgetController | None = PrivateAttr(default=None)
+
+    def bind_budget_controller(self, ctrl: EdgeBudgetController) -> EdgeBudgetController:
+        self._budget_controller = ctrl
+        return ctrl
+
+    def get_budget_controller(self) -> EdgeBudgetController:
+        if self._budget_controller is None:
+            self._budget_controller = EdgeBudgetController(
+                study_id=self.study_id,
+                edge_id=self.edge.edge_id,
+                version_id=self.active_version_id or "none",
+                max_rounds=self.hard_max_rounds,
+                max_explorer_requests=max(1, self.hard_max_rounds + 1),
+                max_l4_requests=8,
+            )
+        return self._budget_controller
 
     @model_validator(mode="after")
     def _sync_initial_version_workspace(self) -> "EdgeReviewState":
@@ -347,6 +424,8 @@ class EdgeReviewState(StrictModel):
         self.material_ledgers_by_version.setdefault(
             new_version_id, MaterialLedger(version_id=new_version_id)
         )
+        if self._budget_controller is not None:
+            self._budget_controller.switch_version(new_version_id)
         return self.findings
 
     def current_epoch_key(self) -> str:
@@ -390,6 +469,13 @@ class EdgeInvestigationOutcome(StrictModel):
     identity_audit: EdgeIdentityAuditSummary = Field(
         default_factory=EdgeIdentityAuditSummary
     )
+    decisions: list[AcademicDecisionRecord] = Field(default_factory=list)
+    tool_executions: list[ToolExecutionRecord] = Field(default_factory=list)
+    model_attempts: list[ModelAttemptRecord] = Field(default_factory=list)
+    approved_proposals: list[CandidateClaimProposal] = Field(default_factory=list)
+    resolved_bundles: list[ResolvedEvidenceBundle] = Field(default_factory=list)
+    material_ledger: MaterialLedger | None = None
+    budget_summary: dict[str, Any] = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -469,33 +555,10 @@ def _build_action_id_validator(
                 return f"Out-of-range page numbers (1..{max_page}): {bad_pg}"
             if not call.passage_ids and not call.pages:
                 return "read_passages requires non-empty passage_ids or pages"
-        if isinstance(call, SubmitAction):
-            for idx, prop in enumerate(call.proposals):
-                bad_s = [sid for sid in prop.sentence_ids if sid not in valid_claim_mids]
-                if bad_s:
-                    return f"Proposal[{idx}] references unknown sentence/material IDs: {bad_s}"
-                bad_ls = [
-                    sid
-                    for sid in prop.limiting_sentence_ids
-                    if sid not in valid_claim_mids
-                ]
-                if bad_ls:
-                    return f"Proposal[{idx}] references unknown limiting_sentence_ids: {bad_ls}"
-                if prop.semantics is not None:
-                    bad_sem = [
-                        mid
-                        for mid in prop.semantics.evidence_ids
-                        if mid not in (valid_claim_mids | valid_rids)
-                    ]
-                    if bad_sem:
-                        return f"Proposal[{idx}] semantics.evidence_ids references unknown IDs: {bad_sem}"
-                bad_r = [
-                    rid
-                    for rid in prop.reference_entry_ids
-                    if rid not in valid_rids
-                ]
-                if bad_r:
-                    return f"Proposal[{idx}] references unknown reference_entry_ids: {bad_r}"
+        # Note: Individual proposal material/reference IDs inside `SubmitAction` are adjudicated
+        # per-proposal at L2 (`resolve_proposal_evidence_bundle`) so a forged/typo ID in one
+        # proposal is deterministically REJECTED with an L2 audit trail without discarding valid
+        # sibling proposals in the same `SubmitAction` batch.
         return None
 
     return _validate
@@ -1070,11 +1133,16 @@ def _register_version_artifacts(
     citing_work: Work,
     registered_docs: dict[str, ParsedDocumentIndex],
     registered_versions: dict[str, WorkVersion],
+    prebound_references_by_version: dict[str, TargetReferenceBinding] | None = None,
 ) -> tuple[ParsedDocumentIndex, TargetReferenceBinding, str | None]:
     """Bind target references and register reference/date `Evidence` strictly in `ver_id`'s workspace."""
     state.switch_active_version(ver_id)
     doc_obj = registered_docs[ver_id]
-    bind = bind_target_references(doc_obj, target_work=target_work)
+    bind = (
+        prebound_references_by_version[ver_id]
+        if (prebound_references_by_version and ver_id in prebound_references_by_version)
+        else bind_target_references(doc_obj, target_work=target_work)
+    )
     state.findings.binding = bind
     state.edge.binding = (
         "bound"
@@ -1157,17 +1225,40 @@ def prepare_edge(
     store: StudyStore,
     soft_rounds: int = 3,
     hard_max_rounds: int = 6,
+    max_explorer_requests: int | None = None,
+    max_l4_requests: int = 8,
+    budget_controller: EdgeBudgetController | None = None,
+    initial_material_ledger: MaterialLedger | None = None,
+    prebound_references_by_version: dict[str, TargetReferenceBinding] | None = None,
+    precomputed_layout_overlays_by_version: dict[str, LevelBLayoutOverlay] | None = None,
 ) -> tuple[EdgeReviewState, ReadingTaskSpec, list[str], list[str], EdgeInvestigationOutcome | None]:
     """Initialize per-edge state; halt deterministically with 0 strong claims when fulltext is missing."""
+    init_vid = next(iter(registered_docs.keys())) if registered_docs else None
     state = EdgeReviewState(
         study_id=study_id,
         edge=edge.model_copy(deep=True),
-        active_version_id=(
-            next(iter(registered_docs.keys())) if registered_docs else None
-        ),
+        active_version_id=init_vid,
         soft_rounds=soft_rounds,
         hard_max_rounds=hard_max_rounds,
     )
+    if init_vid is not None and initial_material_ledger is not None:
+        state.material_ledgers_by_version[init_vid] = initial_material_ledger
+    if precomputed_layout_overlays_by_version:
+        state.layout_overlays_by_version.update(precomputed_layout_overlays_by_version)
+
+    ctrl = budget_controller or EdgeBudgetController(
+        study_id=study_id,
+        edge_id=edge.edge_id,
+        version_id=init_vid or "none",
+        max_rounds=hard_max_rounds,
+        max_explorer_requests=(
+            max_explorer_requests
+            if max_explorer_requests is not None
+            else max(1, hard_max_rounds + 1)
+        ),
+        max_l4_requests=max_l4_requests,
+    )
+    state.bind_budget_controller(ctrl)
     for tev in target_evidences:
         state.evidence_pool[tev.evidence_id] = tev
 
@@ -1227,6 +1318,7 @@ def prepare_edge(
             rounds_executed=0,
             stop_reason=stop,
             identity_audit=early_id_audit,
+            budget_summary=ctrl.to_summary_dict(),
         )
         return state, task, target_aliases, target_generic_mechs, early_outcome
 
@@ -1237,6 +1329,7 @@ def prepare_edge(
         citing_work=citing_work,
         registered_docs=registered_docs,
         registered_versions=registered_versions,
+        prebound_references_by_version=prebound_references_by_version,
     )
     state.phase = "EXPLORE"
     return state, task, target_aliases, target_generic_mechs, None
@@ -1248,6 +1341,8 @@ def resolve_evidence_gaps(
     needs_evidence_items: Sequence[AdjudicatedProposal],
     current_max_rounds: int,
     can_follow_up: bool,
+    extra_gap_notes: Sequence[str] = (),
+    reloaded_verbatim_blocks: Sequence[dict[str, Any]] = (),
 ) -> tuple[bool, int, list[str]]:
     """Either schedule a targeted follow-up round for `NEEDS_EVIDENCE` items or isolate them as abstained."""
     assert state.active_version_id is not None
@@ -1260,18 +1355,22 @@ def resolve_evidence_gaps(
         epoch_map[item.fingerprint] = item.verdict
 
     gaps = [
-        item.gap_message or f"{item.proposal_id}: NEEDS_EVIDENCE"
-        for item in needs_evidence_items
+        *[
+            item.gap_message or f"{item.proposal_id}: NEEDS_EVIDENCE"
+            for item in needs_evidence_items
+        ],
+        *extra_gap_notes,
     ]
 
     if can_follow_up:
         state.l3_retry_used = True
+        state.pending_followup_active = True
         state.pending_needs_evidence_by_version[vid] = list(needs_evidence_items)
         new_max_rounds = min(
             state.hard_max_rounds, max(current_max_rounds, state.round_index + 2)
         )
         state.findings.open_gaps = gaps
-        state.findings.latest_action_result = {
+        feedback_payload: dict[str, Any] = {
             "action": "submit_verification_feedback",
             "verdict": "NEEDS_EVIDENCE",
             "banked_passing_proposals_count": len(
@@ -1286,6 +1385,9 @@ def resolve_evidence_gaps(
                 "abstain",
             ],
         }
+        if reloaded_verbatim_blocks:
+            feedback_payload["reloaded_verbatim_materials"] = list(reloaded_verbatim_blocks)
+        state.findings.latest_action_result = feedback_payload
         return True, new_max_rounds, gaps
 
     # Retry / round budget exhausted: convert `NEEDS_EVIDENCE` items into isolated terminal abstentions
@@ -1314,12 +1416,16 @@ async def explore_edge(
     max_anchor_previews_override: int | None = None,
     static_equal_budget_tokens: int | None = None,
     allow_exploration_tools: bool = True,
+    enable_directed_gap_followup: bool = True,
     enable_l3_semantic_checks: bool = True,
     enable_level_c_visual: bool = False,
     vision_model_name: str = "qwen3.8-27b",
     pdf_paths_by_version: dict[str, Path] | None = None,
+    initial_user_prompt_override: str | None = None,
+    prebound_references_by_version: dict[str, TargetReferenceBinding] | None = None,
 ) -> None:
     """Run the single converged declarative exploration & per-proposal L2/L3 submission loop."""
+    ctrl = state.get_budget_controller()
     current_max_rounds = 1 if not allow_exploration_tools else state.soft_rounds
     resolved_pdf_paths: dict[str, Path] = dict(pdf_paths_by_version or {})
     if enable_level_c_visual:
@@ -1336,8 +1442,16 @@ async def explore_edge(
                 if vid not in resolved_pdf_paths and d.content_sha256 and d.content_sha256 in sha_idx:
                     resolved_pdf_paths[vid] = sha_idx[d.content_sha256]
 
-    while state.phase == "EXPLORE" and state.round_index < current_max_rounds:
+    while (
+        state.phase == "EXPLORE"
+        and state.round_index < current_max_rounds
+        and ctrl.remaining_explorer_requests > 0
+    ):
         state.round_index += 1
+        if state.round_index > 1:
+            ctrl.advance_round(is_followup=state.pending_followup_active)
+            state.pending_followup_active = False
+            state.round_tool_call_ids = []
         assert state.active_version_id is not None
         active_vid = state.active_version_id
         active_doc = registered_docs[active_vid]
@@ -1358,81 +1472,104 @@ async def explore_edge(
 
         snap_budget = store.get_budget_snapshot(state.study_id)
         cfg_budget = store.get_budget_config(state.study_id)
-        rem_reqs = max(
-            0,
-            cfg_budget.max_llm_requests
-            - cfg_budget.reserved_l4_review_requests
-            - cfg_budget.reserved_report_synthesis_requests
-            - snap_budget.used_requests,
+        rem_reqs = min(
+            ctrl.remaining_explorer_requests,
+            max(
+                0,
+                cfg_budget.max_llm_requests
+                - cfg_budget.reserved_l4_review_requests
+                - cfg_budget.reserved_report_synthesis_requests
+                - snap_budget.used_requests,
+            ),
         )
         rem_in_tokens = max(
             1024, cfg_budget.max_input_tokens - snap_budget.used_input_tokens
         )
 
-        ctx_asm: ContextAssembly = assemble_context(
-            task,
-            active_doc,
-            state.findings,
-            ReadingContextBudget(
-                remaining_rounds=max(
-                    0, current_max_rounds - state.round_index + 1
+        use_custom_first_prompt = (
+            initial_user_prompt_override is not None
+            and state.round_index == 1
+            and not state.findings.latest_action_result
+        )
+        if use_custom_first_prompt:
+            assert initial_user_prompt_override is not None
+            user_content = initial_user_prompt_override
+        else:
+            eff_rem_rounds = min(
+                ctrl.remaining_explorer_requests,
+                max(0, current_max_rounds - state.round_index + 1),
+            )
+            ctx_asm: ContextAssembly = assemble_context(
+                task,
+                active_doc,
+                state.findings,
+                ReadingContextBudget(
+                    remaining_rounds=eff_rem_rounds,
+                    remaining_llm_requests=rem_reqs,
+                    remaining_input_tokens=rem_in_tokens,
+                    short_doc_char_threshold=short_doc_char_threshold,
+                    max_anchor_previews=max_anchor_previews_override or 25,
+                    static_equal_budget_tokens=static_equal_budget_tokens,
                 ),
-                remaining_llm_requests=rem_reqs,
-                remaining_input_tokens=rem_in_tokens,
-                short_doc_char_threshold=short_doc_char_threshold,
-                max_anchor_previews=max_anchor_previews_override or 25,
-                static_equal_budget_tokens=static_equal_budget_tokens,
-            ),
-            role="explorer",
-        )
-        # Record exact material delivered to the model in THIS version's isolated workspace!
-        state.findings.record_delivered_ids(
-            sentence_ids=ctx_asm.delivered_sentence_ids,
-            caption_ids=ctx_asm.delivered_caption_ids,
-            reference_ids=ctx_asm.delivered_reference_ids,
-        )
-        for d_sid in ctx_asm.delivered_sentence_ids:
-            if (
-                ctx_asm.delivery_mode == "full_short_document"
-                and d_sid not in state.findings.read_sentence_ids
-            ):
-                state.findings.read_sentence_ids.append(d_sid)
+                role="explorer",
+            )
+            # Record exact material delivered to the model in THIS version's isolated workspace!
+            state.findings.record_delivered_ids(
+                sentence_ids=ctx_asm.delivered_sentence_ids,
+                caption_ids=ctx_asm.delivered_caption_ids,
+                reference_ids=ctx_asm.delivered_reference_ids,
+            )
+            for d_sid in ctx_asm.delivered_sentence_ids:
+                if (
+                    ctx_asm.delivery_mode == "full_short_document"
+                    and d_sid not in state.findings.read_sentence_ids
+                ):
+                    state.findings.read_sentence_ids.append(d_sid)
 
-        payload_for_wire = dict(ctx_asm.payload)
-        extra_visible_ids: list[str] = list(vis_map.keys())
-        if enable_level_c_visual and active_overlay is not None:
-            payload_for_wire["level_c_visual_enabled"] = True
-            payload_for_wire["level_b_layout_summary"] = {
-                "tables": [
-                    {"table_id": t.block_id, "page": t.page, "bbox": t.bbox, "preview": t.text[:240]}
-                    for t in active_overlay.tables[:12]
-                ],
-                "figure_regions": [
-                    {"figure_id": f.block_id, "page": f.page, "bbox": f.bbox}
-                    for f in active_overlay.figure_regions[:15]
-                ],
-            }
-            extra_visible_ids.extend(t.block_id for t in active_overlay.tables[:12])
-        if vis_map:
-            payload_for_wire["inspected_visual_regions"] = [
-                {
-                    "visual_evidence_id": ve.evidence_id,
-                    "page": ve.locator.page,
-                    "bbox": ve.locator.bbox,
-                    "quote": ve.quote,
+            payload_for_wire = dict(ctx_asm.payload)
+            extra_visible_ids: list[str] = list(vis_map.keys())
+            if (enable_level_c_visual or active_overlay is not None) and active_overlay is not None:
+                payload_for_wire["level_c_visual_enabled"] = bool(enable_level_c_visual)
+                payload_for_wire["level_b_layout_summary"] = {
+                    "tables": [
+                        {"table_id": t.block_id, "page": t.page, "bbox": t.bbox, "preview": t.text[:240]}
+                        for t in active_overlay.tables[:12]
+                    ],
+                    "figure_regions": [
+                        {"figure_id": f.block_id, "page": f.page, "bbox": f.bbox}
+                        for f in active_overlay.figure_regions[:15]
+                    ],
                 }
-                for ve in vis_map.values()
-            ]
+                extra_visible_ids.extend(t.block_id for t in active_overlay.tables[:12])
+            if vis_map:
+                payload_for_wire["inspected_visual_regions"] = [
+                    {
+                        "visual_evidence_id": ve.evidence_id,
+                        "page": ve.locator.page,
+                        "bbox": ve.locator.bbox,
+                        "quote": ve.quote,
+                    }
+                    for ve in vis_map.values()
+                ]
 
-        # Strictly synchronize `MaterialLedger`:
-        # - `observed_material_ids`: cumulative union ever delivered in `active_vid`
-        # - `visible_material_ids`: ONLY items actually serialized verbatim into THIS request!
-        exact_req_visible = list(
-            dict.fromkeys([*ctx_asm.currently_visible_material_ids, *extra_visible_ids])
-        )
-        ledger.record_delivered(exact_req_visible)
-        ledger.visible_material_ids = exact_req_visible
-        ledger.pin([*state.findings.supporting_sentence_ids, *state.findings.limiting_sentence_ids])
+            # Strictly synchronize `MaterialLedger`:
+            # - `observed_material_ids`: cumulative union ever delivered in `active_vid`
+            # - `visible_material_ids`: ONLY items actually serialized verbatim into THIS request!
+            exact_req_visible = list(
+                dict.fromkeys([*ctx_asm.currently_visible_material_ids, *extra_visible_ids])
+            )
+            ledger.record_delivered(exact_req_visible)
+            ledger.visible_material_ids = exact_req_visible
+            ledger.pin([*state.findings.supporting_sentence_ids, *state.findings.limiting_sentence_ids])
+            user_content = (
+                "Review the academic citation context below and output ONLY one valid "
+                'ActionSelection JSON object (with required key "call"):\n\n'
+                + json.dumps(
+                    payload_for_wire,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+            )
 
         sys_prompt = EXPLORER_SYSTEM_PROMPT
         if not allow_exploration_tools:
@@ -1445,18 +1582,7 @@ async def explore_edge(
 
         messages = [
             {"role": "system", "content": sys_prompt},
-            {
-                "role": "user",
-                "content": (
-                    "Review the academic citation context below and output ONLY one valid "
-                    'ActionSelection JSON object (with required key "call"):\n\n'
-                    + json.dumps(
-                        payload_for_wire,
-                        ensure_ascii=False,
-                        separators=(",", ":"),
-                    )
-                ),
-            },
+            {"role": "user", "content": user_content},
         ]
 
         id_validator = _build_action_id_validator(
@@ -1480,10 +1606,30 @@ async def explore_edge(
                 "doc_text_sha256": active_doc.text_sha256,
                 "version_id": active_doc.version_id,
             },
+            budget_controller=ctrl,
         )
+        step_req_keys = [gw_res.request_key]
+        if gw_res.repair_request_key:
+            step_req_keys.append(gw_res.repair_request_key)
 
         if not gw_res.ok or gw_res.parsed is None:
             state.stop_reason = f"gateway_halt:{gw_res.outcome_kind}"
+            halt_verdict: Literal["REJECT", "ABSTAIN"] = (
+                "REJECT"
+                if gw_res.outcome_kind in {"rejected_after_repair", "invalid_json", "schema_error"}
+                else "ABSTAIN"
+            )
+            state.decisions.append(
+                AcademicDecisionRecord(
+                    decision_id=f"dec:{state.edge.edge_id}:gateway_halt_r{state.round_index}",
+                    edge_id=state.edge.edge_id,
+                    version_id=active_vid,
+                    verdict=halt_verdict,
+                    reason=f"Explorer stopped due to {gw_res.outcome_kind}: {gw_res.diagnostic}",
+                    attempt_ids=step_req_keys,
+                    tool_call_ids=list(ctrl.all_tool_call_ids),
+                )
+            )
             store.append_event_and_edge_state(
                 state.study_id,
                 source="rule",
@@ -1497,6 +1643,8 @@ async def explore_edge(
                     "completion_tokens": gw_res.completion_tokens,
                 },
                 raw_output_ref=gw_res.request_key,
+                source_request_ids=step_req_keys,
+                dependent_tool_call_ids=list(ctrl.round_tool_call_ids),
                 edge_status="abstained",
                 edge_round=state.round_index,
                 edge_state_payload={"stop_reason": state.stop_reason},
@@ -1526,6 +1674,8 @@ async def explore_edge(
                 reason=f"Model repeated identical action {call.action} without new material.",
                 stop_reason=state.stop_reason,
                 raw_output_ref=gw_res.request_key,
+                source_request_ids=step_req_keys,
+                dependent_tool_call_ids=list(ctrl.round_tool_call_ids),
                 edge_status="abstained",
                 edge_round=state.round_index,
                 edge_state_payload={"stop_reason": state.stop_reason},
@@ -1541,11 +1691,17 @@ async def explore_edge(
 
         if isinstance(call, SubmitAction):
             assert state.findings.binding is not None
+            sub_keys = state.submit_request_keys_by_version.setdefault(active_vid, [])
+            for rk in step_req_keys:
+                if rk and rk not in sub_keys:
+                    sub_keys.append(rk)
             state.pending_needs_evidence_by_version[active_vid] = []
             can_follow_up = (
-                allow_exploration_tools
+                enable_directed_gap_followup
+                and allow_exploration_tools
                 and not state.l3_retry_used
                 and state.round_index < state.hard_max_rounds
+                and ctrl.remaining_explorer_requests > 0
             )
             effective_aliases = [*target_aliases, *task.discovered_aliases]
             batch_adj = adjudicate_submitted_proposals(
@@ -1565,9 +1721,13 @@ async def explore_edge(
                 visual_evidence_map=vis_map,
             )
 
-            # Pin any observed-but-evicted sentence IDs cited in `NEEDS_EVIDENCE` proposals so
-            # the follow-up round's `assemble_context` re-serializes their verbatim text!
+            # Pin & reload any observed-but-evicted sentence/caption IDs cited in `NEEDS_EVIDENCE` proposals
+            # so the follow-up round's `assemble_context` re-serializes their exact verbatim text!
             smap_pin = active_doc.sentence_map()
+            cmap_pin = active_doc.caption_map()
+            reloaded_blocks: list[dict[str, Any]] = []
+            reloaded_ids_seen: set[str] = set()
+            extra_reload_notes: list[str] = []
             for ne_item in batch_adj.needs_evidence:
                 if any(
                     r.check_name == "evicted_from_visible_context_guard"
@@ -1577,10 +1737,28 @@ async def explore_edge(
                         *ne_item.proposal.sentence_ids,
                         *ne_item.proposal.limiting_sentence_ids,
                         *(ne_item.proposal.semantics.evidence_ids if ne_item.proposal.semantics else []),
+                        *(ne_item.proposal.semantics.limiting_evidence_ids if ne_item.proposal.semantics else []),
                     ]:
-                        if mid in smap_pin and mid not in state.findings.supporting_sentence_ids:
-                            state.findings.supporting_sentence_ids.append(mid)
-                    state.bump_material_epoch()
+                        if mid in reloaded_ids_seen:
+                            continue
+                        if mid in smap_pin:
+                            reloaded_ids_seen.add(mid)
+                            reloaded_blocks.append(
+                                {"id": mid, "page": smap_pin[mid].page, "text": smap_pin[mid].text}
+                            )
+                            if mid not in state.findings.supporting_sentence_ids:
+                                state.findings.supporting_sentence_ids.append(mid)
+                        elif mid in cmap_pin:
+                            reloaded_ids_seen.add(mid)
+                            reloaded_blocks.append(
+                                {"id": mid, "page": cmap_pin[mid].page, "text": cmap_pin[mid].text}
+                            )
+            if reloaded_blocks:
+                ledger.record_delivered([b["id"] for b in reloaded_blocks], pin=True)
+                extra_reload_notes.append(
+                    "Reloaded verbatim text for cited material(s) previously compacted from context: "
+                    + json.dumps(reloaded_blocks, ensure_ascii=False)
+                )
 
             # 1. Bank passing / reviewable proposals immediately so they are NEVER lost!
             bank = state.banked_approved_by_version.setdefault(active_vid, [])
@@ -1617,8 +1795,26 @@ async def explore_edge(
                     needs_evidence_items=batch_adj.needs_evidence,
                     current_max_rounds=current_max_rounds,
                     can_follow_up=can_follow_up,
+                    extra_gap_notes=extra_reload_notes,
+                    reloaded_verbatim_blocks=reloaded_blocks,
                 )
                 if scheduled:
+                    if reloaded_blocks:
+                        state.bump_material_epoch()
+                    for ne_item in batch_adj.needs_evidence:
+                        state.decisions.append(
+                            AcademicDecisionRecord(
+                                decision_id=f"dec:{ne_item.proposal_id}:followup",
+                                edge_id=state.edge.edge_id,
+                                version_id=active_vid,
+                                verdict="NEEDS_EVIDENCE",
+                                reason=ne_item.gap_message or "NEEDS_EVIDENCE",
+                                risk_flags=list(ne_item.l3_risk_flags),
+                                directed_gap=ne_item.directed_gap,
+                                attempt_ids=list(step_req_keys),
+                                tool_call_ids=list(ctrl.all_tool_call_ids),
+                            )
+                        )
                     store.append_event_and_edge_state(
                         state.study_id,
                         source="model",
@@ -1641,8 +1837,8 @@ async def explore_edge(
                             "reused": gw_res.reused_from_store,
                         },
                         raw_output_ref=gw_res.request_key,
-                        source_request_ids=[gw_res.request_key],
-                        dependent_tool_call_ids=list(state.round_tool_call_ids),
+                        source_request_ids=step_req_keys,
+                        dependent_tool_call_ids=list(ctrl.all_tool_call_ids),
                         edge_status="in_progress",
                         edge_round=state.round_index,
                         edge_state_payload={"open_gaps": gaps},
@@ -1678,8 +1874,8 @@ async def explore_edge(
                 },
                 stop_reason=state.stop_reason,
                 raw_output_ref=gw_res.request_key,
-                source_request_ids=[gw_res.request_key],
-                dependent_tool_call_ids=list(state.round_tool_call_ids),
+                source_request_ids=step_req_keys,
+                dependent_tool_call_ids=list(ctrl.all_tool_call_ids),
                 edge_status="in_progress",
                 edge_round=state.round_index,
                 edge_state_payload={
@@ -1722,6 +1918,7 @@ async def explore_edge(
                             "version_id": active_doc.version_id,
                             "region_sha256": vis_loc.region_sha256,
                         },
+                        budget_controller=ctrl,
                     )
                     if not v_call.ok:
                         tool_status = "error"
@@ -1788,12 +1985,10 @@ async def explore_edge(
                     tool_status = "invalid_arg"
 
         if not isinstance(call, AbstainAction):
-            state.tool_seq += 1
-            tc_id = (
-                f"{state.study_id}:{state.edge.edge_id}:{active_vid}:"
-                f"r{state.round_index}:tc{state.tool_seq:03d}"
-            )
+            tc_id = ctrl.next_tool_call_id()
+            state.tool_seq = ctrl.tool_seq
             state.round_tool_call_ids.append(tc_id)
+            ledger.record_delivered([oid for oid in new_ids if oid != state.active_version_id])
             call_args = {
                 k: v for k, v in call.model_dump(mode="json").items() if k != "action"
             }
@@ -1824,12 +2019,14 @@ async def explore_edge(
                 citing_work=citing_work,
                 registered_docs=registered_docs,
                 registered_versions=registered_versions,
+                prebound_references_by_version=prebound_references_by_version,
             )
 
         if (
             new_ids
             and state.round_index >= current_max_rounds
             and current_max_rounds < state.hard_max_rounds
+            and ctrl.remaining_explorer_requests > 0
         ):
             current_max_rounds += 1
 
@@ -1850,7 +2047,7 @@ async def explore_edge(
             },
             stop_reason=state.stop_reason,
             raw_output_ref=gw_res.request_key,
-            source_request_ids=[gw_res.request_key],
+            source_request_ids=step_req_keys,
             dependent_tool_call_ids=list(state.round_tool_call_ids[-1:]),
             edge_status="in_progress",
             edge_round=state.round_index,
@@ -1861,7 +2058,26 @@ async def explore_edge(
         )
 
     if state.phase == "EXPLORE" and state.stop_reason is None:
-        state.stop_reason = "exploration_round_limit_reached"
+        state.stop_reason = (
+            "edge_explorer_budget_exhausted"
+            if ctrl.remaining_explorer_requests <= 0 and state.round_index < current_max_rounds
+            else "exploration_round_limit_reached"
+        )
+        if not any(state.banked_approved_by_version.values()) and not any(
+            state.terminal_failed_by_version.values()
+        ):
+            r_reqs, _ = ctrl.snapshot_current_round_links()
+            state.decisions.append(
+                AcademicDecisionRecord(
+                    decision_id=f"dec:{state.edge.edge_id}:limit_halt",
+                    edge_id=state.edge.edge_id,
+                    version_id=state.active_version_id or "none",
+                    verdict="ABSTAIN",
+                    reason=f"Explorer halted ({state.stop_reason}) without submitting passing findings.",
+                    attempt_ids=r_reqs,
+                    tool_call_ids=list(ctrl.all_tool_call_ids),
+                )
+            )
 
     # Flush any unresolved `NEEDS_EVIDENCE` proposals into `terminal_failed_by_version`
     # so they are ALWAYS persisted as non-published abstained claims with full audit trails!
@@ -1897,11 +2113,14 @@ async def verify_proposals(
     gateway: OpenAICompatibleGateway,
     store: StudyStore,
     enable_l4_verifier: bool = True,
+    verifier_gateway: OpenAICompatibleGateway | None = None,
 ) -> None:
     """Verify banked L2/L3-passing proposals for the final active version via L4 and materialize failed claims."""
     if state.phase != "VERIFY" or state.active_version_id is None:
         return
 
+    ctrl = state.get_budget_controller()
+    eff_l4_gateway = verifier_gateway or gateway
     active_vid = state.active_version_id
     active_doc = registered_docs[active_vid]
     active_ws = state.version_workspaces.get_or_create(active_vid)
@@ -1910,6 +2129,9 @@ async def verify_proposals(
     )
     neutral_markers = format_neutral_target_markers(binding)
     effective_aliases = [*target_aliases, *task.discovered_aliases]
+    sub_reqs = list(state.submit_request_keys_by_version.get(active_vid, []))
+    if not sub_reqs and ctrl.last_request_key:
+        sub_reqs = [ctrl.last_request_key]
 
     target_contrib_ev_ids = [
         ev.evidence_id
@@ -1925,6 +2147,7 @@ async def verify_proposals(
     for adj in state.banked_approved_by_version.get(active_vid, []):
         claim_seq += 1
         claim_id = f"claim:{state.edge.edge_id}:{claim_seq}"
+        claim_l4_keys: list[str] = []
         claim_obj = await verify_and_materialize_approved_proposal(
             study_id=state.study_id,
             edge=state.edge,
@@ -1939,11 +2162,63 @@ async def verify_proposals(
             target_in_text_markers=neutral_markers,
             target_exclusive_aliases=effective_aliases,
             non_exclusive_generic_mechanisms=target_generic_mechs,
-            gateway=gateway,
+            gateway=eff_l4_gateway,
             store=store,
             enable_l4_verifier=enable_l4_verifier,
+            budget_controller=ctrl,
+            l4_request_keys_out=claim_l4_keys,
         )
         state.candidate_claims.append(claim_obj)
+
+        l4_recs = [r for r in claim_obj.review if r.layer == "L4_semantic"]
+        if l4_recs and enable_l4_verifier and l4_recs[-1].check_name != "experiment_l4_disabled":
+            last_l4 = l4_recs[-1]
+            if last_l4.verdict == "SUPPORTED":
+                dec_verdict: Literal["PASS", "REJECT", "ABSTAIN"] = "PASS"
+                dec_reason = last_l4.reason
+            elif last_l4.verdict == "CONTRADICTED":
+                dec_verdict = "REJECT"
+                dec_reason = f"L4=CONTRADICTED: {last_l4.reason}"
+            else:
+                dec_verdict = "ABSTAIN"
+                dec_reason = f"L4={last_l4.verdict}: {last_l4.reason}"
+        else:
+            dec_verdict = "PASS"
+            dec_reason = "Passed deterministic L2/L3 verification and proof obligations"
+
+        dec_attempts = list(dict.fromkeys([*sub_reqs, *claim_l4_keys]))
+        state.decisions.append(
+            AcademicDecisionRecord(
+                decision_id=f"dec:{claim_id}",
+                edge_id=state.edge.edge_id,
+                version_id=active_vid,
+                verdict=dec_verdict,
+                reason=dec_reason,
+                risk_flags=list(adj.l3_risk_flags),
+                attempt_ids=dec_attempts,
+                tool_call_ids=list(ctrl.all_tool_call_ids),
+            )
+        )
+        if dec_verdict == "PASS":
+            out_prop = adj.proposal
+            if adj.resolved_reference_entry_ids and not out_prop.reference_entry_ids:
+                out_prop = out_prop.model_copy(
+                    update={"reference_entry_ids": list(adj.resolved_reference_entry_ids)}
+                )
+            if claim_obj.scope != out_prop.scope or claim_obj.text != out_prop.text:
+                out_prop = out_prop.model_copy(
+                    update={
+                        "action": claim_obj.action,
+                        "sentiment": claim_obj.sentiment,
+                        "sentiment_target": claim_obj.sentiment_target,
+                        "scope": claim_obj.scope,
+                        "text": claim_obj.text,
+                        "semantics": claim_obj.semantics,
+                    }
+                )
+            state.approved_proposals_out.append(out_prop)
+            if adj.resolved_bundle is not None:
+                state.resolved_bundles_out.append(adj.resolved_bundle)
 
     for failed_adj in state.terminal_failed_by_version.get(active_vid, []):
         claim_seq += 1
@@ -1953,6 +2228,22 @@ async def verify_proposals(
                 claim_id=claim_id,
                 edge_id=state.edge.edge_id,
                 adj=failed_adj,
+            )
+        )
+        term_verdict: Literal["REJECT", "ABSTAIN"] = (
+            "REJECT" if failed_adj.verdict == "REJECT" else "ABSTAIN"
+        )
+        state.decisions.append(
+            AcademicDecisionRecord(
+                decision_id=f"dec:{claim_id}",
+                edge_id=state.edge.edge_id,
+                version_id=active_vid,
+                verdict=term_verdict,
+                reason=failed_adj.gap_message or f"Deterministic L2/L3 {failed_adj.verdict}",
+                risk_flags=list(failed_adj.l3_risk_flags),
+                directed_gap=failed_adj.directed_gap,
+                attempt_ids=list(sub_reqs),
+                tool_call_ids=list(ctrl.all_tool_call_ids),
             )
         )
 
@@ -2016,6 +2307,7 @@ def finalize_edge(
         versions=list(registered_versions.values()),
     )
 
+    ctrl = state.get_budget_controller()
     final_stop = state.stop_reason or "completed"
     state.edge.review_status = (
         "completed" if pub_result.published_claim_ids else "abstained"
@@ -2023,6 +2315,14 @@ def finalize_edge(
     state.edge.stop_reason = final_stop
     state.phase = "DONE"
 
+    edge_source_reqs = list(
+        dict.fromkeys(
+            [
+                *ctrl.all_request_keys,
+                *(aid for dec in state.decisions for aid in dec.attempt_ids),
+            ]
+        )
+    )
     store.append_event_and_edge_state(
         state.study_id,
         source="rule",
@@ -2035,14 +2335,75 @@ def finalize_edge(
         result_ids=pub_result.all_published_ids,
         judgment_delta=f"status={state.edge.review_status}",
         stop_reason=final_stop,
+        raw_output_ref=(edge_source_reqs[-1] if edge_source_reqs else None),
+        source_request_ids=edge_source_reqs,
+        dependent_tool_call_ids=list(ctrl.all_tool_call_ids),
         edge_status=state.edge.review_status,
         edge_round=state.round_index,
         edge_state_payload={
             "published_claims": pub_result.published_claim_ids,
             "published_attributions": pub_result.published_attribution_ids,
             "stop_reason": final_stop,
+            "budget_summary": ctrl.to_summary_dict(),
         },
     )
+
+    stored_tools = store.list_tool_executions(
+        state.study_id, edge_id=state.edge.edge_id
+    )
+    tool_recs = [
+        ToolExecutionRecord(
+            tool_call_id=t.tool_call_id,
+            source_request_key=t.source_request_key,
+            tool_name=t.tool_name,
+            arguments=t.arguments,
+            returned_material_ids=t.returned_material_ids,
+            estimated_tokens=t.estimated_tokens,
+            status=t.status,
+            error_text=t.error_text,
+        )
+        for t in stored_tools
+    ]
+    stored_reqs = store.list_llm_requests(
+        state.study_id, edge_id=state.edge.edge_id
+    )
+    attempt_recs = [
+        ModelAttemptRecord(
+            attempt_id=r.request_key,
+            request_key=r.request_key,
+            role=(
+                r.role
+                if r.role
+                in {
+                    "explorer",
+                    "l4_falsifier",
+                    "person_verifier",
+                    "visual_verifier",
+                    "report_synthesizer",
+                    "gateway_probe",
+                }
+                else "explorer"
+            ),  # type: ignore[arg-type]
+            status=(
+                "completed"
+                if r.status == "completed"
+                else (
+                    "needs_reconciliation"
+                    if r.status == "needs_reconciliation"
+                    else (
+                        "in_flight"
+                        if r.status == "in_flight"
+                        else "http_error"
+                    )
+                )
+            ),
+            status_code=(200 if r.status == "completed" else (429 if r.outcome_kind == "rate_limited" else None)),
+            prompt_tokens=r.prompt_tokens,
+            completion_tokens=r.completion_tokens,
+            finish_reason=r.finish_reason,
+        )
+        for r in stored_reqs
+    ]
 
     identity_audit.verified_honor_count = len(pub_result.published_attribution_ids)
     state.edge.identity_audit = identity_audit.model_dump(mode="json")
@@ -2056,6 +2417,13 @@ def finalize_edge(
         rounds_executed=state.round_index,
         stop_reason=final_stop,
         identity_audit=identity_audit,
+        decisions=list(state.decisions),
+        tool_executions=tool_recs,
+        model_attempts=attempt_recs,
+        approved_proposals=list(state.approved_proposals_out),
+        resolved_bundles=list(state.resolved_bundles_out),
+        material_ledger=state.get_active_ledger(),
+        budget_summary=ctrl.to_summary_dict(),
     )
 
 
@@ -2075,17 +2443,31 @@ async def investigate_edge(
     excluded_scholar_names: Sequence[str] = (),
     soft_rounds: int = 3,
     hard_max_rounds: int = 6,
+    max_explorer_requests: int | None = None,
+    max_l4_requests: int = 8,
+    budget_controller: EdgeBudgetController | None = None,
     short_doc_char_threshold: int = 75000,
     max_anchor_previews_override: int | None = None,
     static_equal_budget_tokens: int | None = None,
     allow_exploration_tools: bool = True,
+    enable_directed_gap_followup: bool = True,
     enable_l3_semantic_checks: bool = True,
     enable_l4_verifier: bool = True,
+    verifier_gateway: OpenAICompatibleGateway | None = None,
     enable_level_c_visual: bool = False,
     vision_model_name: str = "qwen3.8-27b",
     pdf_paths_by_version: dict[str, Path] | None = None,
+    initial_user_prompt_override: str | None = None,
+    initial_material_ledger: MaterialLedger | None = None,
+    prebound_references_by_version: dict[str, TargetReferenceBinding] | None = None,
+    precomputed_layout_overlays_by_version: dict[str, LevelBLayoutOverlay] | None = None,
 ) -> EdgeInvestigationOutcome:
-    """Coordinate `prepare_edge` -> `explore_edge` -> `verify_proposals` -> `finalize_edge`."""
+    """Single Authoritative Citation Investigation Runner (`prepare` -> `explore` -> `verify` -> `finalize`)."""
+    eff_max_explorer = (
+        max_explorer_requests
+        if max_explorer_requests is not None
+        else (2 if not allow_exploration_tools else max(1, hard_max_rounds + 1))
+    )
     state, task, target_aliases, target_generic_mechs, early_outcome = (
         prepare_edge(
             study_id=study_id,
@@ -2099,6 +2481,12 @@ async def investigate_edge(
             store=store,
             soft_rounds=soft_rounds,
             hard_max_rounds=hard_max_rounds,
+            max_explorer_requests=eff_max_explorer,
+            max_l4_requests=max_l4_requests,
+            budget_controller=budget_controller,
+            initial_material_ledger=initial_material_ledger,
+            prebound_references_by_version=prebound_references_by_version,
+            precomputed_layout_overlays_by_version=precomputed_layout_overlays_by_version,
         )
     )
     if early_outcome is not None:
@@ -2118,10 +2506,13 @@ async def investigate_edge(
         max_anchor_previews_override=max_anchor_previews_override,
         static_equal_budget_tokens=static_equal_budget_tokens,
         allow_exploration_tools=allow_exploration_tools,
+        enable_directed_gap_followup=enable_directed_gap_followup,
         enable_l3_semantic_checks=enable_l3_semantic_checks,
         enable_level_c_visual=enable_level_c_visual,
         vision_model_name=vision_model_name,
         pdf_paths_by_version=pdf_paths_by_version,
+        initial_user_prompt_override=initial_user_prompt_override,
+        prebound_references_by_version=prebound_references_by_version,
     )
 
     await verify_proposals(
@@ -2134,6 +2525,7 @@ async def investigate_edge(
         gateway=gateway,
         store=store,
         enable_l4_verifier=enable_l4_verifier,
+        verifier_gateway=verifier_gateway,
     )
     if not enable_l3_semantic_checks:
         for c_obj in state.candidate_claims:

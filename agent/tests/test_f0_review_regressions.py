@@ -317,7 +317,6 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
         self.assertEqual(args_pred.command, "predict-locked")
         self.assertEqual(args_eval.command, "evaluate-locked")
 
-    @unittest.expectedFailure
     def test_issue_e_single_investigation_runner_no_duplicate_loop(self) -> None:
         """Issue E: `runtime.py` must not maintain a second independent `while ... remaining_explorer_requests` loop."""
         rt_src = inspect.getsource(runtime_mod.investigate_citation)
@@ -326,6 +325,12 @@ class F0ReviewIssuesReproductionTests(unittest.TestCase):
             rt_src,
             "`runtime.investigate_citation` still contains a duplicate independent exploration loop!",
         )
+        self.assertNotIn(
+            "while ",
+            rt_src,
+            "`runtime.investigate_citation` must not contain any exploration while-loop!",
+        )
+        self.assertIn("investigate_edge(", rt_src)
 
     @unittest.expectedFailure
     def test_issue_f_table_240_char_preview_not_registered_as_full_visible(self) -> None:

@@ -191,7 +191,7 @@ class EdgeBudgetExhaustedError(RuntimeError):
 
 
 class EdgeBudgetController:
-    """Single shared per-edge hard budget controller across initial exploration, follow-up, vision, & L4."""
+    """Single shared per-edge hard budget controller across exploration, follow-up, repair, vision, & L4."""
 
     def __init__(
         self,
@@ -199,22 +199,34 @@ class EdgeBudgetController:
         study_id: str,
         edge_id: str,
         version_id: str,
+        max_rounds: int = 6,
         max_explorer_requests: int = 6,
-        max_l4_requests: int = 4,
+        max_l4_requests: int = 8,
+        max_transport_retries_per_edge: int = 12,
     ) -> None:
         self.study_id = study_id
         self.edge_id = edge_id
         self.version_id = version_id
+        self.max_rounds = max(1, int(max_rounds))
         self.max_explorer_requests = max(1, int(max_explorer_requests))
         self.max_l4_requests = max(0, int(max_l4_requests))
+        self.max_transport_retries_per_edge = max(0, int(max_transport_retries_per_edge))
         self.explorer_requests_used = 0
+        self.followup_requests_used = 0
+        self.format_repair_requests_used = 0
         self.vision_requests_used = 0
         self.l4_requests_used = 0
+        self.transport_retries_used = 0
+        self.prompt_tokens_used = 0
+        self.completion_tokens_used = 0
         self.tool_seq = 0
         self.round_index = 1
+        self.in_followup_round = False
         self.last_request_key: str | None = None
         self.round_request_keys: list[str] = []
         self.round_tool_call_ids: list[str] = []
+        self.all_request_keys: list[str] = []
+        self.all_tool_call_ids: list[str] = []
 
     @property
     def remaining_explorer_requests(self) -> int:
@@ -229,38 +241,91 @@ class EdgeBudgetController:
     def remaining_l4_requests(self) -> int:
         return max(0, self.max_l4_requests - self.l4_requests_used)
 
-    def advance_round(self) -> None:
+    def switch_version(self, new_version_id: str) -> None:
+        """Update active version ID without resetting any already-consumed budget counters."""
+        self.version_id = new_version_id
+
+    def advance_round(self, *, is_followup: bool = False) -> None:
         self.round_index += 1
+        self.in_followup_round = is_followup
         self.round_request_keys = []
         self.round_tool_call_ids = []
 
-    def check_and_consume(self, role: RequestRole, *, request_key: str) -> None:
+    def check_can_consume(
+        self,
+        role: RequestRole,
+        *,
+        attempt_kind: AttemptKind = "academic_step",
+    ) -> str | None:
+        """Return diagnostic string if per-edge budget is exhausted for `(role, attempt_kind)`, else `None`."""
+        if attempt_kind == "transport_retry":
+            if self.transport_retries_used >= self.max_transport_retries_per_edge:
+                return (
+                    f"Edge {self.edge_id} exhausted transport retry cap "
+                    f"({self.max_transport_retries_per_edge})"
+                )
+            return None
         if role == "l4_falsifier":
             if self.remaining_l4_requests <= 0:
-                raise EdgeBudgetExhaustedError(
+                return (
                     f"Edge {self.edge_id} exhausted L4 review budget ({self.max_l4_requests})"
                 )
-            self.l4_requests_used += 1
-        elif role == "visual_verifier":
+            return None
+        if role == "visual_verifier":
             if self.remaining_explorer_requests <= 0:
-                raise EdgeBudgetExhaustedError(
-                    f"Edge {self.edge_id} exhausted shared explorer+vision budget ({self.max_explorer_requests})"
+                return (
+                    f"Edge {self.edge_id} exhausted shared explorer+vision budget "
+                    f"({self.max_explorer_requests})"
                 )
+            return None
+        if self.remaining_explorer_requests <= 0:
+            return (
+                f"Edge {self.edge_id} exhausted shared explorer budget "
+                f"({self.max_explorer_requests})"
+            )
+        return None
+
+    def check_and_consume(
+        self,
+        role: RequestRole,
+        *,
+        request_key: str,
+        attempt_kind: AttemptKind = "academic_step",
+    ) -> None:
+        err = self.check_can_consume(role, attempt_kind=attempt_kind)
+        if err is not None:
+            raise EdgeBudgetExhaustedError(err)
+
+        if attempt_kind == "transport_retry":
+            self.transport_retries_used += 1
+        elif role == "l4_falsifier":
+            self.l4_requests_used += 1
+            if attempt_kind == "format_repair":
+                self.format_repair_requests_used += 1
+        elif role == "visual_verifier":
             self.vision_requests_used += 1
         else:
-            if self.remaining_explorer_requests <= 0:
-                raise EdgeBudgetExhaustedError(
-                    f"Edge {self.edge_id} exhausted shared explorer budget ({self.max_explorer_requests})"
-                )
             self.explorer_requests_used += 1
+            if attempt_kind == "format_repair":
+                self.format_repair_requests_used += 1
+            elif self.in_followup_round:
+                self.followup_requests_used += 1
+
         self.last_request_key = request_key
         if request_key not in self.round_request_keys:
             self.round_request_keys.append(request_key)
+        if request_key not in self.all_request_keys:
+            self.all_request_keys.append(request_key)
+
+    def record_token_usage(self, prompt_tokens: int, completion_tokens: int) -> None:
+        self.prompt_tokens_used += max(0, int(prompt_tokens))
+        self.completion_tokens_used += max(0, int(completion_tokens))
 
     def next_tool_call_id(self) -> str:
         self.tool_seq += 1
         tc_id = f"{self.study_id}:{self.edge_id}:{self.version_id}:r{self.round_index}:tc{self.tool_seq:03d}"
         self.round_tool_call_ids.append(tc_id)
+        self.all_tool_call_ids.append(tc_id)
         return tc_id
 
     def snapshot_current_round_links(self) -> tuple[list[str], list[str]]:
@@ -269,6 +334,28 @@ class EdgeBudgetController:
         )
         tools = list(self.round_tool_call_ids)
         return reqs, tools
+
+    def to_summary_dict(self) -> dict[str, Any]:
+        return {
+            "study_id": self.study_id,
+            "edge_id": self.edge_id,
+            "active_version_id": self.version_id,
+            "max_rounds": self.max_rounds,
+            "rounds_reached": self.round_index,
+            "max_explorer_requests": self.max_explorer_requests,
+            "explorer_requests_used": self.explorer_requests_used,
+            "followup_requests_used": self.followup_requests_used,
+            "format_repair_requests_used": self.format_repair_requests_used,
+            "vision_requests_used": self.vision_requests_used,
+            "remaining_explorer_requests": self.remaining_explorer_requests,
+            "max_l4_requests": self.max_l4_requests,
+            "l4_requests_used": self.l4_requests_used,
+            "remaining_l4_requests": self.remaining_l4_requests,
+            "transport_retries_used": self.transport_retries_used,
+            "prompt_tokens_used": self.prompt_tokens_used,
+            "completion_tokens_used": self.completion_tokens_used,
+            "tool_calls_executed": self.tool_seq,
+        }
 
 
 class StudyStore:
@@ -1088,13 +1175,24 @@ class StudyStore:
         finally:
             conn.close()
 
-    def list_llm_requests(self, study_id: str) -> list[StoredLLMRequest]:
+    def list_llm_requests(
+        self,
+        study_id: str,
+        *,
+        edge_id: str | None = None,
+    ) -> list[StoredLLMRequest]:
         conn = self._connect()
         try:
-            rows = conn.execute(
-                "SELECT * FROM llm_requests WHERE study_id = ? ORDER BY created_at ASC",
-                (study_id,),
-            ).fetchall()
+            if edge_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM llm_requests WHERE study_id = ? AND edge_id = ? ORDER BY rowid ASC",
+                    (study_id, edge_id),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM llm_requests WHERE study_id = ? ORDER BY rowid ASC",
+                    (study_id,),
+                ).fetchall()
             return [self._row_to_stored_request(r) for r in rows]
         finally:
             conn.close()

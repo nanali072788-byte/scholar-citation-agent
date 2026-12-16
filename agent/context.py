@@ -310,8 +310,8 @@ def assemble_context(
             "open_gaps": findings.open_gaps or ["no_readable_fulltext"],
             "budget": {
                 "remaining_rounds": budget.remaining_rounds,
-                "remaining_llm_requests": budget.remaining_llm_requests,
-                "remaining_input_tokens": budget.remaining_input_tokens,
+                "max_full_delivery_tokens": budget.max_full_delivery_tokens,
+                "safety_margin_tokens": budget.safety_margin_tokens,
             },
         }
         return ContextAssembly(
@@ -472,8 +472,7 @@ def assemble_context(
         "latest_tool_result": sanitized_latest_tool,
         "budget": {
             "remaining_rounds": budget.remaining_rounds,
-            "remaining_llm_requests": budget.remaining_llm_requests,
-            "remaining_input_tokens": budget.remaining_input_tokens,
+            "max_full_delivery_tokens": budget.max_full_delivery_tokens,
             "safety_margin_tokens": budget.safety_margin_tokens,
         },
     }

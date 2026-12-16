@@ -20,15 +20,18 @@ import re
 from typing import Any, Callable, Generic, Literal, TypeVar
 
 from dotenv import load_dotenv
+import httpx
 import openai
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field, ValidationError
 
 from backend.storage import ROOT as REPO_ROOT
 
+from .retrieval import DEFAULT_TOKEN_ESTIMATOR, CalibratedTokenEstimator
 from .schemas import ModelGatewayConfig, StrictModel
 from .store import (
     AttemptKind,
+    EdgeBudgetController,
     RequestRole,
     StudyStore,
     make_request_key,
@@ -54,8 +57,7 @@ def extract_json_object_text(raw_content: str) -> str:
 
 
 def estimate_messages_tokens(messages: list[dict[str, Any]]) -> int:
-    total_chars = sum(len(json.dumps(m, ensure_ascii=False)) for m in messages)
-    return max(64, (total_chars // 3) + 64)
+    return max(64, DEFAULT_TOKEN_ESTIMATOR.estimate(messages) + 32)
 
 
 GatewayOutcomeKind = Literal[
@@ -206,6 +208,7 @@ class OpenAICompatibleGateway:
     ) -> None:
         self.config = config
         self.store = store
+        self._token_estimator = CalibratedTokenEstimator()
         self.max_transport_retries = max_transport_retries
         self.retry_backoff_seconds = retry_backoff_seconds
         self.max_rate_limit_retries = (
@@ -293,6 +296,7 @@ class OpenAICompatibleGateway:
         model_override: str | None = None,
         redacted_messages_override: list[dict[str, Any]] | None = None,
         estimated_input_tokens_override: int | None = None,
+        budget_controller: EdgeBudgetController | None = None,
     ) -> tuple[
         str,
         Literal["completed", "reused", "budget_exhausted", "halted_in_flight", "transport_failed"],
@@ -316,6 +320,19 @@ class OpenAICompatibleGateway:
             attempt_tag=attempt_tag,
             isolation_meta=isolation_meta,
         )
+        if budget_controller is not None:
+            edge_budget_err = budget_controller.check_can_consume(
+                role, attempt_kind=attempt_kind
+            )
+            if edge_budget_err is not None:
+                return (
+                    request_key,
+                    "budget_exhausted",
+                    None,
+                    "budget_exhausted",
+                    edge_budget_err,
+                )
+
         params: dict[str, Any] = {
             "model": eff_model,
             "temperature": self.config.temperature,
@@ -331,7 +348,7 @@ class OpenAICompatibleGateway:
         est_in = (
             estimated_input_tokens_override
             if estimated_input_tokens_override is not None
-            else estimate_messages_tokens(key_messages)
+            else max(64, self._token_estimator.estimate(key_messages) + 32)
         )
 
         # Phase 1 (`pending`): stage request record before reservation or network dispatch
@@ -382,10 +399,19 @@ class OpenAICompatibleGateway:
 
         if reservation.action in {"reuse_completed", "reuse_failed_settled"}:
             assert reservation.existing_record is not None
+            if budget_controller is not None:
+                budget_controller.check_and_consume(
+                    role, request_key=request_key, attempt_kind=attempt_kind
+                )
             inspected = inspect_chat_completion_payload(
                 reservation.existing_record.raw_response or {}
             )
             return request_key, "reused", inspected, None, inspected.diagnostic
+
+        if budget_controller is not None:
+            budget_controller.check_and_consume(
+                role, request_key=request_key, attempt_kind=attempt_kind
+            )
 
         # Outside SQLite transaction: execute async network request (ZERO DB lock held during HTTP wait!)
         try:
@@ -400,6 +426,14 @@ class OpenAICompatibleGateway:
 
             raw_resp = await self.client.chat.completions.create(**create_kwargs)
             inspected = inspect_chat_completion_payload(raw_resp)
+            if inspected.prompt_tokens > 0 and role != "visual_verifier":
+                self._token_estimator.calibrate_from_usage(
+                    est_in, inspected.prompt_tokens
+                )
+            if budget_controller is not None:
+                budget_controller.record_token_usage(
+                    inspected.prompt_tokens, inspected.completion_tokens
+                )
             redacted_raw = redact_sensitive_obj(
                 inspected.raw_dict, extra_secrets=self._secrets
             )
@@ -453,7 +487,7 @@ class OpenAICompatibleGateway:
             )
             return request_key, "transport_failed", None, "rate_limited", err_msg
 
-        except Exception as exc:
+        except (openai.APIError, httpx.HTTPError, OSError) as exc:
             err_msg = redact_sensitive_obj(
                 f"{type(exc).__name__}:{exc}", extra_secrets=self._secrets
             )
@@ -479,6 +513,7 @@ class OpenAICompatibleGateway:
         use_json_object_format: bool = True,
         semantic_id_validator: Callable[[TModel], str | None] | None = None,
         isolation_meta: dict[str, Any] | None = None,
+        budget_controller: EdgeBudgetController | None = None,
     ) -> GatewayCallResult[TModel]:
         """Invoke gateway with bounded transport retry, protocol classification, and <=1 format repair."""
         base_kind: AttemptKind = (
@@ -514,6 +549,7 @@ class OpenAICompatibleGateway:
                 max_tokens=max_tokens,
                 use_json_object_format=use_json_object_format,
                 isolation_meta=isolation_meta,
+                budget_controller=budget_controller,
             )
             last_req_key = req_key
             if status in {"budget_exhausted", "halted_in_flight"}:
@@ -649,6 +685,7 @@ class OpenAICompatibleGateway:
                 max_tokens=max_tokens,
                 use_json_object_format=use_json_object_format,
                 isolation_meta=isolation_meta,
+                budget_controller=budget_controller,
             )
         )
         if rep_status in {"budget_exhausted", "halted_in_flight", "transport_failed"}:
@@ -714,6 +751,7 @@ class OpenAICompatibleGateway:
         vision_model_name: str = "qwen3.8-27b",
         max_tokens: int = 350,
         isolation_meta: dict[str, Any] | None = None,
+        budget_controller: EdgeBudgetController | None = None,
     ) -> GatewayCallResult[Any]:
         """Execute an audited Level C multimodal check in `StudyStore` (`llm_requests` + `budget_ledger`)."""
         png_sha = hashlib.sha256(png_bytes).hexdigest()
@@ -770,6 +808,7 @@ class OpenAICompatibleGateway:
                 model_override=vision_model_name,
                 redacted_messages_override=redacted_messages,
                 estimated_input_tokens_override=est_in,
+                budget_controller=budget_controller,
             )
             last_req_key = req_key
             if status in {"budget_exhausted", "halted_in_flight"}:
