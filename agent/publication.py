@@ -18,7 +18,7 @@ from typing import Iterable, Sequence
 
 from pydantic import Field
 
-from .schemas import (
+from .contracts import (
     CitationEdge,
     Claim,
     Evidence,
@@ -101,7 +101,7 @@ def _resolve_version_year(
 ) -> int | None:
     if version_id and version_id in versions_map:
         ver = versions_map[version_id]
-        for candidate in (ver.date_range.date_to, ver.date_range.date_from):
+        for candidate in (ver.date_range.date_from, ver.date_range.date_to):
             year = _extract_four_digit_year(candidate)
             if year is not None:
                 return year
@@ -110,16 +110,17 @@ def _resolve_version_year(
             meta_year = _extract_four_digit_year(ev.metadata.get("version_year"))
             if meta_year is not None:
                 return meta_year
-            if version_id and version_id in ev.quote:
-                # Look for YYYY near the specific version mention if present
-                idx = ev.quote.find(version_id.split("v")[-1])
-                if idx >= 0:
-                    near = _extract_four_digit_year(ev.quote[max(0, idx - 25) : idx + 35])
+            if version_id:
+                m_ver = re.search(re.escape(version_id), ev.quote)
+                if m_ver:
+                    near = _extract_four_digit_year(
+                        ev.quote[max(0, m_ver.start() - 25) : m_ver.end() + 35]
+                    )
                     if near is not None:
                         return near
             years = [int(m) for m in re.findall(r"\b(19\d{2}|20\d{2})\b", ev.quote)]
             if years:
-                return max(years)
+                return min(years)
     return None
 
 
@@ -759,7 +760,16 @@ def _evaluate_report_item(
     policy: PublicationPolicy,
 ) -> ReportItem:
     item = report_item.model_copy(deep=True)
-    # Single-source text synchronization: 1-to-1 atomic items always mirror their canonical Claim / PersonAttribution
+    # Single-source text & winning-support-set synchronization:
+    # Pick the first VALID DNF branch instead of blindly pinning support_sets[0],
+    # so retracting branch 0 does not wrongly withdraw a ReportItem still supported by branch 1.
+    def _pick_winning_branch(groups: Sequence[Sequence[str]]) -> list[str]:
+        for idx_g, grp in enumerate(groups):
+            diag = _validate_support_set_compatibility(idx_g, list(grp), active_evidence, policy)
+            if diag.valid:
+                return list(grp)
+        return list(groups[0]) if groups else []
+
     if (
         item.kind == "claim_statement"
         and len(item.claim_ids) == 1
@@ -770,7 +780,7 @@ def _evaluate_report_item(
         item.text = src_c.text
         item.support_sets = [list(g) for g in src_c.support_sets]
         if src_c.support_sets:
-            item.evidence_ids = list(src_c.support_sets[0])
+            item.evidence_ids = _pick_winning_branch(src_c.support_sets)
     elif (
         item.kind == "attribution_statement"
         and len(item.attribution_ids) == 1
@@ -781,7 +791,11 @@ def _evaluate_report_item(
         if src_a.text:
             item.text = src_a.text
         item.support_sets = [list(g) for g in src_a.support_sets]
-        item.evidence_ids = list(src_a.evidence_ids)
+        item.evidence_ids = (
+            _pick_winning_branch(src_a.support_sets)
+            if src_a.support_sets
+            else list(src_a.evidence_ids)
+        )
 
     missing_deps: list[str] = []
 

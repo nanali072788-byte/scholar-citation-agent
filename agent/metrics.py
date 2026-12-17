@@ -32,7 +32,7 @@ from typing import Any, Literal, Sequence
 from pydantic import Field
 
 from .publication import POSITIVE_SUBSTANTIVE_ACTIONS, PublicationResult
-from .schemas import (
+from .contracts import (
     AgentEvent,
     CitationEdge,
     CitationSemantics,
@@ -58,6 +58,9 @@ BACKGROUND_OR_MENTION_ACTIONS: frozenset[str] = frozenset({"background", "mentio
 
 MODEL_EXPLORATION_ACTION_NAMES: frozenset[str] = frozenset(
     {
+        "search_paper",
+        "read_pages",
+        "inspect_visual_region",
         "inspect_outline",
         "search_document",
         "read_passages",
@@ -375,7 +378,7 @@ def classify_agent_event(ev: AgentEvent) -> EventCategory:
         ):
             return "model_semantic_reviews"
         if (
-            act in {"submit", "abstain"}
+            act in {"submit", "abstain", "submit_findings"}
             or act.startswith("submit")
             or act.startswith("abstain")
         ):
@@ -754,119 +757,89 @@ def build_edge_fact_row(
 
 
 def summarize_fact_rows(rows: Sequence[EdgeFactRow]) -> StratifiedFactCounts:
-    """Aggregate a sequence of `EdgeFactRow`s into edge-level and deduplicated citing-work counts."""
+    """Single-pass aggregation of `EdgeFactRow`s into edge-level and deduplicated citing-work counts."""
+    ec: Counter[str] = Counter()
+    ws: dict[str, set[str]] = {}
 
-    def _works(pred) -> set[str]:
-        return {r.work_identity.citing_work_id for r in rows if pred(r)}
+    def _add(key: str, wid: str) -> None:
+        ec[key] += 1
+        ws.setdefault(key, set()).add(wid)
 
-    strict_sub_reuse_works = _works(
-        lambda r: r.has_substantive_usage_or_reuse
-        and r.chronology == "strict_post_publication"
-    )
-    strict_sub_reuse_honored_works = _works(
-        lambda r: r.has_substantive_usage_or_reuse
-        and r.chronology == "strict_post_publication"
-        and r.has_verified_notable_coauthor
-    )
+    all_works: set[str] = set()
+    for r in rows:
+        wid = r.work_identity.citing_work_id
+        all_works.add(wid)
+        if r.access.readable_fulltext:
+            _add("readable", wid)
+        if r.binding == "bound":
+            _add("bound", wid)
+        ec[f"chrono:{r.chronology}"] += 1
+        ec[f"overlap:{r.author_overlap}"] += 1
+        if r.author_overlap == "no_overlap_found":
+            if r.chronology == "strict_post_publication":
+                _add("strict_no_overlap", wid)
+            elif r.chronology == "post_preprint_only":
+                ec["preprint_no_overlap"] += 1
+        if r.has_substantive_usage:
+            _add("sub_usage", wid)
+        if r.has_resource_reuse:
+            _add("res_reuse", wid)
+        if r.has_substantive_usage_or_reuse:
+            _add("sub_or_reuse", wid)
+            if r.chronology == "strict_post_publication":
+                _add("strict_sub_reuse", wid)
+                if r.has_verified_notable_coauthor:
+                    _add("strict_sub_reuse_honor", wid)
+        if r.has_baseline_comparison:
+            _add("baseline", wid)
+        if r.has_explicit_positive_evaluation:
+            _add("pos_eval", wid)
+        if r.has_critique_or_limitation:
+            _add("critique", wid)
+        if r.is_background_or_mention_only:
+            _add("bg_only", wid)
+        if r.has_verified_notable_coauthor:
+            _add("notable", wid)
+        if r.publication_eligibility.is_notable_scholar_positive:
+            _add("notable_pos", wid)
 
     return StratifiedFactCounts(
         total_citation_edges=len(rows),
-        deduplicated_citing_works=len(_works(lambda _r: True)),
-        readable_fulltext_edges=sum(1 for r in rows if r.access.readable_fulltext),
-        readable_fulltext_works=len(_works(lambda r: r.access.readable_fulltext)),
-        reference_bound_edges=sum(1 for r in rows if r.binding == "bound"),
-        reference_bound_works=len(_works(lambda r: r.binding == "bound")),
-        strict_post_publication_edges=sum(
-            1 for r in rows if r.chronology == "strict_post_publication"
-        ),
-        post_preprint_only_edges=sum(
-            1 for r in rows if r.chronology == "post_preprint_only"
-        ),
-        undetermined_chronology_edges=sum(
-            1 for r in rows if r.chronology == "undetermined"
-        ),
-        invalid_order_edges=sum(
-            1 for r in rows if r.chronology == "invalid_order"
-        ),
-        no_overlap_found_edges=sum(
-            1 for r in rows if r.author_overlap == "no_overlap_found"
-        ),
-        self_citation_edges=sum(
-            1 for r in rows if r.author_overlap == "self_citation"
-        ),
-        coauthor_overlap_edges=sum(
-            1 for r in rows if r.author_overlap == "coauthor_overlap"
-        ),
-        unknown_overlap_edges=sum(
-            1 for r in rows if r.author_overlap == "unknown"
-        ),
-        strict_post_pub_and_no_overlap_edges=sum(
-            1
-            for r in rows
-            if r.chronology == "strict_post_publication"
-            and r.author_overlap == "no_overlap_found"
-        ),
-        strict_post_pub_and_no_overlap_works=len(
-            _works(
-                lambda r: r.chronology == "strict_post_publication"
-                and r.author_overlap == "no_overlap_found"
-            )
-        ),
-        post_preprint_only_and_no_overlap_edges=sum(
-            1
-            for r in rows
-            if r.chronology == "post_preprint_only"
-            and r.author_overlap == "no_overlap_found"
-        ),
-        substantive_usage_edges=sum(1 for r in rows if r.has_substantive_usage),
-        substantive_usage_works=len(_works(lambda r: r.has_substantive_usage)),
-        resource_reuse_edges=sum(1 for r in rows if r.has_resource_reuse),
-        resource_reuse_works=len(_works(lambda r: r.has_resource_reuse)),
-        substantive_usage_or_reuse_edges=sum(
-            1 for r in rows if r.has_substantive_usage_or_reuse
-        ),
-        substantive_usage_or_reuse_works=len(
-            _works(lambda r: r.has_substantive_usage_or_reuse)
-        ),
-        strict_post_pub_substantive_usage_or_reuse_works=len(
-            strict_sub_reuse_works
-        ),
-        strict_post_pub_substantive_usage_or_reuse_with_verified_honor_works=len(
-            strict_sub_reuse_honored_works
-        ),
-        baseline_comparison_edges=sum(
-            1 for r in rows if r.has_baseline_comparison
-        ),
-        baseline_comparison_works=len(_works(lambda r: r.has_baseline_comparison)),
-        explicit_positive_evaluation_edges=sum(
-            1 for r in rows if r.has_explicit_positive_evaluation
-        ),
-        explicit_positive_evaluation_works=len(
-            _works(lambda r: r.has_explicit_positive_evaluation)
-        ),
-        critique_or_limitation_edges=sum(
-            1 for r in rows if r.has_critique_or_limitation
-        ),
-        critique_or_limitation_works=len(
-            _works(lambda r: r.has_critique_or_limitation)
-        ),
-        background_or_mention_only_edges=sum(
-            1 for r in rows if r.is_background_or_mention_only
-        ),
-        background_or_mention_only_works=len(
-            _works(lambda r: r.is_background_or_mention_only)
-        ),
-        verified_notable_coauthor_edges=sum(
-            1 for r in rows if r.has_verified_notable_coauthor
-        ),
-        verified_notable_coauthor_works=len(
-            _works(lambda r: r.has_verified_notable_coauthor)
-        ),
-        notable_coauthor_with_substantive_positive_works=len(
-            _works(
-                lambda r: r.publication_eligibility.is_notable_scholar_positive
-            )
-        ),
+        deduplicated_citing_works=len(all_works),
+        readable_fulltext_edges=ec["readable"],
+        readable_fulltext_works=len(ws.get("readable", ())),
+        reference_bound_edges=ec["bound"],
+        reference_bound_works=len(ws.get("bound", ())),
+        strict_post_publication_edges=ec["chrono:strict_post_publication"],
+        post_preprint_only_edges=ec["chrono:post_preprint_only"],
+        undetermined_chronology_edges=ec["chrono:undetermined"],
+        invalid_order_edges=ec["chrono:invalid_order"],
+        no_overlap_found_edges=ec["overlap:no_overlap_found"],
+        self_citation_edges=ec["overlap:self_citation"],
+        coauthor_overlap_edges=ec["overlap:coauthor_overlap"],
+        unknown_overlap_edges=ec["overlap:unknown"],
+        strict_post_pub_and_no_overlap_edges=ec["strict_no_overlap"],
+        strict_post_pub_and_no_overlap_works=len(ws.get("strict_no_overlap", ())),
+        post_preprint_only_and_no_overlap_edges=ec["preprint_no_overlap"],
+        substantive_usage_edges=ec["sub_usage"],
+        substantive_usage_works=len(ws.get("sub_usage", ())),
+        resource_reuse_edges=ec["res_reuse"],
+        resource_reuse_works=len(ws.get("res_reuse", ())),
+        substantive_usage_or_reuse_edges=ec["sub_or_reuse"],
+        substantive_usage_or_reuse_works=len(ws.get("sub_or_reuse", ())),
+        strict_post_pub_substantive_usage_or_reuse_works=len(ws.get("strict_sub_reuse", ())),
+        strict_post_pub_substantive_usage_or_reuse_with_verified_honor_works=len(ws.get("strict_sub_reuse_honor", ())),
+        baseline_comparison_edges=ec["baseline"],
+        baseline_comparison_works=len(ws.get("baseline", ())),
+        explicit_positive_evaluation_edges=ec["pos_eval"],
+        explicit_positive_evaluation_works=len(ws.get("pos_eval", ())),
+        critique_or_limitation_edges=ec["critique"],
+        critique_or_limitation_works=len(ws.get("critique", ())),
+        background_or_mention_only_edges=ec["bg_only"],
+        background_or_mention_only_works=len(ws.get("bg_only", ())),
+        verified_notable_coauthor_edges=ec["notable"],
+        verified_notable_coauthor_works=len(ws.get("notable", ())),
+        notable_coauthor_with_substantive_positive_works=len(ws.get("notable_pos", ())),
     )
 
 

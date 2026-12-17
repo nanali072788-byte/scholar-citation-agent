@@ -1,25 +1,29 @@
-"""CLI entrypoint for the citation investigation agent (`python -m agent ...`).
+"""CLI entrypoint for the scholarly citation investigation agent (`python -m agent ...`).
 
 Supported commands:
 - `python -m agent run --config agent/config/sjtu.json`
 - `python -m agent resume --study STUDY_ID`
 - `python -m agent replay --study STUDY_ID --snapshot SNAPSHOT_ID --offline`
+- `python -m agent audit-snapshot --study STUDY_ID --snapshot SNAPSHOT_ID`
+- `python -m agent run-retraction --study STUDY_ID --snapshot SNAPSHOT_ID`
+- `python -m agent run-ablation --study STUDY_ID --snapshot SNAPSHOT_ID`
+- `python -m agent predict-locked --lock LOCK.json --study STUDY_ID`
+- `python -m agent evaluate-locked --predictions PREDS.json --gold GOLD.json`
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 from datetime import datetime, timezone
-import sys
 from pathlib import Path
+import sys
 
-from backend.storage import CACHE, ROOT as REPO_ROOT
+from backend.storage import CACHE
 
-from .audit import PdfSliceVerificationError, verify_snapshot_pdf_slices
+from .audit import PdfSliceVerificationError
 from .blind_eval import evaluate_locked_predictions, predict_locked_blind_set
 from .experiments import (
     EXPERIMENT_MODE_SPECS,
-    export_c_evaluation_bundle,
     load_paired_cases_from_snapshot,
     run_deterministic_retraction_experiment,
     run_paired_ablation_experiment,
@@ -32,156 +36,55 @@ from .sources import load_study_input
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m agent",
-        description="学术引用核查智能体（B 部分）",
+        description="学术引用核查智能体（B 层）",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     run_p = sub.add_parser("run", help="从学者配置与范围启动一次调研运行")
-    run_p.add_argument(
-        "--config",
-        type=Path,
-        default=Path("agent/config/sjtu.json"),
-        help="调查配置文件路径",
-    )
-    run_p.add_argument(
-        "--study",
-        default=None,
-        help="可选自定义 study_id（默认按 UTC 时间戳自动生成）",
-    )
-    run_p.add_argument(
-        "--offline",
-        action="store_true",
-        help="仅使用本地已缓存/共享材料，不发起在线检索或下载",
-    )
-    run_p.add_argument(
-        "--validate-input-only",
-        action="store_true",
-        help="仅校验并输出输入契约摘要（纯离线自检）",
-    )
+    run_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    run_p.add_argument("--study", default=None, help="可选自定义 study_id（默认按 UTC 时间戳自动生成）")
+    run_p.add_argument("--offline", action="store_true", help="仅使用本地已缓存/共享材料，不发起在线检索或下载")
+    run_p.add_argument("--validate-input-only", action="store_true", help="仅校验并输出输入契约摘要（纯离线自检）")
     run_p.add_argument(
         "--experiment-mode",
         choices=list(EXPERIMENT_MODE_SPECS.keys()),
         default="full_agent",
         help="对照实验模式（默认 full_agent；实验组自动隔离至 outputs/experiments/）",
     )
-    run_p.add_argument(
-        "--equal-budget-tokens",
-        type=int,
-        default=None,
-        help="equal_budget_window 模式下的静态扩窗序列化 Token 预算上限",
-    )
-    run_p.add_argument(
-        "--output-root",
-        type=Path,
-        default=None,
-        help="可选自定义输出根目录（默认 outputs/，非默认实验模式为 outputs/experiments/）",
-    )
+    run_p.add_argument("--equal-budget-tokens", type=int, default=None, help="equal_budget_window 模式静态 Token 预算上限")
+    run_p.add_argument("--output-root", type=Path, default=None, help="可选自定义输出根目录（默认 outputs/）")
 
     resume_p = sub.add_parser("resume", help="从已落盘的 SQLite 状态恢复中断运行")
     resume_p.add_argument("--study", required=True, help="Study ID")
-    resume_p.add_argument(
-        "--offline",
-        action="store_true",
-        help="仅使用本地缓存材料恢复运行",
-    )
+    resume_p.add_argument("--offline", action="store_true", help="仅使用本地缓存材料恢复运行")
+    resume_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="输出根目录（默认 outputs/）")
 
     replay_p = sub.add_parser("replay", help="离线回放归档快照并复算发布结果与统计")
     replay_p.add_argument("--study", required=True, help="Study ID")
     replay_p.add_argument("--snapshot", required=True, help="Snapshot ID")
-    replay_p.add_argument(
-        "--offline",
-        action="store_true",
-        default=True,
-        help="强制断网离线回放",
-    )
-    replay_p.add_argument(
-        "--verify-pdf-slices",
-        action="store_true",
-        default=False,
-        help="同时从缓存 PDF 按整篇顺序解析复验全部 pdf_char_range 页哈希与字符切片",
-    )
-    replay_p.add_argument(
-        "--cache-dir",
-        type=Path,
-        default=CACHE,
-        help="本地 PDF 缓存目录（默认 data/cache）",
-    )
+    replay_p.add_argument("--offline", action="store_true", default=True, help="强制断网离线回放")
+    replay_p.add_argument("--verify-pdf-slices", action="store_true", default=False, help="同时复验全部 PDF 页哈希与字符切片")
+    replay_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
+    replay_p.add_argument("--cache-dir", type=Path, default=CACHE, help="本地 PDF 缓存目录（默认 data/cache）")
 
-    audit_p = sub.add_parser(
-        "audit-snapshot",
-        help="离线回放快照并按 content_sha256 整篇解析缓存 PDF 逐条复验全部证据切片",
-    )
+    audit_p = sub.add_parser("audit-snapshot", help="离线回放快照并按 content_sha256 逐条复验全部 PDF 证据切片")
     audit_p.add_argument("--study", required=True, help="Study ID")
     audit_p.add_argument("--snapshot", required=True, help="Snapshot ID")
-    audit_p.add_argument(
-        "--cache-dir",
-        type=Path,
-        default=CACHE,
-        help="本地 PDF 缓存目录（默认 data/cache）",
-    )
+    audit_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
+    audit_p.add_argument("--cache-dir", type=Path, default=CACHE, help="本地 PDF 缓存目录（默认 data/cache）")
 
-    eval_p = sub.add_parser(
-        "export-eval",
-        help="导出 C 层独立盲测隔离清单、结构化预测定位、轨迹成本与空白双盲标注表",
-    )
-    eval_p.add_argument("--study", required=True, help="Study ID")
-    eval_p.add_argument("--snapshot", required=True, help="Snapshot ID")
-    eval_p.add_argument(
-        "--output-root",
-        type=Path,
-        default=DEFAULT_OUTPUTS_DIR,
-        help="快照所在根目录（默认 outputs/）",
-    )
-    eval_p.add_argument(
-        "--out-dir",
-        type=Path,
-        default=None,
-        help="评测包输出目录（默认 outputs/eval_handoff/<study>_<snapshot>）",
-    )
-
-    ret_p = sub.add_parser(
-        "run-retraction",
-        help="对冻结快照执行零网络确定性逐条撤证实验并输出状态与统计转移表",
-    )
+    ret_p = sub.add_parser("run-retraction", help="对冻结快照执行零网络确定性逐条撤证实验")
     ret_p.add_argument("--study", required=True, help="Study ID")
     ret_p.add_argument("--snapshot", required=True, help="Snapshot ID")
-    ret_p.add_argument(
-        "--evidence-ids",
-        nargs="*",
-        default=None,
-        help="可选指定待撤回的 evidence_id 或 [E024] 显示编号（默认全量逐条测试）",
-    )
-    ret_p.add_argument(
-        "--output-root",
-        type=Path,
-        default=DEFAULT_OUTPUTS_DIR,
-        help="快照所在根目录（默认 outputs/）",
-    )
-    ret_p.add_argument(
-        "--out-file",
-        type=Path,
-        default=None,
-        help="撤证实验 JSON 输出路径",
-    )
+    ret_p.add_argument("--evidence-ids", nargs="*", default=None, help="可选指定待撤回的 evidence_id 或 [E01] 显示编号")
+    ret_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
+    ret_p.add_argument("--out-file", type=Path, default=None, help="撤证实验 JSON 输出路径")
 
-    abl_p = sub.add_parser(
-        "run-ablation",
-        help="在锁定快照文献版本与模型预算条件下执行 A/B/C/D 配对消融实验",
-    )
+    abl_p = sub.add_parser("run-ablation", help="在锁定快照文献版本与模型预算条件下执行 A/B/C/D 配对消融实验")
     abl_p.add_argument("--study", required=True, help="Study ID")
     abl_p.add_argument("--snapshot", required=True, help="Snapshot ID")
-    abl_p.add_argument(
-        "--edges",
-        nargs="*",
-        default=None,
-        help="指定配对测试的 edge_id 列表",
-    )
-    abl_p.add_argument(
-        "--max-cases",
-        type=int,
-        default=3,
-        help="最多选取的可读配对边数量（默认 3）",
-    )
+    abl_p.add_argument("--edges", nargs="*", default=None, help="指定配对测试的 edge_id 列表")
+    abl_p.add_argument("--max-cases", type=int, default=3, help="最多选取的可读配对边数量（默认 3）")
     abl_p.add_argument(
         "--modes",
         nargs="+",
@@ -189,87 +92,28 @@ def build_parser() -> argparse.ArgumentParser:
         default=list(EXPERIMENT_MODE_SPECS.keys()),
         help="待比较的实验组（默认 A/B/C/D 全四组）",
     )
-    abl_p.add_argument(
-        "--config",
-        type=Path,
-        default=Path("agent/config/sjtu.json"),
-        help="调查配置文件路径",
-    )
-    abl_p.add_argument(
-        "--output-root",
-        type=Path,
-        default=DEFAULT_OUTPUTS_DIR,
-        help="快照所在根目录（默认 outputs/）",
-    )
-    abl_p.add_argument(
-        "--out-dir",
-        type=Path,
-        default=None,
-        help="消融实验输出目录（默认 outputs/experiments/ablation_<timestamp>）",
-    )
+    abl_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    abl_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
+    abl_p.add_argument("--out-dir", type=Path, default=None, help="消融实验输出目录")
 
-    pred_lock_p = sub.add_parser(
-        "predict-locked",
-        help="对独立锁定的 27 篇盲测材料清单执行一次性冻结预测（不读取任何人工标注表）",
-    )
-    pred_lock_p.add_argument(
-        "--lock",
-        type=Path,
-        required=True,
-        help="独立盲测物理锁定清单路径（例如 outputs/p2_semantics/blind_material_lock_27.json）",
-    )
-    pred_lock_p.add_argument(
-        "--study",
-        required=True,
-        help="独立盲测预测运行 study_id",
-    )
-    pred_lock_p.add_argument(
-        "--config",
-        type=Path,
-        default=Path("agent/config/sjtu.json"),
-        help="调查配置文件路径",
-    )
-    pred_lock_p.add_argument(
-        "--out-dir",
-        type=Path,
-        default=None,
-        help="冻结预测输出目录（默认 outputs/blind_predictions/<study>）",
-    )
-    pred_lock_p.add_argument(
-        "--cache-dir",
-        type=Path,
-        default=CACHE,
-        help="本地 PDF 缓存目录（默认 data/cache）",
-    )
+    pred_p = sub.add_parser("predict-locked", help="对独立锁定的盲测材料清单执行一次性冻结预测")
+    pred_p.add_argument("--lock", type=Path, required=True, help="物理锁定清单路径（如 outputs/p2_semantics/blind_material_lock_27.json）")
+    pred_p.add_argument("--study", required=True, help="独立盲测预测运行 study_id")
+    pred_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    pred_p.add_argument("--out-dir", type=Path, default=None, help="冻结预测输出目录（默认 outputs/blind_predictions/<study>）")
+    pred_p.add_argument("--cache-dir", type=Path, default=CACHE, help="本地 PDF 缓存目录（默认 data/cache）")
 
-    eval_lock_p = sub.add_parser(
-        "evaluate-locked",
-        help="将冻结盲测预测与仲裁完成的独立人工真值按稳定键严格配对并计算指标",
-    )
-    eval_lock_p.add_argument(
-        "--predictions",
-        type=Path,
-        required=True,
-        help="predict-locked 产出的 frozen_locked_predictions.json 路径",
-    )
-    eval_lock_p.add_argument(
-        "--gold",
-        type=Path,
-        required=True,
-        help="C 层双盲标注并仲裁完成后的 adjudicated gold JSON 路径",
-    )
-    eval_lock_p.add_argument(
-        "--out-file",
-        type=Path,
-        default=None,
-        help="可选评测报告 JSON 输出路径",
-    )
+    eval_p = sub.add_parser("evaluate-locked", help="将冻结盲测预测与仲裁完成的独立人工真值配对计算指标")
+    eval_p.add_argument("--predictions", type=Path, required=True, help="frozen_locked_predictions.json 路径")
+    eval_p.add_argument("--gold", type=Path, required=True, help="仲裁完成后的 adjudicated gold JSON 路径")
+    eval_p.add_argument("--out-file", type=Path, default=None, help="可选评测报告 JSON 输出路径")
 
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
     if args.command == "run":
         contract = load_study_input(args.config)
         if args.validate_input_only:
@@ -299,6 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "resume":
         summary = resume(
             args.study,
+            output_root=args.output_root,
             source_mode="offline" if args.offline else "auto",
             allow_pdf_network=not args.offline,
         )
@@ -313,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         res = replay(
             args.study,
             args.snapshot,
+            output_root=args.output_root,
             offline=bool(args.offline),
             verify_pdf_slices=bool(args.verify_pdf_slices),
             cache_dir=args.cache_dir,
@@ -336,16 +182,12 @@ def main(argv: list[str] | None = None) -> int:
             rep = replay(
                 args.study,
                 args.snapshot,
+                output_root=args.output_root,
                 offline=True,
                 verify_pdf_slices=True,
                 cache_dir=args.cache_dir,
             )
-        except (
-            SnapshotValidationError,
-            PdfSliceVerificationError,
-            FileNotFoundError,
-            ValueError,
-        ) as exc:
+        except (SnapshotValidationError, PdfSliceVerificationError, FileNotFoundError, ValueError) as exc:
             print(f"AUDIT_FAILED: {exc}", file=sys.stderr)
             return 2
         assert rep.pdf_audit is not None
@@ -361,42 +203,19 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    if args.command == "export-eval":
-        snap_dir = Path(args.output_root) / args.study / "agent" / args.snapshot
-        out_dir = args.out_dir or (
-            DEFAULT_OUTPUTS_DIR / "eval_handoff" / f"{args.study}_{args.snapshot}"
-        )
-        res_ev = export_c_evaluation_bundle(snap_dir, output_dir=out_dir)
-        print(
-            f"study_id={res_ev.study_id} snapshot_id={res_ev.snapshot_id} "
-            f"out_dir={res_ev.output_dir} total_edges={res_ev.total_edges} "
-            f"dev_isolated={res_ev.dev_isolated_edges_count} "
-            f"blind_readable={res_ev.blind_eligible_readable_edges_count} "
-            f"coverage_loss={res_ev.coverage_loss_unreadable_edges_count} "
-            f"human_labels_populated={res_ev.human_labels_populated}"
-        )
-        return 0
-
     if args.command == "run-retraction":
         snap_dir = Path(args.output_root) / args.study / "agent" / args.snapshot
         out_file = args.out_file or (
-            DEFAULT_OUTPUTS_DIR
-            / "experiments"
-            / f"retraction_{args.study}_{args.snapshot}.json"
+            DEFAULT_OUTPUTS_DIR / "experiments" / f"retraction_{args.study}_{args.snapshot}.json"
         )
         rep_ret = run_deterministic_retraction_experiment(
             snap_dir,
             evidence_ids_to_test=args.evidence_ids,
             output_path=out_file,
         )
-        impactful = sum(
-            1
-            for t in rep_ret.transitions
-            if t.withdrawn_claim_ids or t.withdrawn_attribution_ids
-        )
         print(
             f"study_id={rep_ret.study_id} snapshot_id={rep_ret.snapshot_id} "
-            f"tested={rep_ret.total_evidences_tested} impactful_retractions={impactful} "
+            f"tested={rep_ret.total_evidences_tested} impactful_retractions={rep_ret.impactful_retractions_count} "
             f"out_file={out_file}"
         )
         return 0
