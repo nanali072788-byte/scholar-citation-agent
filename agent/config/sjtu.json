@@ -57,19 +57,73 @@
         "direction_id": "speech_processing",
         "name": "语音处理（ASR/TTS）",
         "description": "自动语音识别、语音合成与生成、抗噪语音建模及语音表征处理。",
-        "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向"
+        "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向",
+        "priority": 0,
+        "keyword_weights": {
+          "text-to-speech": 6,
+          "speech synthesis": 6,
+          "speech recognition": 6,
+          "asr": 5,
+          "tts": 5,
+          "speaker verification": 5,
+          "speaker recognition": 5,
+          "spoofing detection": 5,
+          "talking face": 5,
+          "talking faces": 5,
+          "voice interaction": 5,
+          "speech tokens": 5,
+          "speech large language models": 4,
+          "acoustic feature": 4,
+          "f0 modeling": 5,
+          "audio caption": 4,
+          "audio embedding": 4,
+          "waveform": 4,
+          "speech": 2
+        }
       },
       {
         "direction_id": "spoken_dialogue_systems",
         "name": "口语对话系统",
         "description": "任务型口语对话系统、对话状态跟踪（DST）、对话策略管理与人机口语交互。",
-        "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向"
+        "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向",
+        "priority": 2,
+        "keyword_weights": {
+          "spoken dialogue": 6,
+          "dialogue management": 6,
+          "dialog management": 6,
+          "dialogue state tracking": 6,
+          "dialog state tracking": 6,
+          "dialogue systems": 5,
+          "dialog systems": 5,
+          "conversational agents": 5,
+          "spoken language generation": 4,
+          "dialogue policy": 5,
+          "pomdp": 4
+        }
       },
       {
         "direction_id": "nlu_and_evaluation",
         "name": "自然语言理解与评测",
         "description": "口语与自然语言语义解析、结构化查询生成（如 Text-to-SQL）、跨模态语言与音频理解评测基准。",
-        "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向"
+        "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向",
+        "priority": 1,
+        "keyword_weights": {
+          "spoken language understanding": 6,
+          "natural language understanding": 6,
+          "semantic parsing": 6,
+          "text-to-sql": 6,
+          "sql": 5,
+          "reading comprehension": 6,
+          "question answering": 5,
+          "evaluation": 5,
+          "benchmark": 5,
+          "paper reviewing": 4,
+          "large language model": 4,
+          "large language models": 4,
+          "llms": 4,
+          "multimodal agents": 4,
+          "text-based": 3
+        }
       }
     ]
   },
@@ -112,12 +166,12 @@
     "honor_registry_path": "agent/config/honor_registry.json"
   },
   "budget": {
-    "concurrency": 2,
+    "concurrency": 6,
     "soft_exploration_rounds_per_edge": 3,
     "hard_max_rounds_per_edge": 6,
     "max_llm_requests": 240,
-    "max_input_tokens": 900000,
-    "max_output_tokens": 180000,
+    "max_input_tokens": 2000000,
+    "max_output_tokens": 300000,
     "max_fulltext_fetches": 60,
     "max_external_queries": 50,
     "reserved_l4_review_requests": 40,
@@ -128,8 +182,11 @@
     "model_name": "deepseek-chat",
     "api_key_env": "LLM_API_KEY",
     "base_url_env": "LLM_BASE_URL",
+    "vision_api_key_env": "VISION_LLM_API_KEY",
+    "vision_base_url_env": "VISION_LLM_BASE_URL",
+    "thinking_by_role": {},
     "temperature": 0.0,
-    "timeout_seconds": 120,
+    "timeout_seconds": 240,
     "max_format_repair_attempts": 1
   }
 }

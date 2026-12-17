@@ -1,0 +1,199 @@
+"""Domain tests for `agent/selection.py` (config-driven selection, 3rd-party scholar, stratified sampling)."""
+from __future__ import annotations
+
+from pathlib import Path
+import tempfile
+import unittest
+
+import pymupdf
+
+from agent.parser import parse_pdf_document
+
+from agent.contracts import (
+    BackendScholarSeedConfig,
+    BudgetConfig,
+    CitationSamplingConfig,
+    Contribution,
+    DirectionDefinition,
+    DisambiguationConfig,
+    InstitutionTenure,
+    ModelGatewayConfig,
+    NotableScholarPolicyConfig,
+    RepresentativeSelectionConfig,
+    ScopeConfig,
+    StrataQuotas,
+    StudyInputContract,
+    Work,
+)
+from agent.honors import HonorAuditRegistry
+from agent.selection import (
+    audit_author_candidates,
+    classify_primary_direction,
+    decide_one_round_supplement,
+    extract_work_contributions_deterministic,
+    sample_citations_for_target,
+    select_representative_works,
+    text_mentions_any_alias,
+)
+from agent.sources import ScholarMaterialAdapter, load_study_input
+
+
+def _make_third_party_contract() -> StudyInputContract:
+    return StudyInputContract(
+        study_label="mit_lin_chen_robotics",
+        scholar_seed=BackendScholarSeedConfig(
+            name="Lin Chen",
+            english_name="Lin Chen",
+            affiliation="Massachusetts Institute of Technology",
+            profile="https://example.edu/linchen",
+            candidate_author_id="A1234567890",
+        ),
+        disambiguation=DisambiguationConfig(
+            primary_name="Lin Chen",
+            english_names=["Lin Chen"],
+            candidate_author_ids=["A1234567890"],
+            official_homepage="https://example.edu/linchen",
+            known_institutions=[
+                InstitutionTenure(institution="Massachusetts Institute of Technology", aliases=["MIT CSAIL"], year_from=2018),
+            ],
+        ),
+        scope=ScopeConfig(year_from=2018, year_to=2026, citation_cutoff_date="2026-12-01"),
+        representative_selection=RepresentativeSelectionConfig(
+            per_direction_quota=1,
+            directions=[
+                DirectionDefinition(
+                    direction_id="robot_manipulation",
+                    name="Dexterous Manipulation",
+                    description="Robotic grasping and manipulation",
+                    basis="Faculty homepage",
+                    keywords=["manipulation", "grasping", "dexterous"],
+                    priority=1,
+                ),
+                DirectionDefinition(
+                    direction_id="embodied_navigation",
+                    name="Embodied Navigation",
+                    description="Visual SLAM and embodied navigation",
+                    basis="Faculty homepage",
+                    keywords=["navigation", "slam", "embodied"],
+                    priority=0,
+                ),
+            ],
+        ),
+        citation_sampling=CitationSamplingConfig(
+            initial_pairs_per_work=6,
+            strata_quotas=StrataQuotas(honor_lead=2, contribution_lead=2, remainder_random=2),
+            random_seed=42,
+        ),
+        notable_scholar_policy=NotableScholarPolicyConfig(recognized_honors=["IEEE Fellow"]),
+        budget=BudgetConfig(),
+        model=ModelGatewayConfig(model_name="mock-model"),
+    )
+
+
+class TestSelectionAndSampling(unittest.TestCase):
+    def test_sjtu_config_deterministically_selects_expected_three_targets(self) -> None:
+        contract = load_study_input()
+        adapter = ScholarMaterialAdapter(mode="shared")
+        ap = adapter.get_author_papers(contract.scholar_seed.candidate_author_id, limit=50)
+        audited = audit_author_candidates(ap["works"], contract)
+        plan = select_representative_works(audited, contract, index_total=int(ap.get("index_total") or len(ap["works"])))
+        self.assertEqual(set(plan.selected_work_ids), {"W4412945617", "W2115101920", "W3175488485"})
+
+    def test_third_party_scholar_works_with_zero_sjtu_config(self) -> None:
+        contract = _make_third_party_contract()
+        raw_works = [
+            {
+                "id": "W1",
+                "title": "GraspFlow: Dexterous Manipulation under Occlusion",
+                "year": 2023,
+                "cited_by_count": 180,
+                "authors": ["Lin Chen", "Co A"],
+                "identity": {"author_id_match": True, "affiliations": ["MIT CSAIL"]},
+            },
+            {
+                "id": "W2",
+                "title": "Embodied Navigation via Sparse SLAM",
+                "year": 2022,
+                "cited_by_count": 95,
+                "authors": ["Lin Chen", "Co B"],
+                "identity": {"author_id_match": True, "affiliations": ["Massachusetts Institute of Technology"]},
+            },
+            {
+                "id": "W3",
+                "title": "Unrelated Homonym Paper",
+                "year": 2024,
+                "cited_by_count": 500,
+                "authors": ["Lin Chen"],
+                "identity": {"author_id_match": True, "affiliations": ["Unknown Other Institute"]},
+            },
+        ]
+        d_id, _d_name, _why = classify_primary_direction("GraspFlow: Dexterous Manipulation", contract)
+        self.assertEqual(d_id, "robot_manipulation")
+        audited = audit_author_candidates(raw_works, contract)
+        plan = select_representative_works(audited, contract, index_total=3)
+        self.assertEqual(plan.selected_work_ids, ["W1", "W2"])
+        self.assertEqual(plan.held_ambiguous_count, 1)
+
+        contribs, evs = extract_work_contributions_deterministic(
+            Work(work_id="W1", title="GraspFlow: Dexterous Manipulation under Occlusion", year=2023, role="target")
+        )
+        self.assertEqual(contribs[0].name, "GraspFlow")
+        self.assertIn("GraspFlow", contribs[0].aliases)
+        self.assertEqual(len(evs), 1)
+
+    def test_stratified_sampling_deduplicates_and_supplements(self) -> None:
+        contract = _make_third_party_contract()
+        target = Work(work_id="W1", title="GraspFlow: Dexterous Manipulation", authors=["Lin Chen"], year=2023, role="target")
+        contribs = [Contribution(contribution_id="c1", work_id="W1", name="GraspFlow", aliases=["GraspFlow"])]
+        raw_cits = [
+            {"id": f"W10{i}", "title": f"GraspFlow Extension {i}" if i < 4 else f"Other Robotics Work {i}", "year": 2025, "cited_by_count": 20 - i, "authors": [f"Auth {i}"]}
+            for i in range(10)
+        ]
+        # Add duplicate DOI row that must deduplicate BEFORE stratification
+        raw_cits.append({"id": "W999", "title": "GraspFlow Extension 0", "year": 2025, "cited_by_count": 5, "authors": ["Auth 0"]})
+
+        plan = sample_citations_for_target(
+            target_work=target,
+            contributions=contribs,
+            raw_citing_rows=raw_cits,
+            contract=contract,
+            honor_registry=HonorAuditRegistry(),
+        )
+        self.assertEqual(plan.deduplicated_pool_count, 10)
+        self.assertEqual(len(plan.initial_sample), 6)
+
+        updated = decide_one_round_supplement(plan, attributable_verified_count=0, max_supplement=2)
+        self.assertLessEqual(len(updated.supplement_sample), 2)
+        self.assertTrue(len(updated.supplement_sample) >= 1)
+
+    def test_contribution_grounding_handles_cover_page_pdf_abstract_on_page3(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf_path = Path(tmp) / "cover_paper.pdf"
+            pdf = pymupdf.open()
+            p1 = pdf.new_page()
+            p1.insert_text((50, 70), "Repository Cover Page\nArchive ID: rep-12345")
+            p2 = pdf.new_page()
+            p2.insert_text((50, 70), "License and submission notice.")
+            p3 = pdf.new_page()
+            p3.insert_text(
+                (50, 70),
+                "Abstract\nThis paper introduces the Dexterous Manipulation Control (DMC) framework. A prototype DMC system is evaluated.",
+            )
+            pdf.save(str(pdf_path))
+            pdf.close()
+
+            doc = parse_pdf_document(pdf_path, work_id="W1", version_id="ver:W1:2023")
+            w = Work(work_id="W1", title="Dexterous Manipulation Control: A Practical Approach", year=2023, role="target")
+            contribs, evs = extract_work_contributions_deterministic(w, doc, source_url="https://example.org/p.pdf")
+            self.assertEqual(evs[0].locator.kind, "pdf_char_range")
+            self.assertEqual(evs[0].locator.page, 3)
+            self.assertIn("DMC", contribs[0].aliases)
+            self.assertIn("DMC system", contribs[0].aliases)
+
+        # Short all-caps acronyms (<=4 chars) must match case-sensitively so "HIS" never matches pronoun "his"
+        self.assertFalse(text_mentions_any_alias("The author evaluated his dialogue system on benchmarks.", ["HIS"]))
+        self.assertTrue(text_mentions_any_alias("The prototype HIS system scales to practical domains.", ["HIS"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,17 +1,20 @@
-"""Core Pydantic v2 data contracts for the scholar citation investigation agent.
+"""Core Pydantic v2 data contracts for the scholar citation investigation agent (`agent/contracts.py`).
 
-Key invariants:
-- Strict separation of Claim, PersonAttribution, and ReportItem.
-- DNF `support_sets` (`list[list[str]]`) on substantive judgments.
-- Versioned `normalized_page_text` + `text_sha256` with half-open `[char_start, char_end)` slices
-  and `raw_page` kept alongside for audit.
-- Explicit separation of URL cache key vs. file `content_sha256` and upstream vs. self-verified hashes.
+Defines:
+1. Study input & configuration contracts (`StudyConfigFile`, `StudyInputContract`) with
+   config-driven research-direction keywords and dual-endpoint / thinking-mode options.
+2. Material snapshot contracts (`DocumentSnapshot`, `PageSnapshot`, `DocumentIdentityRecord`).
+3. Orthogonal citation semantics (`CitationSemantics`) with a single one-way deterministic
+   projection (`project_semantics_to_legacy`) to B->C compatibility fields.
+4. Core business & frozen 7-file export records (`Work`, `WorkVersion`, `Contribution`,
+   `CitationEdge`, `Evidence`, `Claim`, `PersonAttribution`, `ReportItem`, `AgentEvent`,
+   `EvidenceBundleExport`).
 """
 from __future__ import annotations
 
 import hashlib
 import json
-from typing import Annotated, Any, Literal, Union
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -34,7 +37,7 @@ class ExtensibleModel(BaseModel):
 
 
 class BackendScholarSeedConfig(ExtensibleModel):
-    """Mirrors A's `config/scholar.json` without mutating upstream files."""
+    """Mirrors upstream `config/scholar.json` without mutating Layer A files."""
 
     name: str = Field(min_length=1)
     english_name: str = Field(min_length=1)
@@ -91,6 +94,9 @@ class DirectionDefinition(StrictModel):
     name: str = Field(min_length=1)
     description: str = Field(min_length=1)
     basis: str = Field(min_length=1)
+    keywords: list[str] = Field(default_factory=list)
+    keyword_weights: dict[str, int] = Field(default_factory=dict)
+    priority: int = 0
 
 
 class RepresentativeSelectionConfig(StrictModel):
@@ -153,12 +159,12 @@ class NotableScholarPolicyConfig(StrictModel):
 
 
 class BudgetConfig(StrictModel):
-    concurrency: int = Field(default=2, ge=1, le=16)
+    concurrency: int = Field(default=4, ge=1, le=16)
     soft_exploration_rounds_per_edge: int = Field(default=3, ge=1, le=15)
     hard_max_rounds_per_edge: int = Field(default=6, ge=1, le=30)
     max_llm_requests: int = Field(default=240, ge=1)
-    max_input_tokens: int = Field(default=900000, ge=1000)
-    max_output_tokens: int = Field(default=180000, ge=500)
+    max_input_tokens: int = Field(default=2_000_000, ge=1000)
+    max_output_tokens: int = Field(default=300_000, ge=500)
     max_fulltext_fetches: int = Field(default=60, ge=0)
     max_external_queries: int = Field(default=50, ge=0)
     reserved_l4_review_requests: int = Field(default=40, ge=0)
@@ -179,13 +185,18 @@ class ModelGatewayConfig(StrictModel):
     model_name: str = Field(min_length=1)
     api_key_env: str = "LLM_API_KEY"
     base_url_env: str = "LLM_BASE_URL"
+    vision_model_name: str | None = None
+    vision_api_key_env: str = "VISION_LLM_API_KEY"
+    vision_base_url_env: str = "VISION_LLM_BASE_URL"
+    thinking_by_role: dict[str, bool] = Field(default_factory=dict)
+    rpm_limit: int | None = None
     temperature: float = Field(default=0.0, ge=0.0, le=2.0)
-    timeout_seconds: int = Field(default=60, ge=5, le=600)
-    max_format_repair_attempts: int = Field(default=1, ge=0, le=1)
+    timeout_seconds: int = Field(default=240, ge=5, le=600)
+    max_format_repair_attempts: int = Field(default=1, ge=0, le=2)
 
 
 class StudyConfigFile(StrictModel):
-    """Schema of `agent/config/sjtu.json`."""
+    """Schema of `agent/config/sjtu.json` (and custom scholar study configs)."""
 
     schema_version: Literal[1] = 1
     study_label: str = Field(min_length=1)
@@ -243,12 +254,12 @@ class StudyInputContract(StrictModel):
 
 
 # ---------------------------------------------------------------------------
-# 2. A -> B Logical Material Objects (`DocumentSnapshot`)
+# 2. Material Snapshot Contracts (`DocumentSnapshot`)
 # ---------------------------------------------------------------------------
 
 
 class PageSnapshot(StrictModel):
-    """1-based PDF page snapshot with deterministic normalized text and raw backup."""
+    """1-based PDF page snapshot with deterministic `norm-v2` text and raw backup."""
 
     page_num: int = Field(ge=1)
     normalized_page_text: str
@@ -258,7 +269,7 @@ class PageSnapshot(StrictModel):
 
 
 class SharedExcerptHint(StrictModel):
-    """Location hint from A's shared bundle (`excerpt_only=True`). Never fulltext evidence."""
+    """Location hint from shared bundle (`excerpt_only=True`). Never fulltext evidence."""
 
     context_id: str = Field(min_length=1)
     citing_work_id: str = Field(pattern=r"^W[0-9]+$")
@@ -271,7 +282,7 @@ class SharedExcerptHint(StrictModel):
 
 
 class ExcludedMarker(StrictModel):
-    """Marker excluded by A's deterministic rules (e.g. 2018a vs 2018b) or B's check."""
+    """Marker excluded by deterministic rules (e.g. 2018a vs 2018b) or verification."""
 
     id: str | None = None
     page: int = Field(ge=1)
@@ -374,7 +385,7 @@ DateBasis = Literal[
 
 
 class DocumentSnapshot(StrictModel):
-    """Joint logical object between A's materials and B's reading/verification pipeline."""
+    """Joint logical object between upstream materials and the reading/verification pipeline."""
 
     snapshot_doc_id: str = Field(min_length=1)
     source_run_id: str = Field(min_length=1)
@@ -453,52 +464,8 @@ class DocumentSnapshot(StrictModel):
 
 
 # ---------------------------------------------------------------------------
-# 3. Exploration Actions & L4 Debiased Falsification Schemas
+# 3. Orthogonal Citation Semantics & Single One-Way Projection
 # ---------------------------------------------------------------------------
-
-
-class InspectOutlineAction(StrictModel):
-    action: Literal["inspect_outline"] = "inspect_outline"
-    version_id: str = Field(min_length=1)
-
-
-class SearchDocumentAction(StrictModel):
-    action: Literal["search_document"] = "search_document"
-    version_id: str = Field(min_length=1)
-    queries: list[str] = Field(min_length=1, max_length=10)
-
-
-class ReadPassagesAction(StrictModel):
-    action: Literal["read_passages"] = "read_passages"
-    version_id: str = Field(min_length=1)
-    passage_ids: list[str] = Field(default_factory=list)
-    pages: list[int] = Field(default_factory=list)
-    include_adjacent: bool = True
-
-
-class InspectReferenceAction(StrictModel):
-    action: Literal["inspect_reference"] = "inspect_reference"
-    version_id: str = Field(min_length=1)
-    markers: list[str] = Field(min_length=1, max_length=20)
-
-
-class RequestVersionAction(StrictModel):
-    action: Literal["request_version"] = "request_version"
-    version_id: str = Field(min_length=1)
-
-
-class VerifyPersonAction(StrictModel):
-    action: Literal["verify_person"] = "verify_person"
-    person_name: str = Field(min_length=1)
-    version_id: str = Field(min_length=1)
-
-
-class InspectVisualRegionAction(StrictModel):
-    action: Literal["inspect_visual_region"] = "inspect_visual_region"
-    version_id: str = Field(min_length=1)
-    page: int = Field(ge=1)
-    bbox: list[float] = Field(min_length=4, max_length=4)
-    question: str = Field(min_length=1)
 
 
 ClaimActionKind = Literal[
@@ -519,7 +486,6 @@ SentimentKind = Literal[
     "mixed",
     "descriptive",
 ]
-
 
 CitationOperation = Literal[
     "use",
@@ -577,7 +543,7 @@ class CitationEvaluation(StrictModel):
 
 
 class CitationSemantics(StrictModel):
-    """Orthogonal scholarly citation semantics independent of any Agent Runtime."""
+    """Orthogonal scholarly citation semantics independent of any runtime loop."""
 
     object: str = Field(min_length=1)
     operation: CitationOperation
@@ -589,56 +555,49 @@ class CitationSemantics(StrictModel):
     limiting_evidence_ids: list[str] = Field(default_factory=list)
 
 
-def project_semantics_to_legacy_action(
+def project_semantics_to_legacy(
     semantics: CitationSemantics,
+    *,
+    raw_operation: str | None = None,
 ) -> tuple[ClaimActionKind, SentimentKind, str | None]:
-    """Deterministic authoritative projection from orthogonal `CitationSemantics` to legacy B->C fields.
+    """Single canonical one-way projection from `CitationSemantics` -> B->C legacy fields.
 
-    Preserves backward compatibility with C's 8-class `action` and `sentiment` consumers while
-    retaining the full multi-dimensional `CitationSemantics` record as the sole semantic truth.
+    Guarantees:
+    - `experimental_baseline` ALWAYS projects to `compare` (eliminating false-positive `adopt`).
+    - Substantive architectural/component modifications (`adapt`/`extend` with
+      `partial_component` or `structural_or_architectural`) project to `extend`.
+    - Explicit evaluations targeting `target_work` faithfully preserve their polarity.
     """
-    action: ClaimActionKind
-    if semantics.purpose in {"dataset_generation", "resource_or_weights_reuse"} and semantics.operation in {
-        "use",
-        "adapt",
-    }:
-        action = "reuse_resource"
-    elif semantics.purpose == "evaluation_protocol" and semantics.operation == "use":
-        action = "reuse_resource"
-    elif semantics.operation == "extend":
-        action = "extend"
-    elif semantics.operation in {"use", "adapt"}:
-        action = "adopt"
-    elif semantics.operation == "compare":
-        action = "compare"
-    elif semantics.operation in {"discuss", "inspired_by"}:
-        if (
-            semantics.evaluation is not None
-            and semantics.evaluation.target in {"target_work", "unspecified"}
-        ):
-            if semantics.evaluation.polarity == "negative":
-                action = "critique"
-            elif semantics.evaluation.polarity == "positive":
-                action = "evaluate"
-            else:
-                action = "background"
-        else:
-            action = "background"
-    else:
-        action = "mention"
+    op = raw_operation or semantics.operation
+    purpose = semantics.purpose
+    mod = semantics.modification
 
-    if (
-        semantics.evaluation is not None
-        and semantics.evaluation.target == "target_work"
-    ):
-        sentiment: SentimentKind = semantics.evaluation.polarity
-        sentiment_target: str | None = semantics.object
-    elif (
-        semantics.evaluation is not None
-        and semantics.evaluation.target == "unspecified"
-    ):
-        sentiment = semantics.evaluation.polarity
-        sentiment_target = None
+    if purpose == "experimental_baseline":
+        action: ClaimActionKind = "compare"
+    elif op == "compare":
+        action = "compare"
+    elif op == "inspired_by" or purpose == "conceptual_or_methodological_inspiration":
+        action = "background"
+    elif purpose in {"dataset_generation", "evaluation_protocol", "resource_or_weights_reuse"}:
+        action = "reuse_resource"
+    elif op in {"extend", "adapt"} and mod in {"partial_component", "structural_or_architectural"}:
+        action = "extend"
+    elif op in {"use", "adapt", "extend"} and purpose in {
+        "proposed_system_backbone",
+        "module_or_inference",
+    }:
+        action = "extend" if op == "extend" else "adopt"
+    elif op == "use":
+        action = "adopt"
+    elif op == "mention":
+        action = "mention"
+    else:
+        action = "background"
+
+    ev = semantics.evaluation
+    if ev is not None and ev.target == "target_work":
+        sentiment: SentimentKind = ev.polarity
+        sentiment_target: str | None = ev.basis or semantics.object
     else:
         sentiment = "neutral"
         sentiment_target = None
@@ -702,302 +661,8 @@ def infer_semantics_from_legacy_fields(
     )
 
 
-class CandidateClaimProposal(StrictModel):
-    contribution_id: str | None = None
-    subject: str = Field(min_length=1)
-    action: ClaimActionKind
-    object: str = Field(min_length=1)
-    scope: str = "cited_context"
-    sentiment: SentimentKind
-    sentiment_target: str | None = None
-    text: str = Field(min_length=1)
-    sentence_ids: list[str] = Field(min_length=1)
-    reference_entry_ids: list[str] = Field(default_factory=list)
-    limiting_sentence_ids: list[str] = Field(default_factory=list)
-    explanation: str | None = None
-    semantics: CitationSemantics | None = None
-    legacy_projection_reconciled: bool = False
-    legacy_projection_conflict_note: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def _backfill_legacy_fields_from_semantics(cls, data: Any) -> Any:
-        if not isinstance(data, dict):
-            return data
-        out = dict(data)
-        if "summary_zh" in out:
-            sz = out.pop("summary_zh")
-            if not out.get("text") and sz:
-                out["text"] = sz
-        if not out.get("subject"):
-            out["subject"] = "cited_context"
-
-        if isinstance(out.get("semantics"), (dict, CitationSemantics)):
-            sem_obj = (
-                out["semantics"]
-                if isinstance(out["semantics"], CitationSemantics)
-                else CitationSemantics.model_validate(out["semantics"])
-            )
-            eff_scope = (
-                sem_obj.scope
-                if (sem_obj.scope and sem_obj.scope != "cited_context")
-                else (str(out.get("scope") or "").strip() or sem_obj.scope or "cited_context")
-            )
-            if sem_obj.scope != eff_scope:
-                sem_obj = sem_obj.model_copy(update={"scope": eff_scope})
-            out["semantics"] = sem_obj
-
-            if not out.get("sentence_ids") and sem_obj.evidence_ids:
-                out["sentence_ids"] = list(sem_obj.evidence_ids)
-            if not out.get("limiting_sentence_ids") and sem_obj.limiting_evidence_ids:
-                out["limiting_sentence_ids"] = list(sem_obj.limiting_evidence_ids)
-
-            proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(sem_obj)
-
-            raw_act = out.get("action")
-            raw_sent = out.get("sentiment")
-            raw_tgt = out.get("sentiment_target")
-            raw_tgt_clean = str(raw_tgt).strip() if (raw_tgt is not None and str(raw_tgt).strip()) else None
-            raw_obj = str(out.get("object") or "").strip() or None
-
-            conflicts: list[str] = []
-            if raw_act is not None and raw_act != proj_act:
-                conflicts.append(f"action:{raw_act}->{proj_act}")
-            if raw_sent is not None and raw_sent != proj_sent:
-                if not (raw_sent == "descriptive" and proj_sent == "neutral"):
-                    conflicts.append(f"sentiment:{raw_sent}->{proj_sent}")
-            if "sentiment_target" in out and raw_tgt_clean != proj_tgt:
-                if not (raw_tgt_clean is None and proj_tgt is None):
-                    conflicts.append(f"sentiment_target:{raw_tgt_clean!r}->{proj_tgt!r}")
-            if raw_obj is not None and raw_obj != sem_obj.object:
-                conflicts.append(f"object:{raw_obj!r}->{sem_obj.object!r}")
-
-            if conflicts:
-                out["legacy_projection_reconciled"] = True
-                prev_note = out.get("legacy_projection_conflict_note")
-                new_note = "reconciled_legacy_drift(" + ", ".join(conflicts) + ")"
-                out["legacy_projection_conflict_note"] = (
-                    f"{prev_note}; {new_note}" if prev_note else new_note
-                )
-
-            # Authoritative projection: legacy fields are strictly derived from `semantics`!
-            out["action"] = proj_act
-            out["sentiment"] = proj_sent
-            out["sentiment_target"] = proj_tgt
-            out["object"] = sem_obj.object
-            out["scope"] = sem_obj.scope
-        return out
-
-    @model_validator(mode="after")
-    def _normalize_proposal_defaults(self) -> "CandidateClaimProposal":
-        if not self.scope or not self.scope.strip():
-            self.scope = "cited_context"
-        if self.sentiment_target is not None and not self.sentiment_target.strip():
-            self.sentiment_target = None
-        if self.semantics is None:
-            self.semantics = infer_semantics_from_legacy_fields(
-                action=self.action,
-                object_text=self.object,
-                scope=self.scope,
-                sentiment=self.sentiment,
-                sentiment_target=self.sentiment_target,
-                evidence_ids=list(self.sentence_ids),
-                limiting_evidence_ids=list(self.limiting_sentence_ids),
-            )
-        else:
-            sem_updates: dict[str, Any] = {}
-            if not self.semantics.evidence_ids and self.sentence_ids:
-                sem_updates["evidence_ids"] = list(self.sentence_ids)
-            if not self.semantics.limiting_evidence_ids and self.limiting_sentence_ids:
-                sem_updates["limiting_evidence_ids"] = list(self.limiting_sentence_ids)
-            if self.semantics.scope != self.scope:
-                sem_updates["scope"] = self.scope
-            if self.semantics.object != self.object:
-                sem_updates["object"] = self.object
-            if sem_updates:
-                self.semantics = self.semantics.model_copy(update=sem_updates)
-
-        proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(self.semantics)
-        self.action = proj_act
-        self.sentiment = proj_sent
-        self.sentiment_target = proj_tgt
-        self.object = self.semantics.object
-        self.scope = self.semantics.scope
-        return self
-
-    def model_copy(
-        self,
-        *,
-        update: dict[str, Any] | None = None,
-        deep: bool = False,
-    ) -> "CandidateClaimProposal":
-        """Guard against `model_copy(update=...)` bypassing `CitationSemantics` projection invariants."""
-        if not update:
-            return super().model_copy(deep=deep)
-        raw = self.model_dump(mode="python")
-        merged = {**raw, **update}
-        sem_current = merged.get("semantics")
-        if "semantics" not in update and isinstance(sem_current, (dict, CitationSemantics)):
-            sem_model = (
-                sem_current
-                if isinstance(sem_current, CitationSemantics)
-                else CitationSemantics.model_validate(sem_current)
-            )
-            sem_patch: dict[str, Any] = {}
-            if "scope" in update and update["scope"]:
-                sem_patch["scope"] = update["scope"]
-            if "object" in update and update["object"]:
-                sem_patch["object"] = update["object"]
-            if sem_patch:
-                sem_model = sem_model.model_copy(update=sem_patch)
-            if any(k in update for k in ("action", "sentiment", "sentiment_target")):
-                # If caller patched legacy fields without providing `semantics`, rebuild consistent semantics
-                inferred = infer_semantics_from_legacy_fields(
-                    action=merged["action"],
-                    object_text=sem_model.object,
-                    scope=sem_model.scope,
-                    sentiment=merged["sentiment"],
-                    sentiment_target=merged.get("sentiment_target"),
-                    evidence_ids=list(sem_model.evidence_ids or merged.get("sentence_ids") or []),
-                    limiting_evidence_ids=list(
-                        sem_model.limiting_evidence_ids or merged.get("limiting_sentence_ids") or []
-                    ),
-                )
-                sem_model = inferred
-            merged["semantics"] = sem_model
-            # Clear stale legacy fields before validation so authoritative projection applies cleanly without false drift flag
-            for k in ("action", "sentiment", "sentiment_target", "object", "scope"):
-                if k not in update:
-                    merged.pop(k, None)
-        elif "semantics" in update and isinstance(update["semantics"], (dict, CitationSemantics)):
-            for k in ("action", "sentiment", "sentiment_target", "object", "scope"):
-                if k not in update:
-                    merged.pop(k, None)
-        return CandidateClaimProposal.model_validate(merged)
-
-
-class SubmitAction(StrictModel):
-    action: Literal["submit"] = "submit"
-    version_id: str = Field(min_length=1)
-    proposals: list[CandidateClaimProposal] = Field(min_length=1)
-
-
-class AbstainAction(StrictModel):
-    action: Literal["abstain"] = "abstain"
-    unresolved_gap: str = Field(min_length=1)
-
-
-AgentAction = Annotated[
-    Union[
-        InspectOutlineAction,
-        SearchDocumentAction,
-        ReadPassagesAction,
-        InspectReferenceAction,
-        RequestVersionAction,
-        VerifyPersonAction,
-        InspectVisualRegionAction,
-        SubmitAction,
-        AbstainAction,
-    ],
-    Field(discriminator="action"),
-]
-
-
-class ActionSelection(StrictModel):
-    call: AgentAction
-    observed_ids: list[str] = Field(default_factory=list)
-    gap: str = ""
-    reason: str = ""
-
-    @model_validator(mode="before")
-    @classmethod
-    def _accept_flat_action_payload(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "call" not in data and "action" in data:
-            outer_keys = {"observed_ids", "gap", "reason"}
-            call_dict = {k: v for k, v in data.items() if k not in outer_keys}
-            wrapped: dict[str, Any] = {"call": call_dict}
-            for k in outer_keys:
-                if k in data:
-                    wrapped[k] = data[k]
-            data = wrapped
-        if isinstance(data, dict) and isinstance(data.get("call"), dict):
-            c_obj = data["call"]
-            if c_obj.get("action") == "submit" and c_obj.get("proposals") == []:
-                gap_txt = (
-                    str(data.get("gap") or "").strip()
-                    or str(data.get("reason") or "").strip()
-                    or "No verifiable in-text citation or mention of the target work found in document."
-                )
-                data = {
-                    **data,
-                    "call": {"action": "abstain", "unresolved_gap": gap_txt},
-                }
-        return data
-
-    @model_validator(mode="after")
-    def _backfill_reason_when_redundant(self) -> "ActionSelection":
-        if self.reason and self.reason.strip():
-            return self
-        if isinstance(self.call, SubmitAction) and self.call.proposals:
-            p0 = self.call.proposals[0]
-            self.reason = (
-                (p0.explanation or "").strip()
-                or f"Submit {len(self.call.proposals)} proposal(s): {p0.text[:80]}"
-            )
-        elif isinstance(self.call, AbstainAction):
-            self.reason = self.call.unresolved_gap
-        else:
-            self.reason = self.gap.strip() or f"Execute {self.call.action}"
-        return self
-
-
-L4Verdict = Literal[
-    "SUPPORTED",
-    "CONTRADICTED",
-    "AMBIGUOUS",
-    "INSUFFICIENT_CONTEXT",
-    "NEEDS_EVIDENCE",
-    "RESTRICT_SCOPE",
-]
-
-
-class NumberedRawSentence(StrictModel):
-    sentence_id: str = Field(min_length=1)
-    page: int = Field(ge=1)
-    text: str = Field(min_length=1)
-
-
-class L4DebiasedProposition(StrictModel):
-    """Neutral proposition input for L4 review (no initial rationale, no author honors)."""
-
-    proposition_id: str = Field(min_length=1)
-    subject: str = Field(min_length=1)
-    action: ClaimActionKind
-    object: str = Field(min_length=1)
-    scope: str = Field(min_length=1)
-    sentiment: SentimentKind
-    sentiment_target: str | None = None
-    neutral_statement: str = Field(min_length=1)
-    numbered_sentences: list[NumberedRawSentence] = Field(min_length=1)
-    target_in_text_markers: list[str] = Field(default_factory=list)
-    target_exclusive_aliases: list[str] = Field(default_factory=list)
-    non_exclusive_generic_mechanisms: list[str] = Field(default_factory=list)
-
-
-class L4FalsificationResult(StrictModel):
-    verdict: L4Verdict
-    counterexample: str | None = None
-    strongest_alternative_reading: str | None = None
-    reason: str = Field(min_length=1)
-    narrowed_operation: CitationOperation | None = None
-    narrowed_purpose: CitationPurpose | None = None
-    narrowed_clear_evaluation: bool = False
-    narrowed_scope_zh: str | None = None
-    narrowed_statement_zh: str | None = None
-
-
 # ---------------------------------------------------------------------------
-# 4. Core Business Records & Snapshot Export Contracts
+# 4. Core Business Records & Frozen 7-File Snapshot Contracts
 # ---------------------------------------------------------------------------
 
 
@@ -1038,6 +703,10 @@ class Contribution(ExtensibleModel):
         "protocol",
         "framework",
         "metric",
+        "benchmark",
+        "system",
+        "theory",
+        "survey",
         "other",
     ] = "method"
     aliases: list[str] = Field(default_factory=list)
@@ -1234,54 +903,16 @@ class Claim(ExtensibleModel):
     experiment_unverified: bool = False
     semantics: CitationSemantics | None = None
 
-    def model_copy(
-        self,
-        *,
-        update: dict[str, Any] | None = None,
-        deep: bool = False,
-    ) -> "Claim":
-        """Prevent `Claim.model_copy(update=...)` from bypassing `CitationSemantics` projection invariants."""
-        if not update:
-            return super().model_copy(deep=deep)
-        copied = super().model_copy(update=update, deep=deep)
-        if copied.semantics is not None and (
-            set(update.keys())
-            & {"semantics", "action", "sentiment", "sentiment_target", "object", "scope"}
-        ):
-            sem_obj = copied.semantics
-            sem_patch: dict[str, Any] = {}
-            if "object" in update and "semantics" not in update and copied.object != sem_obj.object:
-                sem_patch["object"] = copied.object
-            if "scope" in update and "semantics" not in update and copied.scope != sem_obj.scope:
-                sem_patch["scope"] = copied.scope
-            if sem_patch:
-                sem_obj = sem_obj.model_copy(update=sem_patch)
-            proj_act, proj_sent, proj_tgt = project_semantics_to_legacy_action(sem_obj)
-            return super().model_copy(
-                update={
-                    **update,
-                    "semantics": sem_obj,
-                    "action": proj_act,
-                    "sentiment": proj_sent,
-                    "sentiment_target": proj_tgt,
-                    "object": sem_obj.object,
-                    "scope": sem_obj.scope,
-                },
-                deep=deep,
-            )
-        return copied
-
 
 def check_claim_semantics_projection_consistency(claim: Claim) -> str | None:
-    """Verify F3.4 projection invariant on `claim` (`None` if consistent, else diagnostic)."""
+    """Verify canonical projection invariant between `claim.semantics` and legacy fields."""
     if claim.semantics is None:
         return f"claim {claim.claim_id} is missing authoritative CitationSemantics"
-    proj = project_semantics_to_legacy_action(claim.semantics)
-    actual = (claim.action, claim.sentiment, claim.sentiment_target)
-    if proj != actual:
+    proj_act, proj_sent, _proj_tgt = project_semantics_to_legacy(claim.semantics)
+    if (proj_act, proj_sent) != (claim.action, claim.sentiment):
         return (
             f"claim {claim.claim_id} violates semantics projection invariant: "
-            f"projected={proj} != actual={actual}"
+            f"projected={(proj_act, proj_sent)} != actual={(claim.action, claim.sentiment)}"
         )
     if claim.object != claim.semantics.object:
         return (

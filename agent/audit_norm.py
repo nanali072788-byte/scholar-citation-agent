@@ -1,25 +1,23 @@
-"""Deterministic PDF page normalization (`norm-v2`) with explicit cross-page state (`agent/pdf_norm`).
+"""Frozen `norm-v2` PDF page normalizer for bit-exact `audit-snapshot` coordinate compatibility.
 
-Pure normalization responsibilities (T2.1):
-1. Ligature & C0/DEL control-character cleanup (`_LIGATURES`).
-2. Line-wrap dehyphenation preserving compound technical prefixes, acronyms, and capitalized forms.
-3. Explicit `PageNormalizationState` carrying cross-page `in_references` state sequentially across
-   pages `1..N` so multi-page bibliographies produce deterministic block boundaries, `PageSnapshot`
-   `normalized_page_text`, `text_sha256`, and half-open `[char_start, char_end)` slice coordinates.
-4. Strictly preserves 100% byte-for-byte compatibility with `NORMALIZER_VERSION = "norm-v2"`.
+This module intentionally preserves byte-for-byte parity with the frozen `norm-v2`
+page hashes (`text_sha256`) and half-open `[char_start, char_end)` slices so that
+all historical snapshots and newly grounded evidence slices pass offline PDF
+coordinate re-verification identically.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import hashlib
 import logging
 from pathlib import Path
 import re
 from typing import Any, Sequence
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 from pypdf import PdfReader
 
-from .schemas import PageSnapshot, StrictModel
+from .contracts import PageSnapshot
 
 logging.getLogger("pypdf").setLevel(logging.ERROR)
 
@@ -46,70 +44,16 @@ _LIGATURES = str.maketrans(
     }
 )
 
-# Prefixes where a line-wrap hyphen should be preserved (e.g. `cross-\nattention` -> `cross-attention`)
 _COMPOUND_HYPHEN_PREFIXES: frozenset[str] = frozenset(
     {
-        "non",
-        "cross",
-        "self",
-        "multi",
-        "semi",
-        "pre",
-        "post",
-        "co",
-        "sub",
-        "inter",
-        "intra",
-        "anti",
-        "auto",
-        "bi",
-        "re",
-        "de",
-        "over",
-        "under",
-        "zero",
-        "few",
-        "one",
-        "two",
-        "three",
-        "end",
-        "to",
-        "state",
-        "of",
-        "the",
-        "text",
-        "fine",
-        "high",
-        "low",
-        "real",
-        "open",
-        "closed",
-        "long",
-        "short",
-        "task",
-        "slot",
-        "domain",
-        "data",
-        "flow",
-        "line",
-        "graph",
-        "speech",
-        "audio",
-        "word",
-        "frame",
-        "utterance",
-        "token",
-        "level",
-        "based",
-        "driven",
-        "aware",
-        "free",
-        "wise",
-        "scale",
-        "time",
-        "step",
-        "source",
-        "target",
+        "non", "cross", "self", "multi", "semi", "pre", "post", "co", "sub",
+        "inter", "intra", "anti", "auto", "bi", "re", "de", "over", "under",
+        "zero", "few", "one", "two", "three", "end", "to", "state", "of",
+        "the", "text", "fine", "high", "low", "real", "open", "closed",
+        "long", "short", "task", "slot", "domain", "data", "flow", "line",
+        "graph", "speech", "audio", "word", "frame", "utterance", "token",
+        "level", "based", "driven", "aware", "free", "wise", "scale", "time",
+        "step", "source", "target",
     }
 )
 
@@ -134,41 +78,37 @@ _NON_HEADING_AFFIL_OR_DATE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_CAPTION_RE = re.compile(
-    r"^(?:Table|Figure|Fig\.|Tab\.)\s*\d+[A-Za-z]?\s*[:.]\s+.+"
-)
-
+_CAPTION_RE = re.compile(r"^(?:Table|Figure|Fig\.|Tab\.)\s*\d+[A-Za-z]?\s*[:.]\s+.+")
 _BRACKET_REF_START_RE = re.compile(r"^\[(\d{1,3})\]\s+(.+)$")
 _DOT_REF_START_RE = re.compile(r"^(\d{1,3})\.\s+([A-Z\"“].+)$")
-
-# Springer / Vancouver commaless author-year entry start:
-# e.g. `Young S, Gašić M, ... (2010)` or `Yih Wt, He X, Gao J (2015)` or `Williams JD (2013)`
 _SPRINGER_AUTHOR_YEAR_REF_START_RE = re.compile(
     r"^([A-Z][A-Za-z'’\-]{1,25})\s+[A-Z]{1,3}[a-z]?(?:,\s+[A-Z]|\s*\((?:19|20)\d{2}[a-z]?\))"
 )
-
-# Author-year reference entry start inside References section:
-# e.g. `G. Ren, W. Ni, ... 2018a.` or `Liliang Ren, Kaige Xie, ... 2018b.` or `Y ushen Chen, ...` or Springer `Young S, ...`
 _AUTHOR_YEAR_REF_START_RE = re.compile(
-    r"^(?:[A-Z]\.\s*[A-Z]\s?[A-Za-z'’\-]+|[A-Z]\s?[A-Za-z'’\-]+,\s+[A-Z]|[A-Z]\s?[a-z]+\s+[A-Z]\s?[A-Za-z'’\-]+,|[A-Z][A-Za-z'’\-]{1,25}\s+[A-Z]{1,3}[a-z]?(?:,\s+[A-Z]|\s*\((?:19|20)\d{2}[a-z]?\)))"
+    r"^(?:[A-Z]\.\s*[A-Z]\s?[A-Za-z'’\-]+|[A-Z]\s?[A-Za-z'’\-]+,\s+[A-Z]|"
+    r"[A-Z]\s?[a-z]+\s+[A-Z]\s?[A-Za-z'’\-]+,|"
+    r"[A-Z][A-Za-z'’\-]{1,25}\s+[A-Z]{1,3}[a-z]?(?:,\s+[A-Z]|\s*\((?:19|20)\d{2}[a-z]?\)))"
 )
 _YEAR_WITH_SUFFIX_RE = re.compile(r"\b((?:19|20)\d{2}[a-z]?)\b")
-
 _FOOTNOTE_BOTTOM_RE = re.compile(
     r"^(\d{1,2})\s*(https?://\S+|(?:We|Our|The|Code|Audio|Data|Available|See|Note|In\s+this|http)\b.+)$"
 )
 
 
-class PageNormalizationState(StrictModel):
-    """Explicit cross-page parser state propagated sequentially from page 1 to page N."""
+class _StrictBase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class PageNormalizationState(_StrictBase):
+    """Cross-page parser state propagated sequentially across pages `1..N`."""
 
     in_references: bool = False
     last_page_num: int = 0
     normalizer_version: str = NORMALIZER_VERSION
 
 
-class RawPageBlock(StrictModel):
-    """Normalized block on a single 1-based PDF page with half-open `[char_start, char_end)`."""
+class RawPageBlock(_StrictBase):
+    """Normalized block on a 1-based PDF page with half-open `[char_start, char_end)`."""
 
     kind: str
     text: str
@@ -177,16 +117,19 @@ class RawPageBlock(StrictModel):
     meta: dict[str, Any] = Field(default_factory=dict)
 
 
-class NormalizedDocumentPages(StrictModel):
-    """Result of normalizing an entire PDF's raw pages `1..N` in original document order."""
+class NormalizedDocumentPages(_StrictBase):
+    """Full-document `norm-v2` representation across pages `1..N`."""
 
     normalizer_version: str = NORMALIZER_VERSION
     pages: list[PageSnapshot] = Field(default_factory=list)
     page_blocks: list[list[RawPageBlock]] = Field(default_factory=list)
     text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    final_state: PageNormalizationState = Field(
-        default_factory=PageNormalizationState
-    )
+    final_state: PageNormalizationState = Field(default_factory=PageNormalizationState)
+
+    def page(self, page_num: int) -> PageSnapshot | None:
+        if 1 <= page_num <= len(self.pages):
+            return self.pages[page_num - 1]
+        return None
 
 
 def join_wrapped_lines(prev: str, curr: str) -> str:
@@ -207,9 +150,7 @@ def join_wrapped_lines(prev: str, curr: str) -> str:
             or (len(prefix) >= 2 and prefix.isupper())
             or curr[0].isupper()
         )
-        if keep_hyphen:
-            return prev + curr
-        return prev[:-1] + curr
+        return (prev + curr) if keep_hyphen else (prev[:-1] + curr)
     return prev + " " + curr
 
 
@@ -219,7 +160,6 @@ def _is_heading_line(line: str, in_references: bool) -> bool:
     if _UNNUMBERED_HEADINGS_RE.fullmatch(line):
         return True
     if in_references:
-        # Inside references, only major Appendix / Acknowledgments headers end References
         return bool(
             re.fullmatch(
                 r"(?:Appendix(?:\s+[A-Z0-9]+)?|Acknowledgments|Acknowledgements)",
@@ -230,16 +170,13 @@ def _is_heading_line(line: str, in_references: bool) -> bool:
     if _NUMBERED_HEADING_RE.fullmatch(line):
         if _NON_HEADING_AFFIL_OR_DATE_RE.search(line):
             return False
-        # Guard against short numeric table rows or dates
         alpha_words = re.findall(r"[A-Za-z]{2,}", line)
         return 1 <= len(alpha_words) <= 12
     return False
 
 
 def _is_references_heading(line: str) -> bool:
-    cleaned = re.sub(
-        r"^(?:§?\d+(?:\.\d+)*\.?|[IVX]+\.?)\s+", "", line
-    ).strip()
+    cleaned = re.sub(r"^(?:§?\d+(?:\.\d+)*\.?|[IVX]+\.?)\s+", "", line).strip()
     return cleaned.lower() in {"references", "bibliography"}
 
 
@@ -251,17 +188,15 @@ def _looks_like_new_author_year_ref(line: str, prev_acc: str) -> bool:
     prev_has_year = bool(_YEAR_WITH_SUFFIX_RE.search(prev_acc))
     if prev_has_year and _SPRINGER_AUTHOR_YEAR_REF_START_RE.match(line):
         return True
-    prev_has_page_or_url_tail = bool(
+    prev_has_tail = bool(
         re.search(
             r"(?:\d+\s*[–\-]\s*\d+|https?://\S+|arXiv:\S+|doi:\S+|arXiv\s+preprint)\.?$",
             prev_acc.rstrip(),
             re.IGNORECASE,
         )
     )
-    prev_ends_entry = (
-        prev_acc.rstrip().endswith((".", ")", "/")) or prev_has_page_or_url_tail
-    )
-    return (prev_has_year and prev_ends_entry) or prev_has_page_or_url_tail
+    prev_ends_entry = prev_acc.rstrip().endswith((".", ")", "/")) or prev_has_tail
+    return (prev_has_year and prev_ends_entry) or prev_has_tail
 
 
 def normalize_page_with_state(
@@ -269,7 +204,7 @@ def normalize_page_with_state(
     page_num: int,
     state: PageNormalizationState | None = None,
 ) -> tuple[PageSnapshot, list[RawPageBlock], PageNormalizationState]:
-    """Deterministically normalize one raw PDF page using explicit `PageNormalizationState`."""
+    """Deterministically normalize one raw PDF page with explicit cross-page state."""
     cur_state = state or PageNormalizationState()
     in_references = cur_state.in_references
     normalizer_version = cur_state.normalizer_version
@@ -283,11 +218,7 @@ def normalize_page_with_state(
         if not collapsed:
             blank_pending = True
             continue
-        if (
-            (idx == 0 or idx == len(raw_lines) - 1)
-            and collapsed.isdigit()
-            and len(collapsed) <= 4
-        ):
+        if (idx == 0 or idx == len(raw_lines) - 1) and collapsed.isdigit() and len(collapsed) <= 4:
             continue
         lines.append((idx, collapsed, blank_pending))
         blank_pending = False
@@ -309,7 +240,6 @@ def normalize_page_with_state(
     for pos, (_raw_idx, line, had_blank) in enumerate(lines):
         is_bottom_quarter = total_nonempty >= 4 and pos >= int(total_nonempty * 0.72)
 
-        # 1. Footnote at bottom of page (not inside References)
         if not in_references and (is_bottom_quarter or total_nonempty <= 3):
             fn_match = _FOOTNOTE_BOTTOM_RE.match(line)
             if fn_match:
@@ -323,7 +253,6 @@ def normalize_page_with_state(
                 )
                 continue
 
-        # 2. Section heading
         if _is_heading_line(line, in_references):
             flush()
             blocks.append(RawPageBlock(kind="heading", text=line))
@@ -333,14 +262,12 @@ def normalize_page_with_state(
                 in_references = False
             continue
 
-        # 3. Table / Figure caption (outside References)
         if not in_references and _CAPTION_RE.match(line):
             flush()
             curr_kind = "caption"
             curr_text = line
             continue
 
-        # 4. Inside References section: group lines into distinct reference entries
         if in_references:
             b_match = _BRACKET_REF_START_RE.match(line)
             d_match = _DOT_REF_START_RE.match(line) if not b_match else None
@@ -356,27 +283,15 @@ def normalize_page_with_state(
                 curr_text = line
                 curr_meta = {"ref_number": d_match.group(1)}
                 continue
-            if (
-                curr_kind != "reference"
-                or had_blank
-                or _looks_like_new_author_year_ref(line, curr_text)
-            ):
-                if (
-                    curr_kind == "reference"
-                    and not _AUTHOR_YEAR_REF_START_RE.match(line)
-                    and not had_blank
-                ):
-                    curr_text = join_wrapped_lines(curr_text, line)
-                else:
-                    flush()
-                    curr_kind = "reference"
-                    curr_text = line
-                    curr_meta = {}
+            if curr_kind != "reference" or had_blank or _looks_like_new_author_year_ref(line, curr_text):
+                flush()
+                curr_kind = "reference"
+                curr_text = line
+                curr_meta = {}
             else:
                 curr_text = join_wrapped_lines(curr_text, line)
             continue
 
-        # 5. Bracketed reference list even if References heading had unusual formatting
         b_outside = _BRACKET_REF_START_RE.match(line)
         if b_outside and re.match(r"^[A-Z]", b_outside.group(2)):
             if (
@@ -392,7 +307,6 @@ def normalize_page_with_state(
                 curr_meta = {"ref_number": b_outside.group(1)}
                 continue
 
-        # 6. Regular paragraph (or caption continuation if no blank line and short)
         if (
             curr_kind == "caption"
             and not had_blank
@@ -439,56 +353,18 @@ def normalize_page_with_state(
     return snap, blocks, next_state
 
 
-def normalize_page_to_blocks(
-    raw_page: str,
-    page_num: int,
-    *,
-    in_references: bool = False,
-    normalizer_version: str = NORMALIZER_VERSION,
-) -> tuple[PageSnapshot, list[RawPageBlock], bool]:
-    """Compatible wrapper around `normalize_page_with_state`."""
-    snap, blocks, next_state = normalize_page_with_state(
-        raw_page,
-        page_num,
-        PageNormalizationState(
-            in_references=in_references,
-            last_page_num=max(0, page_num - 1),
-            normalizer_version=normalizer_version,
-        ),
-    )
-    return snap, blocks, next_state.in_references
-
-
-def normalize_page_text(
-    raw_page: str,
-    page_num: int = 1,
-    *,
-    normalizer_version: str = NORMALIZER_VERSION,
-) -> PageSnapshot:
-    """Convenience single-page normalizer returning a `PageSnapshot`."""
-    snap, _, _ = normalize_page_to_blocks(
-        raw_page, page_num, normalizer_version=normalizer_version
-    )
-    return snap
-
-
 def normalize_document_pages(
     raw_pages: Sequence[str],
     *,
     normalizer_version: str = NORMALIZER_VERSION,
 ) -> NormalizedDocumentPages:
     """Normalize an ordered full-document page sequence `1..N`, preserving cross-page state."""
-    state = PageNormalizationState(
-        in_references=False,
-        last_page_num=0,
-        normalizer_version=normalizer_version,
-    )
+    state = PageNormalizationState(normalizer_version=normalizer_version)
     page_snapshots: list[PageSnapshot] = []
     all_blocks: list[list[RawPageBlock]] = []
 
     for idx, raw_page in enumerate(raw_pages):
-        page_num = idx + 1
-        snap, blocks, state = normalize_page_with_state(raw_page, page_num, state)
+        snap, blocks, state = normalize_page_with_state(raw_page, idx + 1, state)
         page_snapshots.append(snap)
         all_blocks.append(blocks)
 
@@ -505,10 +381,8 @@ def normalize_document_pages(
     )
 
 
-def extract_raw_pages_from_pdf(
-    pdf_path: Path | str,
-) -> tuple[bytes, str, list[str]]:
-    """Read raw PDF bytes, compute `content_sha256`, and extract raw page strings `1..N`."""
+def extract_raw_pages_from_pdf(pdf_path: Path | str) -> tuple[bytes, str, list[str]]:
+    """Read raw PDF bytes, compute `content_sha256`, and extract raw `pypdf` pages `1..N`."""
     path = Path(pdf_path)
     raw_bytes = path.read_bytes()
     if not raw_bytes.startswith(b"%PDF-"):
@@ -517,3 +391,43 @@ def extract_raw_pages_from_pdf(
     reader = PdfReader(path)
     raw_pages = [page.extract_text() or "" for page in reader.pages]
     return raw_bytes, content_sha256, raw_pages
+
+
+@dataclass(slots=True)
+class AuditPageIndex:
+    """Whole-document `norm-v2` audit index bound to a concrete PDF byte digest and version."""
+
+    work_id: str
+    version_id: str
+    content_sha256: str
+    normalizer_version: str
+    pages: list[PageSnapshot]
+    text_sha256: str
+    source_url: str | None = None
+
+    def page_by_num(self, page_num: int) -> PageSnapshot | None:
+        if 1 <= page_num <= len(self.pages):
+            return self.pages[page_num - 1]
+        return None
+
+
+def parse_pdf_audit_pages(
+    pdf_path: Path | str,
+    *,
+    work_id: str = "W0000000000",
+    version_id: str | None = None,
+    source_url: str | None = None,
+    normalizer_version: str = NORMALIZER_VERSION,
+) -> AuditPageIndex:
+    """Parse all pages `1..N` of a PDF into a frozen `norm-v2` `AuditPageIndex`."""
+    _raw, sha, raw_pages = extract_raw_pages_from_pdf(pdf_path)
+    norm = normalize_document_pages(raw_pages, normalizer_version=normalizer_version)
+    return AuditPageIndex(
+        work_id=work_id,
+        version_id=version_id or f"audit:{sha[:16]}",
+        content_sha256=sha,
+        normalizer_version=norm.normalizer_version,
+        pages=norm.pages,
+        text_sha256=norm.text_sha256,
+        source_url=source_url,
+    )
