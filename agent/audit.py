@@ -146,7 +146,7 @@ def compute_agent_source_sha256(
     files = sorted(
         [
             *(p for p in agent_dir.glob("*.py") if not p.name.startswith(".")),
-            *(p for p in (agent_dir / "config").glob("*.json") if not p.name.startswith(".")),
+            *(p for p in (agent_dir / "config").rglob("*.json") if p.is_file() and not p.name.startswith(".")),
             *(
                 p
                 for p in (agent_dir / "templates").glob("*.j2")

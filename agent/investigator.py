@@ -40,7 +40,26 @@ from .parser import (
     render_visual_region,
 )
 from .prompts import EXPLORER_SYSTEM_PROMPT
-from .contracts import CitationEvaluation, CitationSemantics, EvidenceLocator, Work
+from .contracts import CitationEvaluation, CitationSemantics, EvaluationTarget, EvidenceLocator, Work
+
+
+class TransientEvaluationInput(BaseModel):
+    """Transient model-facing evaluation input accepting `none`/`neutral` and normalizing to `None`."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    polarity: Literal["positive", "negative", "mixed", "none", "neutral"]
+    target: EvaluationTarget = "target_work"
+    basis: str | None = None
+
+    def to_domain(self) -> CitationEvaluation | None:
+        if self.polarity in {"none", "neutral"}:
+            return None
+        return CitationEvaluation(
+            polarity=self.polarity,
+            target=self.target,
+            basis=self.basis,
+        )
 
 
 class EvidenceQuoteInput(BaseModel):
@@ -77,7 +96,7 @@ class CandidateFindingInput(BaseModel):
         "not_applicable",
         "unknown",
     ] = "not_applicable"
-    evaluation: CitationEvaluation | None = None
+    evaluation: TransientEvaluationInput | None = None
     scope: str = Field(default="cited_context", min_length=1)
     statement_zh: str = Field(min_length=6)
     evidence_quotes: list[EvidenceQuoteInput] = Field(default_factory=list)
@@ -97,7 +116,7 @@ class CandidateFindingInput(BaseModel):
             operation=sem_op,
             purpose=self.purpose,
             modification=sem_mod,
-            evaluation=self.evaluation,
+            evaluation=self.evaluation.to_domain() if self.evaluation is not None else None,
             scope=self.scope,
             evidence_ids=evidence_ids or ["pending"],
             limiting_evidence_ids=limiting_ids,
@@ -308,7 +327,7 @@ _TOOL_SUBMIT_FINDINGS: dict[str, Any] = {
                             "evaluation": {
                                 "type": ["object", "null"],
                                 "properties": {
-                                    "polarity": {"type": "string", "enum": ["positive", "negative", "mixed"]},
+                                    "polarity": {"type": "string", "enum": ["positive", "negative", "mixed", "none"]},
                                     "target": {
                                         "type": "string",
                                         "enum": [

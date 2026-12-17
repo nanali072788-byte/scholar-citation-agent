@@ -939,11 +939,19 @@ def evaluate(
                 ).add(win_ver)
 
     # Notable scholar positive citing works require BOTH a published positive Claim AND
-    # a published honored PersonAttribution on the SAME read version_id!
+    # a published contemporaneously honored PersonAttribution on the SAME read version_id!
     honored_versions_by_edge: dict[str, set[str]] = {}
     honored_versions_global: set[str] = set()
     for a in evaluated_attributions:
-        if a.status == "published" and a.honor and a.honor.strip():
+        if (
+            a.status == "published"
+            and a.honor
+            and a.honor.strip()
+            and (
+                not active_policy.forbid_retroactive_honor_projection
+                or a.temporal_relation == "prior_or_concurrent"
+            )
+        ):
             honored_versions_global.add(a.version_id)
             if a.edge_id:
                 honored_versions_by_edge.setdefault(a.edge_id, set()).add(

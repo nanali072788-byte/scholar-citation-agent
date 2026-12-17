@@ -136,6 +136,14 @@ def generate_candidate_sources(
         val = row.get(key)
         if isinstance(val, str) and val.strip():
             raw_urls.append((key, val.strip()))
+    for alt_u in row.get("alternate_pdf_urls") or []:
+        if isinstance(alt_u, str) and alt_u.strip() and all(alt_u.strip() != u for _, u in raw_urls):
+            raw_urls.append(("alternate_pdf_url", alt_u.strip()))
+    raw_arx = str(row.get("arxiv_id") or "").strip()
+    if raw_arx and re.fullmatch(r"\d{4}\.\d{4,5}(?:v\d+)?", raw_arx):
+        arx_u = f"https://arxiv.org/pdf/{raw_arx}.pdf"
+        if all(arx_u != u for _, u in raw_urls):
+            raw_urls.append(("arxiv_id", arx_u))
     src_u = work.source_ids.get("source_url")
     if src_u and all(src_u != u for _, u in raw_urls):
         raw_urls.append(("work_source_url", src_u))
@@ -232,10 +240,14 @@ def _alnum_compact(text: str) -> str:
 
 def _extract_expected_arxiv(work: Work, raw_row: dict[str, Any] | None, source_url: str | None) -> str | None:
     row = raw_row or {}
+    explicit_arx = str(row.get("arxiv_id") or "").strip()
+    if explicit_arx and re.fullmatch(r"\d{4}\.\d{4,5}(?:v\d+)?", explicit_arx):
+        return re.sub(r"v\d+$", "", explicit_arx, flags=re.IGNORECASE)
     for val in (
         source_url,
         row.get("checked_url"),
         row.get("pdf_url"),
+        *(row.get("alternate_pdf_urls") or []),
         row.get("doi"),
         work.source_ids.get("doi"),
         work.source_ids.get("source_url"),
@@ -751,3 +763,160 @@ def acquire_and_register_work_material(
         fulltext_fetches_used=fetches_used,
         external_queries_used=queries_used,
     )
+
+
+def acquire_alternate_open_pdf_version(
+    work: Work,
+    *,
+    exclude_content_sha256s: set[str],
+    exclude_urls: set[str],
+    raw_row: dict[str, Any] | None = None,
+    allow_network: bool = False,
+    ledger: StudyLedger | None = None,
+    study_id: str | None = None,
+    cache_dir: Path = CACHE,
+    sha_cache_index: dict[str, Path] | None = None,
+    source_run_id: str = "unified_acquisition",
+    http_get: Callable[..., Any] | None = None,
+) -> MaterialAcquisitionResult | None:
+    """Attempt at most 1 distinct alternate open PDF version (e.g. arXiv preprint when conference PDF omitted references)."""
+    candidates, _ = generate_candidate_sources(
+        work,
+        raw_row=raw_row,
+        cache_dir=cache_dir,
+        sha_cache_index=sha_cache_index,
+    )
+    norm_excl_urls = {resolve_authorized_open_pdf_url(u) or u for u in exclude_urls if u}
+    net_allowed = allow_network and not is_offline_enforced()
+
+    def _is_untried(c: CandidateMaterialSource) -> bool:
+        if c.local_path:
+            try:
+                sha = hashlib.sha256(Path(c.local_path).read_bytes()).hexdigest()
+                if sha in exclude_content_sha256s:
+                    return False
+                return True
+            except OSError:
+                return False
+        if c.url:
+            nu = resolve_authorized_open_pdf_url(c.url) or c.url
+            return nu not in norm_excl_urls
+        return False
+
+    untried = [c for c in candidates if _is_untried(c)]
+    attempts: list[AcquisitionAttemptLog] = []
+    fetches_used = 0
+    queries_used = 0
+
+    if not untried and net_allowed:
+        seen_urls = {resolve_authorized_open_pdf_url(c.url) or c.url for c in candidates if c.url} | norm_excl_urls
+        if work.work_id.startswith("W"):
+            if ledger is None or study_id is None or ledger.record_external_usage(study_id, external_queries=1):
+                queries_used += 1
+                oa_urls, _code, _detail = fetch_openalex_work_locations(work.work_id, allow_network=True, http_get=http_get)
+                for u, stg, note in oa_urls:
+                    nu = resolve_authorized_open_pdf_url(u) or u
+                    if nu not in seen_urls:
+                        seen_urls.add(nu)
+                        untried.append(
+                            CandidateMaterialSource(
+                                stage="public_preprint_fallback" if stg == "preprint" else "controlled_open_query",
+                                url=u,
+                                expected_stage=stg,
+                                provenance_note=note,
+                            )
+                        )
+        doi = normalize_doi((raw_row or {}).get("doi") or work.source_ids.get("doi"))
+        if not untried and doi:
+            if ledger is None or study_id is None or ledger.record_external_usage(study_id, external_queries=1):
+                queries_used += 1
+                s2_urls, _code, _detail = fetch_s2_open_pdf_by_doi(doi, allow_network=True, http_get=http_get)
+                for u, stg, note in s2_urls:
+                    nu = resolve_authorized_open_pdf_url(u) or u
+                    if nu not in seen_urls:
+                        seen_urls.add(nu)
+                        untried.append(
+                            CandidateMaterialSource(
+                                stage="public_preprint_fallback",
+                                url=u,
+                                expected_stage=stg,
+                                provenance_note=note,
+                            )
+                        )
+
+    # Prefer local cached alternates first, then preprint / alternate open URLs; try at most 2 untried URLs to land 1 confirmed PDF
+    tried_remote = 0
+    for cand in untried:
+        pdf_file: Path | None = None
+        url_key: str | None = None
+        if cand.local_path:
+            pdf_file = Path(cand.local_path)
+            if cand.url:
+                url_key = hashlib.sha256(cand.url.encode("utf-8")).hexdigest()
+        elif cand.url:
+            if not net_allowed or tried_remote >= 1:
+                continue
+            if ledger is not None and study_id is not None:
+                if not ledger.record_external_usage(study_id, fulltext_fetches=1):
+                    break
+            tried_remote += 1
+            fetches_used += 1
+            pdf_file, meta = download_authorized_open_pdf(
+                cand.url, cache_dir=cache_dir, allow_network=True, http_get=http_get
+            )
+            attempts.append(
+                AcquisitionAttemptLog(
+                    stage=cand.stage,
+                    url=cand.url,
+                    local_path=meta.get("local_path"),
+                    outcome=str(meta.get("outcome") or "download_failed"),
+                    detail=str(meta.get("detail") or ""),
+                    http_status=meta.get("http_status"),
+                    content_sha256=meta.get("content_sha256"),
+                )
+            )
+            if pdf_file is None:
+                continue
+            url_key = hashlib.sha256(cand.url.encode("utf-8")).hexdigest()
+        else:
+            continue
+
+        try:
+            file_sha = hashlib.sha256(pdf_file.read_bytes()).hexdigest()
+            if file_sha in exclude_content_sha256s:
+                continue
+            ver, snap, doc, id_res = ingest_pdf_with_strict_identity(
+                pdf_file,
+                work=work,
+                source_url=cand.url,
+                url_cache_key=url_key,
+                source_run_id=source_run_id,
+                source_kind="local_import" if cand.stage == "local_cache" else "authorized_open",
+                candidate_stage_hint=cand.expected_stage,
+                raw_row=raw_row,
+            )
+        except Exception:
+            continue
+
+        if id_res.verdict == "confirmed" and doc is not None:
+            if ledger is not None and study_id is not None:
+                snap_meta = snap.model_dump(mode="json", exclude={"pages", "blocks"})
+                snap_meta["page_sha256_list"] = [p.text_sha256 for p in snap.pages]
+                ledger.upsert_record(study_id=study_id, kind="document_snapshot", record_key=snap.snapshot_doc_id, payload=snap_meta)
+                ledger.upsert_record(study_id=study_id, kind="version", record_key=ver.version_id, payload=ver.model_dump(mode="json"))
+            return MaterialAcquisitionResult(
+                work_id=work.work_id,
+                role=work.role,
+                access_status="ok",
+                resolved_url=cand.url,
+                local_pdf_path=str(pdf_file),
+                version=ver,
+                snapshot=snap,
+                parsed_doc=doc,
+                identity_result=id_res,
+                candidates_generated=untried,
+                attempts=attempts,
+                fulltext_fetches_used=fetches_used,
+                external_queries_used=queries_used,
+            )
+    return None

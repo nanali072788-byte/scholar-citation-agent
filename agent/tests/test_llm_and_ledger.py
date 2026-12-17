@@ -12,8 +12,9 @@ from unittest.mock import patch
 from pydantic import BaseModel
 
 from agent.contracts import BudgetConfig
-from agent.ledger import StudyLedger, redact_sensitive
+from agent.ledger import StudyLedger, redact_sensitive, sanitize_endpoint_url
 from agent.llm import EndpointConfig, GatewayConfig, LLMGateway
+from agent.selection import _LLMContributionSchema
 
 
 class _FakeResp:
@@ -167,6 +168,56 @@ class TestLLMAndLedger(unittest.IsolatedAsyncioTestCase):
         out = redact_sensitive({"auth": "Bearer sk-abcdefghijklmno", "img": "data:image/png;base64,AAAA"})
         self.assertNotIn("sk-abcdefghijklmno", str(out))
         self.assertIn("[REDACTED_IMAGE_BASE64_SHA256:", out["img"])
+
+    async def test_endpoint_sanitization_and_strict_contribution_schema(self) -> None:
+        self.assertEqual(
+            sanitize_endpoint_url("https://models.sjtu.edu.cn/api/v1"),
+            "https://models.sjtu.edu.cn/api/v1",
+        )
+        self.assertEqual(
+            sanitize_endpoint_url("https://internal-gateway.corp.example.org/v1?key=secret"),
+            "https://[REDACTED_CUSTOM_GATEWAY]/v1",
+        )
+        schema_req = set(_LLMContributionSchema.model_json_schema().get("required", []))
+        self.assertEqual(schema_req, {"name", "kind", "aliases", "generic_mechanisms"})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = StudyLedger(Path(tmp) / "san.sqlite3")
+            ledger.init_ephemeral_study(
+                "s_san",
+                BudgetConfig(max_llm_requests=5, reserved_l4_review_requests=0, reserved_report_synthesis_requests=0),
+            )
+            fake = _FakeClient(
+                [
+                    {
+                        "choices": [{"finish_reason": "stop", "message": {"content": '{"label": "ok"}'}}],
+                        "usage": {"prompt_tokens": 20, "completion_tokens": 5},
+                    }
+                ]
+            )
+            gw = LLMGateway(
+                GatewayConfig(
+                    text=EndpointConfig(
+                        base_url="https://internal-gateway.corp.example.org/v1",
+                        api_key="sk-secret",
+                        model_name="m1",
+                    )
+                ),
+                ledger,
+                study_id="s_san",
+                text_client=fake,  # type: ignore[arg-type]
+            )
+            r = await gw.chat_structured(
+                messages=[{"role": "user", "content": "hi"}],
+                response_model=_SimpleOut,
+                role="l4_verifier",
+                edge_id="e1",
+                step_id="s1",
+            )
+            self.assertTrue(r.ok)
+            with closing(sqlite3.connect(ledger.db_path)) as conn:
+                ep = conn.execute("SELECT endpoint_url FROM llm_requests WHERE study_id='s_san'").fetchone()[0]
+            self.assertEqual(ep, "https://[REDACTED_CUSTOM_GATEWAY]/v1")
 
 
 if __name__ == "__main__":

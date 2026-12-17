@@ -19,6 +19,7 @@ from pathlib import Path
 import re
 import sqlite3
 from typing import Any, Iterator, Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,6 +29,42 @@ LedgerStatus = Literal["in_flight", "completed", "failed_settled", "needs_reconc
 
 _SECRET_PATTERN = re.compile(r"\bsk-[A-Za-z0-9_\-]{12,}\b")
 _DATA_URL_PNG_RE = re.compile(r"^data:image/[^;]+;base64,(.+)$", re.DOTALL)
+_PUBLIC_KNOWN_LLM_HOSTS: frozenset[str] = frozenset(
+    {
+        "models.sjtu.edu.cn",
+        "api.openai.com",
+        "api.deepseek.com",
+        "dashscope.aliyuncs.com",
+        "openrouter.ai",
+        "api.siliconflow.cn",
+        "api.together.xyz",
+        "api.anthropic.com",
+        "generativelanguage.googleapis.com",
+        "localhost",
+        "127.0.0.1",
+        "mock",
+    }
+)
+
+
+def sanitize_endpoint_url(url: str | None) -> str:
+    """Strip credentials/queries and mask non-public internal gateway hostnames before SQLite persistence."""
+    if not url or not str(url).strip():
+        return ""
+    raw = str(url).strip()
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        return "[REDACTED_CUSTOM_GATEWAY]"
+    host = (parts.hostname or "").lower()
+    scheme = parts.scheme or "https"
+    path = parts.path or ""
+    if not host:
+        return "[REDACTED_CUSTOM_GATEWAY]"
+    if host in _PUBLIC_KNOWN_LLM_HOSTS:
+        port_sfx = f":{parts.port}" if parts.port else ""
+        return f"{scheme}://{host}{port_sfx}{path}"
+    return f"{scheme}://[REDACTED_CUSTOM_GATEWAY]{path}"
 
 
 def utc_now_iso() -> str:
@@ -269,6 +306,23 @@ class StudyLedger:
                 )
                 conn.execute("INSERT INTO budget_ledger(study_id, updated_at) VALUES(?,?)", (study_id, now))
 
+    def update_study_contract(
+        self,
+        study_id: str,
+        contract: StudyInputContract,
+        *,
+        run_options: dict[str, Any] | None = None,
+    ) -> None:
+        """Persist a compiled `StudyInputContract` onto an initialized study row."""
+        now = utc_now_iso()
+        c_json = contract.model_dump_json()
+        opt_json = json.dumps(run_options or {}, ensure_ascii=False, sort_keys=True)
+        with self._tx(write=True) as conn:
+            conn.execute(
+                "UPDATE studies SET contract_json=?, run_options_json=?, updated_at=? WHERE study_id=?",
+                (c_json, opt_json, now, study_id),
+            )
+
     def load_contract(self, study_id: str) -> tuple[StudyInputContract, dict[str, Any]]:
         with self._tx(write=False) as conn:
             row = conn.execute(
@@ -339,6 +393,7 @@ class StudyLedger:
     ) -> ReservationResult:
         """Transaction 1: Idempotently reuse completed request, guard crashed in_flight, or reserve budget."""
         now = utc_now_iso()
+        safe_endpoint = sanitize_endpoint_url(endpoint_url)
         with self._tx(write=True) as conn:
             existing = conn.execute(
                 "SELECT * FROM llm_requests WHERE request_key = ?", (request_key,)
@@ -396,7 +451,7 @@ class StudyLedger:
                 """,
                 (
                     request_key, study_id, edge_id, step_id, role, "in_flight",
-                    model_name, endpoint_url, redacted_request_json, now, now,
+                    model_name, safe_endpoint, redacted_request_json, now, now,
                 ),
             )
             return ReservationResult(decision="proceed")

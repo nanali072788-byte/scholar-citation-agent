@@ -15,7 +15,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
-from typing import Any, Literal, Sequence
+from typing import Any, Callable, Literal, Sequence
 
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.share import SHARED as DEFAULT_SHARED_DIR
 from backend.storage import CACHE, ROOT as REPO_ROOT, RUNS as DEFAULT_OUTPUTS_DIR
 
-from .acquisition import acquire_and_register_work_material
+from .acquisition import acquire_alternate_open_pdf_version, acquire_and_register_work_material
 from .audit import (
     SnapshotPdfAuditResult,
     compute_agent_source_sha256,
@@ -32,7 +32,14 @@ from .audit import (
     verify_snapshot_pdf_slices,
 )
 from .audit_norm import AuditPageIndex
-from .bibliography import ReferenceBindingResult, bind_target_reference
+from .bibliography import (
+    ParsedReference,
+    ReferenceBindingResult,
+    _LLMBiblioChoice,
+    bind_target_reference,
+    bind_target_reference_with_fallback,
+    parse_references,
+)
 from .contracts import (
     AgentEvent,
     CitationEdge,
@@ -50,6 +57,7 @@ from .contracts import (
     Work,
     WorkVersion,
 )
+from .ecosystem import analyze_open_source_ecosystem_async
 from .grounding import ground_quote
 from .honors import (
     DEFAULT_HONOR_REGISTRY,
@@ -57,13 +65,19 @@ from .honors import (
     HonorAuditRegistry,
     audit_person_attributions_for_version,
     load_honor_registry,
+    verify_core_authors_online_honors_async,
 )
 from .investigator import InvestigationResult, TurnTelemetry, investigate_paper
 from .ledger import StudyLedger
 from .llm import EndpointConfig, GatewayConfig, LLMGateway
-from .metrics import build_study_fact_table, compute_supplement_diagnostic
+from .metrics import (
+    build_study_fact_table,
+    compute_supplement_diagnostic,
+    is_explicit_target_positive_evaluation,
+)
 from .parser import ParsedPaperDocument
 from .prompts import (
+    BIBLIO_RESOLVER_SYSTEM_PROMPT,
     REPORT_SYNTHESIZER_SYSTEM_PROMPT,
     prompt_bundle_sha256,
     prompt_components_sha256,
@@ -91,12 +105,17 @@ from .selection import (
     enrich_citing_candidates_abstracts,
     extract_work_contributions_async,
     sample_citations_for_target,
+    sample_citations_for_target_async,
     select_representative_works,
 )
 from .sources import (
     DEFAULT_STUDY_CONFIG_PATH,
     ScholarMaterialAdapter,
+    ZeroConfigScholarSeed,
+    compile_study_contract_with_llm_async,
+    is_zero_config_preset_file,
     load_study_input,
+    load_zero_config_seed_from_file,
     paper_dict_to_work,
 )
 from .verifier import VerifiedClaimResult, verify_investigation_findings
@@ -200,10 +219,31 @@ def build_gateway_config(contract: StudyInputContract) -> GatewayConfig:
         )
 
     thinking = dict(m.thinking_by_role)
+    for aux_role in (
+        "biblio_resolver",
+        "contribution_extractor",
+        "report_synthesizer",
+        "lead_selector",
+        "honor_verifier",
+        "scholar_compiler",
+        "ecosystem_analyst",
+        "vision",
+    ):
+        thinking.setdefault(aux_role, False)
     env_think = os.getenv("LLM_ENABLE_THINKING")
     if env_think is not None and env_think.strip() != "":
         flag = env_think.strip().lower() in {"1", "true", "yes", "on"}
-        for r in ("explorer", "l4_verifier", "biblio_resolver", "contribution_extractor", "report_synthesizer"):
+        for r in (
+            "explorer",
+            "l4_verifier",
+            "biblio_resolver",
+            "contribution_extractor",
+            "report_synthesizer",
+            "lead_selector",
+            "honor_verifier",
+            "scholar_compiler",
+            "ecosystem_analyst",
+        ):
             thinking[r] = flag
         thinking.setdefault("vision", False)
 
@@ -309,12 +349,19 @@ async def investigate_edge_clean(
     experiment_unverified: bool = False,
     target_published_range: DateRange | None = None,
     target_preprint_range: DateRange | None = None,
+    raw_citing_row: dict[str, Any] | None = None,
+    allow_network: bool = False,
+    cache_dir: Path = CACHE,
+    sha_cache_index: dict[str, Path] | None = None,
+    recognized_honors: Sequence[str] = (),
+    online_honor_cache: dict[str, dict[str, Any]] | None = None,
+    http_get: Callable[..., Any] | None = None,
+    http_post: Callable[..., Any] | None = None,
+    on_event: Callable[[AgentEvent], None] | None = None,
     event_seq_start: int = 1,
 ) -> EdgeRunOutcome:
-    """Run bibliography binding -> Append-Only investigation -> debiased L4 -> isolated honors -> L5."""
+    """Run bibliography binding (+ 1-step fallback PDF switch) -> Append-Only investigation -> L4 -> honors -> L5."""
     out_edge = edge.model_copy(deep=True)
-    if citing_version.version_id not in out_edge.version_ids:
-        out_edge.version_ids.append(citing_version.version_id)
 
     aliases = list(dict.fromkeys(a for c in contributions for a in [c.name, *c.aliases] if a.strip()))
     generics = list(dict.fromkeys(g for c in contributions for g in c.generic_mechanisms if g.strip()))
@@ -322,10 +369,6 @@ async def investigate_edge_clean(
     target_contrib_ev_ids = [
         ev.evidence_id for ev in target_evidences if ev.kind == "work_contribution"
     ]
-
-    all_evs: list[Evidence] = list(target_evidences)
-    date_ev = _date_evidence_for_version(out_edge.edge_id, citing_version)
-    all_evs.append(date_ev)
 
     events: list[AgentEvent] = []
     seq = event_seq_start
@@ -341,23 +384,126 @@ async def investigate_edge_clean(
         req_ids: list[str] | None = None,
     ) -> None:
         nonlocal seq
-        events.append(
-            AgentEvent(
-                event_id=f"evt:{out_edge.edge_id}:{seq}",
-                sequence=seq,
-                edge_id=out_edge.edge_id,
-                source=source,
-                action=action,
-                reason=reason,
-                result_ids=result_ids or [],
-                stop_reason=stop_reason,
-                cost=cost or {},
-                source_request_ids=req_ids or [],
-            )
+        evt = AgentEvent(
+            event_id=f"evt:{out_edge.edge_id}:{seq}",
+            sequence=seq,
+            edge_id=out_edge.edge_id,
+            source=source,
+            action=action,
+            reason=reason,
+            result_ids=result_ids or [],
+            stop_reason=stop_reason,
+            cost=cost or {},
+            source_request_ids=req_ids or [],
         )
+        events.append(evt)
         seq += 1
+        if on_event is not None:
+            try:
+                on_event(evt)
+            except Exception:
+                pass
 
-    # 1. Isolated honor/byline audit on page 1 (independent of citation claims)
+    async def _bind_doc_with_llm_fallback(
+        cand_doc: ParsedPaperDocument,
+        step_tag: str,
+    ) -> ReferenceBindingResult:
+        det = bind_target_reference(cand_doc, target_work)
+        if det.status == "bound" or not parse_references(cand_doc):
+            return det
+
+        async def _llm_disambiguate(tgt: Work, ranked_refs: list[ParsedReference]) -> _LLMBiblioChoice:
+            ref_lines = "\n".join(f"- {r.ref_id} (p.{r.page}): {r.raw_text[:320]}" for r in ranked_refs)
+            t_ids = ", ".join(f"{k}={v}" for k, v in (tgt.source_ids or {}).items() if v)
+            res = await gateway.chat_structured(
+                messages=[
+                    {"role": "system", "content": BIBLIO_RESOLVER_SYSTEM_PROMPT},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Target Paper: {tgt.title}\n"
+                            f"Authors: {', '.join((tgt.authors or [])[:8])}\n"
+                            f"Year: {tgt.year or 'unknown'} | IDs: {t_ids or 'none'}\n\n"
+                            f"Candidate Reference Entries:\n{ref_lines}"
+                        ),
+                    },
+                ],
+                response_model=_LLMBiblioChoice,
+                role="biblio_resolver",
+                edge_id=out_edge.edge_id,
+                step_id=step_tag,
+                max_tokens=400,
+            )
+            if res.ok and res.parsed is not None:
+                _add_event(
+                    "model",
+                    "biblio_llm_disambiguate",
+                    f"step={step_tag} matched={res.parsed.matched_ref_ids}",
+                    result_ids=list(res.parsed.matched_ref_ids),
+                    cost={
+                        "prompt_tokens": res.prompt_tokens,
+                        "completion_tokens": res.completion_tokens,
+                        "elapsed_ms": res.elapsed_ms,
+                    },
+                    req_ids=[res.request_key] if res.request_key else [],
+                )
+                return res.parsed
+            return _LLMBiblioChoice(matched_ref_ids=[], conflict_ref_ids=[], reason="fallback_failed")
+
+        return await bind_target_reference_with_fallback(
+            cand_doc, target_work, llm_disambiguator=_llm_disambiguate
+        )
+
+    # 1. Bibliography binding + 1-step alternate open PDF self-healing BEFORE creating any version-bound evidence!
+    binding: ReferenceBindingResult = await _bind_doc_with_llm_fallback(doc, "biblio_fallback_primary")
+    if binding.status != "bound" and (raw_citing_row is not None or allow_network):
+        alt_acq = await asyncio.to_thread(
+            acquire_alternate_open_pdf_version,
+            citing_work,
+            exclude_content_sha256s={doc.content_sha256},
+            exclude_urls={u for u in (citing_version.source_url,) if u},
+            raw_row=raw_citing_row,
+            allow_network=allow_network,
+            ledger=ledger,
+            study_id=study_id,
+            cache_dir=cache_dir,
+            sha_cache_index=sha_cache_index,
+            source_run_id=study_id,
+            http_get=http_get,
+        )
+        if alt_acq is not None and alt_acq.parsed_doc is not None and alt_acq.version is not None:
+            alt_ver = alt_acq.version
+            alt_doc = alt_acq.parsed_doc
+            if alt_ver.version_id == citing_version.version_id:
+                distinct_vid = f"{alt_ver.version_id}:alt_{alt_doc.content_sha256[:8]}"
+                alt_ver = alt_ver.model_copy(update={"version_id": distinct_vid})
+                alt_doc = alt_doc.model_copy(update={"version_id": distinct_vid})
+            alt_binding = await _bind_doc_with_llm_fallback(alt_doc, "biblio_fallback_alternate")
+            if alt_binding.status == "bound":
+                discarded_vid = citing_version.version_id
+                primary_diag = binding.diagnostic
+                citing_version = alt_ver
+                doc = alt_doc
+                binding = alt_binding
+                out_edge.chronology = classify_chronology(
+                    target_published_range=target_published_range,
+                    target_preprint_range=target_preprint_range,
+                    citing_range=citing_version.date_range,
+                )
+                _add_event(
+                    "rule",
+                    "switch_to_alternate_version",
+                    f"Switched from {discarded_vid} ({primary_diag}) to {citing_version.version_id} ({citing_version.source_url})",
+                    result_ids=[citing_version.version_id],
+                )
+
+    # Lock edge strictly onto the single active `version_id` before constructing `date_ev` or `byline`
+    out_edge.version_ids = [citing_version.version_id]
+    all_evs: list[Evidence] = list(target_evidences)
+    date_ev = _date_evidence_for_version(out_edge.edge_id, citing_version)
+    all_evs.append(date_ev)
+
+    # 2. Fast local Page-1 honor/byline audit (printed Fellow + local honor_registry.json)
     audit_idx = _build_audit_index(doc, citing_version.source_url)
     honor_evs, raw_attrs, id_audit = audit_person_attributions_for_version(
         edge=out_edge,
@@ -371,8 +517,6 @@ async def investigate_edge_clean(
     all_evs.extend(honor_evs)
     out_edge.identity_audit = id_audit.model_dump(mode="json")
 
-    # 2. Bibliography binding
-    binding: ReferenceBindingResult = bind_target_reference(doc, target_work)
     out_edge.binding = (
         "bound"
         if binding.status == "bound"
@@ -418,6 +562,7 @@ async def investigate_edge_clean(
         )
         return EdgeRunOutcome(
             edge=out_edge,
+            citing_version=citing_version,
             evidence=all_evs,
             claims=[],
             attributions=pub.attributions,
@@ -518,6 +663,7 @@ async def investigate_edge_clean(
         )
         return EdgeRunOutcome(
             edge=out_edge,
+            citing_version=citing_version,
             evidence=all_evs,
             claims=[],
             attributions=pub.attributions,
@@ -712,6 +858,47 @@ async def investigate_edge_clean(
             )
         )
 
+    # 5b. Post-L4 Real-Time Online Honor Verification for Core Authors on Approved Positive Edges
+    has_positive_approved = any(
+        c.status == "candidate"
+        and (
+            c.action in {"adopt", "extend", "reuse_resource"}
+            or is_explicit_target_positive_evaluation(c)
+        )
+        for c in raw_claims
+    )
+    if allow_network and out_edge.overlap != "self_citation" and has_positive_approved:
+        online_evs, online_attrs, id_audit, online_q = await verify_core_authors_online_honors_async(
+            edge=out_edge,
+            citing_work=citing_work,
+            citing_version=citing_version,
+            audit_pages=audit_idx,
+            version_date_evidence_id=date_ev.evidence_id,
+            existing_attributions=raw_attrs,
+            existing_summary=id_audit,
+            gateway=gateway,
+            ledger=ledger,
+            study_id=study_id,
+            recognized_honors=recognized_honors,
+            raw_citing_row=raw_citing_row,
+            excluded_scholar_names=excluded_scholar_names,
+            allow_network=allow_network,
+            cache_dir=cache_dir,
+            session_cache=online_honor_cache,
+            http_get=http_get,
+            http_post=http_post,
+        )
+        if online_evs or online_attrs or online_q > 0:
+            all_evs.extend(online_evs)
+            raw_attrs.extend(online_attrs)
+            out_edge.identity_audit = id_audit.model_dump(mode="json")
+            _add_event(
+                "model",
+                "online_honor_verification",
+                f"queries={online_q} verified_new_honors={len(online_attrs)}",
+                result_ids=[a.attribution_id for a in online_attrs],
+            )
+
     # 6. Offline L5 Publication adjudication
     pub = evaluate_publication(
         raw_claims,
@@ -739,6 +926,7 @@ async def investigate_edge_clean(
 
     return EdgeRunOutcome(
         edge=out_edge,
+        citing_version=citing_version,
         evidence=all_evs,
         claims=final_claims,
         attributions=pub.attributions,
@@ -814,10 +1002,12 @@ async def run_study_async(
     shared_dir: Path | str = DEFAULT_SHARED_DIR,
     cache_dir: Path | str = CACHE,
     gateway_client: Any | None = None,
+    zero_config_seed: ZeroConfigScholarSeed | None = None,
+    on_event: Callable[[AgentEvent], None] | None = None,
     is_resume: bool = False,
 ) -> StudyRunSummary:
     """Execute or resume a complete 4-stage citation investigation study and export frozen 7-file snapshot."""
-    from .experiments import resolve_experiment_mode_kwargs
+    from .experiments import investigate_edge_external_baseline, resolve_experiment_mode_kwargs
 
     exp_cfg = resolve_experiment_mode_kwargs(experiment_mode, equal_budget_tokens=equal_budget_tokens)  # type: ignore[arg-type]
     exp_spec = exp_cfg["spec"]
@@ -828,125 +1018,239 @@ async def run_study_async(
     study_dir = eff_out_root / eff_study_id
     study_dir.mkdir(parents=True, exist_ok=True)
     ledger = StudyLedger(study_dir / "study.sqlite3")
+    eff_allow_net = allow_pdf_network and source_mode != "offline" and os.getenv("AGENT_OFFLINE_ONLY") != "1"
 
-    if is_resume:
-        contract, saved_opts = ledger.load_contract(eff_study_id)
-        source_mode = saved_opts.get("source_mode", source_mode)
-        allow_pdf_network = bool(saved_opts.get("allow_pdf_network", allow_pdf_network))
-        experiment_mode = str(saved_opts.get("experiment_mode", experiment_mode))
-        exp_cfg = resolve_experiment_mode_kwargs(experiment_mode, equal_budget_tokens=equal_budget_tokens)  # type: ignore[arg-type]
-        exp_spec = exp_cfg["spec"]
-    else:
-        contract = load_study_input(config_path)
-        ledger.init_or_load_study(
-            eff_study_id,
-            contract,
-            run_options={
+    gateway: LLMGateway | None = None
+    try:
+        if is_resume:
+            contract, saved_opts = ledger.load_contract(eff_study_id)
+            source_mode = saved_opts.get("source_mode", source_mode)
+            allow_pdf_network = bool(saved_opts.get("allow_pdf_network", allow_pdf_network))
+            experiment_mode = str(saved_opts.get("experiment_mode", experiment_mode))
+            exp_cfg = resolve_experiment_mode_kwargs(experiment_mode, equal_budget_tokens=equal_budget_tokens)  # type: ignore[arg-type]
+            exp_spec = exp_cfg["spec"]
+            eff_allow_net = allow_pdf_network and source_mode != "offline" and os.getenv("AGENT_OFFLINE_ONLY") != "1"
+            gw_cfg = build_gateway_config(contract)
+            gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
+        else:
+            run_opts = {
                 "source_mode": source_mode,
                 "allow_pdf_network": allow_pdf_network,
                 "experiment_mode": experiment_mode,
-            },
+            }
+            eff_seed = zero_config_seed
+            if eff_seed is None and is_zero_config_preset_file(config_path):
+                eff_seed = load_zero_config_seed_from_file(config_path)
+            if eff_seed is not None:
+                load_dotenv(REPO_ROOT / ".env", interpolate=False)
+                ledger.init_ephemeral_study(eff_study_id)
+                boot_gw_cfg = GatewayConfig.from_env(thinking_by_role={"scholar_compiler": False})
+                gateway = LLMGateway(boot_gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
+                contract = await compile_study_contract_with_llm_async(
+                    eff_seed,
+                    gateway=gateway,
+                    allow_network=eff_allow_net,
+                    cache_dir=Path(cache_dir),
+                )
+                ledger.update_study_contract(eff_study_id, contract, run_options=run_opts)
+                await gateway.aclose()
+                gw_cfg = build_gateway_config(contract)
+                gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
+            else:
+                contract = load_study_input(config_path)
+                ledger.init_or_load_study(eff_study_id, contract, run_options=run_opts)
+                gw_cfg = build_gateway_config(contract)
+                gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
+
+        tools_mode: Literal["auto", "shared", "live"] = "shared" if source_mode in {"offline", "shared"} else "auto"
+        adapter = ScholarMaterialAdapter(
+            mode=tools_mode,
+            shared_dir=shared_dir,
+            scholar_affiliation=contract.scholar_seed.affiliation,
+            candidate_author_ids=contract.disambiguation.candidate_author_ids,
+            cache_dir=cache_dir,
         )
-
-    eff_allow_net = allow_pdf_network and source_mode != "offline" and os.getenv("AGENT_OFFLINE_ONLY") != "1"
-    tools_mode: Literal["auto", "shared", "live"] = "shared" if source_mode in {"offline", "shared"} else "auto"
-    adapter = ScholarMaterialAdapter(mode=tools_mode, shared_dir=shared_dir)
-    honor_registry = load_honor_registry(contract.notable_scholar_policy.honor_registry_path)
-    scholar_names = [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
-    sha_cache_idx = index_pdf_cache_by_sha256(cache_dir)
-
-    gw_cfg = build_gateway_config(contract)
-    gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
-    secrets_to_scrub = [s for s in (gw_cfg.text.api_key, gw_cfg.effective_vision.api_key) if s and s != "EMPTY"]
-
-    try:
-        # ── Stage 1: Author Disambiguation & Representative Work Selection ──
-        ap_res = adapter.get_author_papers(contract.scholar_seed.candidate_author_id, limit=50)
-        raw_author_works = list(ap_res.get("works") or [])
-        raw_by_id = {str(w["id"]): w for w in raw_author_works if w.get("id")}
-        audited = audit_author_candidates(raw_author_works, contract)
-        selection_plan: RepresentativeSelectionPlan = select_representative_works(
-            audited, contract, index_total=int(ap_res.get("index_total") or len(raw_author_works))
-        )
+        honor_registry = load_honor_registry(contract.notable_scholar_policy.honor_registry_path)
+        scholar_names = [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
+        sha_cache_idx = index_pdf_cache_by_sha256(cache_dir)
+        secrets_to_scrub = [s for s in (gw_cfg.text.api_key, gw_cfg.effective_vision.api_key) if s and s != "EMPTY"]
 
         works_map: dict[str, Work] = {}
         versions_map: dict[str, WorkVersion] = {}
+        pdf_paths_by_work_id: dict[str, Path] = {}
         all_contributions: list[Contribution] = []
         contribs_by_target: dict[str, list[Contribution]] = {}
         target_evs_by_target: dict[str, list[Evidence]] = {}
         target_ranges: dict[str, tuple[DateRange | None, DateRange | None]] = {}
-
-        # ── Stage 2: Target Material Acquisition & 1-Shot Contribution Extraction ──
-        for tid in selection_plan.selected_work_ids:
-            t_raw = raw_by_id[tid]
-            t_work = paper_dict_to_work(t_raw, role="target")
-            works_map[tid] = t_work
-            t_acq = acquire_and_register_work_material(
-                t_work,
-                raw_row=t_raw,
-                allow_network=eff_allow_net,
-                ledger=ledger,
-                study_id=eff_study_id,
-                cache_dir=Path(cache_dir),
-                sha_cache_index=sha_cache_idx,
-                source_run_id=eff_study_id,
-            )
-            if t_acq.version is not None:
-                versions_map[t_acq.version.version_id] = t_acq.version
-            t_pub_range = (
-                t_acq.version.date_range
-                if (t_acq.version and t_acq.version.publication_stage == "published")
-                else (
-                    DateRange(date_from=f"{t_work.year:04d}-01-01", date_to=f"{t_work.year:04d}-12-31", date_basis="year_bound")
-                    if t_work.year
-                    else None
-                )
-            )
-            t_pre_range = (
-                t_acq.version.date_range
-                if (t_acq.version and t_acq.version.publication_stage == "preprint")
-                else None
-            )
-            target_ranges[tid] = (t_pub_range, t_pre_range)
-
-            contribs, t_evs = await extract_work_contributions_async(
-                t_work,
-                t_acq.parsed_doc,
-                gateway=gateway,
-                source_url=t_acq.resolved_url or t_raw.get("pdf_url"),
-            )
-            all_contributions.extend(contribs)
-            contribs_by_target[tid] = contribs
-            target_evs_by_target[tid] = t_evs
-
-        # ── Stage 3: Stratified Sampling, Material Acquisition & Concurrent Investigation ──
         sampling_plans: dict[str, TargetCitationSamplingPlan] = {}
         upstream_index_totals: dict[str, int] = {}
         raw_citing_by_target: dict[str, dict[str, dict[str, Any]]] = {}
+        supplement_already_frozen = False
 
-        for tid in selection_plan.selected_work_ids:
-            c_res = adapter.get_citations(tid, limit=contract.citation_sampling.per_seed_query_limit)
-            raw_cits = list(c_res.get("citing") or [])
-            upstream_index_totals[tid] = int(c_res.get("index_total") or len(raw_cits))
-            raw_citing_by_target[tid] = {str(r["id"]): r for r in raw_cits if r.get("id")}
+        frozen_sampling_records = (
+            ledger.list_records(eff_study_id, "frozen_sampling_state") if is_resume else {}
+        )
+        frozen_st = frozen_sampling_records.get("stage1_3")
 
-            abs_enr = enrich_citing_candidates_abstracts(
-                raw_cits,
-                allow_network=eff_allow_net,
-                cache_dir=Path(cache_dir),
-                ledger=ledger,
+        def _persist_frozen_sampling_state(*, supplement_decided: bool) -> None:
+            target_works_payload = {
+                tid: works_map[tid].model_dump(mode="json")
+                for tid in selection_plan.selected_work_ids
+                if tid in works_map
+            }
+            target_versions_payload = {
+                vid: ver.model_dump(mode="json")
+                for vid, ver in versions_map.items()
+                if ver.work_id in set(selection_plan.selected_work_ids)
+            }
+            ranges_payload = {
+                tid: [
+                    r[0].model_dump(mode="json") if r[0] is not None else None,
+                    r[1].model_dump(mode="json") if r[1] is not None else None,
+                ]
+                for tid, r in target_ranges.items()
+            }
+            ledger.upsert_record(
                 study_id=eff_study_id,
+                kind="frozen_sampling_state",
+                record_key="stage1_3",
+                payload={
+                    "selection_plan": selection_plan.model_dump(mode="json"),
+                    "target_works": target_works_payload,
+                    "target_versions": target_versions_payload,
+                    "contribs_by_target": {
+                        tid: [c.model_dump(mode="json") for c in clist]
+                        for tid, clist in contribs_by_target.items()
+                    },
+                    "target_evs_by_target": {
+                        tid: [ev.model_dump(mode="json") for ev in evlist]
+                        for tid, evlist in target_evs_by_target.items()
+                    },
+                    "target_ranges": ranges_payload,
+                    "sampling_plans": {
+                        tid: sp.model_dump(mode="json")
+                        for tid, sp in sampling_plans.items()
+                    },
+                    "upstream_index_totals": upstream_index_totals,
+                    "raw_citing_by_target": raw_citing_by_target,
+                    "supplement_decided": supplement_decided,
+                },
             )
-            sampling_plans[tid] = sample_citations_for_target(
-                target_work=works_map[tid],
-                contributions=contribs_by_target[tid],
-                raw_citing_rows=raw_cits,
-                enriched_abstracts_by_citing=abs_enr.abstracts_by_citing,
-                abstract_enrichment_audit=abs_enr.model_dump(mode="json", exclude={"abstracts_by_citing"}),
-                scholar_names=scholar_names,
-                contract=contract,
-                honor_registry=honor_registry,
+
+        if isinstance(frozen_st, dict) and frozen_st.get("selection_plan") and frozen_st.get("sampling_plans"):
+            selection_plan = RepresentativeSelectionPlan.model_validate(frozen_st["selection_plan"])
+            for tid, w_obj in (frozen_st.get("target_works") or {}).items():
+                works_map[str(tid)] = Work.model_validate(w_obj)
+            for vid, v_obj in (frozen_st.get("target_versions") or {}).items():
+                versions_map[str(vid)] = WorkVersion.model_validate(v_obj)
+            for tid, c_list in (frozen_st.get("contribs_by_target") or {}).items():
+                parsed_cs = [Contribution.model_validate(c) for c in c_list]
+                contribs_by_target[str(tid)] = parsed_cs
+                all_contributions.extend(parsed_cs)
+            for tid, ev_list in (frozen_st.get("target_evs_by_target") or {}).items():
+                parsed_evs = [Evidence.model_validate(ev) for ev in ev_list]
+                target_evs_by_target[str(tid)] = parsed_evs
+                t_sha = next((ev.content_sha256 for ev in parsed_evs if ev.content_sha256), None)
+                if t_sha and t_sha in sha_cache_idx:
+                    pdf_paths_by_work_id[str(tid)] = sha_cache_idx[t_sha]
+            for tid, pair in (frozen_st.get("target_ranges") or {}).items():
+                p0 = DateRange.model_validate(pair[0]) if (isinstance(pair, list) and len(pair) > 0 and pair[0]) else None
+                p1 = DateRange.model_validate(pair[1]) if (isinstance(pair, list) and len(pair) > 1 and pair[1]) else None
+                target_ranges[str(tid)] = (p0, p1)
+            for tid, sp_obj in (frozen_st.get("sampling_plans") or {}).items():
+                sampling_plans[str(tid)] = TargetCitationSamplingPlan.model_validate(sp_obj)
+            upstream_index_totals = {
+                str(k): int(v) for k, v in (frozen_st.get("upstream_index_totals") or {}).items()
+            }
+            raw_citing_by_target = {
+                str(tid): {str(cid): dict(crow) for cid, crow in (cmap or {}).items()}
+                for tid, cmap in (frozen_st.get("raw_citing_by_target") or {}).items()
+            }
+            supplement_already_frozen = bool(frozen_st.get("supplement_decided"))
+        else:
+            # ── Stage 1: Author Disambiguation & Representative Work Selection ──
+            ap_res = adapter.get_author_papers(contract.scholar_seed.candidate_author_id, limit=50)
+            raw_author_works = list(ap_res.get("works") or [])
+            raw_by_id = {str(w["id"]): w for w in raw_author_works if w.get("id")}
+            audited = audit_author_candidates(raw_author_works, contract)
+            selection_plan = select_representative_works(
+                audited, contract, index_total=int(ap_res.get("index_total") or len(raw_author_works))
             )
+
+            # ── Stage 2: Target Material Acquisition & 1-Shot Contribution Extraction ──
+            for tid in selection_plan.selected_work_ids:
+                t_raw = raw_by_id[tid]
+                t_work = paper_dict_to_work(t_raw, role="target")
+                works_map[tid] = t_work
+                t_acq = acquire_and_register_work_material(
+                    t_work,
+                    raw_row=t_raw,
+                    allow_network=eff_allow_net,
+                    ledger=ledger,
+                    study_id=eff_study_id,
+                    cache_dir=Path(cache_dir),
+                    sha_cache_index=sha_cache_idx,
+                    source_run_id=eff_study_id,
+                )
+                if t_acq.version is not None:
+                    versions_map[t_acq.version.version_id] = t_acq.version
+                if t_acq.local_pdf_path:
+                    pdf_paths_by_work_id[tid] = Path(t_acq.local_pdf_path)
+                t_pub_range = (
+                    t_acq.version.date_range
+                    if (t_acq.version and t_acq.version.publication_stage == "published")
+                    else (
+                        DateRange(date_from=f"{t_work.year:04d}-01-01", date_to=f"{t_work.year:04d}-12-31", date_basis="year_bound")
+                        if t_work.year
+                        else None
+                    )
+                )
+                t_pre_range = (
+                    t_acq.version.date_range
+                    if (t_acq.version and t_acq.version.publication_stage == "preprint")
+                    else None
+                )
+                target_ranges[tid] = (t_pub_range, t_pre_range)
+
+                contribs, t_evs = await extract_work_contributions_async(
+                    t_work,
+                    t_acq.parsed_doc,
+                    gateway=gateway,
+                    source_url=t_acq.resolved_url or t_raw.get("pdf_url"),
+                )
+                all_contributions.extend(contribs)
+                contribs_by_target[tid] = contribs
+                target_evs_by_target[tid] = t_evs
+
+            # ── Stage 3: Stratified Sampling, Material Acquisition & Concurrent Investigation ──
+            for tid in selection_plan.selected_work_ids:
+                c_res = adapter.get_citations(tid, limit=contract.citation_sampling.per_seed_query_limit)
+                raw_cits = list(c_res.get("citing") or [])
+                upstream_index_totals[tid] = int(c_res.get("index_total") or len(raw_cits))
+                shared_snips = adapter.load_shared_snippets_by_citing(tid)
+
+                abs_enr = enrich_citing_candidates_abstracts(
+                    raw_cits,
+                    allow_network=eff_allow_net,
+                    cache_dir=Path(cache_dir),
+                    ledger=ledger,
+                    study_id=eff_study_id,
+                )
+                raw_citing_by_target[tid] = {str(r["id"]): r for r in raw_cits if r.get("id")}
+                sampling_plans[tid] = await sample_citations_for_target_async(
+                    target_work=works_map[tid],
+                    contributions=contribs_by_target[tid],
+                    raw_citing_rows=raw_cits,
+                    shared_snippets_by_citing=shared_snips,
+                    enriched_abstracts_by_citing=abs_enr.abstracts_by_citing,
+                    abstract_enrichment_audit=abs_enr.model_dump(mode="json", exclude={"abstracts_by_citing"}),
+                    scholar_names=scholar_names,
+                    contract=contract,
+                    honor_registry=honor_registry,
+                    gateway=gateway if eff_allow_net else None,
+                    enable_llm_lead_selection=eff_allow_net,
+                )
+            _persist_frozen_sampling_state(supplement_decided=False)
 
         edges_list: list[CitationEdge] = []
         all_evidences: list[Evidence] = []
@@ -954,6 +1258,7 @@ async def run_study_async(
         all_attributions: list[PersonAttribution] = []
         all_events: list[AgentEvent] = []
         identity_audits: dict[str, EdgeIdentityAuditSummary] = {}
+        online_honor_cache: dict[str, dict[str, Any]] = {}
 
         for t_evs in target_evs_by_target.values():
             all_evidences.extend(t_evs)
@@ -1008,6 +1313,14 @@ async def run_study_async(
                             ),
                             source_url=src_url,
                         )
+                c_sha_cached = next(
+                    (ev.content_sha256 for ev in cached.evidence if ev.work_id == c_work.work_id and ev.content_sha256),
+                    None,
+                )
+                if c_sha_cached:
+                    p_cached = sha_cache_idx.get(c_sha_cached)
+                    if p_cached is not None:
+                        pdf_paths_by_work_id[c_work.work_id] = p_cached
                 return cached
 
             t_work = works_map[tid]
@@ -1025,8 +1338,6 @@ async def run_study_async(
                     sha_cache_index=sha_cache_idx,
                     source_run_id=eff_study_id,
                 )
-                if acq.version is not None:
-                    versions_map[acq.version.version_id] = acq.version
 
                 t_pub_r, t_pre_r = target_ranges[tid]
                 c_range = acq.version.date_range if acq.version else (
@@ -1054,6 +1365,8 @@ async def run_study_async(
                 )
 
                 if acq.access_status != "ok" or acq.parsed_doc is None or acq.version is None:
+                    if acq.version is not None:
+                        versions_map[acq.version.version_id] = acq.version
                     edge_obj.review_status = "abstained"
                     edge_obj.stop_reason = acq.stop_reason or acq.access_status
                     out = EdgeRunOutcome(
@@ -1072,6 +1385,22 @@ async def run_study_async(
                         ],
                         stop_reason=edge_obj.stop_reason,
                     )
+                elif experiment_mode in {"vanilla_single_turn_llm", "bm25_top5_rag_no_biblio"}:
+                    out = await investigate_edge_external_baseline(
+                        mode=experiment_mode,  # type: ignore[arg-type]
+                        study_id=eff_study_id,
+                        edge=edge_obj,
+                        target_work=t_work,
+                        citing_work=c_work,
+                        citing_version=acq.version,
+                        doc=acq.parsed_doc,
+                        contributions=contribs_by_target[tid],
+                        target_evidences=target_evs_by_target[tid],
+                        gateway=gateway,
+                    )
+                    versions_map[acq.version.version_id] = acq.version
+                    if acq.local_pdf_path:
+                        pdf_paths_by_work_id[c_work.work_id] = Path(acq.local_pdf_path)
                 else:
                     out = await investigate_edge_clean(
                         study_id=eff_study_id,
@@ -1092,8 +1421,26 @@ async def run_study_async(
                         experiment_unverified=not exp_spec.formal_report_eligible,
                         target_published_range=t_pub_r,
                         target_preprint_range=t_pre_r,
+                        raw_citing_row=raw_c,
+                        allow_network=eff_allow_net,
+                        cache_dir=Path(cache_dir),
+                        sha_cache_index=sha_cache_idx,
+                        recognized_honors=contract.notable_scholar_policy.recognized_honors,
+                        online_honor_cache=online_honor_cache,
+                        on_event=on_event,
                     )
-                    out = out.model_copy(update={"citing_version": acq.version})
+                    eff_ver = out.citing_version or acq.version
+                    versions_map[eff_ver.version_id] = eff_ver
+                    out = out.model_copy(update={"citing_version": eff_ver})
+                    if acq.local_pdf_path and eff_ver.version_id == acq.version.version_id:
+                        pdf_paths_by_work_id[c_work.work_id] = Path(acq.local_pdf_path)
+                    else:
+                        # Refresh cache index for newly downloaded alternate PDF if needed
+                        c_sha = next((ev.content_sha256 for ev in out.evidence if ev.work_id == c_work.work_id and ev.content_sha256), None)
+                        if c_sha:
+                            p_found = sha_cache_idx.get(c_sha) or index_pdf_cache_by_sha256(cache_dir).get(c_sha)
+                            if p_found:
+                                pdf_paths_by_work_id[c_work.work_id] = p_found
 
                 ledger.upsert_record(
                     study_id=eff_study_id,
@@ -1150,18 +1497,24 @@ async def run_study_async(
         rem_fetches = max(0, contract.budget.max_fulltext_fetches - b_snap.used_fulltext_fetches)
 
         supp_tasks = []
-        for tid in selection_plan.selected_work_ids:
-            diag = compute_supplement_diagnostic(tid, pre_ft.rows)
-            updated_sp = decide_one_round_supplement(
-                sampling_plans[tid],
-                diagnostic=diag,
-                remaining_llm_requests=rem_reqs,
-                remaining_fulltext_fetches=rem_fetches,
-                max_supplement=contract.citation_sampling.max_supplement_pairs_per_work,
-            )
-            sampling_plans[tid] = updated_sp
-            for srow in updated_sp.supplement_sample:
-                supp_tasks.append(_process_sampled_row(tid, srow))
+        if supplement_already_frozen:
+            for tid in selection_plan.selected_work_ids:
+                for srow in sampling_plans[tid].supplement_sample:
+                    supp_tasks.append(_process_sampled_row(tid, srow))
+        else:
+            for tid in selection_plan.selected_work_ids:
+                diag = compute_supplement_diagnostic(tid, pre_ft.rows)
+                updated_sp = decide_one_round_supplement(
+                    sampling_plans[tid],
+                    diagnostic=diag,
+                    remaining_llm_requests=rem_reqs,
+                    remaining_fulltext_fetches=rem_fetches,
+                    max_supplement=contract.citation_sampling.max_supplement_pairs_per_work,
+                )
+                sampling_plans[tid] = updated_sp
+                for srow in updated_sp.supplement_sample:
+                    supp_tasks.append(_process_sampled_row(tid, srow))
+            _persist_frozen_sampling_state(supplement_decided=True)
         if supp_tasks:
             _absorb_outcomes(await asyncio.gather(*supp_tasks))
 
@@ -1219,6 +1572,23 @@ async def run_study_async(
             versions=list(versions_map.values()),
         )
 
+        # Lightweight Open-Source Ecosystem Analysis (representative works + Tier-1/2 citing PDFs)
+        ecosystem_data: dict[str, Any] | None = None
+        if exp_spec.formal_report_eligible:
+            ecosystem_data = await analyze_open_source_ecosystem_async(
+                study_id=eff_study_id,
+                target_works=[works_map[tid] for tid in selection_plan.selected_work_ids if tid in works_map],
+                contributions=all_contributions,
+                published_claims=[c for c in final_pub.claims if c.status == "published"],
+                edges_by_id=edges_map,
+                works_by_id=works_map,
+                pdf_paths_by_work_id=pdf_paths_by_work_id,
+                gateway=gateway if eff_allow_net else None,
+                ledger=ledger,
+                allow_network=eff_allow_net,
+                cache_dir=Path(cache_dir),
+            )
+
         # Normalize global event sequence numbers
         norm_events = [
             ev.model_copy(update={"sequence": idx, "event_id": f"evt:{idx:04d}"})
@@ -1253,6 +1623,7 @@ async def run_study_async(
             git_dirty=current_git_dirty(),
             agent_source_sha256=src_sha,
             extra_manifest_meta=exp_cfg["extra_manifest_meta"],
+            ecosystem_data=ecosystem_data,
         )
 
         return StudyRunSummary(
@@ -1265,7 +1636,8 @@ async def run_study_async(
             published_report_items=len(final_pub.published_report_item_ids),
         )
     finally:
-        await gateway.aclose()
+        if gateway is not None:
+            await gateway.aclose()
 
 
 def execute(

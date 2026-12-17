@@ -39,6 +39,7 @@ from .grounding import fold_ascii, ground_quote
 from .honors import DEFAULT_HONOR_REGISTRY, HonorAuditRegistry
 from .http_clients import (
     fetch_openalex_abstracts_batch,
+    fetch_openalex_works_enrichment_batch,
     map_doi_to_authorized_open_urls,
     normalize_doi,
     reconstruct_openalex_abstract,
@@ -48,7 +49,7 @@ from .ledger import StudyLedger
 from .llm import LLMGateway
 from .metrics import SupplementDiagnosticInput
 from .parser import ParsedPaperDocument
-from .prompts import CONTRIBUTION_EXTRACTOR_SYSTEM_PROMPT
+from .prompts import CONTRIBUTION_EXTRACTOR_SYSTEM_PROMPT, LEAD_SELECTOR_SYSTEM_PROMPT
 
 
 def _compact_alnum(text: str) -> str:
@@ -166,11 +167,219 @@ def classify_primary_direction(
     )
 
 
+def verify_compiled_works_graph_consistency(
+    raw_works: Sequence[dict[str, Any]],
+    compiled_dirs: dict[str, str],
+    contract: StudyInputContract,
+) -> dict[str, tuple[bool, str | None, list[str], str]]:
+    """Deterministic co-author & career-timeline graph gate for zero-config LLM-compiled contracts.
+
+    Eliminates OpenAlex common-name merged-bucket homonyms (e.g., concurrent works at a different
+    university/company or missing-affiliation works that share 0 co-authors with the scholar's
+    seed-institution publication graph) while preserving genuine prior academic tenures (e.g.,
+    PhD/postdoc prior to `seed_min_year` or bridge-connected via shared co-authors).
+    """
+    target_names_norm = {
+        _norm_author_name(contract.disambiguation.primary_name),
+        *(_norm_author_name(n) for n in contract.disambiguation.english_names),
+    }
+    dir_name_by_id = {d.direction_id: d.name for d in contract.representative_selection.directions}
+    seed_aff_raw = contract.scholar_seed.affiliation.strip()
+    seed_needles = [_compact_alnum(seed_aff_raw)]
+    for t in contract.disambiguation.known_institutions:
+        if _compact_alnum(seed_aff_raw) and (
+            _compact_alnum(seed_aff_raw) in _compact_alnum(t.institution)
+            or _compact_alnum(t.institution) in _compact_alnum(seed_aff_raw)
+        ):
+            for al in (t.institution, *t.aliases):
+                cal = _compact_alnum(al)
+                if len(cal) >= 4 and cal not in seed_needles:
+                    seed_needles.append(cal)
+
+    def _matches_seed_inst(affs: Sequence[str]) -> bool:
+        c_affs = [_compact_alnum(a) for a in affs if a and a.strip()]
+        return any(len(sn) >= 4 and any(sn in ca for ca in c_affs) for sn in seed_needles)
+
+    seed_work_ids: set[str] = set()
+    seed_coauthors: set[str] = set()
+    seed_years: list[int] = []
+    pass1_inst: dict[str, tuple[str | None, str | None]] = {}
+
+    for row in raw_works:
+        wid = str(row.get("id") or "")
+        year = row.get("year")
+        ident = row.get("identity") or {}
+        affs = list(ident.get("affiliations") or [])
+        author_ok = bool(ident.get("author_id_match", True))
+        in_window = year is not None and contract.scope.year_from <= int(year) <= contract.scope.year_to
+        inst, basis = _match_configured_institution(affs, year, contract)
+        pass1_inst[wid] = (inst, basis)
+        assigned_did = compiled_dirs.get(wid)
+        if author_ok and in_window and isinstance(assigned_did, str) and assigned_did in dir_name_by_id:
+            if _matches_seed_inst(affs):
+                seed_work_ids.add(wid)
+                seed_years.append(int(year))
+                for a_name in row.get("authors") or []:
+                    na = _norm_author_name(a_name)
+                    if na and na not in target_names_norm:
+                        seed_coauthors.add(na)
+
+    # Identify external `known_institutions` that are bridge-connected to `seed_coauthors`
+    bridge_connected_insts: set[str] = set()
+    if seed_work_ids:
+        for row in raw_works:
+            wid = str(row.get("id") or "")
+            assigned_did = compiled_dirs.get(wid)
+            if wid in seed_work_ids or not (isinstance(assigned_did, str) and assigned_did in dir_name_by_id):
+                continue
+            inst, _ = pass1_inst.get(wid, (None, None))
+            if inst is not None:
+                if any(_norm_author_name(a) in seed_coauthors for a in (row.get("authors") or [])):
+                    bridge_connected_insts.add(inst)
+
+    seed_min_year = min(seed_years) if seed_years else None
+    verdicts: dict[str, tuple[bool, str | None, list[str], str]] = {}
+
+    for row in raw_works:
+        wid = str(row.get("id") or "")
+        year = row.get("year")
+        authors = list(row.get("authors") or [])
+        ident = row.get("identity") or {}
+        affs = list(ident.get("affiliations") or [])
+        inst, inst_basis = pass1_inst.get(wid, (None, None))
+        shared_seed_co = [a for a in authors if _norm_author_name(a) in seed_coauthors]
+
+        if not seed_work_ids:
+            # Fallback if scholar just moved to seed institution and has 0 seed-affiliated papers yet
+            if inst is not None:
+                verdicts[wid] = (True, inst, shared_seed_co, inst_basis or "Matched configured institution.")
+            else:
+                verdicts[wid] = (False, None, shared_seed_co, f"Unverified affiliation {affs!r} with no seed-institution anchor.")
+            continue
+
+        if wid in seed_work_ids:
+            verdicts[wid] = (
+                True,
+                inst or seed_aff_raw,
+                shared_seed_co,
+                "Verified seed-institution affiliation + LLM semantic direction confirmation.",
+            )
+        elif shared_seed_co:
+            verdicts[wid] = (
+                True,
+                inst or seed_aff_raw,
+                shared_seed_co,
+                f"Co-author graph connected to seed-institution works via {shared_seed_co[:4]} + LLM confirmation.",
+            )
+        elif inst is not None and inst in bridge_connected_insts:
+            verdicts[wid] = (
+                True,
+                inst,
+                shared_seed_co,
+                f"External tenure {inst!r} bridge-connected to seed co-author network + LLM confirmation.",
+            )
+        elif inst is not None and seed_min_year is not None and year is not None and int(year) <= seed_min_year:
+            verdicts[wid] = (
+                True,
+                inst,
+                shared_seed_co,
+                f"Prior academic tenure {inst!r} (year {year} <= seed start {seed_min_year}) + LLM confirmation.",
+            )
+        else:
+            verdicts[wid] = (
+                False,
+                None,
+                shared_seed_co,
+                (
+                    f"Held disconnected non-seed work in common-name bucket "
+                    f"(affiliations={affs!r}, year={year}, seed_start={seed_min_year}, 0 shared seed co-authors)."
+                ),
+            )
+    return verdicts
+
+
 def audit_author_candidates(
     raw_works: Sequence[dict[str, Any]],
     contract: StudyInputContract,
 ) -> list[CandidateAuditRecord]:
-    """Two-pass institution + recurring lab co-author attribution audit over candidate works."""
+    """Two-pass institution + recurring lab co-author attribution audit (or LLM-compiled + graph-verified audit)."""
+    extra_seed = contract.scholar_seed.model_extra or {}
+    compiled_dirs = extra_seed.get("compiled_work_directions")
+    if isinstance(compiled_dirs, dict) and compiled_dirs:
+        dir_name_by_id = {d.direction_id: d.name for d in contract.representative_selection.directions}
+        graph_verdicts = verify_compiled_works_graph_consistency(raw_works, compiled_dirs, contract)
+        audited_llm: list[CandidateAuditRecord] = []
+        for row in raw_works:
+            wid = str(row["id"])
+            title = str(row.get("title") or "")
+            year = row.get("year")
+            cited = int(row.get("cited_by_count") or 0)
+            authors = list(row.get("authors") or [])
+            ident = row.get("identity") or {}
+            affs = list(ident.get("affiliations") or [])
+            author_ok = bool(ident.get("author_id_match", True))
+            up_aff_ok = bool(ident.get("affiliation_match", False))
+            if not author_ok:
+                audited_llm.append(
+                    CandidateAuditRecord(
+                        work_id=wid, title=title, year=year, cited_by_count=cited, authors=authors,
+                        raw_affiliations=affs, upstream_author_id_match=False, upstream_affiliation_match=up_aff_ok,
+                        audit_status="excluded_wrong_author",
+                        audit_basis="OpenAlex candidate_author_id did not match target author.",
+                    )
+                )
+                continue
+            if year is None or not (contract.scope.year_from <= int(year) <= contract.scope.year_to):
+                audited_llm.append(
+                    CandidateAuditRecord(
+                        work_id=wid, title=title, year=year, cited_by_count=cited, authors=authors,
+                        raw_affiliations=affs, upstream_author_id_match=True, upstream_affiliation_match=up_aff_ok,
+                        audit_status="excluded_out_of_window",
+                        audit_basis=f"Publication year {year} outside scope [{contract.scope.year_from}..{contract.scope.year_to}].",
+                    )
+                )
+                continue
+            assigned_did = compiled_dirs.get(wid)
+            if isinstance(assigned_did, str) and assigned_did in dir_name_by_id:
+                graph_ok, matched_inst, shared_co, graph_basis = graph_verdicts.get(
+                    wid, (False, None, [], "Missing graph verdict.")
+                )
+                if graph_ok:
+                    audited_llm.append(
+                        CandidateAuditRecord(
+                            work_id=wid, title=title, year=year, cited_by_count=cited, authors=authors,
+                            raw_affiliations=affs, upstream_author_id_match=True, upstream_affiliation_match=up_aff_ok,
+                            audit_status="confirmed", matched_institution=matched_inst,
+                            corroborating_coauthors=shared_co,
+                            audit_basis=graph_basis,
+                            assigned_direction_id=assigned_did,
+                            assigned_direction_name=dir_name_by_id[assigned_did],
+                            direction_rationale="LLM scholar compiler semantic synthesis + deterministic graph verification.",
+                        )
+                    )
+                else:
+                    audited_llm.append(
+                        CandidateAuditRecord(
+                            work_id=wid, title=title, year=year, cited_by_count=cited, authors=authors,
+                            raw_affiliations=affs, upstream_author_id_match=True, upstream_affiliation_match=up_aff_ok,
+                            audit_status="held_ambiguous",
+                            corroborating_coauthors=shared_co,
+                            audit_basis=graph_basis,
+                            assigned_direction_id=assigned_did,
+                            assigned_direction_name=dir_name_by_id[assigned_did],
+                        )
+                    )
+            else:
+                audited_llm.append(
+                    CandidateAuditRecord(
+                        work_id=wid, title=title, year=year, cited_by_count=cited, authors=authors,
+                        raw_affiliations=affs, upstream_author_id_match=True, upstream_affiliation_match=up_aff_ok,
+                        audit_status="held_ambiguous",
+                        audit_basis="Not assigned to primary confirmed works by LLM scholar compiler.",
+                    )
+                )
+        return audited_llm
+
     target_names_norm = {
         _norm_author_name(contract.disambiguation.primary_name),
         *(_norm_author_name(n) for n in contract.disambiguation.english_names),
@@ -409,9 +618,9 @@ class _LLMContributionSchema(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     name: str = Field(min_length=1, max_length=120)
-    kind: Literal["method", "model", "dataset", "weights", "protocol", "framework", "metric", "benchmark", "system", "theory", "survey", "other"] = "method"
-    aliases: list[str] = Field(default_factory=list, max_length=8)
-    generic_mechanisms: list[str] = Field(default_factory=list, max_length=8)
+    kind: Literal["method", "model", "dataset", "weights", "protocol", "framework", "metric", "benchmark", "system", "theory", "survey", "other"]
+    aliases: list[str] = Field(max_length=8)
+    generic_mechanisms: list[str] = Field(max_length=8)
 
 
 def _build_contribution_evidence(
@@ -651,6 +860,8 @@ class CandidateFeatures(StrictModel):
     honor_leads: list[str] = Field(default_factory=list)
     contribution_leads: list[str] = Field(default_factory=list)
     alias_matches: list[str] = Field(default_factory=list)
+    s2_intents: list[str] = Field(default_factory=list)
+    has_s2_context: bool = False
     abstract_availability: Literal["shared_snippet", "enriched_abstract", "upstream_abstract", "none"] = "none"
     author_overlap: Literal["self_citation", "coauthor_overlap", "no_overlap_found", "unknown"] = "unknown"
     source_availability: Literal["trusted_pdf_url", "doi_mappable_open_url", "unsupported_or_paywalled_url", "no_link"] = "no_link"
@@ -677,7 +888,7 @@ def enrich_citing_candidates_abstracts(
     cache_dir: Path | None = None,
     ledger: StudyLedger | None = None,
     study_id: str | None = None,
-    max_queries: int = 2,
+    max_queries: int = 3,
     batch_size: int = 50,
     http_get: Callable[..., Any] | None = None,
 ) -> AbstractEnrichmentResult:
@@ -692,26 +903,52 @@ def enrich_citing_candidates_abstracts(
 
     meta_cache_dir = (cache_dir or CACHE) / "metadata_abstracts"
     abstracts: dict[str, str] = {}
+    rows_by_id: dict[str, list[dict[str, Any]]] = {}
     upstream_cnt = 0
     cache_hits = 0
     to_fetch_ids: list[str] = []
+
+    def _apply_row_enrichment(cid: str, payload: dict[str, Any]) -> None:
+        for r in rows_by_id.get(cid, []):
+            if not r.get("arxiv_id") and payload.get("arxiv_id"):
+                r["arxiv_id"] = payload["arxiv_id"]
+            alt_list = list(r.get("alternate_pdf_urls") or [])
+            for u in payload.get("alternate_pdf_urls") or []:
+                if isinstance(u, str) and u and u != r.get("pdf_url") and u not in alt_list:
+                    alt_list.append(u)
+            if alt_list:
+                r["alternate_pdf_urls"] = alt_list
+            if not r.get("authorships_detail") and payload.get("authorships"):
+                r["authorships_detail"] = payload["authorships"]
 
     for row in raw_citing_rows:
         cid = str(row.get("id") or "").strip()
         if not cid:
             continue
+        if isinstance(row, dict):
+            rows_by_id.setdefault(cid, []).append(row)
         up_abs = str(row.get("abstract") or "").strip()
         if not up_abs and isinstance(row.get("abstract_inverted_index"), dict):
             up_abs = reconstruct_openalex_abstract(row.get("abstract_inverted_index"))
+        cache_file = meta_cache_dir / f"{cid}.json"
+        cached: dict[str, Any] | None = None
+        if cache_file.is_file():
+            try:
+                loaded = json.loads(cache_file.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    cached = loaded
+                    _apply_row_enrichment(cid, cached)
+            except Exception:
+                cached = None
         if up_abs:
             abstracts[cid] = up_abs
             upstream_cnt += 1
-            continue
-        cache_file = meta_cache_dir / f"{cid}.json"
-        if cache_file.is_file():
-            try:
-                cached = json.loads(cache_file.read_text(encoding="utf-8"))
-                c_abs = str(cached.get("abstract") or "").strip()
+            if not allow_network or (cached is not None and "authorships" in cached) or row.get("authorships_detail"):
+                continue
+        elif cached is not None:
+            c_abs = str(cached.get("abstract") or "").strip()
+            has_enrichment_fields = "authorships" in cached and "alternate_pdf_urls" in cached
+            if not allow_network or has_enrichment_fields:
                 if c_abs:
                     abstracts[cid] = c_abs
                     cache_hits += 1
@@ -719,8 +956,10 @@ def enrich_citing_candidates_abstracts(
                 if cached.get("checked_empty") is True:
                     cache_hits += 1
                     continue
-            except Exception:
-                pass
+            else:
+                if c_abs:
+                    abstracts[cid] = c_abs
+                    cache_hits += 1
         if cid.startswith("W") and cid[1:].isdigit() and cid not in to_fetch_ids:
             to_fetch_ids.append(cid)
 
@@ -753,7 +992,7 @@ def enrich_citing_candidates_abstracts(
                 break
         queries_used += 1
         chunk = to_fetch_ids[start : start + step]
-        fetched_map, status_code, detail = fetch_openalex_abstracts_batch(
+        fetched_map, status_code, detail = fetch_openalex_works_enrichment_batch(
             chunk, allow_network=True, http_get=http_get
         )
         if status_code != 200:
@@ -761,24 +1000,28 @@ def enrich_citing_candidates_abstracts(
             continue
         now_iso = datetime.now(timezone.utc).isoformat()
         for wid in chunk:
-            abs_txt = fetched_map.get(wid, "")
+            enr = fetched_map.get(wid) or {}
+            abs_txt = str(enr.get("abstract") or "")
+            cache_obj = {
+                "work_id": wid,
+                "abstract": abs_txt,
+                "arxiv_id": enr.get("arxiv_id"),
+                "alternate_pdf_urls": enr.get("alternate_pdf_urls") or [],
+                "authorships": enr.get("authorships") or [],
+                "checked_empty": not bool(abs_txt),
+                "source": "openalex_batch",
+                "retrieved_at": now_iso,
+            }
             (meta_cache_dir / f"{wid}.json").write_text(
-                json.dumps(
-                    {
-                        "work_id": wid,
-                        "abstract": abs_txt,
-                        "checked_empty": not bool(abs_txt),
-                        "source": "openalex_batch",
-                        "retrieved_at": now_iso,
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                ),
+                json.dumps(cache_obj, ensure_ascii=False, indent=2),
                 encoding="utf-8",
             )
-            if abs_txt:
+            _apply_row_enrichment(wid, cache_obj)
+            if abs_txt and wid not in abstracts:
                 abstracts[wid] = abs_txt
                 newly_fetched += 1
+            elif abs_txt:
+                abstracts[wid] = abs_txt
 
     return AbstractEnrichmentResult(
         abstracts_by_citing=abstracts,
@@ -866,26 +1109,21 @@ class TargetCitationSamplingPlan(StrictModel):
     supplement_reason: str | None = None
 
 
-def sample_citations_for_target(
-    *,
-    target_work: Work,
-    contributions: Sequence[Contribution],
-    raw_citing_rows: Sequence[dict[str, Any]],
-    shared_snippets_by_citing: dict[str, list[str]] | None = None,
-    enriched_abstracts_by_citing: dict[str, str] | None = None,
-    abstract_enrichment_audit: dict[str, Any] | None = None,
-    scholar_names: Sequence[str] | None = None,
-    contract: StudyInputContract,
-    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
-) -> TargetCitationSamplingPlan:
-    """Deduplicate first, compute multi-label `CandidateFeatures`, then stratify `4 + 4 + 4 = 12`."""
-    snippets_map = shared_snippets_by_citing or {}
-    enriched_abs_map = enriched_abstracts_by_citing or {}
-    cfg = contract.citation_sampling
-    eff_scholar_names = list(
-        scholar_names or [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
-    )
+class _LLMLeadItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
 
+    citing_work_id: str
+    predicted_role: Literal["adopt_or_extend", "reuse_resource", "explicit_evaluation", "critique_or_limitation"]
+    rationale: str
+
+
+class _LLMLeadSelectionOutput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    selected_leads: list[_LLMLeadItem]
+
+
+def _deduplicate_citing_rows(raw_citing_rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
     ordered_input = sorted(
         raw_citing_rows,
         key=lambda r: (-int(r.get("cited_by_count") or 0), str(r["id"])),
@@ -906,6 +1144,36 @@ def sample_citations_for_target(
         if ta_key:
             seen_keys.add(f"ta:{ta_key}")
         deduped.append(row)
+    return deduped
+
+
+def sample_citations_for_target(
+    *,
+    target_work: Work,
+    contributions: Sequence[Contribution],
+    raw_citing_rows: Sequence[dict[str, Any]],
+    shared_snippets_by_citing: dict[str, list[str]] | None = None,
+    enriched_abstracts_by_citing: dict[str, str] | None = None,
+    abstract_enrichment_audit: dict[str, Any] | None = None,
+    scholar_names: Sequence[str] | None = None,
+    contract: StudyInputContract,
+    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    llm_selected_leads: Sequence[tuple[str, str, str]] | None = None,
+) -> TargetCitationSamplingPlan:
+    """Deduplicate first, compute multi-label `CandidateFeatures`, then stratify `4 + 4 + 4 = 12`."""
+    snippets_map = shared_snippets_by_citing or {}
+    enriched_abs_map = enriched_abstracts_by_citing or {}
+    cfg = contract.citation_sampling
+    eff_scholar_names = list(
+        scholar_names or [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
+    )
+
+    deduped = _deduplicate_citing_rows(raw_citing_rows)
+    deduped_ids = {str(r["id"]) for r in deduped}
+    llm_lead_rank: dict[str, tuple[int, str, str]] = {}
+    for rank_idx, (l_cid, l_role, l_why) in enumerate(llm_selected_leads or ()):
+        if l_cid in deduped_ids and l_cid not in llm_lead_rank:
+            llm_lead_rank[l_cid] = (rank_idx, l_role, l_why)
 
     primary_names = list(dict.fromkeys(c.name.strip() for c in contributions if len(c.name.strip()) >= 3))
     alias_terms = list(dict.fromkeys(a.strip() for c in contributions for a in c.aliases if len(a.strip()) >= 3))
@@ -938,7 +1206,9 @@ def sample_citations_for_target(
         up_abs = str(row.get("abstract") or "").strip()
         if not up_abs and isinstance(row.get("abstract_inverted_index"), dict):
             up_abs = reconstruct_openalex_abstract(row.get("abstract_inverted_index"))
-        snips = snippets_map.get(cid) or []
+        s2_ctxs = [str(s).strip() for s in (row.get("s2_contexts") or []) if isinstance(s, str) and str(s).strip()]
+        s2_ints = [str(s).strip() for s in (row.get("s2_intents") or []) if isinstance(s, str) and str(s).strip()]
+        snips = [*s2_ctxs, *(snippets_map.get(cid) or [])]
         enr_abs = enriched_abs_map.get(cid, "").strip()
         if snips:
             abs_avail: Literal["shared_snippet", "enriched_abstract", "upstream_abstract", "none"] = "shared_snippet"
@@ -955,6 +1225,9 @@ def sample_citations_for_target(
 
         c_clues: list[str] = []
         a_matches: list[str] = []
+        if cid in llm_lead_rank:
+            _rk, l_role, _l_why = llm_lead_rank[cid]
+            c_clues.append(f"llm_semantic:{l_role}")
         haystack = f"{title} {aux_text}".strip()
         for term in contrib_terms:
             if text_mentions_any_alias(haystack, [term]):
@@ -981,6 +1254,8 @@ def sample_citations_for_target(
             honor_leads=list(h_clues),
             contribution_leads=list(c_clues),
             alias_matches=list(a_matches),
+            s2_intents=s2_ints,
+            has_s2_context=bool(s2_ctxs),
             abstract_availability=abs_avail,
             author_overlap=overlap_cls,
             source_availability=src_avail,
@@ -998,7 +1273,7 @@ def sample_citations_for_target(
             feature_counts["abstract_available"] += 1
         if src_avail in {"trusted_pdf_url", "doi_mappable_open_url"}:
             feature_counts["open_source_available"] += 1
-        if overlap_cls == "no_overlap_found":
+        if overlap_cls == "no_author_overlap" or overlap_cls == "no_overlap_found":
             feature_counts["no_author_overlap"] += 1
 
         primary_group: SampleGroup = (
@@ -1007,7 +1282,11 @@ def sample_citations_for_target(
         if primary_group == "honor_lead":
             rationale = f"Matched honor lead(s): {h_clues}" + (f" + contrib {c_clues}" if c_clues else "")
         elif primary_group == "contribution_lead":
-            rationale = f"Matched contribution/alias clue(s): {c_clues} (abstract={abs_avail})"
+            if cid in llm_lead_rank:
+                _rk, l_role, l_why = llm_lead_rank[cid]
+                rationale = f"LLM semantic lead ({l_role}): {l_why[:160]}"
+            else:
+                rationale = f"Matched contribution/alias clue(s): {c_clues} (abstract={abs_avail})"
         else:
             rationale = f"Sampled from remainder pool with fixed seed={cfg.random_seed}."
 
@@ -1042,7 +1321,13 @@ def sample_citations_for_target(
 
     eligible_contrib = sorted(
         [r for r in evaluated_rows if r.features.contribution_leads and r.citing_work_id not in picked_h_ids],
-        key=lambda r: (-len(r.features.contribution_leads), -r.cited_by_count, r.citing_work_id),
+        key=lambda r: (
+            llm_lead_rank[r.citing_work_id][0] if r.citing_work_id in llm_lead_rank else 10_000,
+            0 if r.features.source_availability in {"trusted_pdf_url", "doi_mappable_open_url"} else 1,
+            -len(r.features.contribution_leads),
+            -r.cited_by_count,
+            r.citing_work_id,
+        ),
     )
     picked_c = [
         r.model_copy(
@@ -1137,6 +1422,149 @@ def sample_citations_for_target(
     )
 
 
+async def select_citation_leads_with_llm_async(
+    *,
+    target_work: Work,
+    contributions: Sequence[Contribution],
+    raw_citing_rows: Sequence[dict[str, Any]],
+    shared_snippets_by_citing: dict[str, list[str]] | None = None,
+    enriched_abstracts_by_citing: dict[str, str] | None = None,
+    scholar_names: Sequence[str] | None = None,
+    gateway: LLMGateway | None = None,
+    max_candidates_in_prompt: int = 50,
+    max_leads_to_pick: int = 8,
+) -> list[tuple[str, str, str]]:
+    """Use 1 structured LLM call per target work to semantically screen high-potential citation leads."""
+    if gateway is None:
+        return []
+    snippets_map = shared_snippets_by_citing or {}
+    enriched_abs_map = enriched_abstracts_by_citing or {}
+    eff_scholar_names = list(scholar_names or [])
+    deduped = _deduplicate_citing_rows(raw_citing_rows)
+    valid_ids = {str(r["id"]) for r in deduped}
+
+    cand_lines: list[str] = []
+    for row in deduped:
+        cid = str(row["id"])
+        title = str(row.get("title") or "").strip()
+        authors = list(row.get("authors") or [])
+        overlap = classify_author_overlap(
+            target_work,
+            Work(work_id=cid, title=title or cid, authors=authors, year=row.get("year"), role="citing"),
+            eff_scholar_names,
+        )
+        if overlap == "self_citation":
+            continue
+        s2_ctxs = [str(s).strip() for s in (row.get("s2_contexts") or []) if isinstance(s, str) and str(s).strip()]
+        s2_ints = [str(s).strip() for s in (row.get("s2_intents") or []) if isinstance(s, str) and str(s).strip()]
+        snips = snippets_map.get(cid) or []
+        abs_txt = str(row.get("abstract") or "").strip() or enriched_abs_map.get(cid, "").strip()
+        if not title and not s2_ctxs and not snips and not abs_txt:
+            continue
+        open_avail = _classify_row_source_availability(row) in {"trusted_pdf_url", "doi_mappable_open_url"} or bool(row.get("arxiv_id"))
+        ctx_part = ""
+        if s2_ints:
+            ctx_part += f" | s2_intents={s2_ints}"
+        if s2_ctxs:
+            ctx_part += f" | s2_context={' // '.join(c[:220] for c in s2_ctxs[:2])}"
+        elif snips:
+            ctx_part += f" | snippet={' // '.join(c[:180] for c in snips[:2])}"
+        if abs_txt:
+            ctx_part += f" | abstract={abs_txt[:280]}"
+        cand_lines.append(
+            f"- id={cid} | year={row.get('year')} | open_pdf={open_avail} | title={title}{ctx_part}"
+        )
+        if len(cand_lines) >= max_candidates_in_prompt:
+            break
+
+    if not cand_lines:
+        return []
+
+    contrib_desc = "; ".join(
+        f"{c.name} ({c.kind}, aliases={c.aliases})" for c in contributions
+    ) or target_work.title
+    res = await gateway.chat_structured(
+        messages=[
+            {"role": "system", "content": LEAD_SELECTOR_SYSTEM_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    f"Target Paper: {target_work.title} ({target_work.year or 'unknown'})\n"
+                    f"Primary Contribution(s): {contrib_desc}\n\n"
+                    f"Candidate Citing Papers ({len(cand_lines)}):\n"
+                    + "\n".join(cand_lines)
+                    + f"\n\nSelect up to {max_leads_to_pick} highest-potential citing_work_id leads in priority order."
+                ),
+            },
+        ],
+        response_model=_LLMLeadSelectionOutput,
+        role="lead_selector",
+        edge_id=f"leads:{target_work.work_id}",
+        step_id=f"lead_select_{target_work.work_id}",
+        max_tokens=900,
+    )
+    if not res.ok or res.parsed is None:
+        return []
+
+    verified: list[tuple[str, str, str]] = []
+    seen_out: set[str] = set()
+    for item in res.parsed.selected_leads:
+        cid = item.citing_work_id.strip()
+        if cid in valid_ids and cid not in seen_out:
+            seen_out.add(cid)
+            verified.append((cid, item.predicted_role, item.rationale.strip()))
+        if len(verified) >= max_leads_to_pick:
+            break
+    return verified
+
+
+async def sample_citations_for_target_async(
+    *,
+    target_work: Work,
+    contributions: Sequence[Contribution],
+    raw_citing_rows: Sequence[dict[str, Any]],
+    shared_snippets_by_citing: dict[str, list[str]] | None = None,
+    enriched_abstracts_by_citing: dict[str, str] | None = None,
+    abstract_enrichment_audit: dict[str, Any] | None = None,
+    scholar_names: Sequence[str] | None = None,
+    contract: StudyInputContract,
+    honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
+    gateway: LLMGateway | None = None,
+    enable_llm_lead_selection: bool = True,
+) -> TargetCitationSamplingPlan:
+    """Async wrapper running 1-shot LLM semantic lead selection (with deterministic ID verification) when online."""
+    eff_scholar_names = list(
+        scholar_names or [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
+    )
+    llm_leads: list[tuple[str, str, str]] = []
+    if gateway is not None and enable_llm_lead_selection:
+        llm_leads = await select_citation_leads_with_llm_async(
+            target_work=target_work,
+            contributions=contributions,
+            raw_citing_rows=raw_citing_rows,
+            shared_snippets_by_citing=shared_snippets_by_citing,
+            enriched_abstracts_by_citing=enriched_abstracts_by_citing,
+            scholar_names=eff_scholar_names,
+            gateway=gateway,
+            max_leads_to_pick=max(6, contract.citation_sampling.strata_quotas.contribution_lead * 2),
+        )
+    enr_audit = dict(abstract_enrichment_audit or {})
+    if llm_leads:
+        enr_audit["llm_semantic_leads_selected"] = [cid for cid, _, _ in llm_leads]
+    return sample_citations_for_target(
+        target_work=target_work,
+        contributions=contributions,
+        raw_citing_rows=raw_citing_rows,
+        shared_snippets_by_citing=shared_snippets_by_citing,
+        enriched_abstracts_by_citing=enriched_abstracts_by_citing,
+        abstract_enrichment_audit=enr_audit,
+        scholar_names=eff_scholar_names,
+        contract=contract,
+        honor_registry=honor_registry,
+        llm_selected_leads=llm_leads or None,
+    )
+
+
 def decide_one_round_supplement(
     plan: TargetCitationSamplingPlan,
     *,
@@ -1171,6 +1599,13 @@ def decide_one_round_supplement(
                 if diagnostic.attributable_published_edges_count > 0
                 else "zero_attributable_claims_in_initial_sample"
             )
+            needs_general_pool = True
+        elif (
+            diagnostic.substantive_usage_or_reuse_edges_count is not None
+            and diagnostic.substantive_usage_or_reuse_edges_count == 0
+            and diagnostic.critique_or_negative_edges_count == 0
+        ):
+            reasons.append("zero_substantive_adoption_or_reuse_in_initial_sample")
             needs_general_pool = True
         if diagnostic.unresolved_conflict_edges_count > 0 and diagnostic.substantive_finding_edges_count == 0:
             reasons.append(f"unresolved_evidence_conflicts({diagnostic.unresolved_conflict_edges_count})")

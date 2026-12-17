@@ -1,6 +1,8 @@
 """Domain tests for `agent/selection.py` (config-driven selection, 3rd-party scholar, stratified sampling)."""
 from __future__ import annotations
 
+import asyncio
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -26,12 +28,17 @@ from agent.contracts import (
     Work,
 )
 from agent.honors import HonorAuditRegistry
+from agent.ledger import StudyLedger
+from agent.llm import EndpointConfig, GatewayConfig, LLMGateway
+from agent.metrics import SupplementDiagnosticInput
 from agent.selection import (
     audit_author_candidates,
     classify_primary_direction,
     decide_one_round_supplement,
+    enrich_citing_candidates_abstracts,
     extract_work_contributions_deterministic,
     sample_citations_for_target,
+    sample_citations_for_target_async,
     select_representative_works,
     text_mentions_any_alias,
 )
@@ -193,6 +200,203 @@ class TestSelectionAndSampling(unittest.TestCase):
         # Short all-caps acronyms (<=4 chars) must match case-sensitively so "HIS" never matches pronoun "his"
         self.assertFalse(text_mentions_any_alias("The author evaluated his dialogue system on benchmarks.", ["HIS"]))
         self.assertTrue(text_mentions_any_alias("The prototype HIS system scales to practical domains.", ["HIS"]))
+
+    def test_llm_semantic_lead_selection_and_zero_adoption_supplement(self) -> None:
+        contract = _make_third_party_contract()
+        target = Work(work_id="W1", title="GraspFlow: Dexterous Manipulation", authors=["Lin Chen"], year=2023, role="target")
+        contribs = [Contribution(contribution_id="c1", work_id="W1", name="GraspFlow", aliases=["GraspFlow"])]
+        raw_cits = [
+            {
+                "id": f"W20{i}",
+                "title": f"Robotic Policy Learning Study {i}",
+                "year": 2025,
+                "cited_by_count": 10 + i,
+                "authors": [f"Researcher {i}"],
+                "s2_contexts": ["We extend the kinematic solver introduced in [12] to bimanual tasks."] if i in {3, 5, 7} else [],
+                "s2_intents": ["methodology"] if i in {3, 5, 7} else ["background"],
+                "pdf_url": f"https://arxiv.org/pdf/2501.0000{i}.pdf",
+            }
+            for i in range(8)
+        ]
+        llm_payload = {
+            "selected_leads": [
+                {"citing_work_id": "W9999999", "predicted_role": "adopt_or_extend", "rationale": "Hallucinated ID must be dropped"},
+                {"citing_work_id": "W205", "predicted_role": "adopt_or_extend", "rationale": "Extends kinematic solver"},
+                {"citing_work_id": "W203", "predicted_role": "reuse_resource", "rationale": "Reuses bimanual setup"},
+                {"citing_work_id": "W207", "predicted_role": "adopt_or_extend", "rationale": "Adapts solver"},
+            ]
+        }
+        fake_resp = type(
+            "R",
+            (),
+            {
+                "model_dump": lambda self, mode="json": {
+                    "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(llm_payload)}}],
+                    "usage": {"prompt_tokens": 120, "completion_tokens": 40},
+                }
+            },
+        )()
+        fake_client = type(
+            "C",
+            (),
+            {
+                "chat": type("Ch", (), {"completions": type("Cp", (), {"create": staticmethod(lambda **kw: asyncio.sleep(0, result=fake_resp))})()})(),
+                "close": staticmethod(lambda: asyncio.sleep(0)),
+            },
+        )()
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = StudyLedger(Path(tmp) / "lead.sqlite3")
+            ledger.init_ephemeral_study("s_lead", BudgetConfig(max_llm_requests=5, reserved_l4_review_requests=0, reserved_report_synthesis_requests=0))
+            gw = LLMGateway(GatewayConfig(text=EndpointConfig(base_url="http://mock/v1", api_key="EMPTY", model_name="m1")), ledger, study_id="s_lead", text_client=fake_client)  # type: ignore[arg-type]
+            plan = asyncio.run(
+                sample_citations_for_target_async(
+                    target_work=target,
+                    contributions=contribs,
+                    raw_citing_rows=raw_cits,
+                    contract=contract,
+                    honor_registry=HonorAuditRegistry(),
+                    gateway=gw,
+                )
+            )
+        sampled_ids = {r.citing_work_id for r in plan.initial_sample}
+        self.assertNotIn("W9999999", sampled_ids)
+        contrib_picked = [r.citing_work_id for r in plan.initial_sample if r.sample_group == "contribution_lead"]
+        self.assertEqual(contrib_picked, ["W205", "W203"])
+        self.assertEqual([r.citing_work_id for r in plan.reserve_contribution_leads], ["W207"])
+
+        # Even if baseline comparisons gave substantive_finding_edges_count=2, zero adoption/reuse triggers 1-round supplement!
+        diag = SupplementDiagnosticInput(
+            target_work_id="W1",
+            initial_edges_total=6,
+            readable_fulltext_count=5,
+            attributable_published_edges_count=2,
+            substantive_finding_edges_count=2,
+            substantive_usage_or_reuse_edges_count=0,
+            critique_or_negative_edges_count=0,
+        )
+        supp = decide_one_round_supplement(plan, diagnostic=diag, max_supplement=2)
+        self.assertEqual([r.citing_work_id for r in supp.supplement_sample[:1]], ["W207"])
+        self.assertIn("zero_substantive_adoption_or_reuse_in_initial_sample", supp.supplement_reason or "")
+
+    def test_compiled_contract_graph_gate_rejects_homonyms_and_backfills_legacy_abstract_cache(self) -> None:
+        base = _make_third_party_contract()
+        compiled_seed = BackendScholarSeedConfig(
+            name="Lin Chen",
+            english_name="Lin Chen",
+            affiliation="Massachusetts Institute of Technology",
+            profile="https://example.edu/linchen",
+            candidate_author_id="A1234567890",
+            compiled_by_llm=True,
+            compiled_work_directions={
+                "W101": "robot_manipulation",
+                "W102": "robot_manipulation",
+                "W103": "embodied_navigation",
+                "W104": "embodied_navigation",
+                "W105": "robot_manipulation",
+            },
+        )
+        compiled_contract = base.model_copy(
+            update={
+                "scholar_seed": compiled_seed,
+                "scope": ScopeConfig(year_from=2014, year_to=2026, citation_cutoff_date="2026-12-01"),
+                "disambiguation": base.disambiguation.model_copy(
+                    update={
+                        "known_institutions": [
+                            InstitutionTenure(institution="Massachusetts Institute of Technology", aliases=["MIT CSAIL"], year_from=2019),
+                            InstitutionTenure(institution="Carnegie Mellon University", aliases=["CMU RI"], year_from=2014, year_to=2018),
+                            InstitutionTenure(institution="Omega Megacorp", aliases=[], year_from=2020, year_to=2024),
+                        ]
+                    }
+                ),
+            }
+        )
+        raw_works = [
+            # Seed institution anchor (year=2019, MIT, co-author Maya Patel)
+            {
+                "id": "W101",
+                "title": "Dexterous Grasping at MIT",
+                "year": 2019,
+                "cited_by_count": 300,
+                "authors": ["Lin Chen", "Maya Patel"],
+                "identity": {"author_id_match": True, "affiliations": ["Massachusetts Institute of Technology"]},
+            },
+            # Pre-seed prior PhD tenure (year=2016 <= 2019, CMU) -> MUST be confirmed!
+            {
+                "id": "W102",
+                "title": "Early Robotic Grasping Primitives",
+                "year": 2016,
+                "cited_by_count": 250,
+                "authors": ["Lin Chen", "PhD Advisor"],
+                "identity": {"author_id_match": True, "affiliations": ["Carnegie Mellon University"]},
+            },
+            # Missing affiliation preprint in 2024 sharing seed co-author Maya Patel -> MUST be confirmed!
+            {
+                "id": "W103",
+                "title": "Embodied Navigation Preprint",
+                "year": 2024,
+                "cited_by_count": 180,
+                "authors": ["Maya Patel", "Lin Chen"],
+                "identity": {"author_id_match": True, "affiliations": []},
+            },
+            # Merged-bucket homonym at Omega Megacorp in 2022 (> 2019) with 0 shared seed co-authors -> MUST be held_ambiguous!
+            {
+                "id": "W104",
+                "title": "Industrial Navigation Homonym Paper",
+                "year": 2022,
+                "cited_by_count": 900,
+                "authors": ["Other Person", "Lin Chen"],
+                "identity": {"author_id_match": True, "affiliations": ["Omega Megacorp"]},
+            },
+            # Merged-bucket homonym with missing affiliation in 2023 (> 2019) and 0 shared seed co-authors -> MUST be held_ambiguous!
+            {
+                "id": "W105",
+                "title": "Unrelated Manipulation Homonym Preprint",
+                "year": 2023,
+                "cited_by_count": 600,
+                "authors": ["Stranger One", "Lin Chen"],
+                "identity": {"author_id_match": True, "affiliations": []},
+            },
+        ]
+        audited = {r.work_id: r for r in audit_author_candidates(raw_works, compiled_contract)}
+        self.assertEqual(audited["W101"].audit_status, "confirmed")
+        self.assertEqual(audited["W102"].audit_status, "confirmed")
+        self.assertEqual(audited["W103"].audit_status, "confirmed")
+        self.assertEqual(audited["W104"].audit_status, "held_ambiguous")
+        self.assertEqual(audited["W105"].audit_status, "held_ambiguous")
+
+        # Legacy metadata_abstracts cache lacking `authorships` must backfill when allow_network=True
+        with tempfile.TemporaryDirectory() as tmp:
+            m_dir = Path(tmp) / "metadata_abstracts"
+            m_dir.mkdir(parents=True)
+            (m_dir / "W555.json").write_text(json.dumps({"work_id": "W555", "abstract": "Legacy cached abstract"}), encoding="utf-8")
+
+            def _fake_oa_get(url, params=None, timeout=20, headers=None):  # type: ignore[no-untyped-def]
+                payload = {
+                    "results": [
+                        {
+                            "id": "https://openalex.org/W555",
+                            "title": "Citing Paper",
+                            "abstract_inverted_index": {"Updated": [0], "abstract": [1]},
+                            "ids": {"arxiv": "https://arxiv.org/abs/2405.12345"},
+                            "locations": [],
+                            "authorships": [
+                                {
+                                    "author": {"id": "https://openalex.org/A9", "display_name": "Clara Sterling"},
+                                    "institutions": [{"display_name": "Johns Hopkins University"}],
+                                    "raw_affiliation_strings": [],
+                                }
+                            ],
+                        }
+                    ]
+                }
+                return type("Resp", (), {"status_code": 200, "json": staticmethod(lambda: payload)})()
+
+            rows = [{"id": "W555", "title": "Citing Paper"}]
+            with unittest.mock.patch.dict("os.environ", {"AGENT_OFFLINE_ONLY": "0"}, clear=False):
+                enr = enrich_citing_candidates_abstracts(rows, allow_network=True, cache_dir=Path(tmp), http_get=_fake_oa_get)
+            self.assertEqual(enr.external_queries_used, 1)
+            self.assertEqual(rows[0].get("arxiv_id"), "2405.12345")
+            self.assertEqual(rows[0]["authorships_detail"][0]["institutions"], ["Johns Hopkins University"])
 
 
 if __name__ == "__main__":

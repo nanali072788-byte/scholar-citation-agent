@@ -16,7 +16,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
       line-height: 1.65; font-size: 14.5px;
     }
-    .container { max-width: 1120px; margin: 0 auto; }
+    .container { max-width: 1140px; margin: 0 auto; }
     header.hero {
       background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
       color: #f8fafc; padding: 28px 32px; border-radius: 14px; margin-bottom: 24px;
@@ -33,7 +33,8 @@
     .kpi { background: #f1f5f9; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
     .kpi .label { font-size: 12px; color: var(--muted); }
     .kpi .val { font-size: 22px; font-weight: 700; color: var(--ink); margin-top: 2px; }
-    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+    .kpi .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13.5px; }
     th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
     th { background: #f1f5f9; font-weight: 600; color: #1e293b; }
     tr:nth-child(even) td { background: #fbfdff; }
@@ -47,6 +48,7 @@
     .tag-critique, .tag-negative { background: #fee2e2; color: #991b1b; }
     .tag-positive { background: #dcfce7; color: #166534; }
     .tag-mixed { background: #fef3c7; color: #92400e; }
+    .tag-honor { background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
     .ev-badge {
       display: inline-block; padding: 1px 6px; margin: 1px 2px; border-radius: 5px;
       background: var(--accent-soft); color: var(--accent); border: 1px solid #bfdbfe;
@@ -54,8 +56,30 @@
     }
     .ev-badge:hover { background: #dbeafe; }
     .synthesis-box {
-      background: #f8fafc; border-left: 4px solid #3b82f6; padding: 12px 16px;
+      background: #f8fafc; border-left: 4px solid #2563eb; padding: 12px 16px;
       border-radius: 6px; margin: 12px 0; color: #1e293b;
+    }
+    .tier-banner {
+      display: flex; align-items: center; gap: 8px; margin: 16px 0 8px;
+      font-size: 15px; font-weight: 700; color: #0f172a;
+    }
+    .tier-pill {
+      display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 700;
+    }
+    .tier-1 { background: #dcfce7; color: #166534; }
+    .tier-2 { background: #dbeafe; color: #1e40af; }
+    .tier-3 { background: #f1f5f9; color: #334155; }
+    .tier-4 { background: #fef3c7; color: #92400e; }
+    details.audit-fold {
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+      margin: 12px 0; background: #fcfdff;
+    }
+    details.audit-fold > summary {
+      cursor: pointer; font-weight: 600; color: #1e293b; list-style: revert;
+    }
+    .inline-honor-box {
+      margin-top: 6px; padding: 6px 8px; border-radius: 6px;
+      background: #f5f3ff; border: 1px solid #e9d5ff; font-size: 12.5px; color: #4c1d95;
     }
     .notice {
       background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px;
@@ -64,6 +88,19 @@
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
     .muted { color: var(--muted); font-size: 13px; }
     blockquote.quote { margin: 4px 0; padding: 6px 10px; background: #f8fafc; border-left: 3px solid #cbd5e1; font-size: 12.5px; color: #334155; }
+    @page { size: A4; margin: 14mm 12mm; }
+    @media print {
+      body { background: #ffffff; padding: 0; font-size: 11.5px; line-height: 1.5; }
+      .container { max-width: 100%; }
+      header.hero {
+        background: #0f172a !important; color: #ffffff !important;
+        -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        padding: 16px 20px; margin-bottom: 14px;
+      }
+      section.card { box-shadow: none; padding: 14px 16px; margin-bottom: 12px; break-inside: avoid-page; }
+      tr, blockquote.quote, .synthesis-box { break-inside: avoid; }
+      a { color: inherit; text-decoration: none; }
+    }
   </style>
 </head>
 <body>
@@ -97,9 +134,10 @@
       {% endfor %}
     </ul>
     <div class="notice">
-      <strong>审计纪律说明</strong>：本报告严格区分“引用边（CitationEdge）”与“去重施引论文（independent citing works）”；
-      所有已发布正文主张（Claim）均经原文坐标回钉（<code>norm-v2</code> 页哈希与半开字符区间）及独立去偏核验（L4/L5）；
-      知名学者署名核验（PersonAttribution）与内容主张物理隔离，遵循“不前推未来头衔、不将共同署名推断为个人背书、未命中名录绝不标注为不知名”原则。
+      <strong>审计纪律说明</strong>：本报告严格区分“引用边（CitationEdge）”与“去重施引论文（independent citing works）”，并按四档结构区分
+      <strong>① 方法采用/扩展与显式正面评价</strong>、<strong>② 配套数据/资源/评测协议复用</strong>、<strong>③ 按规则过滤的基线对比与背景提及</strong> 及 <strong>④ 缺少可读正文或未绑定的用途未知项</strong>；
+      所有已发布正文主张均经原文坐标回钉（<code>norm-v2</code> 页哈希与半开字符区间）及独立去偏核验（L4/L5）；
+      知名学者身份核验遵循“当期头衔严格满足授予年份 ≤ 论文版本年份、不前推未来头衔、不将共同署名推断为个人显性背书、未命中名录绝不标注为不知名”原则。
     </div>
   </section>
 
@@ -111,7 +149,13 @@
       <div class="kpi"><div class="label">去重施引论文</div><div class="val">{{ global_summary.independent_citing_works_total }}</div></div>
       <div class="kpi"><div class="label">可读全文施引论文</div><div class="val">{{ global_summary.independent_fulltext_accessible_works }}</div></div>
       <div class="kpi"><div class="label">获准发布主张（Claims）</div><div class="val">{{ global_summary.published_claims_total }}</div></div>
-      <div class="kpi"><div class="label">核实知名学者署名</div><div class="val">{{ global_summary.published_attributions_total }}</div></div>
+      <div class="kpi">
+        <div class="label">当期核实知名学者署名</div>
+        <div class="val">{{ honor_temporal_summary.contemporaneous_attributions_total }}</div>
+        <div class="sub">
+          独立当期学者 {{ honor_temporal_summary.contemporaneous_unique_scholars }} 人{% if honor_temporal_summary.subsequent_or_undated_disclosures_total %}（另事后当选附注 {{ honor_temporal_summary.subsequent_or_undated_disclosures_total }} 条未混计）{% endif %}
+        </div>
+      </div>
     </div>
 
     {% if stratified %}
@@ -121,11 +165,11 @@
           <th>统计维度（按去重施引论文 / 边计数）</th>
           <th>实质采用/扩展 (adopt/extend)</th>
           <th>资源/数据/协议复用 (reuse_resource)</th>
+          <th>显式正面评价 (target_work+)</th>
           <th>实验基线对比 (compare)</th>
-          <th>显式正面评价 (evaluate+)</th>
           <th>批判/局限讨论 (critique/mixed/limit)</th>
           <th>仅背景/一般提及 (background/mention)</th>
-          <th>核实知名共著学者（非自引）</th>
+          <th>当期核实知名共著学者（非自引）</th>
         </tr>
       </thead>
       <tbody>
@@ -133,8 +177,8 @@
           <td><strong>去重施引论文数 / 边数</strong></td>
           <td>{{ stratified.substantive_usage_works }} / {{ stratified.substantive_usage_edges }}</td>
           <td>{{ stratified.resource_reuse_works }} / {{ stratified.resource_reuse_edges }}</td>
-          <td>{{ stratified.baseline_comparison_works }} / {{ stratified.baseline_comparison_edges }}</td>
           <td>{{ stratified.explicit_positive_evaluation_works }} / {{ stratified.explicit_positive_evaluation_edges }}</td>
+          <td>{{ stratified.baseline_comparison_works }} / {{ stratified.baseline_comparison_edges }}</td>
           <td>{{ stratified.critique_or_limitation_works }} / {{ stratified.critique_or_limitation_edges }}</td>
           <td>{{ stratified.background_or_mention_only_works }} / {{ stratified.background_or_mention_only_edges }}</td>
           <td>{{ stratified.verified_notable_coauthor_works }} / {{ stratified.verified_notable_coauthor_edges }}</td>
@@ -190,23 +234,29 @@
       上游索引总数：{{ rep.funnel.upstream_index_total }} ｜ 抽样分母：{{ rep.funnel.selected_total_denominator }}（初抽 {{ rep.funnel.selected_initial }} + 增补 {{ rep.funnel.selected_supplement }}）｜
       可读全文：{{ rep.funnel.fulltext_accessible }} ｜ 书目绑定：{{ rep.funnel.reference_bound }} ｜ 获准主张施引文：{{ rep.funnel.adjudicable_with_claims }}
     </p>
-    <div class="synthesis-box">
-      <strong>综合观察</strong>：{{ rep.synthesis_text }}
+    <div class="synthesis-box tiered-summary" data-target-id="{{ rep.work_id }}">
+      <div>
+        <strong>分档核查摘要</strong>：<span class="summary-positive-clause">{{ rep.tiered_positive_clause }}</span><span class="summary-filtered-clause">{{ rep.tiered_filtered_clause }}</span>
+      </div>
+      <div class="muted" style="margin-top:6px;"><strong>综合观察</strong>：{{ rep.synthesis_text }}</div>
     </div>
 
-    <h3>1. 已获准发布的引证主张（{{ rep.claims | length }} 条）</h3>
-    {% if rep.claims %}
+    <div class="tier-banner">
+      <span class="tier-pill tier-1">第一档 · 核心正向影响</span>
+      <span>实质方法采用、架构改进扩展与显式正面评价（{{ rep.tier1_claims | length }} 条）</span>
+    </div>
+    {% if rep.tier1_claims %}
     <table>
       <thead>
         <tr>
           <th style="width: 24%;">施引论文 / 抽样层 / 关系</th>
           <th style="width: 18%;">行为 / 情感 / 语义三元组</th>
-          <th style="width: 44%;">受证中文陈述与限定语境</th>
+          <th style="width: 44%;">受证中文陈述、限定语境与当期知名学者署名</th>
           <th style="width: 14%;">审计证据锚点</th>
         </tr>
       </thead>
       <tbody>
-        {% for cl in rep.claims %}
+        {% for cl in rep.tier1_claims %}
         <tr>
           <td>
             <strong>{{ cl.citing_title }}</strong>（{{ cl.citing_year or "—" }}）<br>
@@ -221,6 +271,17 @@
           <td>
             <div>{{ cl.text }}</div>
             <div class="muted" style="margin-top:4px;">语境范围：{{ cl.scope }}</div>
+            {% if cl.inline_honors %}
+            <div class="inline-honor-box">
+              {% for h in cl.inline_honors %}
+              <div>
+                <span class="tag tag-honor">{{ h.honor }}{% if h.awarded_at %} ({{ h.awarded_at }}){% endif %}</span>
+                <strong>{{ h.person_name }}</strong>（{{ h.role }}）：{{ h.text }}
+                {% for b in h.badges %}<a class="ev-badge" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
           </td>
           <td>
             {% for b in cl.badges %}<a class="ev-badge" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
@@ -230,25 +291,78 @@
       </tbody>
     </table>
     {% else %}
-    <p class="muted">本代表作抽样范围内暂无通过 L4/L5 核验的发布主张。</p>
+    <p class="muted">本次抽样已读全文范围内暂未检出第一档（方法直接采用、架构扩展或针对目标工作的显式正面评价）记录。</p>
     {% endif %}
 
-    <h3>2. 独立核实的知名学者署名记录（{{ rep.attributions | length }} 条）</h3>
-    {% if rep.attributions %}
+    <div class="tier-banner">
+      <span class="tier-pill tier-2">第二档 · 资源与协议复用</span>
+      <span>配套数据集、生成样本、预训练权重或评测协议复用（{{ rep.tier2_claims | length }} 条，与采用原方法本身区分）</span>
+    </div>
+    {% if rep.tier2_claims %}
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 24%;">施引论文 / 抽样层 / 关系</th>
+          <th style="width: 18%;">行为 / 情感 / 语义三元组</th>
+          <th style="width: 44%;">受证中文陈述、限定语境与当期知名学者署名</th>
+          <th style="width: 14%;">审计证据锚点</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cl in rep.tier2_claims %}
+        <tr>
+          <td>
+            <strong>{{ cl.citing_title }}</strong>（{{ cl.citing_year or "—" }}）<br>
+            <span class="mono">{{ cl.citing_work_id }}</span><br>
+            <span class="muted">{{ cl.sample_group }} ｜ {{ cl.chronology }} ｜ {{ cl.overlap }}</span>
+          </td>
+          <td>
+            <span class="tag tag-{{ cl.action }}">{{ cl.action }}</span>
+            <span class="tag tag-{{ cl.sentiment }}">{{ cl.sentiment }}</span>
+            {% if cl.semantics_summary %}<div class="muted" style="margin-top:4px;">{{ cl.semantics_summary }}</div>{% endif %}
+          </td>
+          <td>
+            <div>{{ cl.text }}</div>
+            <div class="muted" style="margin-top:4px;">语境范围：{{ cl.scope }}</div>
+            {% if cl.inline_honors %}
+            <div class="inline-honor-box">
+              {% for h in cl.inline_honors %}
+              <div>
+                <span class="tag tag-honor">{{ h.honor }}{% if h.awarded_at %} ({{ h.awarded_at }}){% endif %}</span>
+                <strong>{{ h.person_name }}</strong>（{{ h.role }}）：{{ h.text }}
+                {% for b in h.badges %}<a class="ev-badge" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </td>
+          <td>
+            {% for b in cl.badges %}<a class="ev-badge" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">本次抽样已读全文范围内无单独的配套数据/权重/评测协议复用记录。</p>
+    {% endif %}
+
+    <h3>当期核实的知名学者署名记录（{{ rep.contemp_attributions | length }} 条{% if rep.subseq_attributions %}；另含事后当选历史披露 {{ rep.subseq_attributions | length }} 条{% endif %}）</h3>
+    {% if rep.contemp_attributions %}
     <table>
       <thead>
         <tr>
           <th>施引论文</th>
-          <th>学者 / 角色 / 头衔</th>
-          <th>时序关系与规范说明</th>
+          <th>学者 / 角色 / 当期头衔</th>
+          <th>时序核验与规范说明</th>
           <th>证据锚点</th>
         </tr>
       </thead>
       <tbody>
-        {% for att in rep.attributions %}
+        {% for att in rep.contemp_attributions %}
         <tr>
           <td><strong>{{ att.citing_title }}</strong><br><span class="mono">{{ att.version_id }}</span></td>
-          <td><strong>{{ att.person_name }}</strong>（{{ att.role }}）<br><span class="tag">{{ att.honor }}</span>{% if att.awarded_at %}（{{ att.awarded_at }}）{% endif %}</td>
+          <td><strong>{{ att.person_name }}</strong>（{{ att.role }}）<br><span class="tag tag-honor">{{ att.honor }}</span>{% if att.awarded_at %}（{{ att.awarded_at }}）{% endif %}</td>
           <td>{{ att.text }}<br><span class="muted">temporal_relation={{ att.temporal_relation }}</span></td>
           <td>{% for b in att.badges %}<a class="ev-badge" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</td>
         </tr>
@@ -256,37 +370,141 @@
       </tbody>
     </table>
     {% else %}
-    <p class="muted">在已核查的可读全文与配置名录覆盖范围内，未命中可核实知名学者署名（未命中不代表非知名）。</p>
+    <p class="muted">在已核查的可读全文与核验覆盖范围内，未命中撰文当期在任知名学者头衔署名（未命中不代表非知名）。</p>
     {% endif %}
 
+    {% if rep.subseq_attributions %}
+    <details class="audit-fold">
+      <summary>附注：撰文后当选头衔的历史披露记录（共 {{ rep.subseq_attributions | length }} 条，严禁前推计入撰文当期头衔 KPI）</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>施引论文</th>
+            <th>学者 / 角色 / 事后获授头衔</th>
+            <th>时序边界说明</th>
+            <th>证据锚点</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for att in rep.subseq_attributions %}
+          <tr>
+            <td><strong>{{ att.citing_title }}</strong><br><span class="mono">{{ att.version_id }}</span></td>
+            <td><strong>{{ att.person_name }}</strong>（{{ att.role }}）<br><span class="tag">{{ att.honor }}</span>{% if att.awarded_at %}（{{ att.awarded_at }}）{% endif %}</td>
+            <td>{{ att.text }}<br><span class="muted">temporal_relation={{ att.temporal_relation }}</span></td>
+            <td>{% for b in att.badges %}<a class="ev-badge" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+    {% endif %}
+
+    <details class="audit-fold">
+      <summary><span class="tier-pill tier-3">第三档 · 按规则过滤项</span> 实验基线对比、局限性讨论与泛泛背景提及审计附表（共 {{ rep.tier3_claims | length }} 条，点击展开核查）</summary>
+      {% if rep.tier3_claims %}
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 24%;">施引论文 / 抽样层 / 关系</th>
+            <th style="width: 18%;">行为 / 情感 / 语义三元组</th>
+            <th style="width: 44%;">受证中文陈述与过滤依据</th>
+            <th style="width: 14%;">审计证据锚点</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cl in rep.tier3_claims %}
+          <tr>
+            <td>
+              <strong>{{ cl.citing_title }}</strong>（{{ cl.citing_year or "—" }}）<br>
+              <span class="mono">{{ cl.citing_work_id }}</span><br>
+              <span class="muted">{{ cl.sample_group }} ｜ {{ cl.chronology }} ｜ {{ cl.overlap }}</span>
+            </td>
+            <td>
+              <span class="tag tag-{{ cl.action }}">{{ cl.action }}</span>
+              <span class="tag tag-{{ cl.sentiment }}">{{ cl.sentiment }}</span>
+              {% if cl.semantics_summary %}<div class="muted" style="margin-top:4px;">{{ cl.semantics_summary }}</div>{% endif %}
+            </td>
+            <td>
+              <div>{{ cl.text }}</div>
+              <div class="muted" style="margin-top:4px;">语境范围：{{ cl.scope }}</div>
+            </td>
+            <td>
+              {% for b in cl.badges %}<a class="ev-badge" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted">无第三档被过滤记录。</p>
+      {% endif %}
+    </details>
+
     {% if rep.gaps %}
-    <h3>3. 未决记录与访问缺口披露（{{ rep.gaps | length }} 边）</h3>
-    <table>
-      <thead>
-        <tr>
-          <th>施引论文</th>
-          <th>抽样层</th>
-          <th>获取状态 / 书目绑定 / 审阅状态</th>
-          <th>披露原因</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for g in rep.gaps %}
-        <tr>
-          <td>{{ g.citing_title }}（{{ g.citing_year or "—" }}）<br><span class="mono">{{ g.citing_work_id }}</span></td>
-          <td>{{ g.sample_group }}</td>
-          <td>{{ g.access }} / {{ g.binding }} / {{ g.review_status }}</td>
-          <td class="muted">{{ g.reason }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <details class="audit-fold">
+      <summary><span class="tier-pill tier-4">第四档 · 用途未知与覆盖缺口</span> 缺少公开可读正文或书目未绑定记录（共 {{ rep.gaps | length }} 边，保留于抽样分母，点击展开）</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>施引论文</th>
+            <th>抽样层</th>
+            <th>获取状态 / 书目绑定 / 审阅状态</th>
+            <th>技术限制披露原因</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in rep.gaps %}
+          <tr>
+            <td>{{ g.citing_title }}（{{ g.citing_year or "—" }}）<br><span class="mono">{{ g.citing_work_id }}</span></td>
+            <td>{{ g.sample_group }}</td>
+            <td>{{ g.access }} / {{ g.binding }} / {{ g.review_status }}</td>
+            <td class="muted">
+              {{ g.reason }}
+              {% if g.badges %}{% for b in g.badges %}<a class="ev-badge" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
     {% endif %}
   </section>
   {% endfor %}
 
+  {% if ecosystem and ecosystem.repositories %}
   <section class="card">
-    <h2>五、智能体审计事件与名录核查说明</h2>
+    <h2>五、开源代码与模型社区生态影响分析（扩展维度）</h2>
+    <p class="muted">{{ ecosystem.summary_note or "以下记录提取自代表作及正向施引论文内嵌开源链接，结合 GitHub / Hugging Face 实时元数据与大模型归属判读（已剔除通用深度学习框架等上游依赖）。" }}</p>
+    <table>
+      <thead>
+        <tr>
+          <th>平台与仓库 / 模型标识</th>
+          <th>归属类别</th>
+          <th>关联代表作</th>
+          <th>社区指标（Stars / Forks / 下载或衍生）</th>
+          <th>归属依据摘录</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for repo in ecosystem.repositories %}
+        <tr>
+          <td>
+            <a href="{{ repo.url }}" target="_blank" rel="noopener" class="mono"><strong>{{ repo.repo_id }}</strong></a><br>
+            <span class="muted">{{ repo.platform }}</span>
+          </td>
+          <td><span class="tag {% if repo.category == 'official_artifact' %}tag-adopt{% else %}tag-reuse_resource{% endif %}">{{ repo.category_zh }}</span></td>
+          <td class="mono">{{ repo.target_work_id }}</td>
+          <td>{{ repo.metrics_summary }}</td>
+          <td class="muted">{{ repo.rationale_zh }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>{% if ecosystem and ecosystem.repositories %}六{% else %}五{% endif %}、智能体审计事件与名录核查说明</h2>
     {% if event_breakdown %}
     <p>
       总审计事件 <strong>{{ event_breakdown.total_events }}</strong> 条：
@@ -299,7 +517,7 @@
   </section>
 
   <section class="card">
-    <h2>六、全量可复验原子证据附录（共 {{ evidence_rows | length }} 条）</h2>
+    <h2>{% if ecosystem and ecosystem.repositories %}七{% else %}六{% endif %}、全量可复验原子证据附录（共 {{ evidence_rows | length }} 条）</h2>
     <table>
       <thead>
         <tr>

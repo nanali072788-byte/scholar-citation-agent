@@ -76,7 +76,7 @@ class TestStaticArchitectureAudit(unittest.TestCase):
         targets = [
             *(AGENT_DIR.glob("*.py")),
             *(AGENT_DIR.glob("*.md")),
-            *(AGENT_DIR / "config").glob("*.json"),
+            *(p for p in (AGENT_DIR / "config").rglob("*.json") if p.is_file()),
             *(AGENT_DIR / "templates").glob("*.j2"),
         ]
         # Construct forbidden markers dynamically so literals never appear in tracked source

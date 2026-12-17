@@ -101,7 +101,17 @@ class GatewayConfig(BaseModel):
         env_think = os.getenv("LLM_ENABLE_THINKING")
         if env_think is not None and env_think.strip() != "":
             flag = env_think.strip().lower() in {"1", "true", "yes", "on"}
-            for r in ("explorer", "l4_verifier", "biblio_resolver", "contribution_extractor", "report_synthesizer"):
+            for r in (
+                "explorer",
+                "l4_verifier",
+                "biblio_resolver",
+                "contribution_extractor",
+                "report_synthesizer",
+                "lead_selector",
+                "honor_verifier",
+                "scholar_compiler",
+                "ecosystem_analyst",
+            ):
                 t_map.setdefault(r, flag)
 
         return cls(
@@ -293,7 +303,11 @@ class LLMGateway:
 
     def _build_extra_body(self, endpoint: EndpointConfig, role: str) -> dict[str, Any] | None:
         body = dict(endpoint.extra_body)
-        if self.config.thinking_by_role:
+        if role.endswith("_nothink_retry"):
+            ctk = dict(body.get("chat_template_kwargs") or {})
+            ctk["enable_thinking"] = False
+            body["chat_template_kwargs"] = ctk
+        elif self.config.thinking_by_role:
             ctk = dict(body.get("chat_template_kwargs") or {})
             # Explicitly default unlisted auxiliary roles (e.g. `vision`) to False whenever
             # per-role thinking is configured so they never stall on server-default reasoning.
@@ -562,8 +576,12 @@ class LLMGateway:
                 elapsed_ms=res.elapsed_ms,
             )
 
-        # If thinking mode exhausted max_tokens before emitting JSON content, retry once non-thinking
-        if not res.content.strip() and res.finish_reason == "length" and self.config.thinking_by_role.get(role):
+        # If thinking mode (explicit or server-default) exhausted max_tokens before emitting JSON content, retry once non-thinking
+        if not res.content.strip() and (
+            res.finish_reason == "length"
+            or bool(res.reasoning)
+            or bool(self.config.thinking_by_role.get(role))
+        ):
             res = await self._raw_chat(
                 client=self.text_client,
                 endpoint=self.config.text,
@@ -572,7 +590,7 @@ class LLMGateway:
                 edge_id=edge_id,
                 step_id=f"{step_id}:nothink",
                 messages=messages,
-                max_tokens=max_tokens,
+                max_tokens=max(max_tokens, 2560),
                 tools=None,
                 response_format=rf,
             )

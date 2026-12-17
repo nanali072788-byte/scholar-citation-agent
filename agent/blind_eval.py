@@ -248,8 +248,13 @@ async def predict_locked_blind_set_async(
     honor_registry: HonorAuditRegistry | None = None,
     gateway_client: Any | None = None,
     custom_target_works: dict[str, tuple[Work, DateRange, list[Contribution], list[Evidence]]] | None = None,
+    experiment_mode: str = "full_agent",
 ) -> LockedBlindPredictionSummary:
-    """Run clean `investigate_edge_clean` concurrently against a physically locked blind manifest."""
+    """Run clean `investigate_edge_clean` (or external/internal ablation mode) against a physically locked blind manifest."""
+    from .experiments import investigate_edge_external_baseline, resolve_experiment_mode_kwargs
+
+    exp_cfg = resolve_experiment_mode_kwargs(experiment_mode)  # type: ignore[arg-type]
+    exp_spec = exp_cfg["spec"]
     lpath = Path(lock_path)
     if not lpath.is_file():
         raise FileNotFoundError(f"Locked blind manifest not found: {lpath}")
@@ -449,24 +454,40 @@ async def predict_locked_blind_set_async(
                                 )
                             }
                         )
-                outcome = await investigate_edge_clean(
-                    study_id=study_id,
-                    edge=edge,
-                    target_work=t_work,
-                    citing_work=c_work,
-                    citing_version=v_obj,
-                    doc=doc,
-                    contributions=contribs,
-                    target_evidences=target_evs,
-                    gateway=gateway,
-                    ledger=ledger,
-                    honor_registry=active_honors,
-                    excluded_scholar_names=scholar_names,
-                    allow_exploration_tools=True,
-                    enable_l4_verifier=True,
-                    target_published_range=t_range,
-                    target_preprint_range=None,
-                )
+                if experiment_mode in {"vanilla_single_turn_llm", "bm25_top5_rag_no_biblio"}:
+                    outcome = await investigate_edge_external_baseline(
+                        mode=experiment_mode,  # type: ignore[arg-type]
+                        study_id=study_id,
+                        edge=edge,
+                        target_work=t_work,
+                        citing_work=c_work,
+                        citing_version=v_obj,
+                        doc=doc,
+                        contributions=contribs,
+                        target_evidences=target_evs,
+                        gateway=gateway,
+                    )
+                else:
+                    outcome = await investigate_edge_clean(
+                        study_id=study_id,
+                        edge=edge,
+                        target_work=t_work,
+                        citing_work=c_work,
+                        citing_version=v_obj,
+                        doc=doc,
+                        contributions=contribs,
+                        target_evidences=target_evs,
+                        gateway=gateway,
+                        ledger=ledger,
+                        honor_registry=active_honors,
+                        excluded_scholar_names=scholar_names,
+                        allow_exploration_tools=bool(exp_cfg["allow_exploration_tools"]),
+                        static_window_token_budget=exp_cfg["static_equal_budget_tokens"],
+                        enable_l4_verifier=bool(exp_cfg["enable_l4_verifier"]),
+                        experiment_unverified=not exp_spec.formal_report_eligible,
+                        target_published_range=t_range,
+                        target_preprint_range=None,
+                    )
 
             ledger.upsert_record(
                 study_id=study_id,
@@ -587,6 +608,8 @@ async def predict_locked_blind_set_async(
         "artifact_kind": "frozen_locked_blind_predictions",
         "prediction_partition": "locked_blind_predictions",
         "architecture": "clean_tool_calling",
+        "experiment_mode": experiment_mode,
+        "experiment_group_code": exp_spec.group_code,
         "study_id": study_id,
         "sealed_at_utc": sealed_at,
         "human_labels_read": False,
@@ -990,3 +1013,51 @@ def evaluate_locked_predictions(
         out_p.parent.mkdir(parents=True, exist_ok=True)
         out_p.write_text(json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return report
+
+
+def compare_locked_evaluations(
+    prediction_paths: Sequence[Path | str],
+    gold_path: Path | str,
+    *,
+    output_path: Path | str | None = None,
+) -> dict[str, Any]:
+    """Evaluate multiple frozen prediction files (e.g. E1/E2 external baselines + A/B/C/D) against one locked gold sheet."""
+    rows: list[dict[str, Any]] = []
+    full_reports: dict[str, Any] = {}
+    for p_path in prediction_paths:
+        p = Path(p_path)
+        raw_pred = json.loads(p.read_text(encoding="utf-8"))
+        rep = evaluate_locked_predictions(predictions_path=p, gold_path=gold_path)
+        mode_tag = str(raw_pred.get("experiment_mode") or rep.study_id)
+        group_tag = str(raw_pred.get("experiment_group_code") or "—")
+        rows.append(
+            {
+                "study_id": rep.study_id,
+                "experiment_mode": mode_tag,
+                "group_code": group_tag,
+                "readable_items": rep.readable_evaluated_items,
+                "action_precision": rep.overall_action_metrics["precision"],
+                "action_recall": rep.overall_action_metrics["recall"],
+                "action_f1": rep.overall_action_metrics["f1"],
+                "evidence_aligned_f1": rep.evidence_alignment_metrics["f1"],
+                "unsupported_claim_rate": rep.unsupported_claim_rate["rate"],
+                "false_rejection_rate": rep.false_rejection_rate["rate"],
+                "total_tokens": rep.token_and_cost_metrics["total_tokens"],
+                "llm_requests_total": rep.token_and_cost_metrics["llm_requests_total"],
+            }
+        )
+        full_reports[rep.study_id] = rep.model_dump(mode="json")
+
+    comparison = {
+        "schema_version": 1,
+        "artifact_kind": "locked_blind_multi_baseline_comparison",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "gold_path": Path(gold_path).name,
+        "comparison_table": rows,
+        "reports_by_study": full_reports,
+    }
+    if output_path is not None:
+        out_p = Path(output_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(comparison, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return comparison

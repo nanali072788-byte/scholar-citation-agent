@@ -232,7 +232,9 @@ class EdgeFactRow(StrictModel):
     # Verified authorship & notable honors (independent of content claims)
     published_attribution_ids: list[str] = Field(default_factory=list)
     verified_honors: list[VerifiedHonorFact] = Field(default_factory=list)
+    subsequent_honors: list[VerifiedHonorFact] = Field(default_factory=list)
     has_verified_honor: bool = False
+    has_subsequent_honor_disclosure: bool = False
     has_verified_notable_coauthor: bool = False
 
     publication_eligibility: PublicationEligibilityFact
@@ -301,10 +303,12 @@ class StratifiedFactCounts(StrictModel):
     background_or_mention_only_edges: int = 0
     background_or_mention_only_works: int = 0
 
-    # Notable coauthor participation (`overlap != "self_citation"`)
+    # Notable coauthor participation (`overlap != "self_citation"` and contemporaneous `prior_or_concurrent`)
     verified_notable_coauthor_edges: int = 0
     verified_notable_coauthor_works: int = 0
     notable_coauthor_with_substantive_positive_works: int = 0
+    subsequent_honor_disclosure_edges: int = 0
+    subsequent_honor_disclosure_works: int = 0
 
 
 class SupplementDiagnosticInput(StrictModel):
@@ -315,6 +319,7 @@ class SupplementDiagnosticInput(StrictModel):
     readable_fulltext_count: int = 0
     attributable_published_edges_count: int = 0
     substantive_finding_edges_count: int = 0
+    substantive_usage_or_reuse_edges_count: int | None = None
     critique_or_negative_edges_count: int = 0
     background_or_mention_only_edges_count: int = 0
     unresolved_conflict_edges_count: int = 0
@@ -362,6 +367,16 @@ def is_legacy_substantive_positive_claim(claim: Claim) -> bool:
         and claim.sentiment in {"positive", "descriptive", "neutral"}
         and not (claim.action == "evaluate" and claim.sentiment != "positive")
     )
+
+
+def is_explicit_target_positive_evaluation(claim: Claim) -> bool:
+    """True iff a published claim carries explicit positive evaluation directed at `target_work`."""
+    if claim.status != "published" or claim.sentiment != "positive":
+        return False
+    if claim.semantics is not None:
+        ev = claim.semantics.evaluation
+        return ev is not None and ev.polarity == "positive" and ev.target == "target_work"
+    return bool(claim.sentiment_target and claim.sentiment_target.strip()) or claim.action == "evaluate"
 
 
 def classify_agent_event(ev: AgentEvent) -> EventCategory:
@@ -630,7 +645,7 @@ def build_edge_fact_row(
             reuse_cids.append(cl.claim_id)
         if cl.action in BASELINE_COMPARISON_ACTIONS:
             compare_cids.append(cl.claim_id)
-        if cl.action == "evaluate" and cl.sentiment == "positive":
+        if is_explicit_target_positive_evaluation(cl):
             pos_eval_cids.append(cl.claim_id)
         if (
             cl.action == "critique"
@@ -654,27 +669,31 @@ def build_edge_fact_row(
     )
 
     verified_honors: list[VerifiedHonorFact] = []
+    subsequent_honors: list[VerifiedHonorFact] = []
     for att in pub_attrs:
         if att.honor:
-            verified_honors.append(
-                VerifiedHonorFact(
-                    attribution_id=att.attribution_id,
-                    person_id=att.person_id,
-                    person_name=att.person_name or att.person_id,
-                    honor=att.honor,
-                    role=att.role,
-                    version_id=att.version_id,
-                    awarded_at=att.awarded_at,
-                    temporal_relation=att.temporal_relation,
-                    affiliation_in_version=att.affiliation_in_version,
-                    evidence_ids=[
-                        eid for eid in att.evidence_ids if eid in active_evidence_ids
-                    ]
-                    or list(att.evidence_ids),
-                )
+            h_fact = VerifiedHonorFact(
+                attribution_id=att.attribution_id,
+                person_id=att.person_id,
+                person_name=att.person_name or att.person_id,
+                honor=att.honor,
+                role=att.role,
+                version_id=att.version_id,
+                awarded_at=att.awarded_at,
+                temporal_relation=att.temporal_relation,
+                affiliation_in_version=att.affiliation_in_version,
+                evidence_ids=[
+                    eid for eid in att.evidence_ids if eid in active_evidence_ids
+                ]
+                or list(att.evidence_ids),
             )
+            if att.temporal_relation == "prior_or_concurrent":
+                verified_honors.append(h_fact)
+            else:
+                subsequent_honors.append(h_fact)
 
     has_ver_honor = len(verified_honors) > 0
+    has_sub_honor = len(subsequent_honors) > 0
     has_notable_coauthor = has_ver_honor and edge.overlap != "self_citation"
 
     is_sub_pos = any(is_legacy_substantive_positive_claim(c) for c in pub_claims)
@@ -748,7 +767,9 @@ def build_edge_fact_row(
         is_background_or_mention_only=is_bg_only,
         published_attribution_ids=[a.attribution_id for a in pub_attrs],
         verified_honors=verified_honors,
+        subsequent_honors=subsequent_honors,
         has_verified_honor=has_ver_honor,
+        has_subsequent_honor_disclosure=has_sub_honor,
         has_verified_notable_coauthor=has_notable_coauthor,
         publication_eligibility=elig,
         evidence_status=ev_status,
@@ -800,6 +821,8 @@ def summarize_fact_rows(rows: Sequence[EdgeFactRow]) -> StratifiedFactCounts:
             _add("bg_only", wid)
         if r.has_verified_notable_coauthor:
             _add("notable", wid)
+        if r.has_subsequent_honor_disclosure and r.author_overlap != "self_citation":
+            _add("subsequent_honor", wid)
         if r.publication_eligibility.is_notable_scholar_positive:
             _add("notable_pos", wid)
 
@@ -840,6 +863,8 @@ def summarize_fact_rows(rows: Sequence[EdgeFactRow]) -> StratifiedFactCounts:
         verified_notable_coauthor_edges=ec["notable"],
         verified_notable_coauthor_works=len(ws.get("notable", ())),
         notable_coauthor_with_substantive_positive_works=len(ws.get("notable_pos", ())),
+        subsequent_honor_disclosure_edges=ec["subsequent_honor"],
+        subsequent_honor_disclosure_works=len(ws.get("subsequent_honor", ())),
     )
 
 
@@ -878,6 +903,9 @@ def compute_supplement_diagnostic(
             if r.publication_eligibility.has_published_claims
         ),
         substantive_finding_edges_count=substantive_cnt,
+        substantive_usage_or_reuse_edges_count=sum(
+            1 for r in t_rows if r.has_substantive_usage_or_reuse
+        ),
         critique_or_negative_edges_count=sum(
             1 for r in t_rows if r.has_critique_or_limitation
         ),

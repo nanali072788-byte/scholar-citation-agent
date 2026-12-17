@@ -65,9 +65,9 @@ class ReferenceBindingResult(BaseModel):
 class _LLMBiblioChoice(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    matched_ref_ids: list[str] = Field(default_factory=list)
-    conflict_ref_ids: list[str] = Field(default_factory=list)
-    reason: str = ""
+    matched_ref_ids: list[str]
+    conflict_ref_ids: list[str]
+    reason: str
 
 
 def normalize_doi(raw: str | None) -> str | None:
@@ -451,8 +451,9 @@ async def bind_target_reference_with_fallback(
 
     choice = await llm_disambiguator(target, ranked)
     ref_map = {r.ref_id: r for r in ranked}
-    chosen = [ref_map[rid] for rid in choice.matched_ref_ids if rid in ref_map]
-    if not chosen:
+    chosen = [ref_map[rid] for rid in dict.fromkeys(choice.matched_ref_ids) if rid in ref_map]
+    # Deterministic sanity guard: one target work has at most 2 entries (preprint + published) in a bibliography
+    if not chosen or len(chosen) > 2:
         return res
     return _finalize_binding(
         doc,

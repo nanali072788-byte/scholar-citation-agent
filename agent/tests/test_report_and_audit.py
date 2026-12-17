@@ -22,7 +22,12 @@ from agent.contracts import (
 )
 from agent.ledger import BudgetSnapshot
 from agent.publication import PublicationPolicy, derive_atomic_report_items, evaluate
-from agent.report import export_frozen_snapshot, validate_snapshot_directory
+from agent.report import (
+    SnapshotValidationError,
+    export_frozen_snapshot,
+    validate_snapshot_directory,
+    validate_tiered_summary_citations,
+)
 from agent.run import replay
 from agent.selection import DirectionSelectionSummary, RepresentativeSelectionPlan, TargetCitationSamplingPlan
 from agent.tests.test_selection_and_sampling import _make_third_party_contract
@@ -50,6 +55,16 @@ class TestReportAndAudit(unittest.TestCase):
             Evidence(evidence_id="ev:d1", kind="date", work_id="W2", version_id="v1", locator=EvidenceLocator(kind="metadata_record"), quote="2025-01-01", verified=True),
             Evidence(evidence_id="ev:r1", kind="reference_entry", work_id="W2", version_id="v1", locator=EvidenceLocator(kind="metadata_record"), quote="[1] Lin Chen. GraspFlow.", verified=True),
             Evidence(evidence_id="ev:b1", kind="body", work_id="W2", version_id="v1", locator=EvidenceLocator(kind="metadata_record"), quote="We compare against GraspFlow [1].", verified=True),
+            Evidence(
+                evidence_id="ev:web1",
+                kind="honor",
+                work_id=None,
+                version_id=None,
+                content_sha256="a" * 64,
+                locator=EvidenceLocator(kind="web_snapshot", url="https://example.org/profile"),
+                quote="Bob Lee is an IEEE Fellow.",
+                verified=True,
+            ),
         ]
         sem = CitationSemantics(object="GraspFlow", operation="compare", purpose="experimental_baseline", modification="none", scope="Table 1")
         claim = Claim(
@@ -123,6 +138,22 @@ class TestReportAndAudit(unittest.TestCase):
             )
             manifest = validate_snapshot_directory(snap_dir)
             self.assertEqual(manifest["architecture"], "clean_tool_calling")
+            # Non-PDF web_snapshot evidence sha must NOT pollute unique_evidence_pdf_sha256s
+            self.assertEqual(manifest["input_material_fingerprints"]["unique_evidence_pdf_sha256s"], [])
+            # Sidecar evidence_table.csv exists with UTF-8 BOM and is tracked in manifest["sidecar_files"]
+            csv_path = snap_dir / "evidence_table.csv"
+            self.assertTrue(csv_path.is_file())
+            self.assertTrue(csv_path.read_bytes().startswith(b"\xef\xbb\xbf"))
+            self.assertIn("evidence_table.csv", manifest.get("sidecar_files", {}))
+            # Tiered citation validator rejects cross-tier [E03] leakage when [E03] is Tier 3 baseline compare
+            with self.assertRaises(SnapshotValidationError):
+                validate_tiered_summary_citations(
+                    target_work_id="W1",
+                    positive_clause="代表性外部正向采用包括 Bob Lee 等对方法的直接采用 [E03]",
+                    filtered_clause="其余为基线对比。",
+                    tier12_display_ids={"[E01]", "[E02]"},
+                    tier34_display_ids={"[E03]"},
+                )
             html_txt = (snap_dir / "report.html").read_text(encoding="utf-8")
             # Zero Kai Yu / SJTU / CUED hardcoding in third-party scholar report!
             for forbidden in ("俞凯", "Kai Yu", "上海交通大学", "Shanghai Jiao Tong", "CUED", "<script>alert(1)</script>"):

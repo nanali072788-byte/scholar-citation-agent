@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .investigator import GroundedFinding, InvestigationResult
+from .investigator import GroundedFinding, InvestigationResult, TransientEvaluationInput
 from .llm import LLMGateway
 from .parser import ParsedPaperDocument
 from .prompts import VERIFIER_SYSTEM_PROMPT
@@ -63,7 +63,7 @@ class RevisedSemanticsOutput(BaseModel):
         "not_applicable",
         "unknown",
     ] = "not_applicable"
-    evaluation: CitationEvaluation | None = None
+    evaluation: TransientEvaluationInput | None = None
     scope: str = Field(default="cited_context", min_length=1)
 
 
@@ -269,7 +269,9 @@ async def verify_investigation_findings(
                         "content": (
                             "You chose `RESTRICT_SCOPE` but omitted `revised_semantics` or `revised_statement_zh`. "
                             "Return strict JSON containing BOTH required non-null fields: "
-                            "`revised_semantics` (fixing operation/purpose/modification/evaluation/scope per your critique) "
+                            "`revised_semantics` (fixing operation/purpose/modification/evaluation/scope per your critique; "
+                            "when removing unsupported or absent subjective evaluation, MUST set `\"evaluation\": null` — "
+                            "NEVER assign `polarity=\"positive\"` to explain the absence of praise!) "
                             "AND `revised_statement_zh` (a corrected, accurate Chinese statement fixing any factual, numerical, "
                             "or scope error identified in your critique)."
                         ),
@@ -326,7 +328,7 @@ async def verify_investigation_findings(
                 operation=rev_op,
                 purpose=rev.purpose,
                 modification=rev_mod,
-                evaluation=rev.evaluation,
+                evaluation=rev.evaluation.to_domain() if rev.evaluation is not None else None,
                 scope=rev.scope,
                 evidence_ids=ev_ids or ["pending"],
                 limiting_evidence_ids=lim_ids,

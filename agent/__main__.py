@@ -21,7 +21,7 @@ import sys
 from backend.storage import CACHE
 
 from .audit import PdfSliceVerificationError
-from .blind_eval import evaluate_locked_predictions, predict_locked_blind_set
+from .blind_eval import compare_locked_evaluations, evaluate_locked_predictions, predict_locked_blind_set
 from .experiments import (
     EXPERIMENT_MODE_SPECS,
     load_paired_cases_from_snapshot,
@@ -30,7 +30,12 @@ from .experiments import (
 )
 from .report import SnapshotValidationError
 from .run import DEFAULT_OUTPUTS_DIR, execute, replay, resume
-from .sources import load_study_input
+from .sources import (
+    ZeroConfigScholarSeed,
+    is_zero_config_preset_file,
+    load_study_input,
+    load_zero_config_seed_from_file,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -40,8 +45,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    run_p = sub.add_parser("run", help="从学者配置与范围启动一次调研运行")
-    run_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    run_p = sub.add_parser("run", help="从学者配置、预设或零配置姓名/机构启动一次调研运行")
+    run_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件或零配置预设路径")
+    run_p.add_argument("--name", default=None, help="零配置模式：目标学者姓名（与 --affiliation 配合触发 LLM 编译）")
+    run_p.add_argument("--english-name", default=None, help="零配置模式：可选目标学者英文名")
+    run_p.add_argument("--affiliation", default=None, help="零配置模式：目标学者当前或代表性所属机构")
+    run_p.add_argument("--homepage", default=None, help="零配置模式：可选学者官方主页 URL")
+    run_p.add_argument("--orcid", default=None, help="零配置模式：可选 ORCID 标识")
+    run_p.add_argument("--author-id", default=None, help="零配置模式：可选已知 OpenAlex Author ID (A...)")
     run_p.add_argument("--study", default=None, help="可选自定义 study_id（默认按 UTC 时间戳自动生成）")
     run_p.add_argument("--offline", action="store_true", help="仅使用本地已缓存/共享材料，不发起在线检索或下载")
     run_p.add_argument("--validate-input-only", action="store_true", help="仅校验并输出输入契约摘要（纯离线自检）")
@@ -100,11 +111,17 @@ def build_parser() -> argparse.ArgumentParser:
     pred_p.add_argument("--lock", type=Path, required=True, help="物理锁定清单路径（如 outputs/p2_semantics/blind_material_lock_27.json）")
     pred_p.add_argument("--study", required=True, help="独立盲测预测运行 study_id")
     pred_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    pred_p.add_argument(
+        "--experiment-mode",
+        choices=list(EXPERIMENT_MODE_SPECS.keys()),
+        default="full_agent",
+        help="实验或外部基线模式（默认 full_agent；支持 vanilla_single_turn_llm 与 bm25_top5_rag_no_biblio）",
+    )
     pred_p.add_argument("--out-dir", type=Path, default=None, help="冻结预测输出目录（默认 outputs/blind_predictions/<study>）")
     pred_p.add_argument("--cache-dir", type=Path, default=CACHE, help="本地 PDF 缓存目录（默认 data/cache）")
 
     eval_p = sub.add_parser("evaluate-locked", help="将冻结盲测预测与仲裁完成的独立人工真值配对计算指标")
-    eval_p.add_argument("--predictions", type=Path, required=True, help="frozen_locked_predictions.json 路径")
+    eval_p.add_argument("--predictions", type=Path, nargs="+", required=True, help="一个或多个 frozen_locked_predictions.json 路径")
     eval_p.add_argument("--gold", type=Path, required=True, help="仲裁完成后的 adjudicated gold JSON 路径")
     eval_p.add_argument("--out-file", type=Path, default=None, help="可选评测报告 JSON 输出路径")
 
@@ -115,8 +132,28 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     if args.command == "run":
-        contract = load_study_input(args.config)
+        zero_seed: ZeroConfigScholarSeed | None = None
+        if args.name:
+            if not args.affiliation:
+                print("RUN_FAILED: --affiliation is required when --name is specified", file=sys.stderr)
+                return 2
+            zero_seed = ZeroConfigScholarSeed(
+                name=args.name,
+                english_name=args.english_name,
+                affiliation=args.affiliation,
+                official_homepage=args.homepage or "https://openalex.org",
+                orcid=args.orcid,
+                candidate_author_id=args.author_id,
+            )
         if args.validate_input_only:
+            if zero_seed is not None or is_zero_config_preset_file(args.config):
+                seed_obj = zero_seed or load_zero_config_seed_from_file(args.config)
+                print(
+                    f"preset_kind={seed_obj.preset_kind} scholar={seed_obj.name} "
+                    f"affiliation={seed_obj.affiliation}"
+                )
+                return 0
+            contract = load_study_input(args.config)
             print(
                 f"study_label={contract.study_label} "
                 f"scholar={contract.scholar_seed.name}({contract.scholar_seed.candidate_author_id}) "
@@ -131,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
             allow_pdf_network=not args.offline,
             experiment_mode=args.experiment_mode,
             equal_budget_tokens=args.equal_budget_tokens,
+            zero_config_seed=zero_seed,
         )
         print(
             f"study_id={summary.study_id} snapshot_id={summary.snapshot_id} "
@@ -256,12 +294,13 @@ def main(argv: list[str] | None = None) -> int:
                 config_path=args.config,
                 output_dir=args.out_dir,
                 cache_dir=args.cache_dir,
+                experiment_mode=args.experiment_mode,
             )
         except (FileNotFoundError, ValueError) as exc:
             print(f"PREDICT_LOCKED_FAILED: {exc}", file=sys.stderr)
             return 2
         print(
-            f"study_id={res_pl.study_id} partition={res_pl.prediction_partition} "
+            f"study_id={res_pl.study_id} mode={args.experiment_mode} partition={res_pl.prediction_partition} "
             f"total={res_pl.total_locked_items} readable={res_pl.readable_evaluated_items} "
             f"coverage_loss={res_pl.coverage_loss_items} published_claims={res_pl.published_claims_total} "
             f"predictions_file={res_pl.predictions_file}"
@@ -269,9 +308,24 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "evaluate-locked":
+        pred_list = list(args.predictions)
         try:
+            if len(pred_list) > 1:
+                comp = compare_locked_evaluations(
+                    prediction_paths=pred_list,
+                    gold_path=args.gold,
+                    output_path=args.out_file,
+                )
+                for row in comp["comparison_table"]:
+                    print(
+                        f"study={row['study_id']} mode={row['experiment_mode']}({row['group_code']}) "
+                        f"P={row['action_precision']} R={row['action_recall']} F1={row['action_f1']} "
+                        f"ev_F1={row['evidence_aligned_f1']} unsupported={row['unsupported_claim_rate']} "
+                        f"tokens={row['total_tokens']}"
+                    )
+                return 0
             rep_el = evaluate_locked_predictions(
-                predictions_path=args.predictions,
+                predictions_path=pred_list[0],
                 gold_path=args.gold,
                 output_path=args.out_file,
             )

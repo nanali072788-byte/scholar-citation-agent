@@ -14,10 +14,12 @@ from agent.contracts import (
     PersonAttribution,
     ReportItem,
     VerificationRecord,
+    Work,
     WorkVersion,
     check_claim_semantics_projection_consistency,
     project_semantics_to_legacy,
 )
+from agent.metrics import build_study_fact_table, is_explicit_target_positive_evaluation
 from agent.publication import PublicationPolicy, evaluate
 
 
@@ -181,6 +183,91 @@ class TestContractsAndPublication(unittest.TestCase):
         # Earliest version year is 2022 < award year 2023 -> retroactive claim must NOT publish!
         self.assertEqual(res.published_attribution_ids, [])
         self.assertEqual(res.attributions[0].status, "rejected")
+
+    def test_subsequent_honor_excluded_from_contemporaneous_metrics_and_explicit_praise_counted(self) -> None:
+        evs = [
+            _make_ev("e_contrib", "work_contribution", work_id="W1", version_id="tv1"),
+            _make_ev("e_byline", "byline", work_id="W2", version_id="v2015"),
+            _make_ev("e_date", "date", work_id="W2", version_id="v2015", quote="2015-06-01"),
+            _make_ev("e_ref", "reference_entry", work_id="W2", version_id="v2015"),
+            _make_ev("e_body", "body", work_id="W2", version_id="v2015"),
+            _make_ev("e_honor", "honor", work_id=None, version_id=None, quote="Dr. Example — IEEE Fellow (2020)"),
+        ]
+        ver = WorkVersion(
+            version_id="v2015",
+            work_id="W2",
+            date_range=DateRange(date_from="2015-06-01", date_to="2015-06-01", date_basis="exact_day"),
+        )
+        sem = CitationSemantics(
+            object="TargetMethod",
+            operation="use",
+            purpose="proposed_system_backbone",
+            modification="none",
+            evaluation=CitationEvaluation(polarity="positive", target="target_work", basis="remarkable accuracy"),
+        )
+        claim = Claim(
+            claim_id="c_pos",
+            edge_id="edge:W1<-W2",
+            subject="Citing",
+            action="adopt",
+            object="TargetMethod",
+            scope="Method",
+            sentiment="positive",
+            sentiment_target="remarkable accuracy",
+            text="采用目标方法并高度评价其精度。",
+            support_sets=[["e_contrib", "e_date", "e_ref", "e_body"]],
+            semantics=sem,
+        )
+        attr_subseq = PersonAttribution(
+            attribution_id="a_sub",
+            edge_id="edge:W1<-W2",
+            person_id="p1",
+            person_name="Dr. Example",
+            version_id="v2015",
+            honor="IEEE Fellow",
+            awarded_at="2020",
+            temporal_relation="subsequent_to_version",
+            support_sets=[["e_byline", "e_date", "e_honor"]],
+        )
+        edge = CitationEdge(
+            edge_id="edge:W1<-W2",
+            target_work_id="W1",
+            citing_work_id="W2",
+            version_ids=["v2015"],
+            access="ok",
+            binding="bound",
+            chronology="strict_post_publication",
+            overlap="no_overlap_found",
+        )
+        res = evaluate(
+            [claim],
+            evs,
+            PublicationPolicy(forbid_retroactive_honor_projection=True, require_l4_for_strong_claims=False),
+            attributions=[attr_subseq],
+            edges=[edge],
+            versions=[ver],
+        )
+        self.assertEqual(res.published_attribution_ids, ["a_sub"])
+        self.assertEqual(res.notable_scholar_positive_citing_work_ids, [])
+        self.assertTrue(is_explicit_target_positive_evaluation(res.claims[0]))
+
+        fact_table = build_study_fact_table(
+            study_id="s_test",
+            snapshot_id="snap_test",
+            selected_target_ids=["W1"],
+            works=[
+                Work(work_id="W1", title="Target", authors=["Alice"], year=2014, role="target"),
+                Work(work_id="W2", title="Citing", authors=["Dr. Example"], year=2015, role="citing"),
+            ],
+            versions=[ver],
+            edges=[edge],
+            evidences=evs,
+            publication=res,
+        )
+        sf = fact_table.global_stratified
+        self.assertEqual(sf.verified_notable_coauthor_edges, 0)
+        self.assertEqual(sf.subsequent_honor_disclosure_edges, 1)
+        self.assertEqual(sf.explicit_positive_evaluation_edges, 1)
 
 
 if __name__ == "__main__":
