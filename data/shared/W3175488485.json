@@ -515,7 +515,14 @@
       "s2_intents": [
         "background"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2024.findings-emnlp.481.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2024.findings-emnlp.481.pdf",
+      "sha256": "01c139921a637e23f050338f57d8745f41bfdb43561a226e7a49b93fd028e9de",
+      "status": "matched"
     },
     {
       "id": "W4385573058",
@@ -552,7 +559,14 @@
         "background"
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2022.emnlp-main.211.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2022.emnlp-main.211.pdf",
+      "sha256": "724a28f1d394d2a56afb2e5ec89f80ecf1572cf9792088bfcffaa25e98cfd130",
+      "status": "matched"
     },
     {
       "id": "W4293819888",
@@ -577,7 +591,14 @@
       "pdf_url": "https://arxiv.org/pdf/2208.13629",
       "source": "https://openalex.org/W4293819888",
       "arxiv_id": "2208.13629",
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2208.13629",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2208.13629",
+      "sha256": "d8d28e609d31110157dc3d05c875f75cfdc074ecdea91504a2278401fb69c80e",
+      "status": "matched"
     },
     {
       "id": "W4389519829",
@@ -606,7 +627,14 @@
         "methodology",
         "background"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2023.findings-emnlp.227.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2023.findings-emnlp.227.pdf",
+      "sha256": "ef369b566eedb4d11279adaad4e340306887789e6fc12b0f16c257bbbd142301",
+      "status": "matched"
     },
     {
       "id": "W4389495228",
@@ -665,7 +693,14 @@
         "methodology",
         "background"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2024.findings-acl.324.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2024.findings-acl.324.pdf",
+      "sha256": "17f0d13d9fd0dce5bbd02151b7f4a9be257174877374177bb6e2ec29a5e6c644",
+      "status": "matched"
     },
     {
       "id": "W4402671560",
@@ -693,7 +728,14 @@
       "s2_intents": [
         "methodology"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2024.acl-long.425.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2024.acl-long.425.pdf",
+      "sha256": "57c61dfbc25e992f78a3ff9ac0de3e89d28fe4b7a7989da614171edd18ce29d1",
+      "status": "matched"
     },
     {
       "id": "W4221161254",
@@ -729,7 +771,14 @@
         "background"
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2022.findings-acl.99.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2022.findings-acl.99.pdf",
+      "sha256": "bf254f4a958124014c9f2e7cf1f6881bb5e6cc24d67128602bd10f0489044ccd",
+      "status": "matched"
     },
     {
       "id": "W4398234583",
@@ -758,7 +807,14 @@
         "methodology",
         "background"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2401.10506",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2401.10506",
+      "sha256": "21e3b9e232c611183320194f12407cc20d2069dbdc6381e1802643518f15ef1a",
+      "status": "matched"
     },
     {
       "id": "W4403344290",
@@ -781,7 +837,14 @@
       "s2_intents": [
         "methodology"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2410.06011",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2410.06011",
+      "sha256": "3bd312673e6a1ff2854824b37d78c8701c7c6ca922431e257e02a447978935d0",
+      "status": "matched"
     },
     {
       "id": "W4417222331",
@@ -805,7 +868,14 @@
       "s2_contexts": [
         "Accurate SQL generation requires both deep understanding of natural language and sophisticated reasoning over complex database schemas (Cao et al., 2021; Talaei et al., 2024; Pourreza & Rafiei, 2024a)."
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2503.23157",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2503.23157",
+      "sha256": "d6a990268339a1dd5958d48bb3787c033c8755276c3856ba9c5de3b35fc07a20",
+      "status": "matched"
     },
     {
       "id": "W4400909566",
@@ -834,7 +904,14 @@
       "s2_intents": [
         "methodology"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2403.20014",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2403.20014",
+      "sha256": "2092008aea12c55db7ed1c573ac6d1637110658946748a6b713fe1348a3b712c",
+      "status": "matched"
     }
   ],
   "coverage": {
@@ -851,16 +928,24 @@
       "with_contexts": 21,
       "has_more": false
     },
-    "pdf_attempted": 12,
-    "pdf_checked": 12,
-    "papers_with_hits": 12,
-    "marker_hits": 26,
+    "bindings": {
+      "reference_number": 17,
+      "title_year": 42
+    },
+    "excluded_markers": 0,
+    "linked_markers": 59,
+    "papers_with_links": 23,
+    "pdf_attempted": 23,
+    "pdf_checked": 23,
+    "papers_with_hits": 23,
+    "marker_hits": 59,
     "statuses": {
-      "matched": 12,
+      "matched": 23,
       "unsupported_source": 1,
-      "outside_budget": 11,
       "no_link": 1
-    }
+    },
+    "original_verified": 26,
+    "original_retained": 26
   },
   "contexts": [
     {
@@ -872,6 +957,10 @@
         11
       ],
       "snippet": "end-to-end fashion by easily fine-tuning. While seq2ASTbased methods [43, 5] are also effective in text-to-SQL, actually their grammar",
+      "snippet_offset": 69,
+      "start": 2319,
+      "end": 2326,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         5
@@ -887,6 +976,10 @@
         11
       ],
       "snippet": "encoded intermediate representations. RATSQL [43], SDSQL [17], LGESQL [5], and S2SQL [18], Proton [44] enhance the",
+      "snippet_offset": 70,
+      "start": 766,
+      "end": 769,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         5
@@ -901,7 +994,13 @@
       "title_pages": [
         11
       ],
+      "start": 678,
+      "end": 694,
+      "snippet_offset": 38,
       "snippet": "SADGA [Cai et al., 2021], and LGESQL [Cao et al., 2021]. Gan et al. [2021] propose an intermediate",
+      "reference_label": "2021",
+      "reference_page": 11,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -912,7 +1011,13 @@
       "title_pages": [
         11
       ],
+      "start": 1536,
+      "end": 1552,
+      "snippet_offset": 38,
       "snippet": "[Guo et al., 2019, Wang et al., 2019, Cao et al., 2021, Huang et al., 2021] decode the SQL",
+      "reference_label": "2021",
+      "reference_page": 11,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -923,7 +1028,13 @@
       "title_pages": [
         11
       ],
+      "start": 218,
+      "end": 234,
+      "snippet_offset": 71,
       "snippet": "classification and decomposition (right) existing text-to-SQL methods [Cao et al., 2021, Wang et al., 2019, Guo et al.,",
+      "reference_label": "2021",
+      "reference_page": 11,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -931,8 +1042,16 @@
       "citing_id": "W3200285169",
       "page": 4,
       "marker": "Cao et al., 2021",
-      "title_pages": [],
+      "title_pages": [
+        6
+      ],
+      "start": 1656,
+      "end": 1672,
+      "snippet_offset": 45,
       "snippet": "of the closest competitor, LGESQL + ELECTRA (Cao et al., 2021) (see Table 1). Furthermore, we achieve a",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -940,8 +1059,16 @@
       "citing_id": "W3200285169",
       "page": 5,
       "marker": "Cao et al., 2021",
-      "title_pages": [],
+      "title_pages": [
+        6
+      ],
+      "start": 300,
+      "end": 316,
+      "snippet_offset": 29,
       "snippet": "- 70.9 - LGESQL + ELECTRA † (Cao et al., 2021) 75.1 - 72.0 - T5-Base (Shaw et",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -952,7 +1079,13 @@
       "title_pages": [
         8
       ],
+      "start": 301,
+      "end": 316,
+      "snippet_offset": 32,
       "snippet": "75.0 - 70.9 - LGESQL + ELECTRA (Cao et al. 2021) 75.1 - 72.0 - S2SQL + ELECTRA",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -963,7 +1096,13 @@
       "title_pages": [
         8
       ],
+      "start": 3461,
+      "end": 3476,
+      "snippet_offset": 37,
       "snippet": "(Wang et al. 2020a; Hui et al. 2022; Cao et al. 2021; Cai et al. 2021), where a node",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -974,7 +1113,13 @@
       "title_pages": [
         8
       ],
+      "start": 3925,
+      "end": 3940,
+      "snippet_offset": 42,
       "snippet": "the representation of nodes on the graph (Cao et al. 2021; Wang et al. 2020a; Rubin and Berant",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -985,7 +1130,13 @@
       "title_pages": [
         8
       ],
+      "start": 244,
+      "end": 259,
+      "snippet_offset": 38,
       "snippet": "59.4 65.3 63.2 65.0 LGESQL + ELECTRA (Cao et al. 2021) 48.4 - 64.6 - 69.2 - TKK-3B",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -996,7 +1147,13 @@
       "title_pages": [
         8
       ],
+      "start": 2820,
+      "end": 2836,
+      "snippet_offset": 45,
       "snippet": "viewed as a downstream task to be ﬁne-tuned. Cao et al. (2021) combine the schema item classiﬁcation task with",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1004,8 +1161,14 @@
       "citing_id": "W4399175046",
       "page": 3,
       "marker": "[5, 67]",
-      "title_pages": [],
+      "title_pages": [
+        14
+      ],
       "snippet": "tokens, tables, and columns using graph-relational neural networks [5, 67]. Some other efforts focus on injecting SQL",
+      "snippet_offset": 67,
+      "start": 3915,
+      "end": 3922,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         5
@@ -1017,8 +1180,16 @@
       "citing_id": "W4384615768",
       "page": 2,
       "marker": "Cao et al., 2021",
-      "title_pages": [],
+      "title_pages": [
+        10
+      ],
+      "start": 1026,
+      "end": 1042,
+      "snippet_offset": 60,
       "snippet": "better integrate structural information (Wang et al., 2020; Cao et al., 2021). Besides, fine-tuning on pretrained language models like",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1029,7 +1200,13 @@
       "title_pages": [
         11
       ],
+      "start": 3744,
+      "end": 3760,
+      "snippet_offset": 37,
       "snippet": "SADGA (Cai et al., 2021) and LGESQL (Cao et al., 2021) employed graph neural networks for schema-query relationships.",
+      "reference_label": "2021",
+      "reference_page": 11,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1041,6 +1218,10 @@
         20
       ],
       "snippet": "semantic understanding. G 3R [73] uses the LGESQL [107] encoder and Graph Attention Network (GAT) [108] to",
+      "snippet_offset": 50,
+      "start": 2511,
+      "end": 2516,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         107
@@ -1055,7 +1236,13 @@
       "title_pages": [
         11
       ],
+      "start": 4675,
+      "end": 4691,
+      "snippet_offset": 56,
       "snippet": "and pre-trained transformer encoders (Cai et al., 2021; Cao et al., 2021; Hwang et al., 2019). On the decoding",
+      "reference_label": "2021",
+      "reference_page": 11,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1063,8 +1250,16 @@
       "citing_id": "W4361019453",
       "page": 3,
       "marker": "Cao et al., 2021",
-      "title_pages": [],
+      "title_pages": [
+        6
+      ],
+      "start": 2652,
+      "end": 2668,
+      "snippet_offset": 39,
       "snippet": "RatSQL (Wang et al., 2019) and LGESQL (Cao et al., 2021), which generate only SQL skeletons without generating",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1072,8 +1267,16 @@
       "citing_id": "W4361019453",
       "page": 5,
       "marker": "Cao et al., 2021",
-      "title_pages": [],
+      "title_pages": [
+        6
+      ],
+      "start": 3778,
+      "end": 3794,
+      "snippet_offset": 39,
       "snippet": "RatSQL (Wang et al., 2019) and LGESQL (Cao et al., 2021) have achieved excellent results. Since Text-to-SQL is",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1084,7 +1287,13 @@
       "title_pages": [
         8
       ],
+      "start": 4402,
+      "end": 4417,
+      "snippet_offset": 60,
       "snippet": "challenge towards domain generalization (Wang et al. 2020a; Cao et al. 2021; Wang et al. 2022; Cai et al.",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1095,7 +1304,13 @@
       "title_pages": [
         8
       ],
+      "start": 1664,
+      "end": 1679,
+      "snippet_offset": 43,
       "snippet": "of eachrk. Inspired by (Wang et al. 2020a; Cao et al. 2021; Qin et al. 2022b; Hui et al.",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1106,7 +1321,13 @@
       "title_pages": [
         8
       ],
+      "start": 2361,
+      "end": 2376,
+      "snippet_offset": 38,
       "snippet": "Mode vs. B RIDGE Mode Previous works (Cao et al. 2021; Hui et al. 2022) through adding the",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1117,7 +1338,13 @@
       "title_pages": [
         8
       ],
+      "start": 1733,
+      "end": 1748,
+      "snippet_offset": 42,
       "snippet": "2021), NatSQL (Gan et al. 2021b), LGESQL (Cao et al. 2021), S2SQL (Hui et al. 2022) and T5+PICARD",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1128,7 +1355,13 @@
       "title_pages": [
         8
       ],
+      "start": 3388,
+      "end": 3403,
+      "snippet_offset": 42,
       "snippet": "2020a), SDSQL (Hui et al. 2021b), LGESQL (Cao et al. 2021), S2SQL (Hui et al. 2022) further improve",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1139,7 +1372,13 @@
       "title_pages": [
         8
       ],
+      "start": 1339,
+      "end": 1354,
+      "snippet_offset": 51,
       "snippet": "A Fine-grained Syntax Relations The previous work (Cao et al. 2021; Wang et al. 2020a), which employed distances",
+      "reference_label": "2021",
+      "reference_page": 8,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1147,15 +1386,615 @@
       "citing_id": "W4413978227",
       "page": 3,
       "marker": "[6, 7, 44, 75]",
-      "title_pages": [],
+      "title_pages": [
+        13
+      ],
       "snippet": "studies enhance encoders by incorporating graph relation information [6, 7, 44, 75] or by leveraging pre-training techniques [12, 84, 85].",
+      "snippet_offset": 69,
+      "start": 1060,
+      "end": 1074,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         7
       ],
       "excerpt_only": true
+    },
+    {
+      "id": "W4404782579-p2-1198",
+      "citing_id": "W4404782579",
+      "page": 2,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        6
+      ],
+      "start": 1198,
+      "end": 1214,
+      "snippet_offset": 37,
+      "snippet": "SADGA (Cai et al., 2021) and LGESQL (Cao et al., 2021) adopted graph neural networks to represent relational",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4404782579-p3-1253",
+      "citing_id": "W4404782579",
+      "page": 3,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        6
+      ],
+      "start": 1253,
+      "end": 1269,
+      "snippet_offset": 47,
+      "snippet": "the pipeline for both early seq-to-seq models (Cao et al., 2021; Guo et al., 2019; Xu et al.,",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4385573058-p1-4125",
+      "citing_id": "W4385573058",
+      "page": 1,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 4125,
+      "end": 4141,
+      "snippet_offset": 52,
+      "snippet": "input embedding of the specifically designed model (Cao et al., 2021; Choi et al., 2021; Wang et al.,",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4385573058-p2-2840",
+      "citing_id": "W4385573058",
+      "page": 2,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 2840,
+      "end": 2856,
+      "snippet_offset": 42,
+      "snippet": "every two input items a relation, LGESQL (Cao et al., 2021) further distinguishes local and non-local relations by",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4385573058-p5-3640",
+      "citing_id": "W4385573058",
+      "page": 5,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 3640,
+      "end": 3656,
+      "snippet_offset": 53,
+      "snippet": "in many graph-structured models (Wang et al., 2020a; Cao et al., 2021). 4.3 Relation Propagation The various aforementioned types",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4385573058-p5-4192",
+      "citing_id": "W4385573058",
+      "page": 5,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 4192,
+      "end": 4208,
+      "snippet_offset": 46,
+      "snippet": "pooling, or with BiLSTMs (Wang et al., 2020a; Cao et al., 2021). However, these aggregation methods are detrimental to",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4385573058-p7-1312",
+      "citing_id": "W4385573058",
+      "page": 7,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 1312,
+      "end": 1328,
+      "snippet_offset": 47,
+      "snippet": "2021), SmBoP (Rubin and Berant, 2021), LGESQL (Cao et al., 2021), S2SQL (Hui et al., 2022), T5 and",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4385573058-p13-1023",
+      "citing_id": "W4385573058",
+      "page": 13,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 1023,
+      "end": 1039,
+      "snippet_offset": 41,
+      "snippet": "as RAT-SQL (Wang et al., 2020a), LGESQL (Cao et al., 2021)) usually use a place holder (i.e. \"value\")",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4385573058-p13-2320",
+      "citing_id": "W4385573058",
+      "page": 13,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 2320,
+      "end": 2336,
+      "snippet_offset": 40,
+      "snippet": "RATSQL (Wang et al., 2020a) and LGESQL (Cao et al., 2021). There are total 51 kinds relation used.",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4293819888-p1-4962",
+      "citing_id": "W4293819888",
+      "page": 1,
+      "marker": "[14]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "base encoder. RATSQL [12], SADGA [13] and LGESQL [14] adopted graph neural network to encode the relational",
+      "snippet_offset": 49,
+      "start": 4962,
+      "end": 4966,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4293819888-p2-83",
+      "citing_id": "W4293819888",
+      "page": 2,
+      "marker": "[4, 12, 14, 17]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "KNOWLEDGE AND DATA ENGINEERING 2 the generation-based methods [4, 12, 14, 17] usually decoded the SQL query as an abstract",
+      "snippet_offset": 62,
+      "start": 83,
+      "end": 98,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4293819888-p7-1024",
+      "citing_id": "W4293819888",
+      "page": 7,
+      "marker": "[14]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "\u0013 \u0013 \u0013 75.5 71.9 79.3 75.1 LGESQL[14] \u0013 \u0013 \u0013 \u0013 75.1 72.0 - -",
+      "snippet_offset": 32,
+      "start": 1024,
+      "end": 1028,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4293819888-p7-2397",
+      "citing_id": "W4293819888",
+      "page": 7,
+      "marker": "[40, 12, 14]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "the text-to-SQL parsing task. Recently, several graph-based methods [40, 12, 14] have been proposed to reason over the NL",
+      "snippet_offset": 68,
+      "start": 2397,
+      "end": 2409,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4293819888-p7-4653",
+      "citing_id": "W4293819888",
+      "page": 7,
+      "marker": "[12, 44, 17, 45, 14]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "and schema representations. Recently, the graph-based linking approaches [12, 44, 17, 45, 14] have been proposed to reason over the NL",
+      "snippet_offset": 73,
+      "start": 4653,
+      "end": 4673,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4293819888-p8-1115",
+      "citing_id": "W4293819888",
+      "page": 8,
+      "marker": "[14]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "heterogeneous graph encoding for the text-toSQL parsing. LGESQL [14] constructs an edge-centric graph from the node-centric graph",
+      "snippet_offset": 64,
+      "start": 1115,
+      "end": 1119,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4293819888-p8-2612",
+      "citing_id": "W4293819888",
+      "page": 8,
+      "marker": "[14]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "advanced studies, such as RAT-SQL [12] and LGESQL [14], also learn the structure of the schema",
+      "snippet_offset": 50,
+      "start": 2612,
+      "end": 2616,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4293819888-p13-1711",
+      "citing_id": "W4293819888",
+      "page": 13,
+      "marker": "[14]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "the context such as RATSQL [12] and LGESQL [14]. However, the static embedding methods are still",
+      "snippet_offset": 43,
+      "start": 1711,
+      "end": 1715,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4389519829-p2-3194",
+      "citing_id": "W4389519829",
+      "page": 2,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        9
+      ],
+      "start": 3194,
+      "end": 3210,
+      "snippet_offset": 38,
+      "snippet": "(Wang et al., 2020) and LGESQL model (Cao et al., 2021) are AST-based approaches, where AST is the",
+      "reference_label": "2021",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4389519829-p4-1501",
+      "citing_id": "W4389519829",
+      "page": 4,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        9
+      ],
+      "start": 1501,
+      "end": 1517,
+      "snippet_offset": 40,
+      "snippet": "(Bogin et al., 2019; Wang et al., 2020; Cao et al., 2021) is a commonly used algorithm for building",
+      "reference_label": "2021",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4402670291-p1-2368",
+      "citing_id": "W4402670291",
+      "page": 1,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 2368,
+      "end": 2384,
+      "snippet_offset": 37,
+      "snippet": "Yu et al., 2018a; Wang et al., 2020; Cao et al., 2021). Recently, Large Language Models (LLMs) have shown",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4402670291-p8-4573",
+      "citing_id": "W4402670291",
+      "page": 8,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 4573,
+      "end": 4589,
+      "snippet_offset": 41,
+      "snippet": "2020), SDSQL (Hui et al., 2021), LGESQL (Cao et al., 2021), S2SQL (Hui et al., 2022), and Proton",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4402671560-p9-828",
+      "citing_id": "W4402671560",
+      "page": 9,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 828,
+      "end": 844,
+      "snippet_offset": 40,
+      "snippet": "(Bogin et al., 2019; Wang et al., 2020; Cao et al., 2021; Hui et al., 2022; Li et al.,",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4221161254-p1-3010",
+      "citing_id": "W4221161254",
+      "page": 1,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        6
+      ],
+      "start": 3010,
+      "end": 3026,
+      "snippet_offset": 48,
+      "snippet": "have been further developed (Chen et al., 2021; Cao et al., 2021). It jointly models natural language question and",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4221161254-p2-2934",
+      "citing_id": "W4221161254",
+      "page": 2,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        6
+      ],
+      "start": 2934,
+      "end": 2950,
+      "snippet_offset": 35,
+      "snippet": "to the work of (Wang et al., 2020; Cao et al., 2021). 2.2 Question-Schema Interaction Graph The joint input",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4221161254-p3-90",
+      "citing_id": "W4221161254",
+      "page": 3,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        6
+      ],
+      "start": 90,
+      "end": 106,
+      "snippet_offset": 39,
+      "snippet": "(Shaw et al., 2018; Wang et al., 2020; Cao et al., 2021) models the graph G and computes the",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4221161254-p4-451",
+      "citing_id": "W4221161254",
+      "page": 4,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        6
+      ],
+      "start": 451,
+      "end": 467,
+      "snippet_offset": 32,
+      "snippet": "w/o DC 70.9 - LGESQL + ELECTRA (Cao et al., 2021) 75.1 72.0 S2SQL + ELECTRA 76.4 72.1",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4221161254-p4-1610",
+      "citing_id": "W4221161254",
+      "page": 4,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        6
+      ],
+      "start": 1610,
+      "end": 1626,
+      "snippet_offset": 44,
+      "snippet": "values mentioned in the question. • LGESQL (Cao et al., 2021) a line graph enModel Dev. RAT +",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4221161254-p5-4145",
+      "citing_id": "W4221161254",
+      "page": 5,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        6
+      ],
+      "start": 4145,
+      "end": 4161,
+      "snippet_offset": 47,
+      "snippet": "The most recent approaches (Wang et al., 2020; Cao et al., 2021) achieved the best performance through relation-aware transformer.",
+      "reference_label": "2021",
+      "reference_page": 6,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4398234583-p3-2565",
+      "citing_id": "W4398234583",
+      "page": 3,
+      "marker": "[1]",
+      "title_pages": [
+        13
+      ],
+      "snippet": "represent questions and schema, while RAT-SQL [31], LGESQL [1], and S 2SQL [13] employ graph neural",
+      "snippet_offset": 59,
+      "start": 2565,
+      "end": 2568,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        1
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4398234583-p3-4826",
+      "citing_id": "W4398234583",
+      "page": 3,
+      "marker": "[1]",
+      "title_pages": [
+        13
+      ],
+      "snippet": "encoder-only or encoder-decoder models (e.g. SyntaxSQLNet [36], LGESQL [1]). Recently, benefiting from the emergent abilities of",
+      "snippet_offset": 71,
+      "start": 4826,
+      "end": 4829,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        1
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4403344290-p8-5948",
+      "citing_id": "W4403344290",
+      "page": 8,
+      "marker": "[97]",
+      "title_pages": [
+        17
+      ],
+      "snippet": "provides better schema alignment for Text-toSQL tasks. LGESQL [97] uses graph representation learning for schema linking in",
+      "snippet_offset": 62,
+      "start": 5948,
+      "end": 5952,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        97
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4417222331-p1-2798",
+      "citing_id": "W4417222331",
+      "page": 1,
+      "marker": "Cao et al., 2021",
+      "title_pages": [
+        10
+      ],
+      "start": 2798,
+      "end": 2814,
+      "snippet_offset": 59,
+      "snippet": "and sophisticated reasoning over complex database schemas (Cao et al., 2021; Talaei et al., 2024; Pourreza & Rafiei,",
+      "reference_label": "2021",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4400909566-p12-1983",
+      "citing_id": "W4400909566",
+      "page": 12,
+      "marker": "[46]",
+      "title_pages": [
+        13
+      ],
+      "snippet": "[43], GNN [44], GlobalGNN [45] BIRDGE [19], LGESQL [46], S2SQL [47], RASAT [32] and Graphix-T5 [33]",
+      "snippet_offset": 51,
+      "start": 1983,
+      "end": 1987,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        46
+      ],
+      "excerpt_only": true
     }
   ],
   "evidence": [],
-  "decisions": []
+  "decisions": [],
+  "replay": {
+    "source": "20261216T154234520169Z",
+    "replayed_at": "2026-12-17T07:53:25.780251+00:00",
+    "seed": "W3175488485",
+    "source_hashes": {
+      "metadata.json": "9f7ce6b19debea571dabf2788a6a2bab7d3464ac8266ab93179ad6ef2709d596",
+      "bundle.json": "2d5a54aa6c3b2e75b23290ee0a4fc7ed6ccacb9e656b621f3b3cfc37bcabc194"
+    }
+  }
 }

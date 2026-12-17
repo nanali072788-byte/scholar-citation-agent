@@ -95,8 +95,22 @@ class ScholarTools:
         row = next((p for p in bundle["citing"] if p["id"] == paper_id), None)
         if not row:
             return dict(status="missing", contexts=[])
-        return dict(status=row["status"], url=row.get("checked_url"),
-                    contexts=[c for c in bundle["contexts"] if c["citing_id"] == paper_id])
+        source = "session"
+        # B requests 100 records with pdf_limit=0. An enlarged metadata pool
+        # must not hide locally checked texts for the same citation edge.
+        path = self.shared / (target_id + ".json")
+        if (self.mode == "auto" and row.get("status") in {"outside_budget", "no_link", "unsupported_source"}
+                and path.is_file()):
+            shared = load(path)
+            prior = next((p for p in shared["citing"] if p["id"] == paper_id), None)
+            if (shared["seed"]["id"] == target_id and prior and prior.get("checked_url")
+                    and all(not a.get("doi") or not b.get("doi") or a["doi"].lower() == b["doi"].lower()
+                            for a, b in [(bundle["seed"], shared["seed"]), (row, prior)])):
+                row, bundle, source = prior, shared, "shared_fallback"
+        contexts = [c for c in bundle["contexts"] if c["citing_id"] == paper_id]
+        return dict(status=row["status"], url=row.get("checked_url"), source=source,
+                    contexts=[c for c in contexts if c.get("binding") != "needs_review"],
+                    pending=[c for c in contexts if c.get("binding") == "needs_review"])
 
     def get_fulltext(self, paper_id):
         """Return the PDF path, never include a PDF in the shared export."""
@@ -110,11 +124,20 @@ class ScholarTools:
         if not url:
             return dict(status="missing")
         path = CACHE / (hashlib.sha256(url.encode()).hexdigest() + ".pdf")
-        if self.mode == "offline" and not path.exists():
+        if self.mode == "offline" and not path.is_file():
             return dict(status="not_cached", url=url)
         if self.mode != "offline":
             try:
                 path, _ = download(Client(), url)
             except FetchError as exc:
                 return dict(status="unavailable", error=str(exc))
-        return dict(status="ok", url=url, path=str(path))
+        expected = {p["sha256"] for p in rows if p["id"] == paper_id
+                    and p.get("checked_url") == url and p.get("sha256")}
+        with path.open("rb") as stream:
+            if stream.read(5) != b"%PDF-":
+                return dict(status="unavailable", url=url, error="invalid_pdf")
+            stream.seek(0)
+            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        if expected and checksum not in expected:
+            return dict(status="unavailable", url=url, error="snapshot_hash_mismatch")
+        return dict(status="ok", url=url, path=str(path), sha256=checksum)

@@ -83,8 +83,14 @@
         "background"
       ],
       "attempted_url": "https://arxiv.org/pdf/1708.02709",
-      "status": "parse_failed",
-      "error": "title_mismatch"
+      "title_check": "review_suffix_and_author",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/1708.02709",
+      "sha256": "034196ac49c23e1a79af646cc615572a84c82e1de9ba6cd34b0abe9e36746102",
+      "status": "matched"
     },
     {
       "id": "W2963206148",
@@ -568,7 +574,14 @@
         "methodology"
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/1901.07931",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/1901.07931",
+      "sha256": "96dd280cc1960fa75c1a1ff038b4774ed3eb0e6b21bd53f2d9a5b91b337d1141",
+      "status": "matched"
     },
     {
       "id": "W4240195433",
@@ -624,7 +637,14 @@
       "cited_by_count": 239,
       "pdf_url": "https://aclanthology.org/2020.sigdial-1.4.pdf",
       "source": "https://openalex.org/W3021096583",
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2020.sigdial-1.4.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2020.sigdial-1.4.pdf",
+      "sha256": "fd86f352832d4c8b3cb2b1e69897f550195b4131bf602c0f71bf87103641315b",
+      "status": "matched"
     },
     {
       "id": "W3156829097",
@@ -649,7 +669,14 @@
       "s2_intents": [
         "background"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2104.05565",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2104.05565",
+      "sha256": "77eeb9e6c2a01f09b813995179f69ece0b9f0e3c87b68f5b192ba98adb271aa9",
+      "status": "matched"
     },
     {
       "id": "W2572102653",
@@ -684,7 +711,22 @@
       "pdf_url": "https://arxiv.org/pdf/1506.06714",
       "source": "https://openalex.org/W2951580200",
       "arxiv_id": "1506.06714",
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/1506.06714",
+      "excluded": [
+        {
+          "page": 11,
+          "marker": "Young et al.2010",
+          "id": "W2951580200-p11-966",
+          "reason": "bibliography_entry"
+        }
+      ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/1506.06714",
+      "sha256": "ba2536942f3117d969ad5e8aaf852ac18163f8ace6ffc72da7225f6cb209c3ec",
+      "status": "matched"
     },
     {
       "id": "W2429300145",
@@ -709,7 +751,14 @@
       "s2_intents": [
         "background"
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/P16-2008.pdf",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/P16-2008.pdf",
+      "sha256": "5c91dc825875f4198c76ca7f7918cd564198ab280399e3e03b84cba44e8bebe5",
+      "status": "matched"
     }
   ],
   "coverage": {
@@ -726,19 +775,45 @@
       "with_contexts": 13,
       "has_more": false
     },
-    "pdf_attempted": 12,
-    "pdf_checked": 11,
-    "papers_with_hits": 11,
-    "marker_hits": 14,
+    "bindings": {
+      "reference_number": 3,
+      "title_year": 20
+    },
+    "excluded_markers": 1,
+    "linked_markers": 23,
+    "papers_with_links": 17,
+    "pdf_attempted": 17,
+    "pdf_checked": 17,
+    "papers_with_hits": 17,
+    "marker_hits": 23,
     "statuses": {
-      "parse_failed": 1,
-      "matched": 11,
+      "matched": 17,
       "no_link": 7,
-      "unsupported_source": 1,
-      "outside_budget": 5
-    }
+      "unsupported_source": 1
+    },
+    "original_verified": 14,
+    "original_retained": 14
   },
   "contexts": [
+    {
+      "id": "W2884001105-p18-3011",
+      "citing_id": "W2884001105",
+      "page": 18,
+      "marker": "[124, 125]",
+      "title_pages": [
+        30
+      ],
+      "snippet": "to carefully handle the state and action space [124, 125], which in the end may restrict expressive",
+      "snippet_offset": 47,
+      "start": 3011,
+      "end": 3021,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        124
+      ],
+      "excerpt_only": true
+    },
     {
       "id": "W2963206148-p2-1630",
       "citing_id": "W2963206148",
@@ -747,7 +822,13 @@
       "title_pages": [
         10
       ],
+      "start": 1630,
+      "end": 1648,
+      "snippet_offset": 46,
       "snippet": "Walker et al., 2003; Pieraccini et al., 2009; Young et al., 2010; Wang et al., 2011; Banchs and Li,",
+      "reference_label": "2010",
+      "reference_page": 10,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -758,7 +839,13 @@
       "title_pages": [
         11
       ],
+      "start": 1094,
+      "end": 1112,
+      "snippet_offset": 44,
       "snippet": "al., 2003; Pieraccini et al., 2009), POMDP (Young et al., 2010; Young et al., 2013; Ga ˇsic et",
+      "reference_label": "2010",
+      "reference_page": 11,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -769,7 +856,13 @@
       "title_pages": [
         10
       ],
+      "start": 1344,
+      "end": 1362,
+      "snippet_offset": 50,
       "snippet": "heuristic rules or templates (Levin et al., 2000; Young et al., 2010; Walker et al., 2003; Pieraccini et al.,",
+      "reference_label": "2010",
+      "reference_page": 10,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -777,8 +870,14 @@
       "citing_id": "W4290742115",
       "page": 2,
       "marker": "[117]",
-      "title_pages": [],
+      "title_pages": [
+        12
+      ],
       "snippet": "dialog state, facing with noisy conditions and ambiguity [117]. In Dialog State Track - ing Challenge",
+      "snippet_offset": 57,
+      "start": 4534,
+      "end": 4539,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         117
@@ -793,7 +892,13 @@
       "title_pages": [
         10
       ],
+      "start": 2031,
+      "end": 2049,
+      "snippet_offset": 46,
       "snippet": "(Walker et al., 2003), dialog state tracking (Young et al., 2010), and user modeling (Georgila et al., 2006),",
+      "reference_label": "2010",
+      "reference_page": 10,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -804,7 +909,13 @@
       "title_pages": [
         12
       ],
+      "start": 2157,
+      "end": 2175,
+      "snippet_offset": 49,
       "snippet": "representation of the state of the conversation (Young et al., 2010). This is a probability distribution over dialogue",
+      "reference_label": "2010",
+      "reference_page": 12,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -815,7 +926,13 @@
       "title_pages": [
         12
       ],
+      "start": 3036,
+      "end": 3054,
+      "snippet_offset": 53,
       "snippet": "(Bohus and Rudnicky, 2006; Williams and Young, 2007; Young et al., 2010). Modern dialogue management policies can learn to",
+      "reference_label": "2010",
+      "reference_page": 12,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -826,7 +943,13 @@
       "title_pages": [
         10
       ],
+      "start": 2053,
+      "end": 2071,
+      "snippet_offset": 51,
       "snippet": "people complete speciﬁc tasks in vertical domains (Young et al., 2010), while chatbots aim to naturally and meaningfully",
+      "reference_label": "2010",
+      "reference_page": 10,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -837,7 +960,13 @@
       "title_pages": [
         62
       ],
+      "start": 1048,
+      "end": 1066,
+      "snippet_offset": 61,
       "snippet": "system and subsequently ﬁlled a questionnaire. For instance, Young et al. (2010) recruited 36 subjects, which were given instructions",
+      "reference_label": "2010",
+      "reference_page": 62,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -848,7 +977,13 @@
       "title_pages": [
         62
       ],
+      "start": 862,
+      "end": 880,
+      "snippet_offset": 44,
       "snippet": "Table 3 shows the dialogue acts proposed by Young et al. (2010). Dialogue Act Description hello(a = x,b =",
+      "reference_label": "2010",
+      "reference_page": 62,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -859,7 +994,13 @@
       "title_pages": [
         62
       ],
+      "start": 1526,
+      "end": 1544,
+      "snippet_offset": 45,
       "snippet": "a dialogue Table 3 Dialogue acts proposed by Young et al. (2010). For instance, the inform act is used",
+      "reference_label": "2010",
+      "reference_page": 62,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -870,7 +1011,13 @@
       "title_pages": [
         94
       ],
+      "start": 219,
+      "end": 237,
+      "snippet_offset": 45,
       "snippet": "(Roy et al., 2000; Williams and Young, 2007; Young et al., 2010; Li et al., 2009; Gaˇsi´c and Young,",
+      "reference_label": "2010",
+      "reference_page": 94,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -881,7 +1028,13 @@
       "title_pages": [
         78
       ],
+      "start": 694,
+      "end": 712,
+      "snippet_offset": 49,
       "snippet": "also suffer from noisy conditions and ambiguity (Young et al., 2010). Recently, many neural trackers have emerged. Neural",
+      "reference_label": "2010",
+      "reference_page": 78,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -892,10 +1045,163 @@
       "title_pages": [
         8
       ],
+      "start": 1602,
+      "end": 1620,
+      "snippet_offset": 36,
       "snippet": "by an L2 norm is equally important (Young et al., 2009). In both cases, good quality state tracking",
+      "reference_label": "2009",
+      "reference_page": 8,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2914397182-p5-538",
+      "citing_id": "W2914397182",
+      "page": 5,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        75
+      ],
+      "start": 538,
+      "end": 556,
+      "snippet_offset": 52,
+      "snippet": "widely explored in dialogue systems research, e.g. (Young et al., 2010; Henderson et al., 2014; Wen et al.,",
+      "reference_label": "2010",
+      "reference_page": 75,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2914397182-p5-1143",
+      "citing_id": "W2914397182",
+      "page": 5,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        75
+      ],
+      "start": 1143,
+      "end": 1161,
+      "snippet_offset": 47,
+      "snippet": "and their values, e.g. (Mairesse et al., 2010; Young et al., 2010; Liu and Lane, 2016). 2 The list",
+      "reference_label": "2010",
+      "reference_page": 75,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2914397182-p5-1838",
+      "citing_id": "W2914397182",
+      "page": 5,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        75
+      ],
+      "start": 1838,
+      "end": 1856,
+      "snippet_offset": 50,
+      "snippet": "the utterance, such asinform, conﬁrm, or request (Young et al., 2010; Wen et al., 2015b; Liu and Lane,",
+      "reference_label": "2010",
+      "reference_page": 75,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2914397182-p8-351",
+      "citing_id": "W2914397182",
+      "page": 8,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        75
+      ],
+      "start": 351,
+      "end": 369,
+      "snippet_offset": 36,
+      "snippet": "in a textual form of dialogue acts (Young et al., 2010), such as the following: inform(type=hotel, pricerange=expensive) However,",
+      "reference_label": "2010",
+      "reference_page": 75,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W3021096583-p1-2038",
+      "citing_id": "W3021096583",
+      "page": 1,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        10
+      ],
+      "start": 2038,
+      "end": 2056,
+      "snippet_offset": 49,
+      "snippet": "information over the continuation of the dialog (Young et al., 2010). This task is called dialog state tracking",
+      "reference_label": "2010",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W3156829097-p18-2622",
+      "citing_id": "W3156829097",
+      "page": 18,
+      "marker": "[135, 142, 127, 143, 22]",
+      "title_pages": [
+        37
+      ],
+      "snippet": "learning-based conversational systems. For instance, POMDP-based conversational systems [135, 142, 127, 143, 22] emerged as a strategy to cope with uncertainty",
+      "snippet_offset": 88,
+      "start": 2622,
+      "end": 2646,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        142
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W2951580200-p2-2125",
+      "citing_id": "W2951580200",
+      "page": 2,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        11
+      ],
+      "start": 2125,
+      "end": 2143,
+      "snippet_offset": 46,
+      "snippet": "(Walker et al., 2003), dialog state tracking (Young et al., 2010), and user modeling (Georgila et al., 2006),",
+      "reference_label": "2010",
+      "reference_page": 11,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W2429300145-p1-3416",
+      "citing_id": "W2429300145",
+      "page": 1,
+      "marker": "Young et al., 2010",
+      "title_pages": [
+        7
+      ],
+      "start": 3416,
+      "end": 3434,
+      "snippet_offset": 41,
+      "snippet": "to our generator are dialogue acts (DA) (Young et al., 2010) representing an action, such as inform or",
+      "reference_label": "2010",
+      "reference_page": 7,
+      "binding": "title_year",
       "excerpt_only": true
     }
   ],
   "evidence": [],
-  "decisions": []
+  "decisions": [],
+  "replay": {
+    "source": "20261216T154217860076Z",
+    "replayed_at": "2026-12-17T07:53:24.875379+00:00",
+    "seed": "W2115101920",
+    "source_hashes": {
+      "metadata.json": "250988a4f8750a8f569a438cd5b9f08108ba76492abba876d5782b13d524ee66",
+      "bundle.json": "919c74c9211e430991a19673d95f29df972d8ba02c5eee438060374d48a3e252"
+    }
+  }
 }

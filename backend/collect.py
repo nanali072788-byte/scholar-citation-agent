@@ -42,7 +42,17 @@ def scan(bundle, folder, client, budget, marker=None):
             event(folder, "excluded", citing_id=row["id"], **conflict)
         event(folder, "pdf", citing_id=row["id"], status=row["status"],
               error=row.get("error"), cached=row.get("cached"))
+    summarize(bundle, attempted)
+
+
+def summarize(bundle, attempted):
     counts = Counter(row["status"] for row in bundle["citing"])
+    bundle["coverage"]["bindings"] = dict(Counter(
+        ctx.get("binding", "needs_review") for ctx in bundle["contexts"]))
+    bundle["coverage"]["excluded_markers"] = sum(len(p.get("excluded", [])) for p in bundle["citing"])
+    ready = [c for c in bundle["contexts"] if c.get("binding") in {"reference_number", "title_year"}]
+    bundle["coverage"]["linked_markers"] = len(ready)
+    bundle["coverage"]["papers_with_links"] = len({c["citing_id"] for c in ready})
     bundle["coverage"].update(pdf_attempted=attempted,
                               pdf_checked=sum(1 for row in bundle["citing"] if row.get("checked_url")),
                               papers_with_hits=counts["matched"], marker_hits=len(bundle["contexts"]),

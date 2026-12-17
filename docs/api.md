@@ -22,6 +22,8 @@
 
 ## A 输出的字段
 
+12 月 17 日更新见 [核查说明](audit.md)。正式样本中，HTTP bundle 的 contexts 包含待核记录。按 binding 筛选 title_year 和 reference_number 后再交接。Python 工具将 needs_review 放入 pending。start 和 end 是规范化页内字符的左闭右开区间，snippet_offset 是标记在摘录中的起点。
+
 - `works[]` 是待筛选作品。identity.author_id_match 和 affiliation_match 分别表示索引作者 ID、该作者署名机构是否匹配。机构缺失不等于同名误收。
 - `seed` 是本次实际查询的被引论文。以 seed.id 为准。scholar.seed_doi 只是配置中的默认示例。`seed.arxiv_id` 是 OpenAlex 记录的 arXiv 编号；预印本年份、S2 元数据年份与正式发表年份不同时记入 `seed.alternate_years`（如 F5-TTS 正式版 2025、预印本 2024），正文作者年份标记与同年后缀消歧会同时匹配这些年份。
 - `citing[]` 是引用论文。pdf_url 优先取 OpenAlex locations 中可直接下载的公开链接（ACL Anthology、arXiv），否则为索引链接；原索引链接记入 `index_pdf_url`，其余公开候选记入 `alternate_pdf_urls`，有 arXiv 编号时记入 `arxiv_id`。checked_url 是通过首页标题核对的链接。自动下载只支持部分 ACL Anthology 和 arXiv 链接。重复 ID 或相同 DOI 去重，不自动合并不同 DOI 的版本。按 DOI 或 arXiv 编号在 S2 的施引列表中匹配到的论文另附 `s2_contexts`（S2 抽取的引用语境片段，最多 5 条、每条截断 600 字符，仅供线索、无页码，不能替代 PDF 核对）、`s2_intents`（若有）和 `s2_is_influential`（仅当 S2 标记为 True 时出现）。`citation_check` 记录首页核对后实际使用的定位方式 `style`（author-year 或 numeric，未命中为 null）以及 `title_in_text`（目标标题是否出现在全文文本中）。

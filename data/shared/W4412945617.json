@@ -91,6 +91,64 @@
       "source": "https://openalex.org/W4409051416",
       "arxiv_id": "2503.20215",
       "attempted_url": "https://arxiv.org/pdf/2503.20215",
+      "excluded": [
+        {
+          "page": 7,
+          "marker": "Chen et al., 2024b",
+          "id": "W4409051416-p7-3472",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 15
+        },
+        {
+          "page": 7,
+          "marker": "Chen et al., 2024a",
+          "id": "W4409051416-p7-4111",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 15
+        },
+        {
+          "page": 9,
+          "marker": "Chen et al., 2025",
+          "id": "W4409051416-p9-525",
+          "reason": "competing_reference",
+          "expected": "2024c",
+          "reference_page": 15
+        },
+        {
+          "page": 9,
+          "marker": "Chen et al., 2025",
+          "id": "W4409051416-p9-814",
+          "reason": "competing_reference",
+          "expected": "2024c",
+          "reference_page": 15
+        },
+        {
+          "page": 9,
+          "marker": "Chen et al., 2025",
+          "id": "W4409051416-p9-1143",
+          "reason": "competing_reference",
+          "expected": "2024c",
+          "reference_page": 15
+        },
+        {
+          "page": 9,
+          "marker": "Chen et al., 2025",
+          "id": "W4409051416-p9-1402",
+          "reason": "competing_reference",
+          "expected": "2024c",
+          "reference_page": 15
+        },
+        {
+          "page": 9,
+          "marker": "Chen et al., 2025",
+          "id": "W4409051416-p9-1810",
+          "reason": "competing_reference",
+          "expected": "2024c",
+          "reference_page": 15
+        }
+      ],
       "citation_check": {
         "style": "author-year",
         "title_in_text": true
@@ -154,6 +212,24 @@
       ],
       "s2_is_influential": true,
       "attempted_url": "https://arxiv.org/pdf/2509.17765",
+      "excluded": [
+        {
+          "page": 9,
+          "marker": "Chen et al., 2024b",
+          "id": "W4415255153-p9-1886",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 21
+        },
+        {
+          "page": 9,
+          "marker": "Chen et al., 2024a",
+          "id": "W4415255153-p9-2657",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 21
+        }
+      ],
       "citation_check": {
         "style": "author-year",
         "title_in_text": true
@@ -217,6 +293,24 @@
       "source": "https://openalex.org/W7154947098",
       "arxiv_id": "2604.15804",
       "attempted_url": "https://arxiv.org/pdf/2604.15804",
+      "excluded": [
+        {
+          "page": 9,
+          "marker": "Chen et al., 2024b",
+          "id": "W7154947098-p9-2504",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 17
+        },
+        {
+          "page": 9,
+          "marker": "Chen et al., 2024a",
+          "id": "W7154947098-p9-3649",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 17
+        }
+      ],
       "citation_check": {
         "style": "author-year",
         "title_in_text": true
@@ -385,14 +479,16 @@
           "marker": "Chen et al., 2024a",
           "id": "W4415085369-p2-83",
           "reason": "reference_suffix_conflict",
-          "expected": "2024b"
+          "expected": "2024b",
+          "reference_page": 9
         },
         {
           "page": 3,
           "marker": "Chen et al., 2024a",
           "id": "W4415085369-p3-597",
           "reason": "reference_suffix_conflict",
-          "expected": "2024b"
+          "expected": "2024b",
+          "reference_page": 9
         }
       ],
       "citation_check": {
@@ -435,6 +531,24 @@
       "source": "https://openalex.org/W4407245277",
       "arxiv_id": "2502.04128",
       "attempted_url": "https://arxiv.org/pdf/2502.04128",
+      "excluded": [
+        {
+          "page": 8,
+          "marker": "Chen et al., 2024a",
+          "id": "W4407245277-p8-1799",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 11
+        },
+        {
+          "page": 9,
+          "marker": "Chen et al., 2024a",
+          "id": "W4407245277-p9-4288",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 11
+        }
+      ],
       "citation_check": {
         "style": "author-year",
         "title_in_text": true
@@ -503,14 +617,16 @@
           "marker": "Chen et al., 2024a",
           "id": "W4406840487-p12-2299",
           "reason": "reference_suffix_conflict",
-          "expected": "2024b"
+          "expected": "2024b",
+          "reference_page": 52
         },
         {
           "page": 47,
           "marker": "Chen et al., 2024a",
           "id": "W4406840487-p47-527",
           "reason": "reference_suffix_conflict",
-          "expected": "2024b"
+          "expected": "2024b",
+          "reference_page": 52
         }
       ],
       "citation_check": {
@@ -601,7 +717,24 @@
       "s2_contexts": [
         "For text-to-speech (TTS), we evaluate against Fish Speech (Liao et al., 2024) and F5-TTS (Chen et al., 2024b), CosyVoice (Du et al., 2024), FireRedTTS (Guo et al., 2024)."
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2510.01284",
+      "excluded": [
+        {
+          "page": 2,
+          "marker": "Chen et al., 2024a",
+          "id": "W4414815232-p2-4071",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 10
+        }
+      ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2510.01284",
+      "sha256": "668ceb5577873b0aa93d49ea26c9d1db2634829d95d14d0b607e5fd1e1fc08bf",
+      "status": "matched"
     },
     {
       "id": "W4407245114",
@@ -629,7 +762,14 @@
       "s2_contexts": [
         "Diffusion based on the non-causal attention transformer is the primary method employed[9, 14, 16, 29]."
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2502.03930",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2502.03930",
+      "sha256": "05fc0b6f3d79b9f21b5a7af6e9c7d6b3b7e607cf03557f2d03b6f0608e5df117",
+      "status": "matched"
     },
     {
       "id": "W4416037241",
@@ -658,7 +798,48 @@
         "Flow-based models (e.g., Matcha-TTS, F5-TTS) enable non-autoregressive, parallel synthesis with probabilistic control over acoustic features, improving speed and flexibility but increasing training complexity and dataset requirements."
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2025.emnlp-main.40.pdf",
+      "excluded": [
+        {
+          "page": 3,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416037241-p3-6774",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024d",
+          "reference_page": 11
+        },
+        {
+          "page": 3,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416037241-p3-7700",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024d",
+          "reference_page": 11
+        },
+        {
+          "page": 3,
+          "marker": "Chen et al., 2024c",
+          "id": "W4416037241-p3-7996",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024d",
+          "reference_page": 11
+        },
+        {
+          "page": 6,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416037241-p6-1115",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024d",
+          "reference_page": 11
+        }
+      ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2025.emnlp-main.40.pdf",
+      "sha256": "99b08bd400ae2e8581e67ac05770bb85793aefc5cb01ca8e460b6a9402be9631",
+      "status": "matched"
     },
     {
       "id": "W4417305271",
@@ -684,7 +865,14 @@
       "s2_contexts": [
         "Therefore, ofﬂine clustering is prone to discard these prosody characteristics."
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2502.06490",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2502.06490",
+      "sha256": "afd8c05a6bf56afd5b7560c716081cca6023953f1d89706543c463d52ba6e4a8",
+      "status": "matched"
     },
     {
       "id": "W4415337135",
@@ -710,7 +898,14 @@
       "source": "https://openalex.org/W4415337135",
       "index_pdf_url": "https://proceedings.iclr.cc/paper_files/paper/2026/file/f07e263e9856960eb7d96f5dc1c596dc-Paper-Conference.pdf",
       "arxiv_id": "2509.24650",
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2509.24650",
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2509.24650",
+      "sha256": "0b07e90f51cd6e6e56304ccafe59ba358056b29c7b10e104556c823c0fb21828",
+      "status": "matched"
     },
     {
       "id": "W4416416061",
@@ -745,7 +940,56 @@
         "To address these issues, some subsequent works explore solutions based on continuous vectors and non-autoregressive diffusion models (Shen et al., 2023; Matthew et al., 2023; Lee et al., 2024a; Eskimez et al., 2024; Yang et al., 2024d,b; Chen et al., 2024b)."
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2502.18924",
+      "excluded": [
+        {
+          "page": 1,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416416061-p1-2912",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 9
+        },
+        {
+          "page": 2,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416416061-p2-379",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 9
+        },
+        {
+          "page": 2,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416416061-p2-2632",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 9
+        },
+        {
+          "page": 6,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416416061-p6-1828",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 9
+        },
+        {
+          "page": 13,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416416061-p13-1372",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 9
+        }
+      ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2502.18924",
+      "sha256": "ac5246c08d78184c69f671147d182e2e4aa03c4f3bacaf0b311b7fb6e681ae40",
+      "status": "matched"
     },
     {
       "id": "W7148483669",
@@ -777,7 +1021,14 @@
         "Following the identical experimental setup in [16, 14], we use a 3-second audio prompt to generate 10-second audio clips, and report the real-time factor (RTF) across different batch sizes and inference steps."
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2604.00688",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2604.00688",
+      "sha256": "99a1f53c990b33df630d8f38fe5c6365f8c129e04501e40ce0c0d4daf07f7f1d",
+      "status": "matched"
     },
     {
       "id": "W7163894534",
@@ -815,7 +1066,32 @@
         "These approaches include both non-autoregressive diffusion models (Shen et al., 2023; Le et al., 2023; Chen et al., 2025b) and diffusion-autoregressive hybrids (Li et al., 2024; Jia et al., 2025; Peng et al., 2025; Wu et al., 2025; Turetzky et al., 2025)."
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2606.06928",
+      "excluded": [
+        {
+          "page": 3,
+          "marker": "Chen et al., 2025a",
+          "id": "W7163894534-p3-1033",
+          "reason": "reference_suffix_conflict",
+          "expected": "2025b",
+          "reference_page": 21
+        },
+        {
+          "page": 4,
+          "marker": "Chen et al., 2025a",
+          "id": "W7163894534-p4-3366",
+          "reason": "reference_suffix_conflict",
+          "expected": "2025b",
+          "reference_page": 21
+        }
+      ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2606.06928",
+      "sha256": "8810695d6ec785e5fc2ca20505ed8e9b75b0b5184ea663a40012943771032461",
+      "status": "matched"
     },
     {
       "id": "W4416034301",
@@ -844,7 +1120,112 @@
         "Speech Synthesis: We leveraged state-of-the-art TTS systems (Chen et al., 2024c; Du et al., 2024a,b; OpenAI, 2024b) to process the input text and generate the corresponding audio."
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://aclanthology.org/2025.findings-emnlp.933.pdf",
+      "excluded": [
+        {
+          "page": 1,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416034301-p1-2577",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 1,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416034301-p1-3591",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 2,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416034301-p2-3215",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 3,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416034301-p3-2857",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 5,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416034301-p5-1214",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 6,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416034301-p6-2442",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 11,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416034301-p11-3765",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 12,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416034301-p12-3815",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 12,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416034301-p12-4042",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 13,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416034301-p13-742",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 13,
+          "marker": "Chen et al., 2024a",
+          "id": "W4416034301-p13-2931",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        },
+        {
+          "page": 25,
+          "marker": "Chen et al., 2024b",
+          "id": "W4416034301-p25-2110",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024c",
+          "reference_page": 9
+        }
+      ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://aclanthology.org/2025.findings-emnlp.933.pdf",
+      "sha256": "c4b45aa6a7f7ed020ba7a74784ddff03b13374737d6ba45eb315cab928f65b45",
+      "status": "matched"
     },
     {
       "id": "W7138857012",
@@ -870,7 +1251,32 @@
         "We compared our model with state-of-the-art zeroshot TTS systems, including MaskGCT [10], F5-TTS [8], CosyVocie2 [7], SparkTTS [23] and the original IndexTTS [40] model.",
         "We then compared our results with four representative models, including MaskGCT [10], F5-TTS [8], CosyVoice2 [7], SparkTTS [23] and the original IndexTTS [40] model."
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2506.21619",
+      "excluded": [
+        {
+          "page": 1,
+          "marker": "Chen et al. 2024a",
+          "id": "W7138857012-p1-3117",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 8
+        },
+        {
+          "page": 2,
+          "marker": "Chen et al. 2024a",
+          "id": "W7138857012-p2-2917",
+          "reason": "reference_suffix_conflict",
+          "expected": "2024b",
+          "reference_page": 8
+        }
+      ],
+      "citation_check": {
+        "style": "author-year",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2506.21619",
+      "sha256": "41166cf522f56374d859867c16efd6d0d64bdb1c06bcaca610b1168aef5f6754",
+      "status": "matched"
     },
     {
       "id": "W7148430036",
@@ -900,7 +1306,14 @@
         "We also tested the ConvNext-based text condition refinement method proposed in [4]."
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2506.13053",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2506.13053",
+      "sha256": "d288761dc6f5fb090f5300d5c7956082a2c68495671d724cce2f416ebc80c9af",
+      "status": "matched"
     },
     {
       "id": "W4405355498",
@@ -945,7 +1358,14 @@
       "s2_contexts": [
         "An additional TTS thread ( e.g ., F5-TTS [20], MeloTTS [154]) will convert the text from the TTS Todo Queue into audio and send it to the frontend."
       ],
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2412.09596",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2412.09596",
+      "sha256": "58c3b5ae883dd77d8e7f15c9276ea6b4f9e7dc29e4bf0f73ad091bcf9da67178",
+      "status": "matched"
     },
     {
       "id": "W4413145486",
@@ -973,7 +1393,14 @@
         "Following prior works [3, 4], we evaluate performance on a cross-sentence task, where the model synthesizes a reading of a reference text in the style of a given speech prompt."
       ],
       "s2_is_influential": true,
-      "status": "outside_budget"
+      "attempted_url": "https://arxiv.org/pdf/2411.15262",
+      "citation_check": {
+        "style": "numeric",
+        "title_in_text": true
+      },
+      "checked_url": "https://arxiv.org/pdf/2411.15262",
+      "sha256": "262f73c56f748f0d0175e4d5e69efcd7ebbc7c07dd49f478cc79c521cedd438c",
+      "status": "matched"
     }
   ],
   "coverage": {
@@ -990,87 +1417,41 @@
       "with_contexts": 17,
       "has_more": false
     },
-    "pdf_attempted": 12,
-    "pdf_checked": 12,
-    "papers_with_hits": 11,
-    "marker_hits": 34,
+    "bindings": {
+      "title_year": 37,
+      "reference_number": 30,
+      "needs_review": 9
+    },
+    "excluded_markers": 43,
+    "linked_markers": 67,
+    "papers_with_links": 24,
+    "pdf_attempted": 25,
+    "pdf_checked": 25,
+    "papers_with_hits": 24,
+    "marker_hits": 76,
     "statuses": {
-      "matched": 11,
-      "unverified_edge": 1,
-      "outside_budget": 13
-    }
+      "matched": 24,
+      "unverified_edge": 1
+    },
+    "original_verified": 34,
+    "original_retained": 21
   },
   "contexts": [
-    {
-      "id": "W4409051416-p7-3472",
-      "citing_id": "W4409051416",
-      "page": 7,
-      "marker": "Chen et al., 2024b",
-      "title_pages": [],
-      "snippet": "al., 2024) for audio reasoning tasks, VoiceBench (Chen et al., 2024b) and a self-curated speech-instruction benchmark for voice-chatting",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4409051416-p7-4111",
-      "citing_id": "W4409051416",
-      "page": 7,
-      "marker": "Chen et al., 2024a",
-      "title_pages": [],
-      "snippet": "2023c), MMVet (Yu et al., 2024), MMStar (Chen et al., 2024a), MME (Fu et al., 2023), MuirBench (Wang",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4409051416-p9-525",
-      "citing_id": "W4409051416",
-      "page": 9,
-      "marker": "Chen et al., 2025",
-      "title_pages": [],
-      "snippet": "| - | 1.7 | - MinMo (Chen et al., 2025) - | - | 1.7 | 3.9",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4409051416-p9-814",
-      "citing_id": "W4409051416",
-      "page": 9,
-      "marker": "Chen et al., 2025",
-      "title_pages": [],
-      "snippet": "| 12.8 | 10.9 | 10.8 MinMo (Chen et al., 2025) 7.9 | 6.3 | 6.4 | 8.5",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4409051416-p9-1143",
-      "citing_id": "W4409051416",
-      "page": 9,
-      "marker": "Chen et al., 2025",
-      "title_pages": [],
-      "snippet": "et al., 2024) 4.4 | - MinMo (Chen et al., 2025) 3.0 | 3.8 Qwen2-Audio (Chu et al.,",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4409051416-p9-1402",
-      "citing_id": "W4409051416",
-      "page": 9,
-      "marker": "Chen et al., 2025",
-      "title_pages": [],
-      "snippet": "et al., 2024) 6.9 | - MinMo (Chen et al., 2025) 6.8 | 7.4 Qwen2.5-Omni-7B 5.9 | 7.7",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4409051416-p9-1810",
-      "citing_id": "W4409051416",
-      "page": 9,
-      "marker": "Chen et al., 2025",
-      "title_pages": [],
-      "snippet": "| - | 48.2 | 27.2 MinMo (Chen et al., 2025) - | 39.9 | 46.7 | 26.0",
-      "excerpt_only": true
-    },
     {
       "id": "W4409051416-p13-337",
       "citing_id": "W4409051416",
       "page": 13,
       "marker": "Chen et al., 2024c",
-      "title_pages": [],
+      "title_pages": [
+        15
+      ],
+      "start": 337,
+      "end": 355,
+      "snippet_offset": 30,
       "snippet": "2024) 1.97 | 2.19 | - F5-TTS (Chen et al., 2024c) 1.56 | 1.83 | 8.67 CosyVoice 2",
+      "reference_label": "2024c",
+      "reference_page": 15,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1078,26 +1459,16 @@
       "citing_id": "W4409051416",
       "page": 13,
       "marker": "Chen et al., 2024c",
-      "title_pages": [],
+      "title_pages": [
+        15
+      ],
+      "start": 833,
+      "end": 851,
+      "snippet_offset": 32,
       "snippet": "2024) 0.730 | 0.710 | - F5-TTS (Chen et al., 2024c) 0.741 | 0.647 | 0.713 CosyVoice 2",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4415255153-p9-1886",
-      "citing_id": "W4415255153",
-      "page": 9,
-      "marker": "Chen et al., 2024b",
-      "title_pages": [],
-      "snippet": "al., 2025a) for audio reasoning tasks, VoiceBench (Chen et al., 2024b) for voice-chatting tasks. We also employ multiple",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4415255153-p9-2657",
-      "citing_id": "W4415255153",
-      "page": 9,
-      "marker": "Chen et al., 2024a",
-      "title_pages": [],
-      "snippet": "answering, the model is evaluated on MMStar (Chen et al., 2024a), HallusionBench (Guan et al., 2024), and MM-MT-Bench",
+      "reference_label": "2024c",
+      "reference_page": 15,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1105,8 +1476,16 @@
       "citing_id": "W4415255153",
       "page": 13,
       "marker": "Chen et al., 2024c",
-      "title_pages": [],
+      "title_pages": [
+        21
+      ],
+      "start": 3139,
+      "end": 3157,
+      "snippet_offset": 34,
       "snippet": "et al., 2024) 1.97 | 2.19 F5-TTS (Chen et al., 2024c) 1.56 | 1.83 Spark TTS (Wang et",
+      "reference_label": "2024c",
+      "reference_page": 21,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1118,6 +1497,10 @@
         17
       ],
       "snippet": "TTS models, such as E2 TTS [31], F5-TTS [32] and Seed-TTS [33]. In these models, input text",
+      "snippet_offset": 40,
+      "start": 650,
+      "end": 654,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         32
@@ -1133,6 +1516,10 @@
         17
       ],
       "snippet": "0.730 2.19 0.710 - - F5-TTS (32 NFE) [32] 1.56 0.741 (0.794) 1.83 0.647 (0.742) 8.67 0.713",
+      "snippet_offset": 37,
+      "start": 2015,
+      "end": 2019,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         32
@@ -1140,30 +1527,20 @@
       "excerpt_only": true
     },
     {
-      "id": "W7154947098-p9-2504",
-      "citing_id": "W7154947098",
-      "page": 9,
-      "marker": "Chen et al., 2024b",
-      "title_pages": [],
-      "snippet": "music. Dialogue performance is evaluated via VoiceBench (Chen et al., 2024b), URO-Bench-pro (Yan et al., 2025), SpeechRole (Jiang",
-      "excerpt_only": true
-    },
-    {
-      "id": "W7154947098-p9-3649",
-      "citing_id": "W7154947098",
-      "page": 9,
-      "marker": "Chen et al., 2024a",
-      "title_pages": [],
-      "snippet": "on RealWorldQA (Zhang et al., 2024), MMStar (Chen et al., 2024a), HallusionBench (Guan et al., 2024), and SimpleVQA",
-      "excerpt_only": true
-    },
-    {
       "id": "W7154947098-p13-1703",
       "citing_id": "W7154947098",
       "page": 13,
       "marker": "Chen et al., 2024c",
-      "title_pages": [],
+      "title_pages": [
+        17
+      ],
+      "start": 1703,
+      "end": 1721,
+      "snippet_offset": 34,
       "snippet": "et al., 2024) 1.97 | 2.19 F5-TTS (Chen et al., 2024c) 1.56 | 1.83 Spark TTS (Wang et",
+      "reference_label": "2024c",
+      "reference_page": 17,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1175,6 +1552,10 @@
         20
       ],
       "snippet": "automatically learn internal alignments between speech and text [18–26], and coarse-to-fine hybrid systems that use auto-regressive",
+      "snippet_offset": 64,
+      "start": 2801,
+      "end": 2808,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         25
@@ -1190,6 +1571,10 @@
         20
       ],
       "snippet": "CFM, we adopt the recent diffusion transformer (DiT) [25, 44] as the backbone, increasing the number of parameters",
+      "snippet_offset": 53,
+      "start": 1449,
+      "end": 1457,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         25
@@ -1205,6 +1590,10 @@
         20
       ],
       "snippet": "models include MaskGCT [15], E2 TTS [24], F5-TTS [25], and F5R-TTS [37], while autoregressive (AR) baselines",
+      "snippet_offset": 49,
+      "start": 3516,
+      "end": 3520,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         25
@@ -1220,6 +1609,10 @@
         20
       ],
       "snippet": "0.730 2.19 0.710 - - F5-TTS (32 NFE)[25] 1.56 0.741 (0.794) 1.83 0.647 (0.742) 8.67 0.713",
+      "snippet_offset": 36,
+      "start": 311,
+      "end": 315,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         25
@@ -1231,8 +1624,16 @@
       "citing_id": "W7125488158",
       "page": 1,
       "marker": "Chen et al., 2024",
-      "title_pages": [],
+      "title_pages": [
+        12
+      ],
+      "start": 2132,
+      "end": 2149,
+      "snippet_offset": 41,
       "snippet": "Yang et al., 2023; Eskimez et al., 2024; Chen et al., 2024; Du et al., 2024a; Wang et al.,",
+      "reference_label": "2024",
+      "reference_page": 12,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1240,8 +1641,16 @@
       "citing_id": "W7125488158",
       "page": 8,
       "marker": "Chen et al., 2024",
-      "title_pages": [],
+      "title_pages": [
+        12
+      ],
+      "start": 385,
+      "end": 402,
+      "snippet_offset": 34,
       "snippet": "et al., 2024) 1.97 | 2.19 F5-TTS (Chen et al., 2024) 1.56 | 1.83 Spark TTS (Wang et",
+      "reference_label": "2024",
+      "reference_page": 12,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1252,7 +1661,13 @@
       "title_pages": [
         9
       ],
+      "start": 3443,
+      "end": 3461,
+      "snippet_offset": 45,
       "snippet": "(Anastassiou et al., 2024; Du et al., 2024b; Chen et al., 2024b; Ye et al., 2024a). Despite the remarkable",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1263,7 +1678,13 @@
       "title_pages": [
         9
       ],
+      "start": 3245,
+      "end": 3263,
+      "snippet_offset": 38,
       "snippet": "while it ranks second only to F5-TTS (Chen et al., 2024b) for English WER. This high intelligibility is",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1274,7 +1695,13 @@
       "title_pages": [
         9
       ],
+      "start": 2082,
+      "end": 2100,
+      "snippet_offset": 49,
       "snippet": "Mel spectrograms as acoustic features. • F5-TTS (Chen et al., 2024b): A flow matching-based method that also uses",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1285,29 +1712,13 @@
       "title_pages": [
         11
       ],
+      "start": 958,
+      "end": 976,
+      "snippet_offset": 40,
       "snippet": "(Eskimez et al., 2024), F5TTS (32 NFE) (Chen et al., 2024b), CosyV oice (Du et al., 2024a), CosyV",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4407245277-p8-1799",
-      "citing_id": "W4407245277",
-      "page": 8,
-      "marker": "Chen et al., 2024a",
-      "title_pages": [
-        11
-      ],
-      "snippet": "(Wang et al., 2023), V ALL-E 2 (Chen et al., 2024a), V oicebox (Le et al., 2024), and",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4407245277-p9-4288",
-      "citing_id": "W4407245277",
-      "page": 9,
-      "marker": "Chen et al., 2024a",
-      "title_pages": [
-        11
-      ],
-      "snippet": "and zero-shot voice cloning (Wang et al., 2023; Chen et al., 2024a). V ALL-E (Wang et al., 2023) pioneered",
+      "reference_label": "2024b",
+      "reference_page": 11,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1318,7 +1729,13 @@
       "title_pages": [
         52
       ],
+      "start": 2271,
+      "end": 2289,
+      "snippet_offset": 57,
       "snippet": "systems leverage Diffusion Transformer with ConvNeXt V2 (Chen et al., 2024b) for better text-speech alignment during in-context learning,",
+      "reference_label": "2024b",
+      "reference_page": 52,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1329,7 +1746,13 @@
       "title_pages": [
         52
       ],
+      "start": 666,
+      "end": 684,
+      "snippet_offset": 57,
       "snippet": "mel spectrogram using diffusion transformer model (DiT) (Chen et al., 2024b; Eskimez et al., 2024). To generate the",
+      "reference_label": "2024b",
+      "reference_page": 52,
+      "binding": "title_year",
       "excerpt_only": true
     },
     {
@@ -1341,6 +1764,10 @@
         44
       ],
       "snippet": "ChatTTS9, FishSpeech10, ParlerTTS [141], MaskGCT [217] and F5-TTS [30]. In addition, there has been significant progress",
+      "snippet_offset": 66,
+      "start": 2640,
+      "end": 2644,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         30
@@ -1356,6 +1783,10 @@
         44
       ],
       "snippet": "method also utilized in recent speech synthesis work [30]. Moshi [44], on the other hand, uses",
+      "snippet_offset": 53,
+      "start": 973,
+      "end": 977,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         30
@@ -1371,13 +1802,1003 @@
         13
       ],
       "snippet": "speaker similarity in many zero-shot TTS models[ 22][23][24][25], but seldom used in VC task. By",
+      "snippet_offset": 60,
+      "start": 2448,
+      "end": 2452,
+      "binding": "reference_number",
       "style": "numeric",
       "reference_numbers": [
         25
       ],
       "excerpt_only": true
+    },
+    {
+      "id": "W4414815232-p2-2284",
+      "citing_id": "W4414815232",
+      "page": 2,
+      "marker": "Chen et al., 2025b",
+      "title_pages": [
+        10
+      ],
+      "start": 2284,
+      "end": 2302,
+      "snippet_offset": 48,
+      "snippet": "MLLM in place of T5, while HunyuanVideo-Avatar (Chen et al., 2025b) augments character and emotion by prepending a",
+      "reference_label": "2024b",
+      "reference_page": 10,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4414815232-p2-2654",
+      "citing_id": "W4414815232",
+      "page": 2,
+      "marker": "Chen et al., 2025a",
+      "title_pages": [
+        10
+      ],
+      "start": 2654,
+      "end": 2672,
+      "snippet_offset": 52,
+      "snippet": "text, and reference image tokens. ByteDance’s HuMo (Chen et al., 2025a) fine-tunes Wan 2.1 in two stages, first",
+      "reference_label": "2024b",
+      "reference_page": 10,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4414815232-p7-1387",
+      "citing_id": "W4414815232",
+      "page": 7,
+      "marker": "Chen et al., 2024b",
+      "title_pages": [
+        10
+      ],
+      "start": 1387,
+      "end": 1405,
+      "snippet_offset": 39,
+      "snippet": "Speech (Liao et al., 2024) and F5-TTS (Chen et al., 2024b), CosyV oice (Du et al., 2024), FireRedTTS",
+      "reference_label": "2024b",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4414815232-p8-1726",
+      "citing_id": "W4414815232",
+      "page": 8,
+      "marker": "Chen et al. (2024b",
+      "title_pages": [
+        10
+      ],
+      "start": 1726,
+      "end": 1744,
+      "snippet_offset": 53,
+      "snippet": "2024), and baseline results are directly copied from Chen et al. (2024b) Type Model T2A Metrics TTS Metric FDPANNs",
+      "reference_label": "2024b",
+      "reference_page": 10,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4407245114-p3-1215",
+      "citing_id": "W4407245114",
+      "page": 3,
+      "marker": "[9, 14, 16, 29]",
+      "title_pages": [
+        14
+      ],
+      "snippet": "non-causal attention transformer is the primary method employed[9, 14, 16, 29]. Additionally, some approaches[33, 43, 50, 57] directly",
+      "snippet_offset": 63,
+      "start": 1215,
+      "end": 1230,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        9
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416037241-p2-1820",
+      "citing_id": "W4416037241",
+      "page": 2,
+      "marker": "Chen et al., 2025",
+      "title_pages": [
+        11
+      ],
+      "start": 1820,
+      "end": 1837,
+      "snippet_offset": 43,
+      "snippet": "duration (Wang et al., 2025a), and energy (Chen et al., 2025). Prosody control ensures naturalness and expressiveness in",
+      "reference_label": "2024d",
+      "reference_page": 11,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416037241-p2-3049",
+      "citing_id": "W4416037241",
+      "page": 2,
+      "marker": "Chen et al., 2024d",
+      "title_pages": [
+        11
+      ],
+      "start": 3049,
+      "end": 3067,
+      "snippet_offset": 45,
+      "snippet": "(Di et al., 2024), or codeswitched contexts (Chen et al., 2024d). It facilitates cross-lingual communication, multilingual agents, and",
+      "reference_label": "2024d",
+      "reference_page": 11,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416037241-p3-4628",
+      "citing_id": "W4416037241",
+      "page": 3,
+      "marker": "Chen et al., 2025",
+      "title_pages": [
+        11
+      ],
+      "start": 4628,
+      "end": 4645,
+      "snippet_offset": 58,
+      "snippet": "Transformer + Diffusion HiFi-GAN MelS 2025.01 DrawSpeech (Chen et al., 2025) ✓ ✓ Diffusion HiFi-GAN MelS 2025.01 ProEmo",
+      "reference_label": "2024d",
+      "reference_page": 11,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416037241-p4-1639",
+      "citing_id": "W4416037241",
+      "page": 4,
+      "marker": "Chen et al., 2024d",
+      "title_pages": [
+        11
+      ],
+      "start": 1639,
+      "end": 1657,
+      "snippet_offset": 63,
+      "snippet": "to generate mel-spectrograms with human-level quality. F5-TTS (Chen et al., 2024d) builds on this with ConvNeXt v2 (Woo",
+      "reference_label": "2024d",
+      "reference_page": 11,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416037241-p5-3743",
+      "citing_id": "W4416037241",
+      "page": 5,
+      "marker": "Chen et al., 2025",
+      "title_pages": [
+        11
+      ],
+      "start": 3743,
+      "end": 3760,
+      "snippet_offset": 49,
+      "snippet": "and style via guiding scale factors. DrawSpeech (Chen et al., 2025) lets users sketch prosody contours, which are",
+      "reference_label": "2024d",
+      "reference_page": 11,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416037241-p6-176",
+      "citing_id": "W4416037241",
+      "page": 6,
+      "marker": "Chen et al., 2025",
+      "title_pages": [
+        11
+      ],
+      "start": 176,
+      "end": 193,
+      "snippet_offset": 54,
+      "snippet": "2025a), DiffStyleTTS (Liu et al., 2025a), DrawSpeech (Chen et al., 2025), Cauliflow (Abbas et al., 2022), DurIAN-E (Gu",
+      "reference_label": "2024d",
+      "reference_page": 11,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416037241-p9-3303",
+      "citing_id": "W4416037241",
+      "page": 9,
+      "marker": "Chen et al., 2024d",
+      "title_pages": [
+        11
+      ],
+      "start": 3303,
+      "end": 3321,
+      "snippet_offset": 56,
+      "snippet": "style transfer without fine-tuning (Wang et al., 2025b; Chen et al., 2024d; Du et al., 2024), yet struggles with",
+      "reference_label": "2024d",
+      "reference_page": 11,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4417305271-p15-6369",
+      "citing_id": "W4417305271",
+      "page": 15,
+      "marker": "[253]",
+      "title_pages": [
+        22
+      ],
+      "snippet": "or flow matching-based models, including non-autoregressive models [250]–[253] or autoregressive models [254]–[258]. They",
+      "snippet_offset": 73,
+      "start": 6369,
+      "end": 6374,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        253
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415337135-p3-984",
+      "citing_id": "W4415337135",
+      "page": 3,
+      "marker": "Chen et al., 2025",
+      "title_pages": [
+        16
+      ],
+      "start": 984,
+      "end": 1001,
+      "snippet_offset": 48,
+      "snippet": "(Borsos et al., 2023a; Kharitonov et al., 2023; Chen et al., 2025; Wang et al.; Peng et al., 2024)",
+      "reference_label": "2024",
+      "reference_page": 16,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415337135-p3-2500",
+      "citing_id": "W4415337135",
+      "page": 3,
+      "marker": "Chen et al., 2024",
+      "title_pages": [
+        16
+      ],
+      "start": 2500,
+      "end": 2517,
+      "snippet_offset": 37,
+      "snippet": "(Shen et al., 2023; Le et al., 2023; Chen et al., 2024) and autoregressive methods(Li et al., 2024; Jia",
+      "reference_label": "2024",
+      "reference_page": 16,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415337135-p4-1428",
+      "citing_id": "W4415337135",
+      "page": 4,
+      "marker": "Chen et al., 2025",
+      "title_pages": [
+        16
+      ],
+      "start": 1428,
+      "end": 1445,
+      "snippet_offset": 36,
+      "snippet": "(Borsos et al., 2023a) and V ALL-E (Chen et al., 2025) pioneered this direction by framing audio generation",
+      "reference_label": "2024",
+      "reference_page": 16,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415337135-p4-4333",
+      "citing_id": "W4415337135",
+      "page": 4,
+      "marker": "Chen et al., 2024",
+      "title_pages": [
+        16
+      ],
+      "start": 4333,
+      "end": 4350,
+      "snippet_offset": 64,
+      "snippet": "apply diffusion directly on continuous representations. F5-TTS (Chen et al., 2024) advanced flow-matching for efficient synthesis. Autoregressive paradigms,",
+      "reference_label": "2024",
+      "reference_page": 16,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415337135-p10-185",
+      "citing_id": "W4415337135",
+      "page": 10,
+      "marker": "Chen et al., 2024",
+      "title_pages": [
+        16
+      ],
+      "start": 185,
+      "end": 202,
+      "snippet_offset": 46,
+      "snippet": "al., 2024a,b), MaskGCT (Wang et al.), F5-TTS (Chen et al., 2024), SparkTTS (Wang et al., 2025b), FireRedTTS series",
+      "reference_label": "2024",
+      "reference_page": 16,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4415337135-p10-2973",
+      "citing_id": "W4415337135",
+      "page": 10,
+      "marker": "Chen et al., 2024",
+      "title_pages": [
+        16
+      ],
+      "start": 2973,
+      "end": 2990,
+      "snippet_offset": 32,
+      "snippet": "1.65 69.2 0.83 78.3 - - F5-TTS (Chen et al., 2024) 0.3B ✓ 2.00 67.0 1.53 76.0 8.67",
+      "reference_label": "2024",
+      "reference_page": 16,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416416061-p2-2516",
+      "citing_id": "W4416416061",
+      "page": 2,
+      "marker": "Chen et al., 2024b",
+      "title_pages": [
+        9
+      ],
+      "start": 2516,
+      "end": 2534,
+      "snippet_offset": 36,
+      "snippet": "Ju et al., 2024; Meng et al., 2024; Chen et al., 2024b) aims to synthesize unseen voices with speech",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416416061-p2-3178",
+      "citing_id": "W4416416061",
+      "page": 2,
+      "marker": "Chen et al., 2024b",
+      "title_pages": [
+        9
+      ],
+      "start": 3178,
+      "end": 3196,
+      "snippet_offset": 44,
+      "snippet": "Eskimez et al., 2024; Yang et al., 2024d,b; Chen et al., 2024b). These works can be categorized into two",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416416061-p5-2335",
+      "citing_id": "W4416416061",
+      "page": 5,
+      "marker": "Chen et al., 2024b",
+      "title_pages": [
+        9
+      ],
+      "start": 2335,
+      "end": 2353,
+      "snippet_offset": 54,
+      "snippet": "2) the LibriSpeech-PC test-clean set following F5TTS (Chen et al., 2024b) for zero-shot TTS evaluation; 3) the L2-arctic",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416416061-p6-1144",
+      "citing_id": "W4416416061",
+      "page": 6,
+      "marker": "Chen et al., 2024b",
+      "title_pages": [
+        9
+      ],
+      "start": 1144,
+      "end": 1162,
+      "snippet_offset": 55,
+      "snippet": "on the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b). #Params denotes the number of parameters. ples",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416416061-p6-2033",
+      "citing_id": "W4416416061",
+      "page": 6,
+      "marker": "Chen et al., 2024b",
+      "title_pages": [
+        9
+      ],
+      "start": 2033,
+      "end": 2051,
+      "snippet_offset": 39,
+      "snippet": "MaskGCT (Wang et al., 2024); 7) F5TTS (Chen et al., 2024b); 8) E2 TTS (Eskimez et al., 2024).",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416416061-p13-2960",
+      "citing_id": "W4416416061",
+      "page": 13,
+      "marker": "Chen et al., 2024b",
+      "title_pages": [
+        9
+      ],
+      "start": 2960,
+      "end": 2978,
+      "snippet_offset": 50,
+      "snippet": "objective evaluations from their paper. • F5-TTS (Chen et al., 2024b) proposes a fully non-autoregressive text-to-speech system based",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416416061-p19-621",
+      "citing_id": "W4416416061",
+      "page": 19,
+      "marker": "Chen et al., 2024b",
+      "title_pages": [
+        9
+      ],
+      "start": 621,
+      "end": 639,
+      "snippet_offset": 43,
+      "snippet": "we used the official checkpoint of F5-TTS (Chen et al., 2024b) and the E2-TTS (Eskimez et al., 2024)",
+      "reference_label": "2024b",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148483669-p1-2194",
+      "citing_id": "W7148483669",
+      "page": 1,
+      "marker": "[12, 13, 14]",
+      "title_pages": [
+        12
+      ],
+      "snippet": "8, 9, 10, 11] and non-autoregressive (NAR) models [12, 13, 14]. NAR models offer advantages in both inference",
+      "snippet_offset": 50,
+      "start": 2194,
+      "end": 2206,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148483669-p1-2332",
+      "citing_id": "W7148483669",
+      "page": 1,
+      "marker": "[12, 14, 15]",
+      "title_pages": [
+        12
+      ],
+      "snippet": "parallel decoding) and robustness (owing to bidirectional context) [12, 14, 15]. Within NAR frameworks, models can be broadly",
+      "snippet_offset": 67,
+      "start": 2332,
+      "end": 2344,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148483669-p1-2432",
+      "citing_id": "W7148483669",
+      "page": 1,
+      "marker": "[14, 16, 17, 18]",
+      "title_pages": [
+        12
+      ],
+      "snippet": "frameworks, models can be broadly categorized into continuous-latent-based [14, 16, 17, 18] and discrete-token-based [19]. The latter was shown to",
+      "snippet_offset": 75,
+      "start": 2432,
+      "end": 2448,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148483669-p7-15",
+      "citing_id": "W7148483669",
+      "page": 7,
+      "marker": "[50, 14]",
+      "title_pages": [
+        12
+      ],
+      "snippet": "•LibriSpeech-PC[50, 14]: A standard English zero-shot TTS benchmark. •Seed-TTS[2]:",
+      "snippet_offset": 15,
+      "start": 15,
+      "end": 23,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148483669-p7-1795",
+      "citing_id": "W7148483669",
+      "page": 7,
+      "marker": "[14]",
+      "title_pages": [
+        12
+      ],
+      "snippet": "models. OmniV oice-Emilia surpasses all NAR baselines (F5-TTS [14], ZipV oice [16], MaskGCT [19]) trained on",
+      "snippet_offset": 62,
+      "start": 1795,
+      "end": 1799,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148483669-p11-327",
+      "citing_id": "W7148483669",
+      "page": 11,
+      "marker": "[16, 14]",
+      "title_pages": [
+        12
+      ],
+      "snippet": "inference framework. Following the identical experimental setup in [16, 14], we use a 3-second audio prompt to",
+      "snippet_offset": 67,
+      "start": 327,
+      "end": 335,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        14
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7163894534-p3-2487",
+      "citing_id": "W7163894534",
+      "page": 3,
+      "marker": "Chen et al., 2025b",
+      "title_pages": [
+        21
+      ],
+      "start": 2487,
+      "end": 2505,
+      "snippet_offset": 37,
+      "snippet": "(Shen et al., 2023; Le et al., 2023; Chen et al., 2025b) and diffusion-autoregressive hybrids (Li et al., 2024;",
+      "reference_label": "2025b",
+      "reference_page": 21,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7163894534-p5-4685",
+      "citing_id": "W7163894534",
+      "page": 5,
+      "marker": "Chen et al., 2025b",
+      "title_pages": [
+        21
+      ],
+      "start": 4685,
+      "end": 4703,
+      "snippet_offset": 39,
+      "snippet": "TTS (Eskimez et al., 2024) and F5-TTS (Chen et al., 2025b), which remove explicit alignment and duration modules,",
+      "reference_label": "2025b",
+      "reference_page": 21,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7163894534-p12-595",
+      "citing_id": "W7163894534",
+      "page": 12,
+      "marker": "Chen et al., 2025b",
+      "title_pages": [
+        21
+      ],
+      "start": 595,
+      "end": 613,
+      "snippet_offset": 48,
+      "snippet": "sampling and CFG-Zero*. We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise",
+      "reference_label": "2025b",
+      "reference_page": 21,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7163894534-p13-800",
+      "citing_id": "W7163894534",
+      "page": 13,
+      "marker": "Chen et al., 2025b",
+      "title_pages": [
+        21
+      ],
+      "start": 800,
+      "end": 818,
+      "snippet_offset": 45,
+      "snippet": "73.8 0.87 79.7 5.71 78.6 Open-source F5-TTS (Chen et al., 2025b) 0.3B ✓ 2.00 67.0 1.53 76.0 8.67",
+      "reference_label": "2025b",
+      "reference_page": 21,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416034301-p5-3247",
+      "citing_id": "W4416034301",
+      "page": 5,
+      "marker": "Chen et al., 2024c",
+      "title_pages": [
+        9
+      ],
+      "start": 3247,
+      "end": 3265,
+      "snippet_offset": 60,
+      "snippet": "Speech Synthesis: We leveraged state-of-theart TTS systems (Chen et al., 2024c; Du et al., 2024a,b; OpenAI, 2024b) to",
+      "reference_label": "2024c",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W4416034301-p6-1594",
+      "citing_id": "W4416034301",
+      "page": 6,
+      "marker": "Chen et al., 2024c",
+      "title_pages": [
+        9
+      ],
+      "start": 1594,
+      "end": 1612,
+      "snippet_offset": 65,
+      "snippet": "its widespread adoption in text-to-speech evaluation literature (Chen et al., 2024c). First Packet Latency In real-time voice conversations,",
+      "reference_label": "2024c",
+      "reference_page": 9,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7138857012-p1-3201",
+      "citing_id": "W7138857012",
+      "page": 1,
+      "marker": "Chen et al. 2025",
+      "title_pages": [
+        8
+      ],
+      "start": 3201,
+      "end": 3217,
+      "snippet_offset": 47,
+      "snippet": "Guo et al. 2024) and non-autoregressive (NAR) (Chen et al. 2025; Lee et al. 2024; Shen et al.",
+      "reference_label": "2024b",
+      "reference_page": 8,
+      "binding": "needs_review",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7138857012-p1-3670",
+      "citing_id": "W7138857012",
+      "page": 1,
+      "marker": "Chen et al. 2024b",
+      "title_pages": [
+        8
+      ],
+      "start": 3670,
+      "end": 3687,
+      "snippet_offset": 39,
+      "snippet": "MaskGCT (Wang et al. 2024) and F5-TTS (Chen et al. 2024b) enable fast inference via parallel decoding and",
+      "reference_label": "2024b",
+      "reference_page": 8,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7138857012-p2-2778",
+      "citing_id": "W7138857012",
+      "page": 2,
+      "marker": "Chen et al. 2024b",
+      "title_pages": [
+        8
+      ],
+      "start": 2778,
+      "end": 2795,
+      "snippet_offset": 57,
+      "snippet": "flow modeling for phoneme-level durations, while F5-TTS (Chen et al. 2024b) estimates durations via text-speech length ratios. Autoregressive",
+      "reference_label": "2024b",
+      "reference_page": 8,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7138857012-p5-3253",
+      "citing_id": "W7138857012",
+      "page": 5,
+      "marker": "Chen et al. 2024b",
+      "title_pages": [
+        8
+      ],
+      "start": 3253,
+      "end": 3270,
+      "snippet_offset": 46,
+      "snippet": "including MaskGCT (Wang et al. 2024), F5-TTS (Chen et al. 2024b), CosyV ocie2 (Du et al. 2024b), SparkTTS",
+      "reference_label": "2024b",
+      "reference_page": 8,
+      "binding": "title_year",
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p1-2597",
+      "citing_id": "W7148430036",
+      "page": 1,
+      "marker": "[4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "models, has been widely adopted in TTS [2]–[4], [13], [14] due to its reduced sampling",
+      "snippet_offset": 43,
+      "start": 2597,
+      "end": 2600,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p1-4104",
+      "citing_id": "W7148430036",
+      "page": 1,
+      "marker": "[4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "results in suboptimal speech-text alignment and compromised intelligibility [4], to ensure the intelligibility of ZipV oice,",
+      "snippet_offset": 76,
+      "start": 4104,
+      "end": 4107,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p1-5200",
+      "citing_id": "W7148430036",
+      "page": 1,
+      "marker": "[4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "30 times faster than a DiT-based flow-matching baseline [4], ZipV oice achieves intelligibility, speaker similarity, and",
+      "snippet_offset": 56,
+      "start": 5200,
+      "end": 5203,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p3-1925",
+      "citing_id": "W7148430036",
+      "page": 3,
+      "marker": "[4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "field estimators. Although some recent flow-matching models [3], [4] omit dedicated text encoders by feeding text embeddings",
+      "snippet_offset": 65,
+      "start": 1925,
+      "end": 1928,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p4-4002",
+      "citing_id": "W7148430036",
+      "page": 4,
+      "marker": "[4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "three widely adopted benchmarks: LibriSpeech-PC [41] test-clean subset [4] with 1127 English samples, Seed-TTS test-en [7] with",
+      "snippet_offset": 71,
+      "start": 4002,
+      "end": 4005,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p4-4547",
+      "citing_id": "W7148430036",
+      "page": 4,
+      "marker": "[2, 2, 4, 4, 4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "2×, 4×, 2×, 1×] downsampling rates and with [2, 2, 4, 4, 4] layers, respectively. Each layer in the vector field",
+      "snippet_offset": 44,
+      "start": 4547,
+      "end": 4562,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p5-2833",
+      "citing_id": "W7148430036",
+      "page": 5,
+      "marker": "[4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "NAR model (MaskGCT [5], E2-TTS [3], and F5-TTS [4]). For AR models, we report results from",
+      "snippet_offset": 47,
+      "start": 2833,
+      "end": 2836,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p5-2939",
+      "citing_id": "W7148430036",
+      "page": 5,
+      "marker": "[4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "NAR models, we use the unofficial implementation in [4] for E2-TTS and official implementations for other models.",
+      "snippet_offset": 52,
+      "start": 2939,
+      "end": 2942,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W7148430036-p6-1385",
+      "citing_id": "W7148430036",
+      "page": 6,
+      "marker": "[4]",
+      "title_pages": [
+        7
+      ],
+      "snippet": "the ConvNext-based text condition refinement method proposed in [4]. While the method also reduces WER to",
+      "snippet_offset": 64,
+      "start": 1385,
+      "end": 1388,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        4
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4405355498-p6-2800",
+      "citing_id": "W4405355498",
+      "page": 6,
+      "marker": "[20]",
+      "title_pages": [
+        10
+      ],
+      "snippet": "Queue . An additional TTS thread (e.g., F5-TTS [20], MeloTTS [154]) will convert the text from",
+      "snippet_offset": 47,
+      "start": 2800,
+      "end": 2804,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        20
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4413145486-p9-511",
+      "citing_id": "W4413145486",
+      "page": 9,
+      "marker": "[13]",
+      "title_pages": [
+        13
+      ],
+      "snippet": "0.98 V ALL-E-X [70] 4.48 1.25 0.97 F5-TTS [13] 3.12 0.20 0.98 6. User Study To examine",
+      "snippet_offset": 42,
+      "start": 511,
+      "end": 515,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        13
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4413145486-p9-1701",
+      "citing_id": "W4413145486",
+      "page": 9,
+      "marker": "[10, 13]",
+      "title_pages": [
+        13
+      ],
+      "snippet": "as reference audio for evaluation. Following prior works [10, 13], we evaluate performance on a cross-sentence task,",
+      "snippet_offset": 57,
+      "start": 1701,
+      "end": 1709,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        13
+      ],
+      "excerpt_only": true
+    },
+    {
+      "id": "W4413145486-p9-3163",
+      "citing_id": "W4413145486",
+      "page": 9,
+      "marker": "[13]",
+      "title_pages": [
+        13
+      ],
+      "snippet": "[9], xTTS [10], V ALL-E-X [70], and F5-TTS [13] were used in MovieBench for evaluation. We performed",
+      "snippet_offset": 43,
+      "start": 3163,
+      "end": 3167,
+      "binding": "reference_number",
+      "style": "numeric",
+      "reference_numbers": [
+        13
+      ],
+      "excerpt_only": true
     }
   ],
   "evidence": [],
-  "decisions": []
+  "decisions": [],
+  "replay": {
+    "source": "20261216T154318831648Z",
+    "replayed_at": "2026-12-17T07:53:26.776973+00:00",
+    "seed": "W4412945617",
+    "source_hashes": {
+      "metadata.json": "225ffc0090d7e7daa45254975318971ab702a39e63b946d3c0a92563af56f5c4",
+      "bundle.json": "2d208193f05e59a494f2192568eedff36e504b0b4300953cb8ae71ccc19c34fd"
+    }
+  }
 }

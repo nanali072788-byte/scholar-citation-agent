@@ -24,13 +24,18 @@ def export(path, dest=SHARED):
         for hit in obj["contexts"]:
             snippet, marker = hit["snippet"], hit["marker"]
             positions = [m.start() for m in re.finditer(re.escape(marker), snippet)]
-            offset = min(positions, key=lambda i: abs(i - 350))
+            if not positions:
+                raise ValueError("原文未命中指定标记")
+            offset = hit.get("snippet_offset", min(positions, key=lambda i: abs(i - 350)))
+            if offset not in positions:
+                raise ValueError("snippet_offset 与原文不一致")
             end = offset + len(marker)
             left = list(re.finditer(r"\S+", snippet[:offset]))[-8:]
             right = list(re.finditer(r"\S+", snippet[end:]))[:8]
             start = left[0].start() if left else offset
             stop = end + right[-1].end() if right else end
             hit["snippet"] = snippet[start:stop]
+            hit["snippet_offset"] = offset - start
             hit["excerpt_only"] = True
         Bundle.model_validate(obj)
         target = dest / (obj["seed"]["id"] + ".json")

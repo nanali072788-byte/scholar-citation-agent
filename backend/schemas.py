@@ -72,4 +72,13 @@ class Bundle(Record):
                 raise ValueError("引用上下文缺少已核对来源")
             if ctx.marker not in ctx.snippet:
                 raise ValueError("引用标记未出现在片段中")
+            offset = getattr(ctx, "snippet_offset", None)
+            if offset is not None and (not isinstance(offset, int) or offset < 0
+                                       or not ctx.snippet.startswith(ctx.marker, offset)):
+                raise ValueError("引文偏移量与片段不符")
+            start = getattr(ctx, "start", None)
+            if start is not None and (not isinstance(start, int) or start < 0
+                                      or getattr(ctx, "end", None) != start + len(ctx.marker)
+                                      or ctx.id != f"{ctx.citing_id}-p{ctx.page}-{start}"):
+                raise ValueError("引文坐标与 ID 不符")
         return self
