@@ -22,7 +22,7 @@
 
 ## A 输出的字段
 
-12 月 17 日更新见 [核查说明](audit.md)。正式样本中，HTTP bundle 的 contexts 包含待核记录。按 binding 筛选 title_year 和 reference_number 后再交接。Python 工具将 needs_review 放入 pending。start 和 end 是规范化页内字符的左闭右开区间，snippet_offset 是标记在摘录中的起点。
+12 月 17 日更新见 [核查说明](audit.md)。12 月 18 日起，带 bindings 的共享快照仅在 contexts 中发布 title_year 和 reference_number，其他候选放在顶层 pending。marker_hits 统计两者之和。原始采集和旧版文件仍可能在 contexts 内含待核记录。Python 工具兼容两种存放方式。排除记录保存在 citing[].excluded。start 和 end 是规范化页内字符的左闭右开区间，snippet_offset 是标记在摘录中的起点。
 
 - `works[]` 是待筛选作品。identity.author_id_match 和 affiliation_match 分别表示索引作者 ID、该作者署名机构是否匹配。机构缺失不等于同名误收。
 - `seed` 是本次实际查询的被引论文。以 seed.id 为准。scholar.seed_doi 只是配置中的默认示例。`seed.arxiv_id` 是 OpenAlex 记录的 arXiv 编号；预印本年份、S2 元数据年份与正式发表年份不同时记入 `seed.alternate_years`（如 F5-TTS 正式版 2025、预印本 2024），正文作者年份标记与同年后缀消歧会同时匹配这些年份。

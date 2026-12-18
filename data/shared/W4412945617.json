@@ -721,6 +721,26 @@
       "excluded": [
         {
           "page": 2,
+          "marker": "Chen et al., 2025b",
+          "id": "W4414815232-p2-2284",
+          "reason": "competing_author_year",
+          "expected": "2024b",
+          "reference_page": 10,
+          "competing_title": "Hunyuanvideo-avatar: High-fidelity audio-driven human animation for multiple characters",
+          "competing_label": "2025b"
+        },
+        {
+          "page": 2,
+          "marker": "Chen et al., 2025a",
+          "id": "W4414815232-p2-2654",
+          "reason": "competing_author_year",
+          "expected": "2024b",
+          "reference_page": 10,
+          "competing_title": "Humo: Human-centric video generation via collaborative multi-modal conditioning",
+          "competing_label": "2025a"
+        },
+        {
+          "page": 2,
           "marker": "Chen et al., 2024a",
           "id": "W4414815232-p2-4071",
           "reason": "reference_suffix_conflict",
@@ -801,6 +821,26 @@
       "attempted_url": "https://aclanthology.org/2025.emnlp-main.40.pdf",
       "excluded": [
         {
+          "page": 2,
+          "marker": "Chen et al., 2025",
+          "id": "W4416037241-p2-1820",
+          "reason": "competing_author_year",
+          "expected": "2024d",
+          "reference_page": 11,
+          "competing_title": "DrawSpeech: Expressive speech synthesis using prosodic sketches as control conditions",
+          "competing_label": "2025"
+        },
+        {
+          "page": 3,
+          "marker": "Chen et al., 2025",
+          "id": "W4416037241-p3-4628",
+          "reason": "competing_author_year",
+          "expected": "2024d",
+          "reference_page": 11,
+          "competing_title": "DrawSpeech: Expressive speech synthesis using prosodic sketches as control conditions",
+          "competing_label": "2025"
+        },
+        {
           "page": 3,
           "marker": "Chen et al., 2024a",
           "id": "W4416037241-p3-6774",
@@ -823,6 +863,26 @@
           "reason": "reference_suffix_conflict",
           "expected": "2024d",
           "reference_page": 11
+        },
+        {
+          "page": 5,
+          "marker": "Chen et al., 2025",
+          "id": "W4416037241-p5-3743",
+          "reason": "competing_author_year",
+          "expected": "2024d",
+          "reference_page": 11,
+          "competing_title": "DrawSpeech: Expressive speech synthesis using prosodic sketches as control conditions",
+          "competing_label": "2025"
+        },
+        {
+          "page": 6,
+          "marker": "Chen et al., 2025",
+          "id": "W4416037241-p6-176",
+          "reason": "competing_author_year",
+          "expected": "2024d",
+          "reference_page": 11,
+          "competing_title": "DrawSpeech: Expressive speech synthesis using prosodic sketches as control conditions",
+          "competing_label": "2025"
         },
         {
           "page": 6,
@@ -899,6 +959,28 @@
       "index_pdf_url": "https://proceedings.iclr.cc/paper_files/paper/2026/file/f07e263e9856960eb7d96f5dc1c596dc-Paper-Conference.pdf",
       "arxiv_id": "2509.24650",
       "attempted_url": "https://arxiv.org/pdf/2509.24650",
+      "excluded": [
+        {
+          "page": 3,
+          "marker": "Chen et al., 2025",
+          "id": "W4415337135-p3-984",
+          "reason": "competing_author_year",
+          "expected": "2024",
+          "reference_page": 16,
+          "competing_title": "Neural codec language models are zero-shot text to speech synthesizers",
+          "competing_label": "2025"
+        },
+        {
+          "page": 4,
+          "marker": "Chen et al., 2025",
+          "id": "W4415337135-p4-1428",
+          "reason": "competing_author_year",
+          "expected": "2024",
+          "reference_page": 16,
+          "competing_title": "Neural codec language models are zero-shot text to speech synthesizers",
+          "competing_label": "2025"
+        }
+      ],
       "citation_check": {
         "style": "author-year",
         "title_in_text": true
@@ -1262,6 +1344,16 @@
           "reference_page": 8
         },
         {
+          "page": 1,
+          "marker": "Chen et al. 2025",
+          "id": "W7138857012-p1-3201",
+          "reason": "competing_author_year",
+          "expected": "2024b",
+          "reference_page": 8,
+          "competing_title": "DrawSpeech: Expressive Speech Synthesis Using Prosodic Sketches as Control Conditions",
+          "competing_label": "2025"
+        },
+        {
           "page": 2,
           "marker": "Chen et al. 2024a",
           "id": "W7138857012-p2-2917",
@@ -1419,16 +1511,15 @@
     },
     "bindings": {
       "title_year": 37,
-      "reference_number": 30,
-      "needs_review": 9
+      "reference_number": 30
     },
-    "excluded_markers": 43,
+    "excluded_markers": 52,
     "linked_markers": 67,
     "papers_with_links": 24,
     "pdf_attempted": 25,
     "pdf_checked": 25,
     "papers_with_hits": 24,
-    "marker_hits": 76,
+    "marker_hits": 67,
     "statuses": {
       "matched": 24,
       "unverified_edge": 1
@@ -1813,40 +1904,6 @@
       "excerpt_only": true
     },
     {
-      "id": "W4414815232-p2-2284",
-      "citing_id": "W4414815232",
-      "page": 2,
-      "marker": "Chen et al., 2025b",
-      "title_pages": [
-        10
-      ],
-      "start": 2284,
-      "end": 2302,
-      "snippet_offset": 48,
-      "snippet": "MLLM in place of T5, while HunyuanVideo-Avatar (Chen et al., 2025b) augments character and emotion by prepending a",
-      "reference_label": "2024b",
-      "reference_page": 10,
-      "binding": "needs_review",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4414815232-p2-2654",
-      "citing_id": "W4414815232",
-      "page": 2,
-      "marker": "Chen et al., 2025a",
-      "title_pages": [
-        10
-      ],
-      "start": 2654,
-      "end": 2672,
-      "snippet_offset": 52,
-      "snippet": "text, and reference image tokens. ByteDance’s HuMo (Chen et al., 2025a) fine-tunes Wan 2.1 in two stages, first",
-      "reference_label": "2024b",
-      "reference_page": 10,
-      "binding": "needs_review",
-      "excerpt_only": true
-    },
-    {
       "id": "W4414815232-p7-1387",
       "citing_id": "W4414815232",
       "page": 7,
@@ -1900,23 +1957,6 @@
       "excerpt_only": true
     },
     {
-      "id": "W4416037241-p2-1820",
-      "citing_id": "W4416037241",
-      "page": 2,
-      "marker": "Chen et al., 2025",
-      "title_pages": [
-        11
-      ],
-      "start": 1820,
-      "end": 1837,
-      "snippet_offset": 43,
-      "snippet": "duration (Wang et al., 2025a), and energy (Chen et al., 2025). Prosody control ensures naturalness and expressiveness in",
-      "reference_label": "2024d",
-      "reference_page": 11,
-      "binding": "needs_review",
-      "excerpt_only": true
-    },
-    {
       "id": "W4416037241-p2-3049",
       "citing_id": "W4416037241",
       "page": 2,
@@ -1934,23 +1974,6 @@
       "excerpt_only": true
     },
     {
-      "id": "W4416037241-p3-4628",
-      "citing_id": "W4416037241",
-      "page": 3,
-      "marker": "Chen et al., 2025",
-      "title_pages": [
-        11
-      ],
-      "start": 4628,
-      "end": 4645,
-      "snippet_offset": 58,
-      "snippet": "Transformer + Diffusion HiFi-GAN MelS 2025.01 DrawSpeech (Chen et al., 2025) ✓ ✓ Diffusion HiFi-GAN MelS 2025.01 ProEmo",
-      "reference_label": "2024d",
-      "reference_page": 11,
-      "binding": "needs_review",
-      "excerpt_only": true
-    },
-    {
       "id": "W4416037241-p4-1639",
       "citing_id": "W4416037241",
       "page": 4,
@@ -1965,40 +1988,6 @@
       "reference_label": "2024d",
       "reference_page": 11,
       "binding": "title_year",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4416037241-p5-3743",
-      "citing_id": "W4416037241",
-      "page": 5,
-      "marker": "Chen et al., 2025",
-      "title_pages": [
-        11
-      ],
-      "start": 3743,
-      "end": 3760,
-      "snippet_offset": 49,
-      "snippet": "and style via guiding scale factors. DrawSpeech (Chen et al., 2025) lets users sketch prosody contours, which are",
-      "reference_label": "2024d",
-      "reference_page": 11,
-      "binding": "needs_review",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4416037241-p6-176",
-      "citing_id": "W4416037241",
-      "page": 6,
-      "marker": "Chen et al., 2025",
-      "title_pages": [
-        11
-      ],
-      "start": 176,
-      "end": 193,
-      "snippet_offset": 54,
-      "snippet": "2025a), DiffStyleTTS (Liu et al., 2025a), DrawSpeech (Chen et al., 2025), Cauliflow (Abbas et al., 2022), DurIAN-E (Gu",
-      "reference_label": "2024d",
-      "reference_page": 11,
-      "binding": "needs_review",
       "excerpt_only": true
     },
     {
@@ -2038,23 +2027,6 @@
       "excerpt_only": true
     },
     {
-      "id": "W4415337135-p3-984",
-      "citing_id": "W4415337135",
-      "page": 3,
-      "marker": "Chen et al., 2025",
-      "title_pages": [
-        16
-      ],
-      "start": 984,
-      "end": 1001,
-      "snippet_offset": 48,
-      "snippet": "(Borsos et al., 2023a; Kharitonov et al., 2023; Chen et al., 2025; Wang et al.; Peng et al., 2024)",
-      "reference_label": "2024",
-      "reference_page": 16,
-      "binding": "needs_review",
-      "excerpt_only": true
-    },
-    {
       "id": "W4415337135-p3-2500",
       "citing_id": "W4415337135",
       "page": 3,
@@ -2069,23 +2041,6 @@
       "reference_label": "2024",
       "reference_page": 16,
       "binding": "title_year",
-      "excerpt_only": true
-    },
-    {
-      "id": "W4415337135-p4-1428",
-      "citing_id": "W4415337135",
-      "page": 4,
-      "marker": "Chen et al., 2025",
-      "title_pages": [
-        16
-      ],
-      "start": 1428,
-      "end": 1445,
-      "snippet_offset": 36,
-      "snippet": "(Borsos et al., 2023a) and V ALL-E (Chen et al., 2025) pioneered this direction by framing audio generation",
-      "reference_label": "2024",
-      "reference_page": 16,
-      "binding": "needs_review",
       "excerpt_only": true
     },
     {
@@ -2475,23 +2430,6 @@
       "excerpt_only": true
     },
     {
-      "id": "W7138857012-p1-3201",
-      "citing_id": "W7138857012",
-      "page": 1,
-      "marker": "Chen et al. 2025",
-      "title_pages": [
-        8
-      ],
-      "start": 3201,
-      "end": 3217,
-      "snippet_offset": 47,
-      "snippet": "Guo et al. 2024) and non-autoregressive (NAR) (Chen et al. 2025; Lee et al. 2024; Shen et al.",
-      "reference_label": "2024b",
-      "reference_page": 8,
-      "binding": "needs_review",
-      "excerpt_only": true
-    },
-    {
       "id": "W7138857012-p1-3670",
       "citing_id": "W7138857012",
       "page": 1,
@@ -2794,11 +2732,12 @@
   "decisions": [],
   "replay": {
     "source": "20261216T154318831648Z",
-    "replayed_at": "2026-12-17T07:53:26.776973+00:00",
+    "replayed_at": "2026-12-18T07:51:24.325278+00:00",
     "seed": "W4412945617",
     "source_hashes": {
       "metadata.json": "225ffc0090d7e7daa45254975318971ab702a39e63b946d3c0a92563af56f5c4",
       "bundle.json": "2d208193f05e59a494f2192568eedff36e504b0b4300953cb8ae71ccc19c34fd"
     }
-  }
+  },
+  "pending": []
 }

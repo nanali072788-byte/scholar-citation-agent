@@ -52,6 +52,7 @@ class Bundle(Record):
     seed: Paper
     citing: list[Paper]
     contexts: list[Context]
+    pending: list[Context] = Field(default_factory=list)
     coverage: Coverage
     evidence: list[dict]
     decisions: list[dict]
@@ -65,9 +66,15 @@ class Bundle(Record):
             raise ValueError("PDF 链接数不一致")
         if self.coverage.pdf_checked != sum(bool(p.checked_url) for p in self.citing):
             raise ValueError("PDF 核对数不一致")
-        if len({c.id for c in self.contexts}) != len(self.contexts) or self.coverage.marker_hits != len(self.contexts):
+        hits = self.contexts + self.pending
+        if "pending" in self.model_fields_set:
+            ready = {"reference_number", "title_year"}
+            if (any(getattr(c, "binding", None) not in ready for c in self.contexts)
+                    or any(getattr(c, "binding", None) in ready for c in self.pending)):
+                raise ValueError("Invalid context partition")
+        if len({c.id for c in hits}) != len(hits) or self.coverage.marker_hits != len(hits):
             raise ValueError("重复上下文或命中数不一致")
-        for ctx in self.contexts:
+        for ctx in hits:
             if ctx.citing_id not in papers or not papers[ctx.citing_id].checked_url:
                 raise ValueError("引用上下文缺少已核对来源")
             if ctx.marker not in ctx.snippet:

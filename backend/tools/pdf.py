@@ -136,6 +136,31 @@ def reference_labels(texts, seed):
     return labels
 
 
+def competing_entry(page, seed, label):
+    """Require one distinct first-author entry on the target bibliography page."""
+    surname = re.escape(seed["authors"][0].split()[-1])
+    # Full names or inverted initials. Anchor to a line and a second author.
+    start = re.compile(r"(?m)^[ \t]*(?:[A-Z][\w-]+ +" + surname + r", +[A-Z]|"
+                       + surname + r", +[A-Z] *\.; +[A-Z])")
+    starts = [m.start() for m in start.finditer(page)]
+    bounds = starts + [len(page)]
+    titles = []
+    for i, pos in enumerate(starts):
+        entry = normalize(page[pos:bounds[i+1]])
+        # Do not consume another entry across a publication year.
+        authors = r"^(?:(?!\b(?:19|20)\d{2}[a-z]?\b|\. [A-Z][\w-]+, [A-Z]\.).){5,380}?\."
+        year = re.escape(label)
+        before = re.match(authors + r" " + year + r"\. ([^.]{10,200})\.", entry)
+        after = re.match(authors + r" ([^.]{10,200})\.\s*(?:arXiv preprint arXiv:\d{4}\.\d{4,5}"
+                         r"|IEEE Transactions on [^.]{5,120}), " + year + r"\.", entry)
+        if before or after:
+            title = (before or after)[1]
+            if compact(seed["title"]) in compact(title) or compact(title) in compact(seed["title"]):
+                return None
+            titles.append(title)
+    return titles[0] if len(titles) == 1 else None
+
+
 def resolve_suffixes(pages, seed, matches):
     texts = [normalize(page) for page in pages]
     labels = reference_labels(texts, seed)
@@ -144,6 +169,7 @@ def resolve_suffixes(pages, seed, matches):
         hit = original.copy()
         label = re.search(r"\d{4}[a-z]?$", hit["marker"])
         reason = None
+        evidence = {}
         text = texts[hit["page"] - 1]
         tail = text[hit["end"]:hit["end"]+450]
         if (hit["start"] > 0 and text[hit["start"]-1] == "[" and tail.startswith("]")
@@ -170,10 +196,16 @@ def resolve_suffixes(pages, seed, matches):
                                      + label.group() + r"\.", re.I)
                     if any(alt.search(texts[p-1]) for p in hit["title_pages"]):
                         reason = "competing_reference"
+                if label.group()[:4] != expected[:4] and not reason:
+                    ref_page = labels[expected]
+                    other = competing_entry(pages[ref_page-1], seed, label.group())
+                    if other and not (name and compact(name[1]) in compact(seed["title"])):
+                        reason = "competing_author_year"
+                        evidence = dict(competing_title=other, competing_label=label.group())
                 hit["binding"] = "needs_review"
         if reason:
             excluded.append(dict(page=hit["page"], marker=hit["marker"], id=hit["id"],
-                                 reason=reason, expected=expected, reference_page=labels[expected]))
+                                 reason=reason, expected=expected, reference_page=labels[expected], **evidence))
         else:
             hit.setdefault("binding", "needs_review")
             kept.append(hit)

@@ -41,3 +41,18 @@ python -m backend.audit_report outputs/20261217T075324874364Z outputs/20261217T0
 ```
 
 本次复核先从缓存 PDF 重新提取逐页文本，再用 --parsed outputs/20261217T074911220753Z 复用同一批解析文本。省略该参数会现场重新解析。
+
+## 12 月 18 日跨年份复核
+
+以相同的 75 条施引样本重放。对目标标题只绑定到一个年份标签的情形，在该参考文献页内查找另一条首作者同姓、年份及后缀与正文一致的不同作品。仅唯一匹配时按 competing_author_year 排除，记录竞争标题、标签和页码。无法确定时隔离至共享文件的 pending。此规则只判断书目归属，无法确认作者有无误引。
+
+| 施引论文 | 参考文献页 | 竞争作品 | 排除标记数 |
+| --- | ---: | --- | ---: |
+| Ovi | 10 | HuMo、HunyuanVideo-Avatar | 2 |
+| 可控语音合成综述 | 11 | DrawSpeech | 4 |
+| VoxCPM | 16 | Neural codec language models are zero-shot text to speech synthesizers | 2 |
+| IndexTTS2 | 8 | DrawSpeech | 1 |
+
+202 个标记中排除 53 个，保留 149 个，待核 0 个。原有 149 个关联片段逐条不变。IndexTTS2 第 1 页的泛指语境仍可能有误引，排除该标记不影响论文中其他 F5-TTS 证据。不同排版、跨页条目或解析错误可能导致漏检或误判。以上结果不能用于推算准确率。
+
+本机重放目录为 outputs/20261218T075036349678Z（HIS）、outputs/20261218T075037631415Z（LGESQL）、outputs/20261218T075124322639Z（F5-TTS）。上文 12 月 17 日数据保留作历史对照。

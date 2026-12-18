@@ -107,7 +107,7 @@ class ScholarTools:
                     and all(not a.get("doi") or not b.get("doi") or a["doi"].lower() == b["doi"].lower()
                             for a, b in [(bundle["seed"], shared["seed"]), (row, prior)])):
                 row, bundle, source = prior, shared, "shared_fallback"
-        contexts = [c for c in bundle["contexts"] if c["citing_id"] == paper_id]
+        contexts = [c for c in bundle["contexts"] + bundle.get("pending", []) if c["citing_id"] == paper_id]
         return dict(status=row["status"], url=row.get("checked_url"), source=source,
                     contexts=[c for c in contexts if c.get("binding") != "needs_review"],
                     pending=[c for c in contexts if c.get("binding") == "needs_review"])

@@ -21,7 +21,7 @@ def export(path, dest=SHARED):
         for row in obj["citing"]:
             row.pop("cached", None)
             row.pop("s2_paper_id", None)
-        for hit in obj["contexts"]:
+        for hit in obj["contexts"] + obj.get("pending", []):
             snippet, marker = hit["snippet"], hit["marker"]
             positions = [m.start() for m in re.finditer(re.escape(marker), snippet)]
             if not positions:
@@ -37,6 +37,11 @@ def export(path, dest=SHARED):
             hit["snippet"] = snippet[start:stop]
             hit["snippet_offset"] = offset - start
             hit["excerpt_only"] = True
+        if "bindings" in obj["coverage"]:
+            ready = {"title_year", "reference_number"}
+            hits = obj["contexts"] + obj.get("pending", [])
+            obj["contexts"] = [h for h in hits if h.get("binding") in ready]
+            obj["pending"] = [h for h in hits if h.get("binding") not in ready]
         Bundle.model_validate(obj)
         target = dest / (obj["seed"]["id"] + ".json")
     save(target, obj)

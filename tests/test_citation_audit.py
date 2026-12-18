@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 from backend.audit import verify
 from backend.schemas import Bundle
-from backend.share import SHARED
-from backend.storage import load
+from backend.share import SHARED, export
+from backend.storage import load, save
 from backend.tools import ScholarTools
 from backend.tools.pdf import inspect_pages, locate_numeric, resolve_suffixes, title_span
 
@@ -91,3 +91,30 @@ class AuditTests(unittest.TestCase):
             self.assertEqual(sum(len(x["contexts"]) for x in results), data["coverage"]["linked_markers"])
             self.assertEqual(sum(len(x["pending"]) for x in results),
                              data["coverage"]["bindings"].get("needs_review", 0))
+
+    def test_other_year_requires_distinct_entry(self):
+        target = "Chen, J.; Yu, K. 2024b. " + self.seed["title"] + "."
+        other = "Chen, W.; Yang, S. 2025. A different speech model."
+        neighbor = "Cho, D.; Wu, B. 2025. Unrelated speech study."
+        body = "Title (Chen et al. 2025)."
+        row, hits = self.inspect(body, "\n".join([other, target, neighbor]))
+        self.assertFalse(hits)
+        self.assertEqual(row["excluded"][0]["competing_title"], "A different speech model")
+        for ref in [target + "\n" + neighbor, other + "\n" + other + "\n" + target]:
+            _, hits = self.inspect(body, ref)
+            self.assertEqual(hits[0]["binding"], "needs_review")
+
+    def test_pending_export_and_validation(self):
+        data = load(SHARED / "W4412945617.json")
+        sample = data["contexts"].pop()
+        sample["binding"] = "needs_review"
+        data["contexts"].extend(data.pop("pending", []) + [sample])
+        with TemporaryDirectory() as tmp:
+            src = Path(tmp) / "bundle.json"
+            save(src, data)
+            out = load(export(src, Path(tmp)))
+            self.assertIn(sample["id"], [h["id"] for h in out["pending"]])
+            self.assertTrue(all(h["binding"] != "needs_review" for h in out["contexts"]))
+            out["contexts"].append(out["pending"].pop())
+            with self.assertRaises(ValueError):
+                Bundle.model_validate(out)
