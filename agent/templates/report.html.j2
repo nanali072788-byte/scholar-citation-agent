@@ -112,7 +112,7 @@
       <span>调研窗口：{{ year_from }}–{{ year_to }}（引用截点 {{ cutoff_date }}）</span>
       <span>研究标识：{{ study_id }}</span>
       <span>冻结快照：{{ snapshot_id }}</span>
-      <span>主分析模型：{{ model_name }}</span>
+      <span>实际主分析模型：{{ model_name }}{% if model_overridden %}（配置声明：{{ declared_model_name }}，运行时覆盖）{% endif %}</span>
     </div>
   </header>
 
@@ -136,8 +136,11 @@
     <div class="notice">
       <strong>审计纪律说明</strong>：本报告严格区分“引用边（CitationEdge）”与“去重施引论文（independent citing works）”，并按四档结构区分
       <strong>① 方法采用/扩展与显式正面评价</strong>、<strong>② 配套数据/资源/评测协议复用</strong>、<strong>③ 按规则过滤的基线对比与背景提及</strong> 及 <strong>④ 缺少可读正文或未绑定的用途未知项</strong>；
-      所有已发布正文主张均经原文坐标回钉（<code>norm-v2</code> 页哈希与半开字符区间）及独立去偏核验（L4/L5）；
-      知名学者身份核验遵循“当期头衔严格满足授予年份 ≤ 论文版本年份、不前推未来头衔、不将共同署名推断为个人显性背书、未命中名录绝不标注为不知名”原则。
+      所有已发布正文主张均经原文坐标回钉（<code>norm-v2</code> 页哈希与半开字符区间）与 L5 确定性发布裁决；其中实质性采用/扩展/复用与针对目标工作的显式评价主张（本次 <strong>{{ l4_coverage.checked }} / {{ l4_coverage.total }}</strong> 条，占 {{ l4_coverage.pct }}%）另经独立上下文 L4 语义复核；
+      知名学者身份核验遵循“仅发布具官方来源原文短引或论文首页印刷头衔的记录、当期头衔严格满足授予年份 ≤ 论文版本年份、不前推未来头衔、不将共同署名推断为个人显性背书、未命中名录绝不标注为不知名”原则。
+      {% if blind_set_isolation and blind_set_isolation.enabled %}
+      <br /><strong>盲测集隔离披露</strong>：本次正式抽样已按锁定清单（来源 <code>{{ blind_set_isolation.lock_source }}</code>，SHA-256 前缀 <code>{{ (blind_set_isolation.lock_manifest_sha256 or '')[:12] }}</code>）剔除全部 {{ blind_set_isolation.locked_citing_edges_total }} 条独立盲测引用边（本次候选池实际剔除 {{ blind_set_isolation.excluded_candidates_total }} 条）；{{ blind_set_isolation.historical_contact_disclosure }}
+      {% endif %}
     </div>
   </section>
 
@@ -158,11 +161,38 @@
       </div>
     </div>
 
+    {% if global_exclusive and global_exclusive.total_edges %}
+    <table>
+      <thead>
+        <tr>
+          <th>按边互斥归类（每条抽样引用边仅归入最高优先级一档，总计 = {{ global_exclusive.total_edges }}）</th>
+          <th>第一档为主（采用/扩展/显式正面评价）</th>
+          <th>仅第二档（资源/协议复用）</th>
+          <th>仅第三档（过滤项：对比/局限/背景）</th>
+          <th>第四档-缺公开全文</th>
+          <th>第四档-书目未绑定</th>
+          <th>第四档-已读绑定但未见正文引用/弃权</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>互斥边数</strong></td>
+          <td>{{ global_exclusive.tier1_primary_edges }}</td>
+          <td>{{ global_exclusive.tier2_only_edges }}</td>
+          <td>{{ global_exclusive.tier3_only_edges }}</td>
+          <td>{{ global_exclusive.tier4_inaccessible_edges }}</td>
+          <td>{{ global_exclusive.tier4_unbound_edges }}</td>
+          <td>{{ global_exclusive.tier4_readable_abstained_edges }}</td>
+        </tr>
+      </tbody>
+    </table>
+    {% endif %}
+
     {% if stratified %}
     <table>
       <thead>
         <tr>
-          <th>统计维度（按去重施引论文 / 边计数）</th>
+          <th>按引用角色统计（可重叠：单篇施引论文可同时具备多种角色）</th>
           <th>实质采用/扩展 (adopt/extend)</th>
           <th>资源/数据/协议复用 (reuse_resource)</th>
           <th>显式正面评价 (target_work+)</th>
@@ -442,14 +472,15 @@
 
     {% if rep.gaps %}
     <details class="audit-fold">
-      <summary><span class="tier-pill tier-4">第四档 · 用途未知与覆盖缺口</span> 缺少公开可读正文或书目未绑定记录（共 {{ rep.gaps | length }} 边，保留于抽样分母，点击展开）</summary>
+      <summary><span class="tier-pill tier-4">第四档 · 未形成已发布判断与覆盖缺口</span> 缺公开可读全文、书目未绑定或已读未见正文引用（共 {{ rep.gaps | length }} 边，保留于抽样分母，点击展开）</summary>
       <table>
         <thead>
           <tr>
             <th>施引论文</th>
             <th>抽样层</th>
-            <th>获取状态 / 书目绑定 / 审阅状态</th>
-            <th>技术限制披露原因</th>
+            <th>未决类别（核查状态细分）</th>
+            <th>获取 / 绑定 / 审阅状态</th>
+            <th>具体披露原因</th>
           </tr>
         </thead>
         <tbody>
@@ -457,6 +488,7 @@
           <tr>
             <td>{{ g.citing_title }}（{{ g.citing_year or "—" }}）<br><span class="mono">{{ g.citing_work_id }}</span></td>
             <td>{{ g.sample_group }}</td>
+            <td><strong>{{ g.gap_category_zh }}</strong></td>
             <td>{{ g.access }} / {{ g.binding }} / {{ g.review_status }}</td>
             <td class="muted">
               {{ g.reason }}
@@ -512,6 +544,31 @@
       独立 L4/综合核验 {{ event_breakdown.model_semantic_reviews }}、规则审计 {{ event_breakdown.rule_actions }}、
       外部材料获取 {{ event_breakdown.external_material_fetches }}、异常/终止 {{ event_breakdown.failures_and_stops }}。
     </p>
+    {% endif %}
+    {% if actual_model_usage and actual_model_usage.by_role %}
+    <h3>各角色实际调用模型与 Token 审计（来源于 SQLite 请求账本）</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>模型角色</th>
+          <th>实际执行模型（请求数）</th>
+          <th>输入 Token</th>
+          <th>前缀缓存命中</th>
+          <th>输出 Token</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for role_name, info in actual_model_usage.by_role.items() %}
+        <tr>
+          <td class="mono">{{ role_name }}</td>
+          <td class="mono">{% for mn, cnt in info.models.items() %}{{ mn }} ({{ cnt }}){% if not loop.last %}, {% endif %}{% endfor %}</td>
+          <td>{{ info.prompt_tokens }}</td>
+          <td>{{ info.cached_tokens }}</td>
+          <td>{{ info.completion_tokens }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
     {% endif %}
     <p class="muted">{{ identity_policy_note }}</p>
   </section>

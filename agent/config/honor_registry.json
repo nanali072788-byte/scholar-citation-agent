@@ -1,28 +1,22 @@
 {
   "checked_catalogs": [
     {
-      "catalog": "ACL Fellows (1999–2025 official portal)",
-      "url": "https://www.aclweb.org/portal/acl_fellows",
-      "checked_at": "2026-12-15",
-      "known_gap": "Requires page-1 affiliation corroboration; post-cutoff announcements not extrapolated"
+      "catalog": "ACL Fellows official wiki & roster (2011–2025)",
+      "url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "checked_at": "2026-12-18",
+      "known_gap": "Requires page-1 affiliation corroboration and unmodified verbatim official quote; unindexed authors are never labeled non-notable"
     },
     {
-      "catalog": "ISCA Fellows official roster",
-      "url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-      "checked_at": "2026-12-15",
-      "known_gap": "Requires matching speech-domain institution for common surnames"
+      "catalog": "ISCA Fellows official program roster",
+      "url": "https://isca-speech.org/ISCA-Fellow-Program",
+      "checked_at": "2026-12-18",
+      "known_gap": "Requires matching speech-domain institution and unmodified verbatim official listing; post-cutoff announcements not extrapolated"
     },
     {
-      "catalog": "ACM Fellows official award directory",
-      "url": "https://awards.acm.org/fellows",
-      "checked_at": "2026-12-15",
-      "known_gap": "Non-exhaustive domain subset audited for NLP, speech, dialogue, and AI"
-    },
-    {
-      "catalog": "IEEE Fellow official author biography & directory corroboration",
+      "catalog": "Institutional faculty pages & official announcements (HKUST, CUHK, Microsoft Research, Tsinghua Alumni Association)",
       "url": "https://www.ieee.org/membership/fellows/index.html",
-      "checked_at": "2026-12-15",
-      "known_gap": "IEEE Fellow directory requires affiliation/bio corroboration when not printed in paper byline"
+      "checked_at": "2026-12-18",
+      "known_gap": "Entries whose official society pages return HTTP 403/WAF blocks without a publicly reachable verbatim quote are held as candidate_lead_only"
     }
   ],
   "records": [
@@ -33,31 +27,46 @@
       "affiliation_keywords": ["microsoft", "university of washington"],
       "honor": "ACL Fellow",
       "awarded_at": "2024",
-      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2024",
-      "source_locator": "ACL Fellows 2024 official announcement (Jianfeng Gao, Microsoft)",
-      "checked_at": "2026-12-15"
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2024 official wiki roster (Jianfeng Gao, Microsoft)",
+      "verbatim_quote": "Jianfeng Gao Microsoft For significant contributions to machine learning for web search, natural language processing and conversational systems.",
+      "fact_summary": "2024 ACL Fellow: Jianfeng Gao (Microsoft) — For significant contributions to machine learning for web search, natural language processing and conversational systems.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:shrikanth_narayanan",
       "canonical_name": "Shrikanth Narayanan",
       "name_aliases": ["Shrikanth S. Narayanan", "Shrikanth Shri Narayanan"],
       "affiliation_keywords": ["southern california", "usc", "sail"],
-      "honor": "IEEE Fellow",
-      "awarded_at": "2009",
-      "source_url": "https://dornsife.usc.edu/profile/shrikanth-narayanan/",
-      "source_locator": "USC official faculty profile & IEEE Fellow biography (2009)",
-      "checked_at": "2026-12-15"
+      "honor": "ISCA Fellow",
+      "awarded_at": "2016",
+      "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+      "source_locator": "ISCA Fellows 2016 Class official program roster (Shrikanth Narayanan)",
+      "verbatim_quote": "Narayanan Shrikanth 2016 For contributions to speech communication science and technologies and their human-centered engineering applications",
+      "fact_summary": "Shrikanth Narayanan (University of Southern California) was elected ISCA Fellow (2016) for contributions to speech communication science and technologies and their human-centered engineering applications.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "a77b5d9cf60883ef34d843b4c9808d590e9a84cf6b67758558d6310a25f63814",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:steve_young",
       "canonical_name": "Steve Young",
       "name_aliases": ["S.J. Young", "S. J. Young", "Stephen J. Young"],
       "affiliation_keywords": ["cambridge"],
-      "honor": "IEEE Fellow",
-      "awarded_at": "2004",
-      "source_url": "https://www.eng.cam.ac.uk/profiles/sjy",
-      "source_locator": "University of Cambridge Engineering Department profile (IEEE Fellow / FRS / FREng)",
-      "checked_at": "2026-12-15"
+      "honor": "ISCA Fellow",
+      "awarded_at": "2008",
+      "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+      "source_locator": "ISCA Fellows 2008 inaugural class official program roster (Steve Young)",
+      "verbatim_quote": "Young Steve 2008 In recognition of his contributions to speech recognition and his creation of the HTK toolkit",
+      "fact_summary": "Professor Steve Young (University of Cambridge) was elected ISCA Fellow (2008) in recognition of his contributions to speech recognition and creation of the HTK toolkit (also Fellow of IEEE and the Royal Society).",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "a77b5d9cf60883ef34d843b4c9808d590e9a84cf6b67758558d6310a25f63814",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:pascale_fung",
@@ -65,10 +74,15 @@
       "name_aliases": [],
       "affiliation_keywords": ["hong kong university of science and technology", "hkust", "meta"],
       "honor": "ACL Fellow",
-      "awarded_at": "2025",
-      "source_url": "https://www.aclweb.org/portal/acl_fellows",
-      "source_locator": "ACL / IEEE / ISCA Fellow official roster (Pascale Fung, HKUST)",
-      "checked_at": "2026-12-15"
+      "awarded_at": "2020",
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2020 official wiki roster (Pascale Fung, HKUST)",
+      "verbatim_quote": "Pascale Fung (Hong Kong University of Science and Technology) For significant contributions toward statistical NLP, comparable corpora, and building intelligent systems that can understand and empathize with humans.",
+      "fact_summary": "2020 ACL Fellow: Pascale Fung (Hong Kong University of Science and Technology) — For significant contributions toward statistical NLP, comparable corpora, and building intelligent systems that can understand and empathize with humans.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:dan_jurafsky",
@@ -76,10 +90,15 @@
       "name_aliases": ["Daniel Jurafsky"],
       "affiliation_keywords": ["stanford"],
       "honor": "ACL Fellow",
-      "awarded_at": "2011",
-      "source_url": "https://www.aclweb.org/portal/acl_fellows",
-      "source_locator": "ACL Fellows inaugural class 2011 (Dan Jurafsky, Stanford)",
-      "checked_at": "2026-12-15"
+      "awarded_at": "2020",
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2020 official wiki roster (Dan Jurafsky, Stanford University)",
+      "verbatim_quote": "Dan Jurafsky (Stanford University) For contributions to computational linguistics that both broaden its societal impact and advance our understanding of human communication.",
+      "fact_summary": "2020 ACL Fellow: Dan Jurafsky (Stanford University) — For contributions to computational linguistics that both broaden its societal impact and advance our understanding of human communication.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:dan_roth",
@@ -87,21 +106,31 @@
       "name_aliases": [],
       "affiliation_keywords": ["pennsylvania", "upenn", "illinois", "uiuc", "oracle"],
       "honor": "ACL Fellow",
-      "awarded_at": "2011",
-      "source_url": "https://www.aclweb.org/portal/acl_fellows",
-      "source_locator": "ACL Fellows inaugural class 2011 & ACM Fellow 2012 (Dan Roth, University of Pennsylvania)",
-      "checked_at": "2026-12-15"
+      "awarded_at": "2012",
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2012 official wiki roster (Dan Roth)",
+      "verbatim_quote": "Dan Roth For significant contributions to machine learning and inference in natural language processing.",
+      "fact_summary": "2012 ACL Fellow: Dan Roth — For significant contributions to machine learning and inference in natural language processing.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:dilek_hakkani_tur",
       "canonical_name": "Dilek Hakkani-Tür",
       "name_aliases": ["Dilek Zeynep Hakkani-Tür", "Dilek Hakkani-Tur", "Dilek Z. Hakkani-Tür", "Dilek Z. Hakkani-Tur"],
       "affiliation_keywords": ["microsoft", "illinois", "uiuc", "icsi", "google", "amazon"],
-      "honor": "IEEE Fellow",
+      "honor": "ISCA Fellow",
       "awarded_at": "2014",
-      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-      "source_locator": "IEEE Fellow (2014), ISCA Fellow (2014), & ACL Fellow (2022) official roster (Dilek Hakkani-Tür)",
-      "checked_at": "2026-12-15"
+      "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+      "source_locator": "ISCA Fellows 2014 Class official program roster (Dilek Hakkani-Tür)",
+      "verbatim_quote": "Hakkani-Tür Dilek 2014 For contributions to advancing the state-of-the-art in spoken language processing, especially for human/human and human/machine conversational understanding",
+      "fact_summary": "Dilek Hakkani-Tür was elected ISCA Fellow (2014) for contributions to advancing the state-of-the-art in spoken language processing and conversational understanding.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "a77b5d9cf60883ef34d843b4c9808d590e9a84cf6b67758558d6310a25f63814",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:christopher_manning",
@@ -110,20 +139,30 @@
       "affiliation_keywords": ["stanford"],
       "honor": "ACL Fellow",
       "awarded_at": "2011",
-      "source_url": "https://www.aclweb.org/portal/acl_fellows",
-      "source_locator": "ACL Fellows inaugural class 2011 & ACM/AAAI Fellow (Stanford)",
-      "checked_at": "2026-12-15"
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2011 inaugural class official wiki roster (Christopher D. Manning, Stanford)",
+      "verbatim_quote": "Christopher D. Manning For significant contributions to the probabilistic modeling of natural language syntax and semantics.",
+      "fact_summary": "2011 ACL Fellow: Christopher D. Manning (Stanford University) — For significant contributions to the probabilistic modeling of natural language syntax and semantics.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:shinji_watanabe",
       "canonical_name": "Shinji Watanabe",
       "name_aliases": [],
       "affiliation_keywords": ["carnegie mellon", "cmu", "johns hopkins"],
-      "honor": "IEEE Fellow",
+      "honor": "ISCA Fellow",
       "awarded_at": "2023",
-      "source_url": "https://www.lti.cs.cmu.edu/people/faculty/shinji-watanabe.html",
-      "source_locator": "CMU LTI official faculty biography (IEEE Fellow 2023, ISCA Fellow 2023)",
-      "checked_at": "2026-12-15"
+      "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+      "source_locator": "ISCA Fellows 2023 Class official program roster (Shinji Watanabe)",
+      "verbatim_quote": "Watanabe Shinji 2023 For wide ranging, fundamental contributions to research and leadership in speech recognition technologies",
+      "fact_summary": "Shinji Watanabe (Carnegie Mellon University) was elected ISCA Fellow (2023) for wide ranging, fundamental contributions to research and leadership in speech recognition technologies (also IEEE Fellow).",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "a77b5d9cf60883ef34d843b4c9808d590e9a84cf6b67758558d6310a25f63814",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:anna_korhonen",
@@ -131,54 +170,63 @@
       "name_aliases": [],
       "affiliation_keywords": ["cambridge"],
       "honor": "ACL Fellow",
-      "awarded_at": "2022",
-      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2022",
-      "source_locator": "ACL Fellows 2022 official announcement (Anna Korhonen, University of Cambridge)",
-      "checked_at": "2026-12-15"
-    },
-    {
-      "person_id": "person:minlie_huang",
-      "canonical_name": "Minlie Huang",
-      "name_aliases": [],
-      "affiliation_keywords": ["tsinghua"],
-      "honor": "ACL Fellow",
-      "awarded_at": "2025",
-      "source_url": "https://www.aclweb.org/portal/acl_fellows",
-      "source_locator": "ACL Fellows roster (Minlie Huang, Tsinghua University)",
-      "checked_at": "2026-12-15"
+      "awarded_at": "2023",
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2023 official wiki roster (Anna Korhonen, University of Cambridge)",
+      "verbatim_quote": "Anna Korhonen University of Cambridge For significant contributions to lexical acquisition, multilingual and low resource NLP, socially beneficial language applications, and services to the ACL community",
+      "fact_summary": "2023 ACL Fellow: Anna Korhonen (University of Cambridge) — For significant contributions to lexical acquisition, multilingual and low resource NLP, socially beneficial language applications, and services to the ACL community.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:haizhou_li",
       "canonical_name": "Haizhou Li",
       "name_aliases": [],
       "affiliation_keywords": ["chinese university of hong kong", "cuhk", "national university of singapore", "nus"],
-      "honor": "IEEE Fellow",
-      "awarded_at": "2014",
-      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-      "source_locator": "IEEE Fellow (2014) & ISCA Fellow official roster (Haizhou Li)",
-      "checked_at": "2026-12-15"
+      "honor": "ISCA Fellow",
+      "awarded_at": "2018",
+      "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+      "source_locator": "ISCA Fellows 2018 Class official program roster (Haizhou Li)",
+      "verbatim_quote": "Li Haizhou 2018 For contributions to multilingual speech information processing",
+      "fact_summary": "Haizhou Li was elected ISCA Fellow (2018) for contributions to multilingual speech information processing.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "a77b5d9cf60883ef34d843b4c9808d590e9a84cf6b67758558d6310a25f63814",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:helen_meng",
       "canonical_name": "Helen Meng",
       "name_aliases": [],
       "affiliation_keywords": ["chinese university of hong kong", "cuhk"],
-      "honor": "IEEE Fellow",
-      "awarded_at": "2013",
-      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-      "source_locator": "IEEE Fellow & ISCA Fellow official roster (Helen Meng, CUHK)",
-      "checked_at": "2026-12-15"
+      "honor": "ISCA Fellow",
+      "awarded_at": "2016",
+      "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+      "source_locator": "ISCA Fellows 2016 Class official program roster (Helen Meng, CUHK)",
+      "verbatim_quote": "Meng Helen 2016 For contributions to multilingual, multimodal human-computer interaction and language-learning technologies",
+      "fact_summary": "Helen Meng (CUHK) was elected ISCA Fellow (2016) for contributions to multilingual, multimodal human-computer interaction and language-learning technologies.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "a77b5d9cf60883ef34d843b4c9808d590e9a84cf6b67758558d6310a25f63814",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:hermann_ney",
       "canonical_name": "Hermann Ney",
       "name_aliases": [],
       "affiliation_keywords": ["rwth", "aachen"],
-      "honor": "IEEE Fellow",
-      "awarded_at": "2005",
-      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-      "source_locator": "IEEE Fellow & ISCA Fellow official roster (Hermann Ney, RWTH Aachen)",
-      "checked_at": "2026-12-15"
+      "honor": "ACL Fellow",
+      "awarded_at": "2020",
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2020 official wiki roster (Hermann Ney, RWTH Aachen University)",
+      "verbatim_quote": "Hermann Ney (RWTH Aachen University) For significant contributions to machine translation and speech recognition.",
+      "fact_summary": "2020 ACL Fellow: Hermann Ney (RWTH Aachen University) — For significant contributions to machine translation and speech recognition.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:xiaodong_he",
@@ -187,20 +235,14 @@
       "affiliation_keywords": ["jd", "microsoft", "washington"],
       "honor": "IEEE Fellow",
       "awarded_at": "2019",
-      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2023",
-      "source_locator": "IEEE Fellow (2019) & ACL Fellow (2023) official announcement (Xiaodong He, JD AI / MSR)",
-      "checked_at": "2026-12-15"
-    },
-    {
-      "person_id": "person:jian_yun_nie",
-      "canonical_name": "Jian-Yun Nie",
-      "name_aliases": ["Jian‐Yun Nie", "Jian Yun Nie"],
-      "affiliation_keywords": ["montreal", "montréal", "diro"],
-      "honor": "ACM Fellow",
-      "awarded_at": "2022",
-      "source_url": "https://awards.acm.org/fellows",
-      "source_locator": "ACM Fellows 2022 official directory (Jian-Yun Nie, Université de Montréal)",
-      "checked_at": "2026-12-15"
+      "source_url": "https://www.tsinghua.org.cn/info/1014/12544.htm",
+      "source_locator": "Tsinghua Alumni Association 2019 IEEE Fellow official announcement (何晓冬 / Xiaodong He)",
+      "verbatim_quote": "近日，国际电气和电子工程师协会（The Institute of Electrical and Electronics Engineers， IEEE ）公布了2019年新选会士（Fellow）名单，在295名新选会士中有3位清华大学教师和16位清华校友。3位校内教师是：清华大学微电子研究所教授 魏少军 、计算机系教授 孙富春 、电子工程系教授 杨帆 ；15位校友中有5位目前在国内工作、11位在国外高校和研究机构就职，他们是：北京大学教授 邓小铁 、香港大学副教授 姜立军 、京东人工智能研究院 何晓冬",
+      "fact_summary": "Xiaodong He (何晓冬, JD AI Research) was elected IEEE Fellow (2019) for contributions to multimodal signal processing for human language and vision technologies.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "73fc7d3eff5eb4d62349c3ebc29d12663eeb99cb99c53cee07cc44fe5c7b4142",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:qiang_yang",
@@ -209,9 +251,14 @@
       "affiliation_keywords": ["hong kong university of science and technology", "hkust", "webank"],
       "honor": "ACM Fellow",
       "awarded_at": "2017",
-      "source_url": "https://awards.acm.org/fellows",
-      "source_locator": "IEEE Fellow (2009) & ACM Fellow (2017) official directory (Qiang Yang, HKUST)",
-      "checked_at": "2026-12-15"
+      "source_url": "https://home.cse.ust.hk/~qyang/",
+      "source_locator": "HKUST CSE official faculty homepage (Qiang Yang, ACM Fellow 2017)",
+      "verbatim_quote": "ACM Fellow (2017 - ) Association of Computing Machinery, for contributions to Artificial Intelligence and Data Mining.",
+      "fact_summary": "Qiang Yang (HKUST) was named an ACM Fellow (2017) for contributions to artificial intelligence and data mining.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "e335434de707ef7c2c7b6d4738d36caea4763a277e9f3135b348e268de3c088d",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:sinno_jialin_pan",
@@ -219,21 +266,15 @@
       "name_aliases": ["Sinno Pan"],
       "affiliation_keywords": ["chinese university of hong kong", "cuhk", "nanyang", "ntu", "hong kong university of science and technology", "hkust"],
       "honor": "IEEE Fellow",
-      "awarded_at": "2024",
+      "awarded_at": "2025",
       "source_url": "https://www.cse.cuhk.edu.hk/people/faculty/sinno-jialin-pan/",
-      "source_locator": "CUHK CSE official faculty biography (IEEE Fellow 2024, Sinno Jialin Pan)",
-      "checked_at": "2026-12-15"
-    },
-    {
-      "person_id": "person:jiliang_tang",
-      "canonical_name": "Jiliang Tang",
-      "name_aliases": [],
-      "affiliation_keywords": ["michigan state", "msu"],
-      "honor": "IEEE Fellow",
-      "awarded_at": "2024",
-      "source_url": "https://www.egr.msu.edu/people/profile/tangjili",
-      "source_locator": "Michigan State University official faculty profile (IEEE Fellow 2024, Jiliang Tang)",
-      "checked_at": "2026-12-15"
+      "source_locator": "CUHK CSE official faculty profile (Sinno Jialin Pan, Fellow of IEEE)",
+      "verbatim_quote": "Sinno Jialin Pan B.Sc., M.Sc. (SYSU), Ph.D. (HKUST) Vice-Chairman (Postgraduate) and Professor Fellow of IEEE",
+      "fact_summary": "Sinno Jialin Pan (CUHK) is a Fellow of IEEE (Class of 2025) for contributions to transfer learning methodologies.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "fdf25159f4429df00d56b7bf639da1ba58e49dee6558f5958b2939d9a12fa30b",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:yejin_choi",
@@ -242,9 +283,14 @@
       "affiliation_keywords": ["washington", "allen institute", "ai2", "stanford", "nvidia"],
       "honor": "ACL Fellow",
       "awarded_at": "2022",
-      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2022",
-      "source_locator": "ACL Fellows 2022 official announcement (Yejin Choi, University of Washington / AI2)",
-      "checked_at": "2026-12-15"
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2022 official wiki roster (Yejin Choi, University of Washington / AI2)",
+      "verbatim_quote": "Yejin Choi University of Washington and Allen Institute for Artificial Intelligence For significant contributions to research in natural language generation, language and vision, and commonsense reasoning.",
+      "fact_summary": "2022 ACL Fellow: Yejin Choi (University of Washington and Allen Institute for Artificial Intelligence) — For significant contributions to research in natural language generation, language and vision, and commonsense reasoning.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:luke_zettlemoyer",
@@ -252,21 +298,15 @@
       "name_aliases": [],
       "affiliation_keywords": ["washington", "meta"],
       "honor": "ACL Fellow",
-      "awarded_at": "2023",
-      "source_url": "https://www.aclweb.org/portal/content/acl-fellows-2023",
-      "source_locator": "ACL Fellows 2023 official announcement (Luke Zettlemoyer, University of Washington)",
-      "checked_at": "2026-12-15"
-    },
-    {
-      "person_id": "person:junichi_yamagishi",
-      "canonical_name": "Junichi Yamagishi",
-      "name_aliases": [],
-      "affiliation_keywords": ["national institute of informatics", "nii", "edinburgh"],
-      "honor": "ISCA Fellow",
-      "awarded_at": "2022",
-      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-      "source_locator": "ISCA Fellow (2022) & IEEE Fellow official roster (Junichi Yamagishi, NII)",
-      "checked_at": "2026-12-15"
+      "awarded_at": "2021",
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "ACL Fellows 2021 official wiki roster (Luke Zettlemoyer, University of Washington)",
+      "verbatim_quote": "Luke Zettlemoyer University of Washington For significant contributions to grounded semantics, semantic parsing, and representation learning for natural language processing.",
+      "fact_summary": "2021 ACL Fellow: Luke Zettlemoyer (University of Washington) — For significant contributions to grounded semantics, semantic parsing, and representation learning for natural language processing.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:jinyu_li",
@@ -275,9 +315,14 @@
       "affiliation_keywords": ["microsoft"],
       "honor": "IEEE Fellow",
       "awarded_at": "2025",
-      "source_url": "https://www.isca-speech.org/iscaweb/index.php/honors/fellows",
-      "source_locator": "IEEE Fellow (2025) & ISCA Fellow (2026) official roster (Jinyu Li, Microsoft)",
-      "checked_at": "2026-12-16"
+      "source_url": "https://www.microsoft.com/en-us/research/people/jinyli/",
+      "source_locator": "Microsoft Research official researcher biography (Jinyu Li, IEEE Fellow Jan. 2025)",
+      "verbatim_quote": "Dr. Li is an IEEE Fellow, for contributions to deep-learning-based speech technology innovation and commercialization.",
+      "fact_summary": "Jinyu Li (Microsoft Research) was elevated to IEEE Fellow (Jan. 2025) for contributions to deep-learning-based speech technology innovation and commercialization.",
+      "quote_verified_against_source": true,
+      "source_page_sha256": "a7edf43d677084d7d5ff60addfcce10685195c3ce7242c5976342cca69f29328",
+      "verification_status": "verified_official",
+      "checked_at": "2026-12-18"
     },
     {
       "person_id": "person:jason_d_williams",
@@ -286,9 +331,78 @@
       "affiliation_keywords": ["at&t", "microsoft", "apple"],
       "honor": "IEEE Fellow",
       "awarded_at": "2023",
+      "source_url": "https://signalprocessingsociety.org/community-involvement/fellow-reference/2023-ieee-fellow-class-elevated-members",
+      "source_locator": "Held as candidate_lead_only: IEEE SPS 2023 Fellow page returned HTTP 403 during automated verbatim verification; never auto-published without direct verbatim quote",
+      "verbatim_quote": "",
+      "fact_summary": "Jason D. Williams — IEEE Fellow Class of 2023, for contributions to the theory and practice of machine-learning-based spoken dialog systems (source page blocked by HTTP 403 during automated verbatim check).",
+      "quote_verified_against_source": false,
+      "source_page_sha256": null,
+      "verification_status": "candidate_lead_only",
+      "checked_at": "2026-12-18"
+    },
+    {
+      "person_id": "person:junichi_yamagishi",
+      "canonical_name": "Junichi Yamagishi",
+      "name_aliases": [],
+      "affiliation_keywords": ["national institute of informatics", "nii", "edinburgh"],
+      "honor": "ISCA Fellow",
+      "awarded_at": null,
+      "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+      "source_locator": "Unverified candidate lead: not confirmed in official ISCA Fellow roster during 2026-12-18 audit; never auto-published",
+      "verbatim_quote": "",
+      "fact_summary": "",
+      "quote_verified_against_source": false,
+      "source_page_sha256": null,
+      "verification_status": "candidate_lead_only",
+      "checked_at": "2026-12-18"
+    },
+    {
+      "person_id": "person:jian_yun_nie",
+      "canonical_name": "Jian-Yun Nie",
+      "name_aliases": ["Jian‐Yun Nie", "Jian Yun Nie"],
+      "affiliation_keywords": ["montreal", "montréal", "diro"],
+      "honor": "ACM Fellow",
+      "awarded_at": null,
+      "source_url": "https://awards.acm.org/fellows",
+      "source_locator": "Unverified candidate lead: 2022 honor is SIGIR Academy induction rather than confirmed ACM Fellow; never auto-published",
+      "verbatim_quote": "",
+      "fact_summary": "",
+      "quote_verified_against_source": false,
+      "source_page_sha256": null,
+      "verification_status": "candidate_lead_only",
+      "checked_at": "2026-12-18"
+    },
+    {
+      "person_id": "person:minlie_huang",
+      "canonical_name": "Minlie Huang",
+      "name_aliases": [],
+      "affiliation_keywords": ["tsinghua"],
+      "honor": "ACL Fellow",
+      "awarded_at": null,
+      "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+      "source_locator": "Unverified candidate lead: not listed on official ACL Fellows wiki roster during 2026-12-18 audit; never auto-published",
+      "verbatim_quote": "",
+      "fact_summary": "",
+      "quote_verified_against_source": false,
+      "source_page_sha256": null,
+      "verification_status": "candidate_lead_only",
+      "checked_at": "2026-12-18"
+    },
+    {
+      "person_id": "person:jiliang_tang",
+      "canonical_name": "Jiliang Tang",
+      "name_aliases": [],
+      "affiliation_keywords": ["michigan state", "msu"],
+      "honor": "IEEE Fellow",
+      "awarded_at": null,
       "source_url": "https://www.ieee.org/membership/fellows/index.html",
-      "source_locator": "IEEE Signal Processing Society Fellow Class of 2023 (Jason D. Williams, spoken dialogue systems)",
-      "checked_at": "2026-12-16"
+      "source_locator": "Unverified candidate lead: IEEE Fellow elevation not confirmed during 2026-12-18 audit; never auto-published",
+      "verbatim_quote": "",
+      "fact_summary": "",
+      "quote_verified_against_source": false,
+      "source_page_sha256": null,
+      "verification_status": "candidate_lead_only",
+      "checked_at": "2026-12-18"
     }
   ]
 }

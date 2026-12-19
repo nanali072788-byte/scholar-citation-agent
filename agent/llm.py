@@ -54,6 +54,7 @@ class GatewayConfig(BaseModel):
 
     text: EndpointConfig
     vision: EndpointConfig | None = None
+    l4_verifier: EndpointConfig | None = None
     temperature: float = 0.0
     thinking_by_role: dict[str, bool] = Field(default_factory=dict)
     max_retries: int = 4
@@ -61,6 +62,10 @@ class GatewayConfig(BaseModel):
     @property
     def effective_vision(self) -> EndpointConfig:
         return self.vision if self.vision is not None else self.text
+
+    @property
+    def effective_l4_verifier(self) -> EndpointConfig:
+        return self.l4_verifier if self.l4_verifier is not None else self.text
 
     @classmethod
     def from_env(
@@ -97,6 +102,18 @@ class GatewayConfig(BaseModel):
                 rpm_limit=eff_rpm,
             )
 
+        l4_url = os.getenv("L4_VERIFIER_BASE_URL")
+        l4_key = os.getenv("L4_VERIFIER_API_KEY")
+        l4_model = os.getenv("L4_VERIFIER_MODEL")
+        l4_cfg: EndpointConfig | None = None
+        if l4_url or l4_key or l4_model:
+            l4_cfg = EndpointConfig(
+                base_url=l4_url or base_url,
+                api_key=l4_key or api_key,
+                model_name=l4_model or model_name,
+                rpm_limit=eff_rpm,
+            )
+
         t_map = dict(thinking_by_role or {})
         env_think = os.getenv("LLM_ENABLE_THINKING")
         if env_think is not None and env_think.strip() != "":
@@ -117,6 +134,7 @@ class GatewayConfig(BaseModel):
         return cls(
             text=text_cfg,
             vision=vision_cfg,
+            l4_verifier=l4_cfg,
             temperature=temperature,
             thinking_by_role=t_map,
         )
@@ -259,11 +277,14 @@ class LLMGateway:
         study_id: str,
         text_client: AsyncOpenAI | None = None,
         vision_client: AsyncOpenAI | None = None,
+        l4_verifier_client: AsyncOpenAI | None = None,
     ) -> None:
         self.config = config
         self.ledger = ledger
         self.study_id = study_id
-        self._owns_clients = text_client is None and vision_client is None
+        self._owns_clients = (
+            text_client is None and vision_client is None and l4_verifier_client is None
+        )
 
         self.text_client = text_client or AsyncOpenAI(
             api_key=config.text.api_key,
@@ -284,22 +305,43 @@ class LLMGateway:
                 timeout=float(v_cfg.timeout_seconds),
             )
 
+        l4_cfg = config.effective_l4_verifier
+        if l4_verifier_client is not None:
+            self.l4_verifier_client = l4_verifier_client
+        elif config.l4_verifier is None:
+            self.l4_verifier_client = self.text_client
+        else:
+            self.l4_verifier_client = AsyncOpenAI(
+                api_key=l4_cfg.api_key,
+                base_url=l4_cfg.base_url,
+                max_retries=0,
+                timeout=float(l4_cfg.timeout_seconds),
+            )
+
         self._text_limiter = (
             AsyncLimiter(config.text.rpm_limit, 60.0) if config.text.rpm_limit else None
         )
         self._vision_limiter = (
             AsyncLimiter(v_cfg.rpm_limit, 60.0) if v_cfg.rpm_limit else None
         )
+        self._l4_limiter = (
+            AsyncLimiter(l4_cfg.rpm_limit, 60.0)
+            if (config.l4_verifier is not None and l4_cfg.rpm_limit)
+            else self._text_limiter
+        )
         self._json_schema_supported = config.text.supports_json_schema
+        self._l4_json_schema_supported = l4_cfg.supports_json_schema
         self._secrets = tuple(
-            s for s in (config.text.api_key, v_cfg.api_key) if s and s != "EMPTY"
+            s for s in (config.text.api_key, v_cfg.api_key, l4_cfg.api_key) if s and s != "EMPTY"
         )
 
     async def aclose(self) -> None:
         if self._owns_clients:
-            await self.text_client.close()
-            if self.vision_client is not self.text_client:
-                await self.vision_client.close()
+            closed_ids: set[int] = set()
+            for cl in (self.text_client, self.vision_client, self.l4_verifier_client):
+                if id(cl) not in closed_ids:
+                    closed_ids.add(id(cl))
+                    await cl.close()
 
     def _build_extra_body(self, endpoint: EndpointConfig, role: str) -> dict[str, Any] | None:
         body = dict(endpoint.extra_body)
@@ -524,8 +566,14 @@ class LLMGateway:
         max_tokens: int = 2048,
     ) -> StructuredResult:
         """Single-shot structured call (NO tools) using strict `json_schema` with `json_object` fallback."""
+        use_l4_ep = role.startswith("l4_verifier") and self.config.l4_verifier is not None
+        active_client = self.l4_verifier_client if use_l4_ep else self.text_client
+        active_ep = self.config.effective_l4_verifier if use_l4_ep else self.config.text
+        active_limiter = self._l4_limiter if use_l4_ep else self._text_limiter
+        schema_ok = self._l4_json_schema_supported if use_l4_ep else self._json_schema_supported
+
         schema = response_model.model_json_schema()
-        if self._json_schema_supported:
+        if schema_ok:
             rf: dict[str, Any] = {
                 "type": "json_schema",
                 "json_schema": {
@@ -538,9 +586,9 @@ class LLMGateway:
             rf = {"type": "json_object"}
 
         res = await self._raw_chat(
-            client=self.text_client,
-            endpoint=self.config.text,
-            limiter=self._text_limiter,
+            client=active_client,
+            endpoint=active_ep,
+            limiter=active_limiter,
             role=role,
             edge_id=edge_id,
             step_id=step_id,
@@ -550,12 +598,15 @@ class LLMGateway:
             response_format=rf,
         )
         # Transparent fallback if endpoint rejects `json_schema` (e.g. DeepSeek)
-        if not res.ok and res.error and "bad_request" in res.error and self._json_schema_supported:
-            self._json_schema_supported = False
+        if not res.ok and res.error and "bad_request" in res.error and schema_ok:
+            if use_l4_ep:
+                self._l4_json_schema_supported = False
+            else:
+                self._json_schema_supported = False
             res = await self._raw_chat(
-                client=self.text_client,
-                endpoint=self.config.text,
-                limiter=self._text_limiter,
+                client=active_client,
+                endpoint=active_ep,
+                limiter=active_limiter,
                 role=role,
                 edge_id=edge_id,
                 step_id=f"{step_id}:json_obj",
@@ -583,9 +634,9 @@ class LLMGateway:
             or bool(self.config.thinking_by_role.get(role))
         ):
             res = await self._raw_chat(
-                client=self.text_client,
-                endpoint=self.config.text,
-                limiter=self._text_limiter,
+                client=active_client,
+                endpoint=active_ep,
+                limiter=active_limiter,
                 role=f"{role}_nothink_retry",
                 edge_id=edge_id,
                 step_id=f"{step_id}:nothink",

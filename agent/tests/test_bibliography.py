@@ -5,8 +5,10 @@ import unittest
 
 from agent.audit_norm import normalize_document_pages
 from agent.bibliography import bind_target_reference, find_target_anchor_windows
-from agent.contracts import Work
+from agent.contracts import DateRange, Work
 from agent.parser import ParagraphUnit, ParsedPage, ParsedPaperDocument
+from agent.run import _date_range_from_arxiv_id, _infer_target_preprint_range_from_binding
+from agent.selection import classify_chronology
 
 
 def _fake_doc(pages_md: list[str], raw_refs: list[tuple[int, str]]) -> ParsedPaperDocument:
@@ -91,6 +93,46 @@ class TestBibliography(unittest.TestCase):
         self.assertEqual(res.status, "bound")
         self.assertEqual(res.matched_refs[0].ref_number, "1")  # leading zero normalized
         self.assertEqual(res.conflict_refs, [])  # Zhao must NOT collide with Zhang
+
+    def test_corr_abs_arxiv_binding_and_preprint_chronology_avoids_false_invalid_order(self) -> None:
+        target = Work(
+            work_id="W_target",
+            source_ids={"arxiv": "2410.06885"},
+            title="SynthFlow: Fast Neural Flow Matching",
+            authors=["Alice Chen", "Bob Lin"],
+            year=2025,
+            role="target",
+        )
+        doc = _fake_doc(
+            pages_md=[
+                "In Table 2 we compare against SynthFlow [1].",
+                "References\n[1] Alice Chen and Bob Lin. SynthFlow: Fast Neural Flow Matching. CoRR, abs/2410.06885, 2024.",
+            ],
+            raw_refs=[
+                (2, "[1] Alice Chen and Bob Lin. SynthFlow: Fast Neural Flow Matching. CoRR, abs/2410.06885, 2024."),
+            ],
+        )
+        res = bind_target_reference(doc, target)
+        self.assertEqual(res.status, "bound")
+        self.assertEqual(res.matched_refs[0].arxiv_id, "2410.06885")
+
+        pre_from_id = _date_range_from_arxiv_id(target.source_ids.get("arxiv"))
+        pre_from_ref = _infer_target_preprint_range_from_binding(res, target)
+        self.assertIsNotNone(pre_from_id)
+        self.assertIsNotNone(pre_from_ref)
+        assert pre_from_id is not None and pre_from_ref is not None
+        self.assertEqual(pre_from_id.date_from, "2024-10-01")
+        self.assertEqual(pre_from_ref.date_from, "2024-10-01")
+
+        # Citing paper dated 2024-12-25 citing a 2025-07 conference paper whose preprint was 2410.06885 -> post_preprint_only!
+        citing_range = DateRange(date_from="2024-12-25", date_to="2024-12-25", date_basis="exact_day")
+        target_pub_range = DateRange(date_from="2025-07-01", date_to="2025-07-31", date_basis="month_bound")
+        chron = classify_chronology(
+            target_published_range=target_pub_range,
+            target_preprint_range=pre_from_id,
+            citing_range=citing_range,
+        )
+        self.assertEqual(chron, "post_preprint_only")
 
 
 if __name__ == "__main__":

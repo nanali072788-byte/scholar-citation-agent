@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
+import difflib
 import hashlib
 import json
 from pathlib import Path
@@ -101,7 +102,7 @@ class LockedBlindPredictionSummary(StrictModel):
 
 
 class LockedBlindEvaluationReport(StrictModel):
-    schema_version: int = 1
+    schema_version: int = 2
     prediction_partition: str
     study_id: str
     predictions_sha256: str
@@ -113,10 +114,18 @@ class LockedBlindEvaluationReport(StrictModel):
     coverage_loss_items: int
     system_abstained_readable_items: int
     overall_action_metrics: dict[str, Any]
+    overall_fine_semantics_metrics: dict[str, Any] = Field(default_factory=dict)
+    fine_semantics_annotation_coverage: dict[str, Any] = Field(default_factory=dict)
     per_action_metrics: dict[str, dict[str, Any]]
     per_operation_metrics: dict[str, dict[str, Any]]
     citation_attribution_accuracy: dict[str, Any]
+    target_attribution_accuracy: dict[str, Any] = Field(default_factory=dict)
+    complete_evidence_chain_rate: dict[str, Any] = Field(default_factory=dict)
+    structural_binding_completeness: dict[str, Any] = Field(default_factory=dict)
     evidence_alignment_metrics: dict[str, Any]
+    evidence_granularity_breakdown: dict[str, int] = Field(default_factory=dict)
+    span_or_quote_evidence_alignment_metrics: dict[str, Any] = Field(default_factory=dict)
+    page_only_evidence_alignment_metrics: dict[str, Any] = Field(default_factory=dict)
     unsupported_claim_rate: dict[str, Any]
     false_rejection_rate: dict[str, Any]
     token_and_cost_metrics: dict[str, Any]
@@ -543,10 +552,17 @@ async def predict_locked_blind_set_async(
                 }
                 (pub_preds if cl.status == "published" else non_pub_preds).append(c_rec)
 
-            p_toks = sum(t.prompt_tokens for t in outcome.telemetry) + outcome.l4_prompt_tokens
-            c_toks = sum(t.completion_tokens for t in outcome.telemetry) + outcome.l4_completion_tokens
-            ca_toks = sum(t.cached_tokens for t in outcome.telemetry)
-            n_reqs = len(outcome.telemetry) + outcome.l4_calls
+            edge_sql_reqs = ledger.list_llm_requests(study_id, edge_id=edge_id)
+            if edge_sql_reqs:
+                p_toks = sum(r.prompt_tokens for r in edge_sql_reqs)
+                c_toks = sum(r.completion_tokens for r in edge_sql_reqs)
+                ca_toks = sum(r.cached_tokens for r in edge_sql_reqs)
+                n_reqs = len(edge_sql_reqs)
+            else:
+                p_toks = sum(t.prompt_tokens for t in outcome.telemetry) + outcome.l4_prompt_tokens
+                c_toks = sum(t.completion_tokens for t in outcome.telemetry) + outcome.l4_completion_tokens
+                ca_toks = sum(t.cached_tokens for t in outcome.telemetry)
+                n_reqs = len(outcome.telemetry) + outcome.l4_calls
 
             return (
                 {
@@ -714,12 +730,27 @@ def _prf_dict(tp: int, fp: int, fn: int) -> dict[str, Any]:
     }
 
 
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _is_valid_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def _normalize_quote_for_match(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip().lower()
+
+
 def _normalize_gold_claim_unit(unit: dict[str, Any]) -> dict[str, Any]:
     sem_raw = unit.get("semantics")
-    action: str | None = unit.get("action")
-    operation: str | None = unit.get("operation")
-    purpose: str | None = unit.get("purpose")
-    sentiment: str = str(unit.get("sentiment") or "neutral")
+    action: str | None = str(unit["action"]).strip() if isinstance(unit.get("action"), str) and unit["action"].strip() else None
+    raw_op = (sem_raw.get("operation") if isinstance(sem_raw, dict) else None) or unit.get("operation")
+    raw_purp = (sem_raw.get("purpose") if isinstance(sem_raw, dict) else None) or unit.get("purpose")
+    raw_mod = (sem_raw.get("modification") if isinstance(sem_raw, dict) else None) or unit.get("modification")
+    operation: str | None = str(raw_op).strip() if isinstance(raw_op, str) and raw_op.strip() else None
+    purpose: str | None = str(raw_purp).strip() if isinstance(raw_purp, str) and raw_purp.strip() else None
+    modification: str | None = str(raw_mod).strip() if isinstance(raw_mod, str) and raw_mod.strip() else None
+    sentiment: str = str(unit.get("sentiment") or "neutral").strip() or "neutral"
 
     if isinstance(sem_raw, dict):
         sem_obj = CitationSemantics.model_validate(sem_raw)
@@ -728,13 +759,15 @@ def _normalize_gold_claim_unit(unit: dict[str, Any]) -> dict[str, Any]:
         sentiment = proj_sent
         operation = sem_obj.operation
         purpose = sem_obj.purpose
+        if sem_raw.get("modification") is not None:
+            modification = str(sem_obj.modification).strip() or None
     elif operation and purpose:
         sem_obj2 = CitationSemantics.model_validate(
             {
                 "object": str(unit.get("object") or "target_work"),
                 "operation": operation,
                 "purpose": purpose,
-                "modification": str(unit.get("modification") or "unknown"),
+                "modification": modification or "unknown",
                 "evaluation": unit.get("evaluation"),
                 "scope": str(unit.get("scope") or "cited_context"),
             }
@@ -745,8 +778,8 @@ def _normalize_gold_claim_unit(unit: dict[str, Any]) -> dict[str, Any]:
     if not action:
         raise ValueError(f"Gold claim unit missing both `action` and `semantics`: {unit}")
 
-    pages: set[int] = {p for p in (unit.get("evidence_pages") or []) if isinstance(p, int)}
-    if isinstance(unit.get("page"), int):
+    pages: set[int] = {int(p) for p in (unit.get("evidence_pages") or []) if _is_valid_int(p) and int(p) >= 1}
+    if _is_valid_int(unit.get("page")) and int(unit["page"]) >= 1:
         pages.add(int(unit["page"]))
 
     spans: list[tuple[int, int, int]] = []
@@ -754,58 +787,183 @@ def _normalize_gold_claim_unit(unit: dict[str, Any]) -> dict[str, Any]:
     for ev_loc in unit.get("evidence_locators") or unit.get("evidence_spans") or []:
         if isinstance(ev_loc, dict):
             pg = ev_loc.get("page")
-            if isinstance(pg, int):
-                pages.add(pg)
+            if _is_valid_int(pg) and int(pg) >= 1:
+                pages.add(int(pg))
                 cs, ce = ev_loc.get("char_start"), ev_loc.get("char_end")
-                if isinstance(cs, int) and isinstance(ce, int) and ce > cs:
-                    spans.append((pg, cs, ce))
-            if ev_loc.get("quote"):
-                quotes.append(str(ev_loc["quote"]))
+                if _is_valid_int(cs) and _is_valid_int(ce) and int(cs) >= 0 and int(ce) > int(cs):
+                    spans.append((int(pg), int(cs), int(ce)))
+            if isinstance(ev_loc.get("quote"), str) and ev_loc["quote"].strip():
+                quotes.append(ev_loc["quote"].strip())
     for q in unit.get("evidence_quotes") or []:
         if isinstance(q, str) and q.strip():
             quotes.append(q.strip())
     if isinstance(unit.get("quote"), str) and unit["quote"].strip():
         quotes.append(unit["quote"].strip())
 
-    return {"action": action, "operation": operation, "purpose": purpose, "sentiment": sentiment, "pages": pages, "spans": spans, "quotes": quotes}
+    eval_target: str | None = None
+    eval_raw = unit.get("evaluation")
+    if isinstance(sem_raw, dict) and isinstance(sem_raw.get("evaluation"), dict):
+        eval_raw = sem_raw.get("evaluation")
+    if isinstance(eval_raw, dict) and isinstance(eval_raw.get("target"), str) and eval_raw["target"].strip():
+        eval_target = eval_raw["target"].strip()
+
+    requires_mod = (action in {"adopt", "extend"}) or (operation in {"adapt", "extend"})
+    has_fine_semantics = (
+        bool(operation)
+        and bool(purpose)
+        and (not requires_mod or (bool(modification) and modification != "unknown"))
+        and (sentiment == "neutral" or bool(eval_target))
+    )
+
+    if spans:
+        evidence_granularity = "char_span"
+    elif quotes:
+        evidence_granularity = "verbatim_quote"
+    elif pages:
+        evidence_granularity = "page_only"
+    else:
+        evidence_granularity = "none"
+
+    return {
+        "action": action,
+        "operation": operation,
+        "purpose": purpose,
+        "modification": modification,
+        "sentiment": sentiment,
+        "eval_target": eval_target,
+        "has_fine_semantics": has_fine_semantics,
+        "evidence_granularity": evidence_granularity,
+        "pages": pages,
+        "spans": spans,
+        "quotes": quotes,
+    }
+
+
+_QUOTE_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+        "have", "has", "had", "been", "also", "into", "their", "they", "our", "we",
+        "in", "on", "of", "to", "as", "by", "at", "an", "is", "be", "or", "it",
+        "its", "do", "does", "did", "can", "may", "will", "such", "than", "then",
+    }
+)
+_NEGATION_TOKENS: frozenset[str] = frozenset(
+    {
+        "not", "never", "no", "without", "cannot", "cant", "dont", "doesnt",
+        "didnt", "wont", "neither", "nor", "fail", "fails", "failed", "unable",
+    }
+)
 
 
 def _token_set(text: str) -> set[str]:
     return {t for t in re.findall(r"[a-z0-9]{2,}", text.lower())}
 
 
+def _content_token_set(text: str) -> set[str]:
+    return {t for t in _token_set(text) if t not in _QUOTE_STOPWORDS}
+
+
 def _predicted_claim_matches_gold_evidence(pred_claim: dict[str, Any], gold_unit: dict[str, Any]) -> bool:
+    """Strictly mutually exclusive evidence-granularity matching (never degrades failed span/quote to page)."""
     citing_kinds = {"body", "caption", "table", "footnote", "visual_region"}
     pred_locs = [l for l in (pred_claim.get("evidence_locators") or []) if isinstance(l, dict) and l.get("kind") in citing_kinds]
     if not pred_locs:
         return False
 
+    # Level 1: Character-span overlap (strict; never degrades to quote or page on miss).
     if gold_unit["spans"]:
         for pl in pred_locs:
             loc = pl.get("locator") or {}
             pg, cs, ce = loc.get("page"), loc.get("char_start"), loc.get("char_end")
-            if isinstance(pg, int) and isinstance(cs, int) and isinstance(ce, int):
+            if _is_valid_int(pg) and _is_valid_int(cs) and _is_valid_int(ce) and ce > cs:
                 if any(pg == gpg and max(cs, gcs) < min(ce, gce) for gpg, gcs, gce in gold_unit["spans"]):
-                    return True
-
-    if gold_unit["quotes"]:
-        for pl in pred_locs:
-            pg = (pl.get("locator") or {}).get("page")
-            if gold_unit["pages"] and isinstance(pg, int) and pg not in gold_unit["pages"]:
-                continue
-            pq = str(pl.get("quote") or "")
-            ptoks = _token_set(pq)
-            for gq in gold_unit["quotes"]:
-                if gq.lower() in pq.lower() or pq.lower() in gq.lower():
-                    return True
-                gtoks = _token_set(gq)
-                if ptoks and gtoks and (len(ptoks & gtoks) / max(1, min(len(ptoks), len(gtoks)))) >= 0.45:
                     return True
         return False
 
+    # Level 2: Verbatim quote alignment (strict; prevents empty-string & negation-flipped mismatches; never degrades to page).
+    if gold_unit["quotes"]:
+        for pl in pred_locs:
+            pg = (pl.get("locator") or {}).get("page")
+            if gold_unit["pages"] and _is_valid_int(pg) and int(pg) not in gold_unit["pages"]:
+                continue
+            pq = _normalize_quote_for_match(str(pl.get("quote") or ""))
+            if not pq:
+                continue
+            ptoks = _token_set(pq)
+            p_content = _content_token_set(pq)
+            p_neg = bool(ptoks & _NEGATION_TOKENS)
+            for raw_gq in gold_unit["quotes"]:
+                gq = _normalize_quote_for_match(raw_gq)
+                if not gq:
+                    continue
+                gtoks = _token_set(gq)
+                g_content = _content_token_set(gq)
+                g_neg = bool(gtoks & _NEGATION_TOKENS)
+                min_len = min(len(pq), len(gq))
+                if pq == gq and min_len >= 8:
+                    return True
+                # Substring containment requires >= 12 chars and consistent negation polarity
+                if min_len >= 12 and p_neg == g_neg and (gq in pq or pq in gq):
+                    return True
+                # Fuzzy quote alignment requires matching negation polarity, >= 0.70 content-token overlap, and >= 0.55 sequence similarity
+                min_content = min(len(p_content), len(g_content))
+                if (
+                    p_neg == g_neg
+                    and min_content >= 2
+                    and (len(p_content & g_content) / min_content) >= 0.70
+                    and difflib.SequenceMatcher(None, pq, gq).ratio() >= 0.55
+                ):
+                    return True
+        return False
+
+    # Level 3: Page-only matching (explicitly tracked separately as `page_only` granularity).
     if gold_unit["pages"]:
-        pred_pages = {int((pl.get("locator") or {}).get("page")) for pl in pred_locs if isinstance((pl.get("locator") or {}).get("page"), int)}
+        pred_pages = {
+            int((pl.get("locator") or {}).get("page"))
+            for pl in pred_locs
+            if _is_valid_int((pl.get("locator") or {}).get("page"))
+        }
         return bool(pred_pages & gold_unit["pages"])
+    # Never treat unannotated gold evidence as automatically matched!
+    return False
+
+
+def _pred_matches_gold_semantics(
+    pred_claim: dict[str, Any],
+    gold_unit: dict[str, Any],
+    *,
+    strict_semantics: bool = False,
+) -> bool:
+    p_act = str(pred_claim.get("action") or "")
+    if p_act != gold_unit["action"]:
+        return False
+    if not strict_semantics:
+        return True
+    if not gold_unit.get("has_fine_semantics"):
+        return False
+    p_sem = pred_claim.get("semantics") if isinstance(pred_claim.get("semantics"), dict) else {}
+    p_op = str(p_sem.get("operation") or "").strip()
+    p_purp = str(p_sem.get("purpose") or "").strip()
+    p_mod = str(p_sem.get("modification") or "").strip()
+    p_sent = str(pred_claim.get("sentiment") or "neutral").strip() or "neutral"
+    if p_op != str(gold_unit.get("operation") or ""):
+        return False
+    if p_purp != str(gold_unit.get("purpose") or ""):
+        return False
+    requires_mod = (
+        gold_unit["action"] in {"adopt", "extend"}
+        or gold_unit.get("operation") in {"adapt", "extend"}
+        or (bool(gold_unit.get("modification")) and gold_unit["modification"] != "unknown")
+    )
+    if requires_mod and p_mod != str(gold_unit.get("modification") or ""):
+        return False
+    if p_sent != str(gold_unit.get("sentiment") or "neutral"):
+        return False
+    if gold_unit.get("sentiment") != "neutral" or gold_unit.get("eval_target"):
+        p_ev = p_sem.get("evaluation") if isinstance(p_sem.get("evaluation"), dict) else {}
+        p_et = str(p_ev.get("target") or "").strip()
+        if p_et != str(gold_unit.get("eval_target") or ""):
+            return False
     return True
 
 
@@ -814,14 +972,21 @@ def _bipartite_match_claims(
     gold_units: Sequence[dict[str, Any]],
     *,
     require_evidence_match: bool = False,
+    strict_semantics: bool = False,
+    match_by_operation: bool = False,
 ) -> list[tuple[int, int, bool]]:
     """Maximum-cardinality bipartite matching between predicted claims and gold units."""
     adj: list[list[tuple[int, bool]]] = []
     for p in pred_claims:
-        p_act = str(p.get("action") or "")
+        p_sem = p.get("semantics") if isinstance(p.get("semantics"), dict) else {}
+        p_op = str(p_sem.get("operation") or "").strip()
         candidates: list[tuple[int, bool]] = []
         for g_idx, g in enumerate(gold_units):
-            if p_act != g["action"]:
+            if match_by_operation:
+                g_op = str(g.get("operation") or "").strip()
+                if not p_op or not g_op or p_op != g_op:
+                    continue
+            elif not _pred_matches_gold_semantics(p, g, strict_semantics=strict_semantics):
                 continue
             ev_ok = _predicted_claim_matches_gold_evidence(p, g)
             if require_evidence_match and not ev_ok:
@@ -871,6 +1036,21 @@ def evaluate_locked_predictions(
     if not gold_doc.get("schema_version") or not provenance:
         raise ValueError("Gold file missing required `schema_version` or `sheet_kind`/`provenance`.")
 
+    # Top-level material lock manifest SHA-256 verification
+    prov_dict = pred_doc.get("provenance") if isinstance(pred_doc.get("provenance"), dict) else {}
+    pred_has_lock = ("lock_manifest_sha256" in prov_dict) or ("lock_manifest_sha256" in pred_doc)
+    gold_has_lock = ("lock_manifest_sha256" in gold_doc) or ("material_lock_sha256" in gold_doc)
+    pred_lock_sha = prov_dict.get("lock_manifest_sha256") if "lock_manifest_sha256" in prov_dict else pred_doc.get("lock_manifest_sha256")
+    gold_lock_sha = gold_doc.get("lock_manifest_sha256") if "lock_manifest_sha256" in gold_doc else gold_doc.get("material_lock_sha256")
+    require_lock = pred_doc.get("artifact_kind") == "frozen_locked_blind_predictions" or pred_has_lock or gold_has_lock
+    if require_lock:
+        if not isinstance(pred_lock_sha, str) or not _HEX64_RE.fullmatch(pred_lock_sha):
+            raise ValueError(f"Invalid or missing prediction `lock_manifest_sha256`: {pred_lock_sha!r}.")
+        if not isinstance(gold_lock_sha, str) or not _HEX64_RE.fullmatch(gold_lock_sha):
+            raise ValueError(f"Invalid or missing gold `lock_manifest_sha256`: {gold_lock_sha!r}.")
+        if pred_lock_sha != gold_lock_sha:
+            raise ValueError(f"Top-level `lock_manifest_sha256` mismatch: pred={pred_lock_sha} vs gold={gold_lock_sha}.")
+
     pred_items, gold_items = pred_doc.get("items"), gold_doc.get("items")
     if not isinstance(pred_items, list) or not isinstance(gold_items, list) or len(pred_items) != len(gold_items):
         raise ValueError("Predictions and gold must contain equal-length `items` lists.")
@@ -881,9 +1061,13 @@ def evaluate_locked_predictions(
         raise ValueError(f"Edge set mismatch: {sorted(set(pred_by_edge) ^ set(gold_by_edge))[:5]}")
 
     total_tp = total_fp = total_fn = ev_tp = ev_fp = ev_fn = 0
+    fine_tp = fine_fp = fine_fn = 0
+    sq_tp = sq_fp = sq_fn = po_tp = po_fp = po_fn = zero_gold_ev_fp = 0
+    total_gold_units = annotated_fine_gold_units = op_annotated_gold_units = 0
+    ev_gran_counts: dict[str, int] = {"char_span": 0, "verbatim_quote": 0, "page_only": 0}
     per_act: dict[str, list[int]] = {a: [0, 0, 0] for a in ALL_CLAIM_ACTIONS}
     per_op: dict[str, list[int]] = {}
-    total_pred_claims = attr_correct = unsupported = readable = cov_loss = abstained = gold_pos_papers = false_rej = 0
+    total_pred_claims = struct_bound_complete = target_attr_correct = complete_chain_correct = unsupported = readable = cov_loss = abstained = gold_pos_papers = false_rej = 0
     tot_pt = tot_ct = tot_reqs = 0
     pairing_rows: list[dict[str, Any]] = []
 
@@ -911,8 +1095,14 @@ def evaluate_locked_predictions(
             pairing_rows.append({"edge_id": edge_id, "locked_version_id": p_vid, "content_sha256": p_sha, "disposition": "coverage_loss_excluded_from_semantic_negatives"})
             continue
 
-        if not ag.get("adjudicator_id"):
-            raise ValueError(f"Readable gold item {edge_id} missing `adjudicated_gold.adjudicator_id`.")
+        adj_id = ag.get("adjudicator_id")
+        if not isinstance(adj_id, str) or not adj_id.strip():
+            raise ValueError(f"Readable gold item {edge_id} missing non-empty `adjudicated_gold.adjudicator_id`.")
+        if ag.get("reviewed") is not True:
+            raise ValueError(
+                f"Readable gold item {edge_id} must explicitly set `adjudicated_gold.reviewed == True` "
+                f"(got {ag.get('reviewed')!r}); refusing unreviewed or partial gold."
+            )
 
         readable += 1
         ec = pit.get("edge_cost") or {}
@@ -922,6 +1112,24 @@ def evaluate_locked_predictions(
 
         p_claims = list(pit.get("published_predictions") or [])
         g_units = [_normalize_gold_claim_unit(u) for u in (ag.get("gold_claim_units") or [])]
+        rationale_txt = str(ag.get("adjudication_rationale") or ag.get("rationale") or "").strip()
+        if not g_units and len(rationale_txt) < 5:
+            raise ValueError(
+                f"Readable gold item {edge_id} has 0 gold_claim_units without a valid `adjudication_rationale` "
+                "(minimum 5 non-whitespace characters required)."
+            )
+        for u_idx, gu in enumerate(g_units):
+            if gu["evidence_granularity"] == "none":
+                raise ValueError(
+                    f"Readable gold item {edge_id} gold_claim_units[{u_idx}] lacks valid evidence location "
+                    "(requires at least one valid span, non-empty quote, or positive page)."
+                )
+            total_gold_units += 1
+            if gu["has_fine_semantics"]:
+                annotated_fine_gold_units += 1
+            if gu.get("operation"):
+                op_annotated_gold_units += 1
+            ev_gran_counts[gu["evidence_granularity"]] += 1
 
         if not p_claims:
             abstained += 1
@@ -930,23 +1138,59 @@ def evaluate_locked_predictions(
             if not p_claims:
                 false_rej += 1
 
-        for pc in p_claims:
+        sem_m = _bipartite_match_claims(p_claims, g_units, require_evidence_match=False)
+        fine_m = _bipartite_match_claims(p_claims, g_units, require_evidence_match=False, strict_semantics=True)
+        op_m = _bipartite_match_claims(p_claims, g_units, require_evidence_match=False, match_by_operation=True)
+        ev_m = _bipartite_match_claims(p_claims, g_units, require_evidence_match=True)
+        matched_p, matched_g, strict_p = {m[0] for m in sem_m}, {m[1] for m in sem_m}, {m[0] for m in ev_m}
+        ev_matched_g = {m[1] for m in ev_m}
+        op_matched_p, op_matched_g = {m[0] for m in op_m}, {m[1] for m in op_m}
+
+        for _pi, gi, _ in ev_m:
+            if g_units[gi]["evidence_granularity"] in {"char_span", "verbatim_quote"}:
+                sq_tp += 1
+            elif g_units[gi]["evidence_granularity"] == "page_only":
+                po_tp += 1
+        for gi, gu in enumerate(g_units):
+            if gi not in ev_matched_g:
+                if gu["evidence_granularity"] in {"char_span", "verbatim_quote"}:
+                    sq_fn += 1
+                elif gu["evidence_granularity"] == "page_only":
+                    po_fn += 1
+        unmatched_ev_p = len(p_claims) - len(ev_m)
+        item_has_sq = any(gu["evidence_granularity"] in {"char_span", "verbatim_quote"} for gu in g_units)
+        item_has_po = any(gu["evidence_granularity"] == "page_only" for gu in g_units)
+        if item_has_sq and not item_has_po:
+            sq_fp += unmatched_ev_p
+        elif item_has_po and not item_has_sq:
+            po_fp += unmatched_ev_p
+        elif item_has_sq and item_has_po:
+            sq_fp += unmatched_ev_p
+            po_fp += unmatched_ev_p
+        else:
+            zero_gold_ev_fp += unmatched_ev_p
+
+        for pi, pc in enumerate(p_claims):
             total_pred_claims += 1
+            if pi in strict_p:
+                target_attr_correct += 1
             locs = pc.get("evidence_locators") or []
-            if (
+            has_struct_binding = (
                 any(isinstance(l, dict) and l.get("kind") == "reference_entry" for l in locs)
                 and any(isinstance(l, dict) and l.get("kind") in {"body", "caption", "table", "visual_region"} for l in locs)
                 and pit.get("binding") == "bound"
-            ):
-                attr_correct += 1
-
-        sem_m = _bipartite_match_claims(p_claims, g_units, require_evidence_match=False)
-        ev_m = _bipartite_match_claims(p_claims, g_units, require_evidence_match=True)
-        matched_p, matched_g, strict_p = {m[0] for m in sem_m}, {m[1] for m in sem_m}, {m[0] for m in ev_m}
+            )
+            if has_struct_binding:
+                struct_bound_complete += 1
+                if pi in strict_p:
+                    complete_chain_correct += 1
 
         total_tp += len(sem_m)
         total_fp += len(p_claims) - len(sem_m)
         total_fn += len(g_units) - len(sem_m)
+        fine_tp += len(fine_m)
+        fine_fp += len(p_claims) - len(fine_m)
+        fine_fn += len(g_units) - len(fine_m)
         ev_tp += len(ev_m)
         ev_fp += len(p_claims) - len(ev_m)
         ev_fn += len(g_units) - len(ev_m)
@@ -955,32 +1199,108 @@ def evaluate_locked_predictions(
         for pi, _gi, _ in sem_m:
             ak = str(p_claims[pi]["action"])
             per_act.setdefault(ak, [0, 0, 0])[0] += 1
-            ok = str((p_claims[pi].get("semantics") or {}).get("operation") or ak)
-            per_op.setdefault(ok, [0, 0, 0])[0] += 1
         for pi, pc in enumerate(p_claims):
             if pi not in matched_p:
                 ak = str(pc["action"])
                 per_act.setdefault(ak, [0, 0, 0])[1] += 1
-                ok = str((pc.get("semantics") or {}).get("operation") or ak)
-                per_op.setdefault(ok, [0, 0, 0])[1] += 1
         for gi, gu in enumerate(g_units):
             if gi not in matched_g:
                 ak = str(gu["action"])
                 per_act.setdefault(ak, [0, 0, 0])[2] += 1
-                ok = str(gu.get("operation") or ak)
-                per_op.setdefault(ok, [0, 0, 0])[2] += 1
+
+        # Compute `per_operation_metrics` strictly from explicit `operation` (NEVER fall back to coarse `action`!)
+        for pi, _gi, _ in op_m:
+            ok = str((p_claims[pi].get("semantics") or {}).get("operation") or "").strip()
+            if ok:
+                per_op.setdefault(ok, [0, 0, 0])[0] += 1
+        for pi, pc in enumerate(p_claims):
+            if pi not in op_matched_p:
+                ok = str((pc.get("semantics") or {}).get("operation") or "").strip()
+                if ok:
+                    per_op.setdefault(ok, [0, 0, 0])[1] += 1
+        for gi, gu in enumerate(g_units):
+            if gi not in op_matched_g:
+                ok = str(gu.get("operation") or "").strip()
+                if ok:
+                    per_op.setdefault(ok, [0, 0, 0])[2] += 1
 
         pairing_rows.append(
             {
                 "edge_id": edge_id, "locked_version_id": p_vid, "content_sha256": p_sha,
                 "disposition": "evaluated_readable",
                 "predicted_claims_count": len(p_claims), "gold_claim_units_count": len(g_units),
-                "semantic_tp": len(sem_m), "semantic_and_evidence_tp": len(ev_m),
+                "semantic_tp": len(sem_m), "fine_semantic_tp": len(fine_m), "semantic_and_evidence_tp": len(ev_m),
                 "fp": len(p_claims) - len(sem_m), "fn": len(g_units) - len(sem_m),
             }
         )
 
+    fine_cov = {
+        "annotated_gold_units": annotated_fine_gold_units,
+        "operation_annotated_gold_units": op_annotated_gold_units,
+        "total_gold_units": total_gold_units,
+        "coverage_rate": _safe_ratio(annotated_fine_gold_units, total_gold_units),
+        "operation_coverage_rate": _safe_ratio(op_annotated_gold_units, total_gold_units),
+    }
+    if total_gold_units > 0 and annotated_fine_gold_units < total_gold_units:
+        overall_fine_metrics: dict[str, Any] = {
+            "status": "not_applicable",
+            "reason": "incomplete_fine_semantics_gold_coverage",
+            "annotated_gold_units": annotated_fine_gold_units,
+            "total_gold_units": total_gold_units,
+            "tp": "not_applicable",
+            "fp": "not_applicable",
+            "fn": "not_applicable",
+            "precision": "not_applicable",
+            "recall": "not_applicable",
+            "f1": "not_applicable",
+        }
+    else:
+        overall_fine_metrics = _prf_dict(fine_tp, fine_fp, fine_fn)
+
+    sq_gold_total = ev_gran_counts["char_span"] + ev_gran_counts["verbatim_quote"]
+    po_gold_total = ev_gran_counts["page_only"]
+    if sq_gold_total > 0:
+        eff_sq_fp = sq_fp + (zero_gold_ev_fp if po_gold_total == 0 else 0)
+        sq_metrics: dict[str, Any] = {
+            **_prf_dict(sq_tp, eff_sq_fp, sq_fn),
+            "gold_units_count": sq_gold_total,
+            "zero_gold_paper_fp_excluded": zero_gold_ev_fp if po_gold_total > 0 else 0,
+        }
+    else:
+        sq_metrics = {
+            **_prf_dict(0, 0, 0),
+            "gold_units_count": 0,
+            "status": "not_applicable",
+            "reason": "no_span_or_quote_gold_units",
+        }
+    if po_gold_total > 0:
+        eff_po_fp = po_fp + (zero_gold_ev_fp if sq_gold_total == 0 else 0)
+        po_metrics: dict[str, Any] = {
+            **_prf_dict(po_tp, eff_po_fp, po_fn),
+            "gold_units_count": po_gold_total,
+            "zero_gold_paper_fp_excluded": zero_gold_ev_fp if sq_gold_total > 0 else 0,
+        }
+    else:
+        po_metrics = {
+            **_prf_dict(0, 0, 0),
+            "gold_units_count": 0,
+            "status": "not_applicable",
+            "reason": "no_page_only_gold_units",
+        }
+
     tot_toks = tot_pt + tot_ct
+    target_attr_dict = {
+        "numerator": target_attr_correct,
+        "denominator": total_pred_claims,
+        "rate": _safe_ratio(target_attr_correct, total_pred_claims),
+        "definition": "gold_aligned_semantic_and_evidence_attribution_fair_across_baselines",
+    }
+    complete_chain_dict = {
+        "numerator": complete_chain_correct,
+        "denominator": total_pred_claims,
+        "rate": _safe_ratio(complete_chain_correct, total_pred_claims),
+        "definition": "bibliography_bound_and_body_grounded_and_gold_aligned_end_to_end",
+    }
     report = LockedBlindEvaluationReport(
         prediction_partition=str(pred_doc.get("prediction_partition")),
         study_id=str(pred_doc.get("study_id") or "unknown"),
@@ -993,10 +1313,18 @@ def evaluate_locked_predictions(
         coverage_loss_items=cov_loss,
         system_abstained_readable_items=abstained,
         overall_action_metrics=_prf_dict(total_tp, total_fp, total_fn),
+        overall_fine_semantics_metrics=overall_fine_metrics,
+        fine_semantics_annotation_coverage=fine_cov,
         per_action_metrics={act: _prf_dict(*vals) for act, vals in per_act.items()},
         per_operation_metrics={op: _prf_dict(*vals) for op, vals in sorted(per_op.items())},
-        citation_attribution_accuracy={"numerator": attr_correct, "denominator": total_pred_claims, "rate": _safe_ratio(attr_correct, total_pred_claims)},
+        citation_attribution_accuracy=target_attr_dict,
+        target_attribution_accuracy=target_attr_dict,
+        complete_evidence_chain_rate=complete_chain_dict,
+        structural_binding_completeness={"numerator": struct_bound_complete, "denominator": total_pred_claims, "rate": _safe_ratio(struct_bound_complete, total_pred_claims)},
         evidence_alignment_metrics=_prf_dict(ev_tp, ev_fp, ev_fn),
+        evidence_granularity_breakdown={**ev_gran_counts, "total_gold_units": total_gold_units},
+        span_or_quote_evidence_alignment_metrics=sq_metrics,
+        page_only_evidence_alignment_metrics=po_metrics,
         unsupported_claim_rate={"numerator": unsupported, "denominator": total_pred_claims, "rate": _safe_ratio(unsupported, total_pred_claims)},
         false_rejection_rate={"numerator": false_rej, "denominator": gold_pos_papers, "rate": _safe_ratio(false_rej, gold_pos_papers)},
         token_and_cost_metrics={

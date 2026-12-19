@@ -56,6 +56,13 @@ SUBSTANTIVE_USAGE_OR_REUSE_ACTIONS: frozenset[str] = frozenset(
 BASELINE_COMPARISON_ACTIONS: frozenset[str] = frozenset({"compare"})
 BACKGROUND_OR_MENTION_ACTIONS: frozenset[str] = frozenset({"background", "mention"})
 
+METRICS_SCHEMA_V1 = "metrics_v1_legacy_action_only"
+CURRENT_METRICS_SCHEMA_VERSION = "metrics_v2_unified_tier12"
+MetricsSchemaVersion = Literal[
+    "metrics_v1_legacy_action_only",
+    "metrics_v2_unified_tier12",
+]
+
 MODEL_EXPLORATION_ACTION_NAMES: frozenset[str] = frozenset(
     {
         "search_paper",
@@ -359,14 +366,23 @@ def _ordered_unique(items: Sequence[Any]) -> list[Any]:
     return list(dict.fromkeys(items))
 
 
-def is_legacy_substantive_positive_claim(claim: Claim) -> bool:
-    """Exact predicate matching `POSITIVE_SUBSTANTIVE_ACTIONS` non-negative claims."""
-    return (
-        claim.status == "published"
-        and claim.action in POSITIVE_SUBSTANTIVE_ACTIONS
+def is_legacy_substantive_positive_claim(
+    claim: Claim,
+    *,
+    metrics_schema_version: MetricsSchemaVersion = CURRENT_METRICS_SCHEMA_VERSION,
+) -> bool:
+    """Substantive-positive predicate supporting both `v1` (legacy action-only) and `v2` (unified Tier 1/2)."""
+    if claim.status != "published":
+        return False
+    if (
+        claim.action in POSITIVE_SUBSTANTIVE_ACTIONS
         and claim.sentiment in {"positive", "descriptive", "neutral"}
         and not (claim.action == "evaluate" and claim.sentiment != "positive")
-    )
+    ):
+        return True
+    if metrics_schema_version == METRICS_SCHEMA_V1:
+        return False
+    return is_explicit_target_positive_evaluation(claim)
 
 
 def is_explicit_target_positive_evaluation(claim: Claim) -> bool:
@@ -486,6 +502,7 @@ def build_edge_fact_row(
     active_evidence_ids: set[str],
     edge_claims: Sequence[Claim],
     edge_attributions: Sequence[PersonAttribution],
+    metrics_schema_version: MetricsSchemaVersion = CURRENT_METRICS_SCHEMA_VERSION,
 ) -> EdgeFactRow:
     """Build a single canonical `EdgeFactRow` from `CitationEdge` and evaluated `PublicationResult`."""
     t_work = works_map.get(edge.target_work_id)
@@ -696,7 +713,10 @@ def build_edge_fact_row(
     has_sub_honor = len(subsequent_honors) > 0
     has_notable_coauthor = has_ver_honor and edge.overlap != "self_citation"
 
-    is_sub_pos = any(is_legacy_substantive_positive_claim(c) for c in pub_claims)
+    is_sub_pos = any(
+        is_legacy_substantive_positive_claim(c, metrics_schema_version=metrics_schema_version)
+        for c in pub_claims
+    )
     is_notable_sub_pos = is_sub_pos and has_notable_coauthor
 
     elig = PublicationEligibilityFact(
@@ -929,6 +949,7 @@ def build_study_fact_table(
     evidences: Sequence[Evidence] | dict[str, Evidence] = (),
     publication: PublicationResult,
     events: Sequence[AgentEvent] = (),
+    metrics_schema_version: MetricsSchemaVersion = CURRENT_METRICS_SCHEMA_VERSION,
 ) -> StudyFactTable:
     """Construct the canonical `StudyFactTable` driving coverage, supplement, and HTML views."""
     works_map = (
@@ -974,6 +995,7 @@ def build_study_fact_table(
             active_evidence_ids=active_eids,
             edge_claims=claims_by_edge.get(edge.edge_id, []),
             edge_attributions=attrs_by_edge.get(edge.edge_id, []),
+            metrics_schema_version=metrics_schema_version,
         )
         for edge in edges
     ]

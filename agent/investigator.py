@@ -1,21 +1,18 @@
 """Append-Only native Tool Calling citation investigator (`agent/investigator.py`).
 
-Two-tier adaptive reading over clean Markdown (`pymupdf4llm`):
-- Tier 1 (`body_tokens <= 36_000`, ~94% of papers): sends the full coherent body
-  Markdown + matched reference(s) + visual bbox catalog in one immutable prefix,
-  with `tools = [inspect_visual_region, submit_findings]`. Most papers finish in
-  a single call; visual inspections append to the tail with ~98% Prefix KV Cache hit.
-- Tier 2 (`body_tokens > 36_000`, ~6% monographs/surveys): sends outline + all
-  target anchor ±2 paragraph windows in the immutable prefix, with 4 coarse-grained
-  tools `[search_paper, read_pages, inspect_visual_region, submit_findings]`.
-
-Critical Prefix KV Cache & Convergence invariants:
-1. `system` prompt, `tools` array, and initial `user` message NEVER mutate across turns.
-2. All tool calls, tool returns, and grounding diagnostics append strictly to the tail.
-3. On the final budget turn, `tool_choice` forces `submit_findings` WITHOUT modifying
-   the `tools` array — guaranteeing convergence with zero `UsageLimitExceeded` loss.
-4. Every submitted quote is deterministically pinned to frozen `norm-v2` coordinates
-   via `QuoteGrounder`; mismatches trigger a fast cached tail retry.
+Model–Harness responsibility boundary:
+- Initial context tiering (`body_tokens <= 36_000` vs `> 36_000`) is purely an
+  efficiency optimization, NEVER an artificial cognitive cap: under normal
+  exploration (`allow_exploration_tools=True`), both tiers share the full toolset
+  `[search_paper, read_pages, inspect_visual_region, submit_findings]`, and
+  `search_paper` searches across ALL PDF pages (including pages classified as
+  references or post-reference appendices).
+- The initial prompt honestly discloses total PDF pages, pages included in the
+  initial context, omitted/partially-stripped pages, available tools, and turn budget.
+- Physical/contract invariants (PDF quote grounding, conflict-only markers, schema)
+  remain hard gates; claim-level target-association gaps emit objective `observations`
+  without prescribing strategy, and unresolved doubtful claims are marked
+  `attribution_needs_l4_check=True` for blind L4 verification rather than auto-exempted.
 """
 from __future__ import annotations
 
@@ -146,6 +143,7 @@ class GroundedFinding(BaseModel):
     grounded_body: list[GroundedSlice] = Field(default_factory=list)
     grounded_limiting: list[GroundedSlice] = Field(default_factory=list)
     visual_observations: list[VisualObservationRecord] = Field(default_factory=list)
+    attribution_needs_l4_check: bool = False
 
 
 class TurnTelemetry(BaseModel):
@@ -453,6 +451,147 @@ def _format_target_header(
     return "\n".join(lines)
 
 
+_LEGACY_SINGLE_TURN_TOOL_BLOCK = (
+    "## Tool Usage & Submission\n"
+    "- When full paper Markdown is already provided, tables and captions are already extracted in text. "
+    "Call `submit_findings` directly in 1 turn UNLESS a **figure/chart/diagram** depicts Target X and cannot be read "
+    "from text alone, OR a table containing Target X is visibly garbled/truncated in Markdown. NEVER call "
+    "`inspect_visual_region` on figures/tables that do not mention Target X or are already clearly readable in Markdown.\n"
+    "- For long monographs where only outline and anchor windows are provided, use `search_paper` / `read_pages` / "
+    "`inspect_visual_region` to read all relevant context before calling `submit_findings`."
+)
+
+_GENERIC_ALIAS_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "the", "and", "for", "with", "from", "that", "this", "using", "based", "model",
+        "models", "method", "methods", "system", "systems", "neural", "network", "networks",
+        "learning", "approach", "framework", "analysis", "dataset", "datasets", "paper",
+        "study", "speech", "language", "text", "dialogue", "dialog", "spoken", "towards",
+    }
+)
+
+
+def _build_legacy_single_turn_explorer_prompt() -> str:
+    """Reproduce the pre-refactor Tier-1 single-turn prompt strictly for controlled autonomy ablations."""
+    marker = "## Tool Usage & Submission\n"
+    idx = EXPLORER_SYSTEM_PROMPT.find(marker)
+    if idx < 0:
+        return EXPLORER_SYSTEM_PROMPT
+    tail = EXPLORER_SYSTEM_PROMPT[idx:]
+    w_idx = tail.find("- Write `statement_zh`")
+    if w_idx < 0:
+        return EXPLORER_SYSTEM_PROMPT
+    return EXPLORER_SYSTEM_PROMPT[:idx] + _LEGACY_SINGLE_TURN_TOOL_BLOCK + "\n" + tail[w_idx:]
+
+
+def _format_page_ranges(pages: list[int]) -> str:
+    """Compress sorted 1-based page numbers into compact ranges (e.g. `1–9, 11–12`)."""
+    uniq = sorted({p for p in pages if p >= 1})
+    if not uniq:
+        return "(none)"
+    ranges: list[str] = []
+    start = prev = uniq[0]
+    for p in uniq[1:]:
+        if p == prev + 1:
+            prev = p
+        else:
+            ranges.append(f"{start}" if start == prev else f"{start}–{prev}")
+            start = prev = p
+    ranges.append(f"{start}" if start == prev else f"{start}–{prev}")
+    return ", ".join(ranges)
+
+
+def _extract_pages_in_markdown(body_markdown: str) -> list[int]:
+    return sorted({int(m) for m in re.findall(r"^--- Page (\d+) ---$", body_markdown or "", re.MULTILINE)})
+
+
+def _marker_matches_local_text(marker: str, local_folded: str, local_low: str) -> bool:
+    m_clean = fold_ascii(marker).strip()
+    if not m_clean:
+        return False
+    m_num = re.fullmatch(r"\[(\d{1,4})\]", m_clean)
+    if m_num:
+        num = int(m_num.group(1))
+        for br in re.findall(r"\[([0-9,\s\-–]+)\]", local_folded):
+            for part in br.split(","):
+                part = part.strip()
+                if not part:
+                    continue
+                rng = re.fullmatch(r"(\d{1,4})\s*[-–]\s*(\d{1,4})", part)
+                if rng:
+                    lo, hi = int(rng.group(1)), int(rng.group(2))
+                    if lo <= num <= hi and (hi - lo) <= 30:
+                        return True
+                elif part.isdigit() and int(part) == num:
+                    return True
+        return False
+    return m_clean.lower() in local_low
+
+
+def _inspect_claim_target_association(
+    gf: GroundedFinding,
+    *,
+    doc: ParsedPaperDocument,
+    target: Work,
+    binding: ReferenceBindingResult,
+    aliases: list[str],
+) -> tuple[bool, bool, bool]:
+    """Return `(local_target_marker_found, local_target_alias_found, local_target_author_found)` for one grounded claim."""
+    if gf.visual_observations:
+        return True, True, True
+    if not gf.grounded_body:
+        return False, False, False
+
+    windows: list[str] = []
+    for sl in gf.grounded_body:
+        windows.append(sl.exact_quote)
+        if 1 <= sl.page <= len(doc.audit_pages.pages):
+            pg_txt = doc.audit_pages.pages[sl.page - 1].normalized_page_text
+            lo = max(0, sl.char_start - 220)
+            hi = min(len(pg_txt), sl.char_end + 220)
+            windows.append(pg_txt[lo:hi])
+
+    local_raw = "\n".join(windows)
+    local_folded = fold_ascii(local_raw)
+    local_low = local_folded.lower()
+
+    marker_found = any(
+        _marker_matches_local_text(tm, local_folded, local_low)
+        for tm in binding.target_markers
+    )
+
+    # Check exclusive aliases & distinctive target title prefix
+    alias_terms: list[str] = list(aliases)
+    t_title = (target.title or "").strip()
+    if ":" in t_title:
+        head = t_title.split(":", 1)[0].strip()
+        if 3 <= len(head) <= 32 and head not in alias_terms:
+            alias_terms.append(head)
+    alias_found = False
+    for term in alias_terms:
+        t = fold_ascii(term).strip()
+        if len(t) < 3 or t.lower() in _GENERIC_ALIAS_STOPWORDS:
+            continue
+        is_short_upper = len(t) <= 4 and t.isupper() and any(ch.isalpha() for ch in t)
+        if is_short_upper:
+            if re.search(rf"(?<![A-Za-z0-9]){re.escape(t)}(?![A-Za-z0-9])", local_folded):
+                alias_found = True
+                break
+        elif re.search(rf"(?<![a-z0-9]){re.escape(t.lower())}(?![a-z0-9])", local_low):
+            alias_found = True
+            break
+
+    author_found = False
+    if target.authors:
+        parts = [p for p in re.split(r"[\s,]+", target.authors[0].strip()) if p]
+        if parts:
+            surname = re.sub(r"[^a-z]", "", fold_ascii(parts[-1]).lower())
+            if len(surname) >= 3 and re.search(rf"(?<![a-z]){re.escape(surname)}(?![a-z])", local_low):
+                author_found = True
+
+    return marker_found, alias_found, author_found
+
+
 def _check_conflict_only_quotes(
     quotes: list[str],
     binding: ReferenceBindingResult,
@@ -574,6 +713,9 @@ async def investigate_paper(
     max_turns_tier2: int = 6,
     allow_exploration_tools: bool = True,
     static_window_token_budget: int | None = None,
+    restrict_tier1_tools: bool = False,
+    use_legacy_single_turn_prompt: bool = False,
+    enable_env_observability_feedback: bool = True,
 ) -> InvestigationResult:
     """Investigate one citing paper using Append-Only native Tool Calling with Prefix KV Cache."""
     eff_aliases = list(aliases or [])
@@ -590,11 +732,20 @@ async def investigate_paper(
         generic_mechanisms=generic_mechanisms,
     )
     visual_catalog = doc.render_visual_catalog()
+    system_prompt = (
+        _build_legacy_single_turn_explorer_prompt()
+        if use_legacy_single_turn_prompt
+        else EXPLORER_SYSTEM_PROMPT
+    )
+    all_pages_set = set(range(1, doc.page_count + 1))
+    ref_pages_set = set(doc.references_pages)
+    initial_included_pages: list[int] = []
+    initial_omitted_pages: list[int] = []
 
-    # Adaptive routing:
+    # Adaptive initial-context routing (efficiency optimization ONLY — normal mode shares full toolset!):
     # - Ablation static mode (`allow_exploration_tools=False`): anchor windows only, forced submit.
-    # - Tier 1 (`body_tokens <= full_body_token_limit`): full coherent body Markdown + visual tool.
-    # - Tier 2 (`body_tokens > full_body_token_limit`): outline + anchor windows + 3 coarse tools.
+    # - Tier 1 (`body_tokens <= full_body_token_limit`): full extracted body Markdown + full toolset.
+    # - Tier 2 (`body_tokens > full_body_token_limit`): outline + anchor windows + full toolset.
     if not allow_exploration_tools:
         tier: Literal["full_body", "long_doc"] = "long_doc"
         tools = [_TOOL_SUBMIT_FINDINGS]
@@ -604,7 +755,7 @@ async def investigate_paper(
         anchors = find_target_anchor_windows(
             doc, binding, target, aliases=eff_aliases, max_windows=max_wins
         )
-        overhead_tok = count_tokens(EXPLORER_SYSTEM_PROMPT) + count_tokens(header) + 750
+        overhead_tok = count_tokens(system_prompt) + count_tokens(header) + 750
         content_budget = (
             max(2000, static_window_token_budget - overhead_tok)
             if is_equal_budget and static_window_token_budget is not None
@@ -628,13 +779,12 @@ async def investigate_paper(
         # Group B (`equal_budget_window`): pack additional full body pages (adjacent to anchors first,
         # then sequential opening/method/experiment pages) so static prompt budget genuinely aligns with Group D!
         if is_equal_budget and used_tok < content_budget - 300:
-            ref_page_set = set(doc.references_pages)
             candidate_pages: list[int] = []
             seen_cand: set[int] = set()
             for ap in anchor_pages:
                 for delta in (0, -1, 1, -2, 2):
                     pn = ap + delta
-                    if 1 <= pn <= doc.page_count and pn not in ref_page_set and pn not in seen_cand:
+                    if 1 <= pn <= doc.page_count and pn not in ref_pages_set and pn not in seen_cand:
                         seen_cand.add(pn)
                         candidate_pages.append(pn)
             for pg in doc.pages:
@@ -671,7 +821,12 @@ async def investigate_paper(
                     "### Additional Static Context Pages (equal-budget static fill)\n\n"
                     + "\n\n".join(txt for _, txt in extra_pages)
                 )
+                for pn, _ in extra_pages:
+                    if pn not in anchor_pages:
+                        anchor_pages.append(pn)
 
+        initial_included_pages = sorted(set(anchor_pages))
+        initial_omitted_pages = sorted(all_pages_set - set(initial_included_pages))
         anchor_text = "\n\n".join(chunks) or "(No anchor windows found.)"
         initial_user = (
             f"{header}\n\n"
@@ -680,36 +835,95 @@ async def investigate_paper(
         )
     elif doc.body_tokens <= full_body_token_limit:
         tier = "full_body"
-        tools = [_TOOL_INSPECT_VISUAL_REGION, _TOOL_SUBMIT_FINDINGS]
-        max_turns = max_turns_tier1
-        initial_user = (
-            f"{header}\n\n"
-            f"## Visual Regions Catalog (ONLY call `inspect_visual_region` if a figure/plot depicts Target X or a Target-X table is broken in Markdown)\n"
-            f"{visual_catalog}\n\n"
-            f"## Full Citing Paper Body (Pages 1–{doc.page_count}, unrelated bibliography omitted)\n\n"
-            f"{doc.body_markdown}\n\n"
-            "Analyze how Paper Y cites or uses Target X across the entire paper above, then call `submit_findings` directly (use `inspect_visual_region` only if needed for a Target-X figure/chart)."
+        tools = (
+            [_TOOL_INSPECT_VISUAL_REGION, _TOOL_SUBMIT_FINDINGS]
+            if restrict_tier1_tools
+            else [_TOOL_SEARCH_PAPER, _TOOL_READ_PAGES, _TOOL_INSPECT_VISUAL_REGION, _TOOL_SUBMIT_FINDINGS]
         )
+        max_turns = max_turns_tier1
+        initial_included_pages = _extract_pages_in_markdown(doc.body_markdown)
+        initial_omitted_pages = sorted(all_pages_set - set(initial_included_pages))
+        partial_ref_pages = sorted(set(initial_included_pages) & ref_pages_set)
+
+        if enable_env_observability_feedback:
+            partial_note = (
+                f" (pages {_format_page_ranges(partial_ref_pages)} also had reference-section lines stripped)"
+                if partial_ref_pages
+                else ""
+            )
+            env_block = (
+                "## Document Environment & Initial Context State\n"
+                f"- Total PDF pages: {doc.page_count}\n"
+                f"- Pages included in initial context: {_format_page_ranges(initial_included_pages)}{partial_note}\n"
+                f"- Pages omitted (classified as references / post-references): {_format_page_ranges(initial_omitted_pages)}\n"
+                f"- Available tools: `search_paper` (full-document search across all {doc.page_count} pages including omitted/appendix pages), "
+                f"`read_pages` (raw Markdown of any page 1–{doc.page_count}), `inspect_visual_region` (figures/tables), `submit_findings`\n"
+                f"- Remaining turns (including this turn): {max_turns}"
+            )
+            initial_user = (
+                f"{header}\n\n"
+                f"{env_block}\n\n"
+                f"## Visual Regions Catalog\n"
+                f"{visual_catalog}\n\n"
+                f"## Initial Extracted Body Context\n\n"
+                f"{doc.body_markdown}\n\n"
+                "Investigate how Paper Y cites or uses Target X. If the initial context is already sufficient, call `submit_findings`; "
+                "if citations appear missing, truncated, or in omitted pages/appendices/figures, use the available tools before submitting."
+            )
+        else:
+            initial_user = (
+                f"{header}\n\n"
+                f"## Visual Regions Catalog (ONLY call `inspect_visual_region` if a figure/plot depicts Target X or a Target-X table is broken in Markdown)\n"
+                f"{visual_catalog}\n\n"
+                f"## Full Citing Paper Body (Pages 1–{doc.page_count}, unrelated bibliography omitted)\n\n"
+                f"{doc.body_markdown}\n\n"
+                "Analyze how Paper Y cites or uses Target X across the entire paper above, then call `submit_findings` directly (use `inspect_visual_region` only if needed for a Target-X figure/chart)."
+            )
     else:
         tier = "long_doc"
         tools = [_TOOL_SEARCH_PAPER, _TOOL_READ_PAGES, _TOOL_INSPECT_VISUAL_REGION, _TOOL_SUBMIT_FINDINGS]
         max_turns = max_turns_tier2
         anchors = find_target_anchor_windows(doc, binding, target, aliases=eff_aliases)
+        inc_set: set[int] = set()
+        for w in anchors:
+            for p_num in range(int(w["page_start"]), int(w["page_end"]) + 1):
+                inc_set.add(p_num)
+        initial_included_pages = sorted(inc_set)
+        initial_omitted_pages = sorted(all_pages_set - inc_set)
         anchor_text = "\n\n".join(
             f"### Anchor Window (pages {w['page_start']}–{w['page_end']}, markers={w['anchors']})\n{w['markdown']}"
             for w in anchors
         ) or "(No explicit anchor windows matched automatically; use `search_paper` to locate Target X.)"
-        initial_user = (
-            f"{header}\n\n"
-            f"## Document Outline ({doc.page_count} pages — long document mode)\n{doc.render_outline()}\n\n"
-            f"## Visual Regions Catalog\n{visual_catalog}\n\n"
-            f"## Initial Citation Anchor Windows\n{anchor_text}\n\n"
-            "Use `search_paper` or `read_pages` if needed to verify full usage/limitations, then call `submit_findings`."
-        )
+        if enable_env_observability_feedback:
+            env_block = (
+                "## Document Environment & Initial Context State\n"
+                f"- Total PDF pages: {doc.page_count}\n"
+                f"- Pages included in initial context (anchor windows): {_format_page_ranges(initial_included_pages)}\n"
+                f"- Pages omitted (not yet loaded, incl. references/appendices): {_format_page_ranges(initial_omitted_pages)}\n"
+                f"- Available tools: `search_paper` (full-document search across all {doc.page_count} pages), "
+                f"`read_pages` (raw Markdown of any page 1–{doc.page_count}), `inspect_visual_region` (figures/tables), `submit_findings`\n"
+                f"- Remaining turns (including this turn): {max_turns}"
+            )
+            initial_user = (
+                f"{header}\n\n"
+                f"{env_block}\n\n"
+                f"## Document Outline ({doc.page_count} pages — long document mode)\n{doc.render_outline()}\n\n"
+                f"## Visual Regions Catalog\n{visual_catalog}\n\n"
+                f"## Initial Citation Anchor Windows\n{anchor_text}\n\n"
+                "Use the available tools as needed to verify full usage/limitations across the paper, then call `submit_findings`."
+            )
+        else:
+            initial_user = (
+                f"{header}\n\n"
+                f"## Document Outline ({doc.page_count} pages — long document mode)\n{doc.render_outline()}\n\n"
+                f"## Visual Regions Catalog\n{visual_catalog}\n\n"
+                f"## Initial Citation Anchor Windows\n{anchor_text}\n\n"
+                "Use `search_paper` or `read_pages` if needed to verify full usage/limitations, then call `submit_findings`."
+            )
 
     # STRICTLY APPEND-ONLY message history: msg[0] & msg[1] NEVER mutate!
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": EXPLORER_SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": initial_user},
     ]
 
@@ -718,9 +932,94 @@ async def investigate_paper(
     visual_counter = 0
     telemetry: list[TurnTelemetry] = []
     grounding_retries = 0
+    attribution_feedback_sent = False
+
+    def _process_parsed_submission(
+        parsed: SubmitFindingsInput,
+        *,
+        is_final_turn: bool,
+        remaining_turns_after_this: int,
+        source_stop_tag: str,
+    ) -> tuple[InvestigationResult | None, str | None]:
+        """Shared submission validator for both `submit_findings` tool call and plain-JSON fallback."""
+        nonlocal grounding_retries, attribution_feedback_sent
+
+        grounded, errs = _validate_and_ground_submission(
+            parsed, doc, binding, visual_map, eff_aliases
+        )
+        # 1. Physical / contract hard invariants (grounding failure, conflict-only marker, missing evidence)
+        if errs and grounding_retries < 2 and not is_final_turn:
+            grounding_retries += 1
+            diag = "\n".join(f"- {e}" for e in errs[:6])
+            return (
+                None,
+                "Some submitted quotes failed exact PDF grounding or conflict-marker checks:\n"
+                f"{diag}\n"
+                "Please re-call `submit_findings` with exact verbatim quotes copied from the page text.",
+            )
+
+        # 2. Claim-level objective target-association observations (NO auto-exemption on repeat!)
+        if grounded and enable_env_observability_feedback and allow_exploration_tools:
+            doubtful_indices: set[int] = set()
+            obs_items: list[dict[str, Any]] = []
+            for c_idx, gf in enumerate(grounded, 1):
+                m_ok, a_ok, au_ok = _inspect_claim_target_association(
+                    gf, doc=doc, target=target, binding=binding, aliases=eff_aliases
+                )
+                if not (m_ok or a_ok or au_ok):
+                    doubtful_indices.add(c_idx - 1)
+                    obs_items.append(
+                        {
+                            "claim_index": c_idx,
+                            "quote_grounded": True,
+                            "reference_bound": binding.status == "bound",
+                            "local_target_marker_found": m_ok,
+                            "local_target_alias_found": a_ok,
+                            "local_target_author_found": au_ok,
+                            "initial_context_missing_pages": initial_omitted_pages,
+                            "remaining_turns": remaining_turns_after_this,
+                        }
+                    )
+            if obs_items:
+                if not attribution_feedback_sent and not is_final_turn:
+                    attribution_feedback_sent = True
+                    payload_obs = {
+                        "status": "observations_for_review",
+                        "observations": obs_items,
+                    }
+                    return None, json.dumps(payload_obs, ensure_ascii=False)
+                # Re-submitted or final turn with persistent association doubts -> DO NOT exempt; flag for blind L4!
+                grounded = [
+                    gf.model_copy(update={"attribution_needs_l4_check": True})
+                    if i in doubtful_indices
+                    else gf
+                    for i, gf in enumerate(grounded)
+                ]
+
+        status: Literal["submitted", "abstained"] = "submitted" if grounded else "abstained"
+        stop_reason = (
+            source_stop_tag
+            if grounded
+            else (parsed.abstain_reason or (f"grounding_failed:{errs[0][:100]}" if errs else "model_abstained"))
+        )
+        return (
+            InvestigationResult(
+                edge_id=edge_id,
+                version_id=doc.version_id,
+                tier=tier,
+                status=status,
+                stop_reason=stop_reason,
+                binding=binding,
+                grounded_findings=grounded,
+                visual_observations=list(visual_map.values()),
+                telemetry=telemetry,
+            ),
+            None,
+        )
 
     for turn in range(max_turns):
         is_final_turn = turn == max_turns - 1
+        remaining_after = max_turns - turn - 1
         # Keep `tools` array FROZEN; only constrain decoding on the final turn via `tool_choice`
         tool_choice: Any = (
             {"type": "function", "function": {"name": "submit_findings"}}
@@ -764,28 +1063,23 @@ async def investigate_paper(
 
         messages.append(_format_assistant_tool_message(res))
 
-        # Handle model replying with plain JSON/text instead of a tool call
+        # Handle model replying with plain JSON/text instead of a tool call (using unified submission validation!)
         if not res.tool_calls:
-            # Opportunistically try parsing content as SubmitFindingsInput
             try:
                 m_obj = re.search(r"\{.*\}", res.content or "", re.DOTALL)
                 if m_obj:
                     parsed = SubmitFindingsInput.model_validate_json(m_obj.group(0))
-                    grounded, errs = _validate_and_ground_submission(
-                        parsed, doc, binding, visual_map, eff_aliases
+                    inv_done, feedback_msg = _process_parsed_submission(
+                        parsed,
+                        is_final_turn=is_final_turn,
+                        remaining_turns_after_this=remaining_after,
+                        source_stop_tag="submitted_content_json",
                     )
-                    if not errs:
-                        return InvestigationResult(
-                            edge_id=edge_id,
-                            version_id=doc.version_id,
-                            tier=tier,
-                            status="submitted" if grounded else "abstained",
-                            stop_reason="submitted_content_json" if grounded else (parsed.abstain_reason or "no_claims"),
-                            binding=binding,
-                            grounded_findings=grounded,
-                            visual_observations=list(visual_map.values()),
-                            telemetry=telemetry,
-                        )
+                    if inv_done is not None:
+                        return inv_done
+                    if feedback_msg:
+                        messages.append({"role": "user", "content": feedback_msg})
+                        continue
             except Exception:
                 pass
             messages.append(
@@ -811,14 +1105,14 @@ async def investigate_paper(
 
             if tc.name == "search_paper":
                 if search_index is None:
-                    search_index = ParagraphSearchIndex(doc)
+                    search_index = ParagraphSearchIndex(doc, include_all_pages=True)
                 raw_queries = tc.arguments.get("queries") or []
                 queries = [str(q) for q in raw_queries[:4] if str(q).strip()]
                 top_k = max(1, min(10, int(tc.arguments.get("top_k") or 6)))
                 hits = search_index.search(queries, top_k=top_k)
                 if hits:
                     out_txt = "\n\n".join(
-                        f"### Search Hit (Page {h['page']}, Section: {h['section']}, exact={h['exact_match']})\n{h['markdown']}"
+                        f"### Search Hit (Page {h['page']}, Section: {h['section']}, Source: {h['source']}, exact={h['exact_match']})\n{h['markdown']}"
                         for h in hits
                     )
                 else:
@@ -935,43 +1229,16 @@ async def investigate_paper(
                     )
                     continue
 
-                grounded, errs = _validate_and_ground_submission(
-                    parsed, doc, binding, visual_map, eff_aliases
+                inv_done, feedback_msg = _process_parsed_submission(
+                    parsed,
+                    is_final_turn=is_final_turn,
+                    remaining_turns_after_this=remaining_after,
+                    source_stop_tag="submitted_grounded_findings",
                 )
-                if errs and grounding_retries < 2 and not is_final_turn:
-                    grounding_retries += 1
-                    diag = "\n".join(f"- {e}" for e in errs[:6])
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": tc.id,
-                            "content": (
-                                "Some submitted quotes failed exact PDF grounding:\n"
-                                f"{diag}\n"
-                                "Please re-call `submit_findings` with exact verbatim quotes copied from the page text."
-                            ),
-                        }
-                    )
+                if feedback_msg:
+                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": feedback_msg})
                     continue
-
-                # Accept grounded findings (or abstain if none grounded)
-                status: Literal["submitted", "abstained"] = "submitted" if grounded else "abstained"
-                stop_reason = (
-                    "submitted_grounded_findings"
-                    if grounded
-                    else (parsed.abstain_reason or (f"grounding_failed:{errs[0][:100]}" if errs else "model_abstained"))
-                )
-                submission_done = InvestigationResult(
-                    edge_id=edge_id,
-                    version_id=doc.version_id,
-                    tier=tier,
-                    status=status,
-                    stop_reason=stop_reason,
-                    binding=binding,
-                    grounded_findings=grounded,
-                    visual_observations=list(visual_map.values()),
-                    telemetry=telemetry,
-                )
+                submission_done = inv_done
                 messages.append({"role": "tool", "tool_call_id": tc.id, "content": "Findings accepted."})
             else:
                 messages.append(

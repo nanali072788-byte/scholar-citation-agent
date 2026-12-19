@@ -252,6 +252,7 @@ def ground_quote(
     audit_pages: NormalizedDocumentPages,
     *,
     page_hint: int | None = None,
+    allow_adjacent_pages: bool = True,
     allow_full_scan_fallback: bool = True,
     allow_fuzzy: bool = True,
     min_coverage: float = 0.72,
@@ -259,8 +260,8 @@ def ground_quote(
 ) -> GroundedSlice | None:
     """Deterministically pin a natural quote to an exact `norm-v2` character slice.
 
-    Searches `page_hint` first, then adjacent pages (`page_hint ± 1`), and finally
-    remaining pages when `allow_full_scan_fallback` is True.
+    Searches `page_hint` first, optionally adjacent pages (`page_hint ± 1`) when
+    `allow_adjacent_pages` is True, and remaining pages when `allow_full_scan_fallback` is True.
     """
     if not quote or not quote.strip() or not audit_pages.pages:
         return None
@@ -269,10 +270,11 @@ def ground_quote(
     candidate_pages: list[int] = []
     if page_hint is not None and 1 <= page_hint <= total:
         candidate_pages.append(page_hint)
-        if page_hint - 1 >= 1:
-            candidate_pages.append(page_hint - 1)
-        if page_hint + 1 <= total:
-            candidate_pages.append(page_hint + 1)
+        if allow_adjacent_pages:
+            if page_hint - 1 >= 1:
+                candidate_pages.append(page_hint - 1)
+            if page_hint + 1 <= total:
+                candidate_pages.append(page_hint + 1)
     if allow_full_scan_fallback or not candidate_pages:
         seen = set(candidate_pages)
         candidate_pages.extend(p for p in range(1, total + 1) if p not in seen)

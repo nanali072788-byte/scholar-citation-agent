@@ -590,6 +590,9 @@ def paper_dict_to_work(
         source_ids["doi"] = norm_doi
     if row.get("source"):
         source_ids["source_url"] = str(row["source"])
+    raw_arxiv = str(row.get("arxiv_id") or "").strip()
+    if raw_arxiv:
+        source_ids["arxiv"] = raw_arxiv
     return Work(
         work_id=wid,
         source_ids=source_ids,
@@ -629,15 +632,54 @@ class ScholarMaterialAdapter:
         self.tools = tools or ScholarTools(mode=eff_mode, shared=self.shared_dir, pdf_limit=pdf_limit)
         self._known_targets: set[str] = set()
         self._custom_author_active = False
+        self._recorded_upstream_sources: list[str] = []
+
+    def _record_upstream(self, tag: str) -> None:
+        if tag and tag not in self._recorded_upstream_sources:
+            self._recorded_upstream_sources.append(tag)
+
+    def get_recorded_upstream_run_ids(self) -> list[str]:
+        if self._recorded_upstream_sources:
+            return list(self._recorded_upstream_sources)
+        meta = self.load_shared_metadata()
+        if meta.get("run_id"):
+            return [str(meta["run_id"])]
+        return ["shared_bundle"]
+
+    def get_seed_metadata(self, target_work_id: str) -> dict[str, Any]:
+        """Return merged target seed metadata (e.g. `arxiv_id`, `alternate_years`) from session or shared snapshot."""
+        recent = getattr(self.tools, "recent", {}) or {}
+        if target_work_id in recent and isinstance(recent[target_work_id], dict):
+            seed = recent[target_work_id].get("seed")
+            if isinstance(seed, dict):
+                return dict(seed)
+        shared_file = self.shared_dir / f"{target_work_id}.json"
+        if shared_file.is_file():
+            try:
+                bundle = _read_json(shared_file)
+                if isinstance(bundle.get("seed"), dict):
+                    return dict(bundle["seed"])
+            except Exception:
+                pass
+        return {}
 
     def get_author_papers(self, author_id: str, limit: int = 50) -> dict[str, Any]:
+        import hashlib as _hashlib
+
         aids = list(dict.fromkeys([author_id, *self.candidate_author_ids]))
         if len(aids) == 1:
             res = self.tools.get_author_papers(author_id, limit=limit)
             if res.get("status") != "unsupported_author":
+                src = str(res.get("source") or "shared")
+                cand_path = self.shared_dir / "candidates.json"
+                if src == "shared" and cand_path.is_file():
+                    h = _hashlib.sha256(cand_path.read_bytes()).hexdigest()[:12]
+                    self._record_upstream(f"shared:candidates.json:sha256={h}")
+                else:
+                    self._record_upstream(f"{src}:author_papers:{author_id}:limit={limit}")
                 return res
         self._custom_author_active = True
-        return fetch_openalex_author_works(
+        res = fetch_openalex_author_works(
             aids,
             scholar_affiliation=self.scholar_affiliation,
             limit=limit,
@@ -645,8 +687,12 @@ class ScholarMaterialAdapter:
             cache_dir=self.cache_dir,
             http_get=self._http_get,
         )
+        self._record_upstream(f"openalex_author_works:{'+'.join(aids)}:limit={limit}")
+        return res
 
     def get_citations(self, target_work_id: str, limit: int = 100) -> dict[str, Any]:
+        import hashlib as _hashlib
+
         if not WORK_ID_RE.match(target_work_id):
             raise ParameterOrderError(f"Invalid target_work_id: {target_work_id!r}")
         self._known_targets.add(target_work_id)
@@ -658,6 +704,7 @@ class ScholarMaterialAdapter:
                 cache_dir=self.cache_dir,
                 http_get=self._http_get,
             )
+            self._record_upstream(f"openalex_citations:{target_work_id}:limit={limit}")
         else:
             res = self.tools.get_citations(target_work_id, limit=limit)
             if res.get("status") in {"unavailable", "missing"} and self._allow_network:
@@ -670,6 +717,19 @@ class ScholarMaterialAdapter:
                 )
                 if alt.get("citing"):
                     res = alt
+                    self._record_upstream(f"openalex_citations:{target_work_id}:limit={limit}")
+            else:
+                src = str(res.get("source") or "shared")
+                recent_b = (getattr(self.tools, "recent", {}) or {}).get(target_work_id)
+                ret_at = str((recent_b or {}).get("retrieved_at") or "").strip() if isinstance(recent_b, dict) else ""
+                shared_file_tmp = self.shared_dir / f"{target_work_id}.json"
+                if src == "shared" and shared_file_tmp.is_file():
+                    h = _hashlib.sha256(shared_file_tmp.read_bytes()).hexdigest()[:12]
+                    self._record_upstream(f"shared:{target_work_id}.json:sha256={h}")
+                elif ret_at:
+                    self._record_upstream(f"{src}_citations:{target_work_id}:retrieved_at={ret_at}")
+                else:
+                    self._record_upstream(f"{src}_citations:{target_work_id}:limit={limit}")
         # Preserve any shared S2 contexts/intents/alternate URLs when online recall lacked S2 hints
         shared_file = self.shared_dir / f"{target_work_id}.json"
         if shared_file.is_file() and isinstance(res.get("citing"), list):

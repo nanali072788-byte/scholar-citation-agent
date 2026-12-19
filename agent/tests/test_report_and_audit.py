@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 import tempfile
 import unittest
 
@@ -11,21 +12,25 @@ from agent.audit import check_blind_test_isolation, compute_agent_source_sha256,
 from agent.contracts import (
     AgentEvent,
     CitationEdge,
+    CitationEvaluation,
     CitationSemantics,
     Claim,
     Contribution,
     DateRange,
     Evidence,
     EvidenceLocator,
+    VerificationRecord,
     Work,
     WorkVersion,
 )
-from agent.ledger import BudgetSnapshot
+from agent.ecosystem import _normalize_ecosystem_category
+from agent.ledger import BudgetSnapshot, StudyLedger
 from agent.publication import PublicationPolicy, derive_atomic_report_items, evaluate
 from agent.report import (
     SnapshotValidationError,
     export_frozen_snapshot,
     validate_snapshot_directory,
+    validate_synthesis_observation,
     validate_tiered_summary_citations,
 )
 from agent.run import replay
@@ -187,6 +192,287 @@ class TestReportAndAudit(unittest.TestCase):
         ok, reason = check_blind_test_isolation(citing_work_id="W7164819714", identifiers=["2506.02863"])
         self.assertFalse(ok)
         self.assertIsNotNone(reason)
+
+    def test_actual_model_disclosure_disposition_split_l4_coverage_and_synthesis_guards(self) -> None:
+        contract = _make_third_party_contract()
+        target = Work(work_id="W1", title="GraspFlow: Dexterous Manipulation", authors=["Lin Chen"], year=2023, role="target")
+        c_both = Work(work_id="W2", title="Multi-Role Grasp System", authors=["Bob Lee"], year=2025, role="citing")
+        c_praise_cmp = Work(work_id="W3", title="Explicit Positive Benchmark", authors=["Carol Kim"], year=2025, role="citing")
+        c_abstained = Work(work_id="W4", title="Biblio Only No Body Cite", authors=["Dave Wu"], year=2025, role="citing")
+        c_nolink = Work(work_id="W5", title="Closed Access Paper", authors=["Eve Park"], year=2025, role="citing")
+
+        vers = [
+            WorkVersion(version_id=f"v{i}", work_id=f"W{i}", date_range=DateRange(date_from="2025-02-01", date_to="2025-02-01", date_basis="exact_day"))
+            for i in (2, 3, 4)
+        ]
+        edges = [
+            CitationEdge(edge_id="edge:W1<-W2", target_work_id="W1", citing_work_id="W2", version_ids=["v2"], access="ok", binding="bound", chronology="strict_post_publication", overlap="no_overlap_found", review_status="completed"),
+            CitationEdge(edge_id="edge:W1<-W3", target_work_id="W1", citing_work_id="W3", version_ids=["v3"], access="ok", binding="bound", chronology="strict_post_publication", overlap="no_overlap_found", review_status="completed"),
+            CitationEdge(edge_id="edge:W1<-W4", target_work_id="W1", citing_work_id="W4", version_ids=["v4"], access="ok", binding="bound", chronology="strict_post_publication", overlap="no_overlap_found", review_status="abstained"),
+            CitationEdge(edge_id="edge:W1<-W5", target_work_id="W1", citing_work_id="W5", version_ids=[], access="no_link", binding="unverified", chronology="undetermined", overlap="no_overlap_found", review_status="abstained"),
+        ]
+        evs = [
+            Evidence(evidence_id="ev:c1", kind="work_contribution", work_id="W1", locator=EvidenceLocator(kind="metadata_record"), quote="GraspFlow", verified=True),
+            Evidence(evidence_id="ev:d2", kind="date", work_id="W2", version_id="v2", locator=EvidenceLocator(kind="metadata_record"), quote="2025-02-01", verified=True),
+            Evidence(evidence_id="ev:r2", kind="reference_entry", work_id="W2", version_id="v2", locator=EvidenceLocator(kind="metadata_record"), quote="[1] GraspFlow", verified=True),
+            Evidence(evidence_id="ev:b2a", kind="body", work_id="W2", version_id="v2", locator=EvidenceLocator(kind="metadata_record"), quote="We adopt GraspFlow [1] as backbone.", verified=True),
+            Evidence(evidence_id="ev:b2b", kind="body", work_id="W2", version_id="v2", locator=EvidenceLocator(kind="metadata_record"), quote="In Table 1 we compare against GraspFlow [1].", verified=True),
+            Evidence(evidence_id="ev:d3", kind="date", work_id="W3", version_id="v3", locator=EvidenceLocator(kind="metadata_record"), quote="2025-02-01", verified=True),
+            Evidence(evidence_id="ev:r3", kind="reference_entry", work_id="W3", version_id="v3", locator=EvidenceLocator(kind="metadata_record"), quote="[1] GraspFlow", verified=True),
+            Evidence(evidence_id="ev:b3", kind="body", work_id="W3", version_id="v3", locator=EvidenceLocator(kind="metadata_record"), quote="GraspFlow [1] is remarkably effective and used as our baseline.", verified=True),
+        ]
+        cl_adopt = Claim(
+            claim_id="claim:adopt",
+            edge_id="edge:W1<-W2",
+            subject=c_both.title,
+            action="adopt",
+            object="GraspFlow",
+            scope="Method",
+            sentiment="neutral",
+            text="该论文采用 GraspFlow 作为主干框架。",
+            support_sets=[["ev:c1", "ev:d2", "ev:r2", "ev:b2a"]],
+            review=[VerificationRecord(target_object_id="claim:adopt", layer="L4_semantic", check_name="debiased_l4", verdict="SUPPORTED", reason="ok")],
+            semantics=CitationSemantics(object="GraspFlow", operation="use", purpose="proposed_system_backbone", modification="none", scope="Method"),
+        )
+        cl_cmp_same = Claim(
+            claim_id="claim:cmp_same",
+            edge_id="edge:W1<-W2",
+            subject=c_both.title,
+            action="compare",
+            object="GraspFlow",
+            scope="Table 1",
+            sentiment="neutral",
+            text="该论文在实验表 1 中亦将 GraspFlow 作为对比基线。",
+            support_sets=[["ev:c1", "ev:d2", "ev:r2", "ev:b2b"]],
+            semantics=CitationSemantics(object="GraspFlow", operation="compare", purpose="experimental_baseline", modification="none", scope="Table 1"),
+        )
+        cl_cmp_pos = Claim(
+            claim_id="claim:cmp_pos",
+            edge_id="edge:W1<-W3",
+            subject=c_praise_cmp.title,
+            action="compare",
+            object="GraspFlow",
+            scope="Experiments",
+            sentiment="positive",
+            sentiment_target="remarkably effective",
+            text="该论文明确赞许 GraspFlow 效果显著并将其列为对比基线。",
+            support_sets=[["ev:c1", "ev:d3", "ev:r3", "ev:b3"]],
+            review=[VerificationRecord(target_object_id="claim:cmp_pos", layer="L4_semantic", check_name="debiased_l4", verdict="SUPPORTED", reason="ok")],
+            semantics=CitationSemantics(
+                object="GraspFlow",
+                operation="compare",
+                purpose="experimental_baseline",
+                modification="none",
+                evaluation=CitationEvaluation(polarity="positive", target="target_work", basis="remarkably effective"),
+                scope="Experiments",
+            ),
+        )
+        pub = evaluate(
+            [cl_adopt, cl_cmp_same, cl_cmp_pos],
+            evs,
+            PublicationPolicy(enforce_semantics_projection_consistency=True),
+            report_items=derive_atomic_report_items([cl_adopt, cl_cmp_same, cl_cmp_pos], [], {e.edge_id: e for e in edges}),
+            edges=edges,
+            versions=vers,
+        )
+        # Unification check: W3 (compare + explicit positive evaluation on target_work) MUST be in substantive_positive_citing_work_ids!
+        self.assertEqual(set(pub.substantive_positive_citing_work_ids), {"W2", "W3"})
+
+        # Synthesis validator guards against Arabic/Chinese count hallucinations and over-generalizations
+        ok_bad1, why1 = validate_synthesis_observation("在已核查的12篇文献样本中，仅两篇论文将其作为基线对比。", [cl_adopt])
+        self.assertFalse(ok_bad1)
+        self.assertEqual(why1, "contains_llm_enumerated_count_phrase")
+        ok_bad2, why2 = validate_synthesis_observation("所有被引文献均与早期工作并列作为背景提及。", [cl_adopt])
+        self.assertFalse(ok_bad2)
+        self.assertEqual(why2, "contains_forbidden_unconditional_or_personal_endorsement_phrase")
+        ok_good, _ = validate_synthesis_observation("在已核查全文范围内，代表性后续工作主要将其用于主干方法构建与实验基线对比。", [cl_adopt])
+        self.assertTrue(ok_good)
+
+        # Ecosystem category guard downgrades self-contradictory derivative labels
+        self.assertEqual(
+            _normalize_ecosystem_category(
+                "community_derivative_or_adoption",
+                "该仓库为独立发布的基准评测工具，非其官方代码或衍生项目。",
+            ),
+            "upstream_dependency_excluded",
+        )
+        self.assertEqual(
+            _normalize_ecosystem_category(
+                "community_derivative_or_adoption",
+                "该仓库并非官方代码，但明确采用并微调了目标框架用于数据合成。",
+            ),
+            "community_derivative_or_adoption",
+        )
+
+        sel_plan = RepresentativeSelectionPlan(
+            index_total=1,
+            evaluated_prefix_count=1,
+            confirmed_count=1,
+            held_ambiguous_count=0,
+            excluded_count=0,
+            direction_selections=[
+                DirectionSelectionSummary(
+                    direction_id="robot_manipulation",
+                    direction_name="Dexterous Manipulation",
+                    basis="Faculty homepage",
+                    candidate_count=1,
+                    selected_work_id="W1",
+                    selected_title=target.title,
+                    selected_cited_by_count=180,
+                    selection_reason="Top cited in direction",
+                )
+            ],
+            selected_work_ids=["W1"],
+        )
+        sp = TargetCitationSamplingPlan(
+            target_work_id="W1",
+            raw_recalled_count=4,
+            deduplicated_pool_count=4,
+            random_seed=42,
+            strata_pool_counts={"remainder_random": 4},
+            initial_sample=[],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = StudyLedger(Path(tmp) / "audit_model.sqlite3")
+            ledger.init_ephemeral_study("audit_fix_study", contract.budget)
+            for idx, (r_name, p_tok, c_tok, ca_tok) in enumerate(
+                [
+                    ("explorer", 1000, 100, 200),
+                    ("explorer", 1000, 100, 150),
+                    ("explorer", 1000, 100, 150),
+                    ("l4_verifier", 600, 60, 0),
+                    ("l4_verifier", 600, 60, 0),
+                ],
+                start=1,
+            ):
+                rk = f"rk:{idx}"
+                ledger.reserve_request(
+                    study_id="audit_fix_study",
+                    edge_id="edge:W1<-W2",
+                    step_id=f"s{idx}",
+                    role=r_name,
+                    model_name="executed-override-model",
+                    endpoint_url="https://models.sjtu.edu.cn/api/v1",
+                    request_key=rk,
+                    redacted_request_json="{}",
+                )
+                ledger.settle_request(
+                    study_id="audit_fix_study",
+                    request_key=rk,
+                    succeeded=True,
+                    raw_response_json="{}",
+                    finish_reason="stop",
+                    prompt_tokens=p_tok,
+                    completion_tokens=c_tok,
+                    cached_tokens=ca_tok,
+                )
+            actual_usage = ledger.summarize_actual_llm_usage("audit_fix_study")
+            self.assertEqual(actual_usage["primary_actual_model"], "executed-override-model")
+            self.assertEqual(actual_usage["total_logged_requests"], 5)
+
+            snap_dir = export_frozen_snapshot(
+                output_root=tmp,
+                study_id="audit_fix_study",
+                snapshot_id="snap_20261218T000000Z",
+                git_commit="abc1234",
+                upstream_run_ids=["shared_sha256:deadbeef1234"],
+                prompt_sha256="0" * 64,
+                contract=contract,  # contract.model.model_name == "mock-model"
+                selection_plan=sel_plan,
+                contributions=[Contribution(contribution_id="c1", work_id="W1", name="GraspFlow", evidence_ids=["ev:c1"])],
+                sampling_plans={"W1": sp},
+                upstream_index_totals={"W1": 10},
+                works=[target, c_both, c_praise_cmp, c_abstained, c_nolink],
+                versions=vers,
+                edges=edges,
+                evidences=evs,
+                publication=pub,
+                events=[AgentEvent(event_id="evt:1", sequence=1, edge_id="edge:W1<-W2", source="model", action="submit_findings", reason="done")],
+                budget_used=BudgetSnapshot(used_requests=5, used_input_tokens=4200, used_output_tokens=420, used_cached_tokens=500),
+                effective_model_name="executed-override-model",
+                effective_vision_model_name="executed-vision-model",
+                actual_model_usage=actual_usage,
+            )
+            manifest = validate_snapshot_directory(snap_dir)
+            # Actual executed model overrides static contract model in manifest & HTML
+            self.assertEqual(manifest["model_name"], "executed-override-model")
+            self.assertEqual(manifest["declared_model_name"], "mock-model")
+            self.assertTrue(manifest["model_config_overridden"])
+            self.assertEqual(manifest["actual_model_usage"]["primary_actual_model"], "executed-override-model")
+
+            cov = json.loads((snap_dir / "coverage.json").read_text(encoding="utf-8"))
+            self.assertEqual(cov["per_representative_work"][0]["funnel"]["substantive_positive_citing_works"], 2)
+            self.assertEqual(cov["global_summary"]["independent_substantive_positive_citing_works"], 2)
+
+            html_txt = (snap_dir / "report.html").read_text(encoding="utf-8")
+            self.assertIn("executed-override-model", html_txt)
+            # L4 partial coverage (2/3) disclosed transparently; never claims ALL claims went through L4
+            self.assertIn("2 / 3", html_txt)
+            self.assertNotIn("所有已发布正文主张均经原文坐标回钉及独立去偏核验", html_txt)
+            # Tier 4 distinguishes readable-bound-abstained vs missing fulltext
+            self.assertIn("全文可读且书目已绑定", html_txt)
+            self.assertIn("缺少公开可读全文", html_txt)
+            # Overlap disclosure: W2 has BOTH Tier-1 adopt and Tier-3 compare; never mislabeled as "其余可读文献"
+            self.assertNotIn("其余可读文献（", html_txt)
+            self.assertIn("按边互斥归类（每条抽样引用边仅归入最高优先级一档，总计 = 4）", html_txt)
+            self.assertIn("按引用角色统计（可重叠：单篇施引论文可同时具备多种角色）", html_txt)
+
+            # Corrupting manifest["model_name"] to disagree with actual_model_usage MUST fail validation
+            m_path = snap_dir / "manifest.json"
+            bad_m = json.loads(m_path.read_text(encoding="utf-8"))
+            bad_m["model_name"] = "mock-model"
+            m_path.write_text(json.dumps(bad_m, ensure_ascii=False, indent=2), encoding="utf-8")
+            with self.assertRaises(SnapshotValidationError):
+                validate_snapshot_directory(snap_dir)
+
+    def test_phase4_metrics_versioning_cli_exit_code_and_blind_isolation_manifest(self) -> None:
+        """Phase 4 regression: metrics v1/v2 versioning, CLI exit code 2 on mismatch, and Git blind-set manifest fail-fast."""
+        from agent.__main__ import main as cli_main
+        from agent.metrics import CURRENT_METRICS_SCHEMA_VERSION, METRICS_SCHEMA_V1
+        from agent.run import DEFAULT_BLIND_EXCLUSION_MANIFEST_PATH, load_blind_set_isolation_audit
+
+        # 1. Git-tracked blind_set_exclusion_manifest.json exists, has 27 entries, and works when local outputs/ lock is absent
+        self.assertTrue(DEFAULT_BLIND_EXCLUSION_MANIFEST_PATH.is_file())
+        with tempfile.TemporaryDirectory() as tmp:
+            # Corrupt local lock MUST raise ValueError (never silently return empty!)
+            bad_lock_dir = Path(tmp) / "p2_semantics"
+            bad_lock_dir.mkdir(parents=True)
+            (bad_lock_dir / "blind_material_lock_27.json").write_text("{corrupt json", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_blind_set_isolation_audit(Path(tmp))
+
+            # Clean output root with no physical lock falls back to Git-tracked manifest (27 entries)
+            empty_root = Path(tmp) / "empty_out"
+            empty_root.mkdir()
+            # Force fallback path directly by passing a non-existent default lock override check via manifest load
+            raw_git = json.loads(DEFAULT_BLIND_EXCLUSION_MANIFEST_PATH.read_text(encoding="utf-8"))
+            self.assertEqual(raw_git["total_excluded_edges"], 27)
+            self.assertEqual(len(raw_git["items"]), 27)
+            self.assertFalse(raw_git["predictions_included"])
+            self.assertFalse(raw_git["human_labels_included"])
+            self.assertEqual(len(raw_git["source_lock_manifest_sha256"]), 64)
+
+        # 2. Historical v1 snapshot replays with coverage_matches_snapshot=True and CLI exit code 0,
+        #    while --strict-current-metrics returns exit code 2 when v1 != v2!
+        v1_snap = REPO_ROOT / "outputs" / "sjtu_yukai_20261217_v31_final" / "agent" / "snap_20261217T081940Z"
+        if v1_snap.is_dir():
+            r_v1 = replay("sjtu_yukai_20261217_v31_final", "snap_20261217T081940Z", offline=True, verify_pdf_slices=False)
+            self.assertEqual(r_v1.snapshot_metrics_schema_version, METRICS_SCHEMA_V1)
+            self.assertEqual(r_v1.current_metrics_schema_version, CURRENT_METRICS_SCHEMA_VERSION)
+            self.assertTrue(r_v1.coverage_matches_snapshot)
+            self.assertFalse(r_v1.coverage_matches_current_metrics)
+            self.assertIn("independent_substantive_positive_citing_works", r_v1.coverage_diff_fields)
+
+            rc_ok = cli_main(["replay", "--study", "sjtu_yukai_20261217_v31_final", "--snapshot", "snap_20261217T081940Z", "--offline"])
+            self.assertEqual(rc_ok, 0)
+            rc_strict = cli_main([
+                "replay",
+                "--study", "sjtu_yukai_20261217_v31_final",
+                "--snapshot", "snap_20261217T081940Z",
+                "--offline",
+                "--strict-current-metrics",
+            ])
+            self.assertEqual(rc_strict, 2)
 
 
 if __name__ == "__main__":

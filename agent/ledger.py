@@ -604,3 +604,77 @@ class StudyLedger:
                     (study_id,),
                 ).fetchall()
             return [self._row_to_req(r) for r in rows]
+
+    def summarize_actual_llm_usage(self, study_id: str) -> dict[str, Any]:
+        """Aggregate actual executed model names, sanitized endpoints, and token totals per role from SQLite."""
+        with self._tx(write=False) as conn:
+            rows = conn.execute(
+                """
+                SELECT role, model_name, endpoint_url, status,
+                       COUNT(*) AS req_count,
+                       COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                       COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                       COALESCE(SUM(cached_tokens), 0) AS cached_tokens
+                FROM llm_requests
+                WHERE study_id = ?
+                GROUP BY role, model_name, endpoint_url, status
+                ORDER BY req_count DESC, role ASC, model_name ASC
+                """,
+                (study_id,),
+            ).fetchall()
+
+        total_reqs = 0
+        model_counts: dict[str, int] = {}
+        endpoints: list[str] = []
+        by_role: dict[str, dict[str, Any]] = {}
+        for r in rows:
+            role = str(r["role"] or "unknown")
+            mname = str(r["model_name"] or "").strip()
+            ep = str(r["endpoint_url"] or "").strip()
+            cnt = int(r["req_count"] or 0)
+            pt = int(r["prompt_tokens"] or 0)
+            ct = int(r["completion_tokens"] or 0)
+            ca = int(r["cached_tokens"] or 0)
+            total_reqs += cnt
+            if mname:
+                model_counts[mname] = model_counts.get(mname, 0) + cnt
+            if ep and ep not in endpoints:
+                endpoints.append(ep)
+            slot = by_role.setdefault(
+                role,
+                {
+                    "models": {},
+                    "requests": 0,
+                    "prompt_tokens": 0,
+                    "completion_tokens": 0,
+                    "cached_tokens": 0,
+                },
+            )
+            if mname:
+                slot["models"][mname] = slot["models"].get(mname, 0) + cnt
+            slot["requests"] += cnt
+            slot["prompt_tokens"] += pt
+            slot["completion_tokens"] += ct
+            slot["cached_tokens"] += ca
+
+        ordered_models = [
+            m for m, _c in sorted(model_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        ]
+        # Prefer primary analysis role (`explorer` / `l4_verifier`) when picking primary actual model
+        primary_model: str | None = None
+        for pref_role in ("explorer", "l4_verifier", "lead_selector"):
+            role_models = (by_role.get(pref_role) or {}).get("models") or {}
+            if role_models:
+                primary_model = sorted(role_models.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+                break
+        if primary_model is None and ordered_models:
+            primary_model = ordered_models[0]
+
+        return {
+            "total_logged_requests": total_reqs,
+            "primary_actual_model": primary_model,
+            "distinct_models": ordered_models,
+            "model_request_counts": model_counts,
+            "endpoints_sanitized": endpoints,
+            "by_role": by_role,
+        }

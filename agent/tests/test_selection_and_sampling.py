@@ -27,7 +27,7 @@ from agent.contracts import (
     StudyInputContract,
     Work,
 )
-from agent.honors import HonorAuditRegistry
+from agent.honors import AuthoritativeHonorRecord, HonorAuditRegistry
 from agent.ledger import StudyLedger
 from agent.llm import EndpointConfig, GatewayConfig, LLMGateway
 from agent.metrics import SupplementDiagnosticInput
@@ -397,6 +397,70 @@ class TestSelectionAndSampling(unittest.TestCase):
             self.assertEqual(enr.external_queries_used, 1)
             self.assertEqual(rows[0].get("arxiv_id"), "2405.12345")
             self.assertEqual(rows[0]["authorships_detail"][0]["institutions"], ["Johns Hopkins University"])
+
+    def test_sampling_enforces_citation_cutoff_blind_exclusion_and_verified_honor_lead_gate(self) -> None:
+        contract = _make_third_party_contract()
+        target = Work(work_id="W1", title="GraspFlow: Dexterous Manipulation", authors=["Lin Chen"], year=2023, role="target")
+        contribs = [Contribution(contribution_id="c1", work_id="W1", name="GraspFlow", aliases=["GraspFlow"])]
+        reg = HonorAuditRegistry(
+            records=[
+                AuthoritativeHonorRecord(
+                    person_id="p_unverified",
+                    canonical_name="Unverified Scholar",
+                    affiliation_keywords=["MIT"],
+                    honor="IEEE Fellow",
+                    awarded_at=None,
+                    source_url="https://ieee.org",
+                    source_locator="Candidate only",
+                    verbatim_quote="",
+                    quote_verified_against_source=False,
+                    verification_status="candidate_lead_only",
+                ),
+                AuthoritativeHonorRecord(
+                    person_id="p_verified",
+                    canonical_name="Verified Fellow",
+                    affiliation_keywords=["MIT"],
+                    honor="IEEE Fellow",
+                    awarded_at="2020",
+                    source_url="https://ieee.org/fellows",
+                    source_locator="IEEE Fellows 2020",
+                    verbatim_quote="Verified Fellow (MIT) elevated to IEEE Fellow in 2020 for robotics.",
+                    fact_summary="Verified Fellow (MIT) elevated to IEEE Fellow in 2020 for robotics.",
+                    quote_verified_against_source=True,
+                    source_page_sha256="3" * 64,
+                    verification_status="verified_official",
+                ),
+            ]
+        )
+        raw_cits = [
+            # Exceeds citation_cutoff_date (2026-12-01) -> MUST be excluded!
+            {"id": "W_AFTER_CUTOFF", "title": "Future 2027 Paper", "year": 2027, "publication_date": "2027-01-15", "cited_by_count": 999, "authors": ["Verified Fellow"]},
+            # Locked blind-test citing work -> MUST be excluded!
+            {"id": "W_BLIND_LOCKED", "title": "Blind Locked Paper", "year": 2025, "publication_date": "2025-03-01", "cited_by_count": 800, "authors": ["Verified Fellow"]},
+            # Unverified candidate_lead_only author -> MUST NOT enter honor_lead stratum!
+            {"id": "W_UNVERIFIED_H", "title": "Paper by Candidate Lead", "year": 2025, "publication_date": "2025-04-01", "cited_by_count": 30, "authors": ["Unverified Scholar"]},
+            # Verified official Fellow -> enters honor_lead stratum!
+            {"id": "W_VERIFIED_H", "title": "Paper by Official Fellow", "year": 2025, "publication_date": "2025-05-01", "cited_by_count": 20, "authors": ["Verified Fellow"]},
+            # Ordinary remainder paper
+            {"id": "W_NORMAL", "title": "Ordinary Robotics Paper", "year": 2025, "publication_date": "2025-06-01", "cited_by_count": 10, "authors": ["Regular Author"]},
+        ]
+        plan = sample_citations_for_target(
+            target_work=target,
+            contributions=contribs,
+            raw_citing_rows=raw_cits,
+            contract=contract,
+            honor_registry=reg,
+            excluded_citing_work_ids={"W_BLIND_LOCKED"},
+        )
+        sampled_ids = {r.citing_work_id for r in plan.initial_sample}
+        self.assertNotIn("W_AFTER_CUTOFF", sampled_ids)
+        self.assertNotIn("W_BLIND_LOCKED", sampled_ids)
+        self.assertEqual(plan.strata_pool_counts["honor_lead"], 1)
+        by_id = {r.citing_work_id: r for r in plan.initial_sample}
+        self.assertEqual(by_id["W_VERIFIED_H"].sample_group, "honor_lead")
+        self.assertNotEqual(by_id["W_UNVERIFIED_H"].sample_group, "honor_lead")
+        self.assertEqual(plan.abstract_enrichment_audit.get("cutoff_date_excluded_count"), 1)
+        self.assertEqual(plan.abstract_enrichment_audit.get("locked_blind_excluded_count"), 1)
 
 
 if __name__ == "__main__":

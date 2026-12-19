@@ -49,7 +49,14 @@ from .contracts import (
 )
 from .honors import DEFAULT_HONOR_REGISTRY, EdgeIdentityAuditSummary, HonorAuditRegistry
 from .ledger import BudgetSnapshot
-from .metrics import StudyFactTable, build_study_fact_table, is_explicit_target_positive_evaluation
+from .metrics import (
+    CURRENT_METRICS_SCHEMA_VERSION,
+    METRICS_SCHEMA_V1,
+    MetricsSchemaVersion,
+    StudyFactTable,
+    build_study_fact_table,
+    is_explicit_target_positive_evaluation,
+)
 from .publication import PublicationResult
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
@@ -89,6 +96,7 @@ def compute_coverage_summary(
     include_extended_metrics: bool = True,
     checked_catalogs_override: list[dict[str, Any]] | None = None,
     identity_audits_by_edge: dict[str, EdgeIdentityAuditSummary] | None = None,
+    metrics_schema_version: MetricsSchemaVersion = CURRENT_METRICS_SCHEMA_VERSION,
 ) -> dict[str, Any]:
     """Compute per-target and global coverage strictly from canonical `StudyFactTable`."""
     ft = fact_table or build_study_fact_table(
@@ -101,6 +109,7 @@ def compute_coverage_summary(
         evidences=evidences,
         publication=publication,
         events=events,
+        metrics_schema_version=metrics_schema_version,
     )
 
     per_target: list[dict[str, Any]] = []
@@ -219,6 +228,7 @@ def compute_coverage_summary(
     result: dict[str, Any] = {
         "study_id": study_id,
         "snapshot_id": snapshot_id,
+        "metrics_schema_version": metrics_schema_version,
         "per_representative_work": per_target,
         "global_summary": {
             "representative_works_count": len(selected_target_ids),
@@ -274,9 +284,15 @@ def compute_coverage_summary(
 _FORBIDDEN_OVERCLAIM_PHRASES = (
     "证明了全面优越",
     "所有后续研究都",
+    "所有被引文献均与",
+    "所有引用文献均与",
     "普遍公认无条件",
     "本人亲自推荐",
     "全部实验均采用",
+)
+
+_COUNT_EXPRESSION_RE = re.compile(
+    r"(?:\d+|[一二两三四五六七八九十]+)\s*(?:篇|项|条|个)(?:文献|论文|样本|主张|记录|研究)"
 )
 
 
@@ -284,7 +300,7 @@ def validate_synthesis_observation(
     synthesis_text: str,
     anchored_claims: Sequence[Claim],
 ) -> tuple[bool, str]:
-    """Ensure an LLM-written synthesis sentence introduces no unanchored numbers or over-claims."""
+    """Ensure an LLM-written synthesis sentence introduces no unanchored counts, Chinese numerals, or over-claims."""
     text = synthesis_text.strip()
     if not text or len(text) > 420:
         return False, "empty_or_excessive_length"
@@ -292,6 +308,11 @@ def validate_synthesis_observation(
         return False, "no_anchored_published_claims"
     if any(p in text for p in _FORBIDDEN_OVERCLAIM_PHRASES):
         return False, "contains_forbidden_unconditional_or_personal_endorsement_phrase"
+
+    # Reject LLM-stated paper/claim counts (Arabic or Chinese numerals like "12篇" / "仅两篇") because exact counts
+    # are rendered deterministically by the structured summary table and must never be paraphrased by an LLM.
+    if _COUNT_EXPRESSION_RE.search(text):
+        return False, "contains_llm_enumerated_count_phrase"
 
     allowed_numbers = {str(len(anchored_claims))}
     for c in anchored_claims:
@@ -376,6 +397,10 @@ class StudyReportView(StrictModel):
     events: list[AgentEvent]
     fact_table: StudyFactTable
     ecosystem: dict[str, Any] | None = None
+    effective_model_name: str | None = None
+    effective_vision_model_name: str | None = None
+    actual_model_usage: dict[str, Any] | None = None
+    blind_set_isolation: dict[str, Any] | None = None
 
 
 def classify_claim_tier(claim: Claim) -> Literal[1, 2, 3]:
@@ -516,9 +541,13 @@ def build_tiered_executive_summary(
     ev_map: dict[str, Evidence],
     tier12_disp: set[str],
     tier34_disp: set[str],
+    tier4_inaccessible_count: int | None = None,
+    tier4_unbound_count: int | None = None,
+    tier4_readable_bound_abstained_count: int | None = None,
 ) -> tuple[str, str]:
     """Construct restrained `.docx`-style two-clause `[E##]` summary and verify strict tier attribution."""
     pos_parts: list[str] = []
+    t12_edge_ids = {c.edge_id for c in [*tier1_claims, *tier2_claims]}
     if tier1_claims:
         adopt_c = [c for c in tier1_claims if c.action == "adopt"]
         extend_c = [c for c in tier1_claims if c.action == "extend"]
@@ -562,16 +591,39 @@ def build_tiered_executive_summary(
 
     flt_parts: list[str] = []
     if tier3_claims:
-        t3_works = len({c.edge_id for c in tier3_claims})
+        t3_edge_ids = {c.edge_id for c in tier3_claims}
+        t3_works = len(t3_edge_ids)
+        t3_overlap = len(t3_edge_ids & t12_edge_ids)
+        t3_only = t3_works - t3_overlap
         t3_eids = [eid for c in tier3_claims for eid in _claim_primary_evidence_ids(c, ev_map)]
-        flt_parts.append(
-            f"本次核查的其余可读文献中，{t3_works} 篇（{len(tier3_claims)} 条主张）属于实验基线对比、局限性讨论或泛泛背景提及，"
-            f"已按规则过滤未计入正向影响力主证据{_format_display_id_list(t3_eids, ev_map)}"
-        )
+        if t3_overlap > 0:
+            flt_parts.append(
+                f"过滤项方面，共有 {t3_works} 篇可读文献（{len(tier3_claims)} 条主张，其中 {t3_only} 篇仅含过滤项、{t3_overlap} 篇与上述正向影响论文重叠属于多角色引用）"
+                f"涉及实验基线对比、局限性讨论或泛泛背景提及，已按规则未计入正向影响力主证据{_format_display_id_list(t3_eids, ev_map)}"
+            )
+        else:
+            flt_parts.append(
+                f"另有 {t3_works} 篇可读文献（{len(tier3_claims)} 条主张）仅属于实验基线对比、局限性讨论或泛泛背景提及，"
+                f"已按规则过滤未计入正向影响力主证据{_format_display_id_list(t3_eids, ev_map)}"
+            )
     if tier4_gap_count > 0:
+        inacc = tier4_inaccessible_count or 0
+        unbnd = tier4_unbound_count or 0
+        abstn = tier4_readable_bound_abstained_count or 0
+        breakdown_bits: list[str] = []
+        if inacc > 0:
+            breakdown_bits.append(f"{inacc} 篇缺少公开可读全文")
+        if unbnd > 0:
+            breakdown_bits.append(f"{unbnd} 篇全文可读但书目未绑定或冲突")
+        if abstn > 0:
+            breakdown_bits.append(f"{abstn} 篇全文可读且书目已绑定但正文未检出可核验目标引用或按规则弃权")
+        if breakdown_bits:
+            reason_phrase = "（" + "；".join(breakdown_bits) + "）"
+        else:
+            reason_phrase = "因缺少公开可读全文、书目未绑定或未检出可核验正文引用"
         flt_parts.append(
-            f"{'另有' if flt_parts else '本次抽样中有'} {tier4_gap_count} 篇文献因缺少公开可读全文或书目未绑定未能确认具体用途，"
-            f"保留于抽样总分母但未纳入上述统计{_format_display_id_list(tier4_eids, ev_map)}"
+            f"{'另有' if flt_parts else '本次抽样中有'} {tier4_gap_count} 篇文献未能形成已发布用途判断{reason_phrase}，"
+            f"均保留于抽样总分母但未纳入上述统计{_format_display_id_list(tier4_eids, ev_map)}"
         )
     filtered_clause = (
         ("；".join(flt_parts) + "。本次结论严格限定于实际核查材料与实读版本。")
@@ -605,6 +657,10 @@ def build_report_view(
     events: Sequence[AgentEvent],
     fact_table: StudyFactTable | None = None,
     ecosystem: dict[str, Any] | None = None,
+    effective_model_name: str | None = None,
+    effective_vision_model_name: str | None = None,
+    actual_model_usage: dict[str, Any] | None = None,
+    blind_set_isolation: dict[str, Any] | None = None,
 ) -> StudyReportView:
     works_map = {w.work_id: w for w in works}
     ev_map = {e.evidence_id: e for e in evidences}
@@ -634,6 +690,10 @@ def build_report_view(
         events=list(events),
         fact_table=ft,
         ecosystem=ecosystem,
+        effective_model_name=effective_model_name,
+        effective_vision_model_name=effective_vision_model_name,
+        actual_model_usage=actual_model_usage,
+        blind_set_isolation=blind_set_isolation,
     )
 
 
@@ -798,9 +858,21 @@ def render_report_view_html(view: StudyReportView) -> str:
 
         gaps_vm: list[dict[str, Any]] = []
         tier4_eids: list[str] = []
+        t4_inaccessible = 0
+        t4_unbound = 0
+        t4_readable_bound_abstained = 0
         for row in view.fact_table.rows_for_target(tid):
             if row.publication_eligibility.has_published_claims:
                 continue
+            if row.access.status != "ok":
+                t4_inaccessible += 1
+                gap_cat_zh = "缺少公开可读全文"
+            elif row.binding != "bound":
+                t4_unbound += 1
+                gap_cat_zh = "全文可读但书目未绑定或冲突"
+            else:
+                t4_readable_bound_abstained += 1
+                gap_cat_zh = "全文可读且书目已绑定（正文未见引用或按规则弃权）"
             row_eids = [
                 ev.evidence_id
                 for ev in view.evidences
@@ -816,6 +888,7 @@ def render_report_view_html(view: StudyReportView) -> str:
                     "access": row.access.status,
                     "binding": row.binding,
                     "review_status": row.unresolved_gaps.review_status,
+                    "gap_category_zh": gap_cat_zh,
                     "badges": _badge_dicts(row_eids, ev_map),
                     "reason": _clean_ctrl(
                         "; ".join(row.unresolved_gaps.gap_reasons)
@@ -824,6 +897,19 @@ def render_report_view_html(view: StudyReportView) -> str:
                     ),
                 }
             )
+
+        t1_edges_set = {c.edge_id for c in t1_objs}
+        t2_edges_set = {c.edge_id for c in t2_objs} - t1_edges_set
+        t3_only_edges_set = {c.edge_id for c in t3_objs} - t1_edges_set - t2_edges_set
+        t_exclusive_disp = {
+            "tier1_primary_works": len(t1_edges_set),
+            "tier2_only_works": len(t2_edges_set),
+            "tier3_only_works": len(t3_only_edges_set),
+            "tier4_inaccessible_works": t4_inaccessible,
+            "tier4_unbound_works": t4_unbound,
+            "tier4_readable_abstained_works": t4_readable_bound_abstained,
+            "total_edges": len(view.fact_table.rows_for_target(tid)),
+        }
 
         t_contribs = contribs_by_work.get(tid, [])
         prim_kind = t_contribs[0].kind if t_contribs else "method"
@@ -846,6 +932,9 @@ def render_report_view_html(view: StudyReportView) -> str:
             ev_map=ev_map,
             tier12_disp=t12_disp,
             tier34_disp=t34_disp,
+            tier4_inaccessible_count=t4_inaccessible,
+            tier4_unbound_count=t4_unbound,
+            tier4_readable_bound_abstained_count=t4_readable_bound_abstained,
         )
 
         rep_sections.append(
@@ -877,6 +966,7 @@ def render_report_view_html(view: StudyReportView) -> str:
                 "contemp_attributions": attrs_contemp_vm,
                 "subseq_attributions": attrs_subseq_vm,
                 "gaps": gaps_vm,
+                "exclusive_disposition": t_exclusive_disp,
             }
         )
 
@@ -904,6 +994,31 @@ def render_report_view_html(view: StudyReportView) -> str:
             }
         )
 
+    usage_meta = view.actual_model_usage or {}
+    reported_model = (
+        str(usage_meta.get("primary_actual_model") or "").strip()
+        or str(view.effective_model_name or "").strip()
+        or contract.model.model_name
+    )
+    declared_model = contract.model.model_name
+    l4_checked_cnt = sum(
+        1 for c in pub_claims if any(r.layer == "L4_semantic" for r in c.review)
+    )
+    l4_coverage = {
+        "checked": l4_checked_cnt,
+        "total": len(pub_claims),
+        "pct": round(100.0 * l4_checked_cnt / len(pub_claims), 1) if pub_claims else 0.0,
+    }
+    global_exclusive = {
+        "tier1_primary_edges": sum(r["exclusive_disposition"]["tier1_primary_works"] for r in rep_sections),
+        "tier2_only_edges": sum(r["exclusive_disposition"]["tier2_only_works"] for r in rep_sections),
+        "tier3_only_edges": sum(r["exclusive_disposition"]["tier3_only_works"] for r in rep_sections),
+        "tier4_inaccessible_edges": sum(r["exclusive_disposition"]["tier4_inaccessible_works"] for r in rep_sections),
+        "tier4_unbound_edges": sum(r["exclusive_disposition"]["tier4_unbound_works"] for r in rep_sections),
+        "tier4_readable_abstained_edges": sum(r["exclusive_disposition"]["tier4_readable_abstained_works"] for r in rep_sections),
+        "total_edges": sum(r["exclusive_disposition"]["total_edges"] for r in rep_sections),
+    }
+
     tpl = _JINJA_ENV.get_template("report.html.j2")
     return tpl.render(
         study_id=view.study_id,
@@ -918,7 +1033,12 @@ def render_report_view_html(view: StudyReportView) -> str:
         year_from=contract.scope.year_from,
         year_to=contract.scope.year_to,
         cutoff_date=contract.scope.citation_cutoff_date,
-        model_name=contract.model.model_name,
+        model_name=reported_model,
+        declared_model_name=declared_model,
+        model_overridden=(reported_model != declared_model),
+        actual_model_usage=usage_meta,
+        l4_coverage=l4_coverage,
+        global_exclusive=global_exclusive,
         global_summary=view.coverage.get("global_summary") or {},
         honor_temporal_summary=view.coverage.get("honor_temporal_summary") or {
             "contemporaneous_attributions_total": len(contemp_attrs_global),
@@ -932,6 +1052,7 @@ def render_report_view_html(view: StudyReportView) -> str:
         rep_sections=rep_sections,
         evidence_rows=evidence_rows,
         ecosystem=view.ecosystem,
+        blind_set_isolation=view.blind_set_isolation,
     )
 
 
@@ -951,6 +1072,10 @@ def render_chinese_html_report(
     events: Sequence[AgentEvent],
     fact_table: StudyFactTable | None = None,
     ecosystem: dict[str, Any] | None = None,
+    effective_model_name: str | None = None,
+    effective_vision_model_name: str | None = None,
+    actual_model_usage: dict[str, Any] | None = None,
+    blind_set_isolation: dict[str, Any] | None = None,
 ) -> str:
     view = build_report_view(
         study_id=study_id,
@@ -967,6 +1092,10 @@ def render_chinese_html_report(
         events=events,
         fact_table=fact_table,
         ecosystem=ecosystem,
+        effective_model_name=effective_model_name,
+        effective_vision_model_name=effective_vision_model_name,
+        actual_model_usage=actual_model_usage,
+        blind_set_isolation=blind_set_isolation,
     )
     return render_report_view_html(view)
 
@@ -1338,6 +1467,13 @@ def validate_snapshot_directory(
                 f"Contribution {raw_c.get('contribution_id')} has dangling evidence_ids: {dangling_ce}"
             )
 
+    actual_usage_meta = manifest.get("actual_model_usage")
+    if isinstance(actual_usage_meta, dict) and actual_usage_meta.get("primary_actual_model"):
+        if manifest.get("model_name") != actual_usage_meta.get("primary_actual_model"):
+            raise SnapshotValidationError(
+                f"manifest.model_name ({manifest.get('model_name')!r}) != actual executed model ({actual_usage_meta.get('primary_actual_model')!r})"
+            )
+
     html_text = (sdir / "report.html").read_text(encoding="utf-8")
     check_html_and_json_consistency(
         ev_bundle=ev_bundle,
@@ -1412,6 +1548,10 @@ def export_frozen_snapshot(
     extra_manifest_meta: dict[str, Any] | None = None,
     ecosystem_data: dict[str, Any] | None = None,
     export_pdf: bool | None = None,
+    effective_model_name: str | None = None,
+    effective_vision_model_name: str | None = None,
+    actual_model_usage: dict[str, Any] | None = None,
+    blind_set_isolation: dict[str, Any] | None = None,
 ) -> Path:
     """Atomically stage, validate, and publish `outputs/<study_id>/agent/<snapshot_id>/`."""
     agent_dir = Path(output_root) / study_id / "agent"
@@ -1499,6 +1639,10 @@ def export_frozen_snapshot(
             events=events,
             fact_table=fact_table,
             ecosystem=ecosystem_data,
+            effective_model_name=effective_model_name,
+            effective_vision_model_name=effective_vision_model_name,
+            actual_model_usage=actual_model_usage,
+            blind_set_isolation=blind_set_isolation,
         )
 
         def _write_json(fname: str, payload: Any) -> None:
@@ -1576,10 +1720,22 @@ def export_frozen_snapshot(
         )
         config_sha = hashlib.sha256(config_canonical.encode("utf-8")).hexdigest()
 
+        usage_dict = dict(actual_model_usage or {})
+        reported_model_name = (
+            str(usage_dict.get("primary_actual_model") or "").strip()
+            or str(effective_model_name or "").strip()
+            or contract.model.model_name
+        )
+        resolved_vision_model = (
+            str(effective_vision_model_name or "").strip()
+            or contract.model.vision_model_name
+            or reported_model_name
+        )
         manifest_obj: dict[str, Any] = {
             "study_id": study_id,
             "snapshot_id": snapshot_id,
             "architecture": "clean_tool_calling",
+            "metrics_schema_version": CURRENT_METRICS_SCHEMA_VERSION,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "status": "completed",
             "git_commit": git_commit,
@@ -1606,10 +1762,17 @@ def export_frozen_snapshot(
             "prompt_sha256": prompt_sha256,
             **({"prompt_components_sha256": dict(prompt_components_sha256)} if prompt_components_sha256 else {}),
             "dependency_versions": collect_dependency_versions(),
-            "model_name": contract.model.model_name,
+            "model_name": reported_model_name,
+            "declared_model_name": contract.model.model_name,
+            "effective_model_name": effective_model_name or reported_model_name,
+            "effective_vision_model_name": resolved_vision_model,
+            "model_config_overridden": bool(reported_model_name != contract.model.model_name),
+            **({"actual_model_usage": usage_dict} if usage_dict else {}),
             "model_invocation_params": {
                 "provider": contract.model.provider,
-                "model_name": contract.model.model_name,
+                "model_name": reported_model_name,
+                "declared_model_name": contract.model.model_name,
+                "vision_model_name": resolved_vision_model,
                 "temperature": contract.model.temperature,
                 "timeout_seconds": contract.model.timeout_seconds,
                 "thinking_by_role": dict(contract.model.thinking_by_role),
@@ -1622,6 +1785,7 @@ def export_frozen_snapshot(
                 "unique_evidence_pdf_sha256s": unique_pdf_shas,
             },
             "budget_used": budget_used.model_dump(mode="json"),
+            **({"blind_set_isolation": dict(blind_set_isolation)} if blind_set_isolation is not None else {}),
             "files": files_digest,
             "sidecar_files": sidecar_digest,
         }

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 from typing import Any, Literal
@@ -23,7 +24,6 @@ import pymupdf4llm
 import pymupdf4llm.helpers.document_layout as _doc_layout
 from pydantic import BaseModel, ConfigDict, Field
 from rank_bm25 import BM25Okapi
-import tiktoken
 
 from .audit_norm import (
     NORMALIZER_VERSION,
@@ -33,7 +33,8 @@ from .audit_norm import (
 )
 from .contracts import DateRange, EvidenceLocator
 
-_ENCODING = tiktoken.get_encoding("cl100k_base")
+_ENCODING: Any | None = None
+_OFFLINE_FALLBACK_ACTIVE: bool = False
 
 _REF_HEADING_RE = re.compile(
     r"^(?:#{1,4}\s*)?\*{0,2}(?:(?:\d+(?:\.\d+)*|[IVX]+)\.?\s+)?"
@@ -45,8 +46,47 @@ _APPENDIX_HEADING_RE = re.compile(
     r"[A-Z](?:\.\d+)+\s+\S+)",
     re.IGNORECASE,
 )
+_SINGLE_LETTER_APPENDIX_RE = re.compile(
+    r"^(?:#{1,4}\s+\*{0,2}|\*\*)([A-Z])\.?\s+([A-Z][A-Za-z0-9\-/,:() ]{2,90}?)\*{0,2}\s*$"
+)
+_REF_ENTRY_SIGNAL_RE = re.compile(
+    r"\b(?:19|20)\d{2}[a-z]?\b|\bet\s+al\.|,\s*[A-Z]\.|;\s*[A-Z]",
+    re.IGNORECASE,
+)
 _MD_HEADING_RE = re.compile(r"^(#{1,4})\s+(.+)$")
 _BOLD_HEADING_RE = re.compile(r"^\*\*([A-Z0-9][^*\n]{2,90})\*\*\s*$")
+
+
+def _is_appendix_heading(stripped: str) -> bool:
+    """Detect section headings that transition out of References into Appendices without matching bibliography entries."""
+    if not stripped or _REF_HEADING_RE.match(stripped):
+        return False
+    if _APPENDIX_HEADING_RE.match(stripped):
+        return True
+    if _SINGLE_LETTER_APPENDIX_RE.match(stripped) and not _REF_ENTRY_SIGNAL_RE.search(stripped):
+        return True
+    return False
+
+
+def _get_encoding() -> Any | None:
+    """Lazily load `cl100k_base`; cache offline cache-miss fallback under explicit `AGENT_OFFLINE_ONLY=1`."""
+    global _ENCODING, _OFFLINE_FALLBACK_ACTIVE
+    if _ENCODING is not None:
+        return _ENCODING
+    offline_flag = os.environ.get("AGENT_OFFLINE_ONLY", "").strip().lower() in {"1", "true", "yes"}
+    if _OFFLINE_FALLBACK_ACTIVE and offline_flag:
+        return None
+    try:
+        import tiktoken
+
+        _ENCODING = tiktoken.get_encoding("cl100k_base")
+        _OFFLINE_FALLBACK_ACTIVE = False
+        return _ENCODING
+    except Exception:
+        if offline_flag:
+            _OFFLINE_FALLBACK_ACTIVE = True
+            return None
+        raise
 
 _STOPWORDS: frozenset[str] = frozenset(
     {
@@ -90,8 +130,13 @@ _PROC_SAME_MONTH_RE = re.compile(
 
 
 def count_tokens(text: str) -> int:
-    """Count BPE tokens using `cl100k_base`."""
-    return len(_ENCODING.encode(text, disallowed_special=())) if text else 0
+    """Count BPE tokens using `cl100k_base` (with deterministic fallback only under offline cache-miss)."""
+    if not text:
+        return 0
+    enc = _get_encoding()
+    if enc is not None:
+        return len(enc.encode(text, disallowed_special=()))
+    return max(1, (len(text) + 3) // 4)
 
 
 def tokenize_search_terms(text: str) -> list[str]:
@@ -201,17 +246,57 @@ class ParsedPaperDocument(BaseModel):
 
 
 class ParagraphSearchIndex:
-    """Paragraph-level Okapi BM25 + exact substring index for long documents (>36K body tokens)."""
+    """Paragraph-level Okapi BM25 + exact substring index with optional lazy full-document coverage."""
 
-    def __init__(self, doc: ParsedPaperDocument) -> None:
+    def __init__(self, doc: ParsedPaperDocument, *, include_all_pages: bool = False) -> None:
         self.doc = doc
-        self.paragraphs = doc.paragraphs
-        self._tokenized = [
-            tokenize_search_terms(p.text) for p in self.paragraphs
+        self.include_all_pages = include_all_pages
+        self.paragraphs: list[ParagraphUnit] = list(doc.paragraphs)
+        self._source_zones: list[Literal["body", "references_or_post_ref_page"]] = [
+            "body" for _ in self.paragraphs
         ]
-        # Avoid empty-corpus division errors in BM25Okapi
+        self._index_built = False
+        self._tokenized: list[list[str]] = []
+        self._bm25: BM25Okapi | None = None
+
+    def _ensure_index(self) -> None:
+        if self._index_built:
+            return
+        if self.include_all_pages:
+            covered_pages = {p.page for p in self.paragraphs}
+            extra_counter = 0
+            for pg in self.doc.pages:
+                if pg.page_num in covered_pages:
+                    continue
+                md_text = self.doc.page_markdown(pg.page_num)
+                if not md_text:
+                    continue
+                curr_sec = "References / Post-Reference Page"
+                for chunk in re.split(r"\n\s*\n", md_text):
+                    cleaned = chunk.strip()
+                    if not cleaned:
+                        continue
+                    first_line = cleaned.splitlines()[0].strip()
+                    hm = _MD_HEADING_RE.match(first_line) or _BOLD_HEADING_RE.match(first_line)
+                    if hm and len(first_line) <= 120:
+                        title = re.sub(r"[*_`]+", "", hm.group(hm.lastindex or 1)).strip()
+                        if title:
+                            curr_sec = title
+                    extra_counter += 1
+                    self.paragraphs.append(
+                        ParagraphUnit(
+                            paragraph_id=f"P_all_p{pg.page_num}_{extra_counter:04d}",
+                            page=pg.page_num,
+                            section=curr_sec,
+                            text=cleaned,
+                        )
+                    )
+                    self._source_zones.append("references_or_post_ref_page")
+
+        self._tokenized = [tokenize_search_terms(p.text) for p in self.paragraphs]
         safe_corpus = [toks if toks else ["_empty_"] for toks in self._tokenized]
         self._bm25 = BM25Okapi(safe_corpus) if safe_corpus else None
+        self._index_built = True
 
     def search(
         self,
@@ -220,6 +305,7 @@ class ParagraphSearchIndex:
         top_k: int = 8,
         window_neighbors: int = 1,
     ) -> list[dict[str, Any]]:
+        self._ensure_index()
         if not self.paragraphs or not queries or self._bm25 is None:
             return []
 
@@ -244,17 +330,30 @@ class ParagraphSearchIndex:
             for idx in range(len(self.paragraphs))
             if scores[idx] > 0.0 or exact_hits[idx]
         ]
-        ranked.sort(key=lambda i: (exact_hits[i], scores[i]), reverse=True)
+        # Prefer body pages on equal/close relevance while preserving strong hits from omitted/appendix pages
+        ranked.sort(
+            key=lambda i: (
+                exact_hits[i],
+                scores[i] + (1.0 if self._source_zones[i] == "body" else 0.0),
+                self._source_zones[i] == "body",
+            ),
+            reverse=True,
+        )
         selected = ranked[:top_k]
 
-        # Expand each hit with ±window_neighbors on the same/adjacent page, merging overlaps in document order
+        # Expand each hit with ±window_neighbors within the same source zone, merging overlaps in document order
         covered: set[int] = set()
         results: list[dict[str, Any]] = []
         for hit_idx in selected:
             if hit_idx in covered:
                 continue
-            lo = max(0, hit_idx - window_neighbors)
-            hi = min(len(self.paragraphs) - 1, hit_idx + window_neighbors)
+            hit_zone = self._source_zones[hit_idx]
+            lo = hit_idx
+            while lo > max(0, hit_idx - window_neighbors) and self._source_zones[lo - 1] == hit_zone:
+                lo -= 1
+            hi = hit_idx
+            while hi < min(len(self.paragraphs) - 1, hit_idx + window_neighbors) and self._source_zones[hi + 1] == hit_zone:
+                hi += 1
             for j in range(lo, hi + 1):
                 covered.add(j)
             window_paras = self.paragraphs[lo : hi + 1]
@@ -262,6 +361,7 @@ class ParagraphSearchIndex:
                 {
                     "page": self.paragraphs[hit_idx].page,
                     "section": self.paragraphs[hit_idx].section,
+                    "source": hit_zone,
                     "score": round(scores[hit_idx], 3),
                     "exact_match": exact_hits[hit_idx],
                     "markdown": "\n\n".join(p.text for p in window_paras),
@@ -385,7 +485,7 @@ def _extract_reference_items_from_pages(
                 in_refs = True
                 page_had_refs = True
                 continue
-            if in_refs and _APPENDIX_HEADING_RE.match(stripped):
+            if in_refs and _is_appendix_heading(stripped):
                 in_refs = False
                 body_lines.append(line)
                 continue
