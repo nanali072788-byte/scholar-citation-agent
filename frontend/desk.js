@@ -38,7 +38,7 @@ const highlights = [
     name: 'Towards Controllable Speech Synthesis',
     quote:
       'Flow-based models (e.g., Matcha-TTS, F5-TTS) enable non-autoregressive, parallel synthesis with probabilistic control over acoustic features, improving speed and flexibility but increasing training complexity and dataset requirements.',
-    why: '原句同时讨论一类流模型的优势与代价。F5-TTS 是其中一个例子，复核后对单篇论文的评价降为中性。',
+    why: '句子的主语是“一类流模型”，F5-TTS 只出现在举例中。复核后，Agent 将这句话归为背景引用，不计入 F5-TTS 的正面评价。',
     focus: 'improving speed and flexibility',
   },
   {
@@ -252,11 +252,10 @@ function agentPage() {
   const r = studies.find((z) => z.wid === agentWid),
     events = run.events.filter((e) => e.edge_id === r.edge_id);
   const { scope, budget, used, selection: s } = run;
-  const key = paperKey(r);
-  const example = highlights.find((item) => item.code === records[key]?.display_id.slice(1, -1));
   $('#main').innerHTML =
-    `<div class="desk-head"><h1>Agent 过程</h1><p>正式快照回放　·　${esc(run.model)}　·　${run.events.length} 步记录</p></div>
- <section class="card agent-input"><div class="pair"><h2>俞凯 · 上海交通大学</h2>${runFile('input.json', '查看输入')}</div>
+    `<div class="desk-head"><h1>Agent 过程</h1><p>俞凯 · 上海交通大学　/　${studies.length} 篇施引论文</p></div>
+ ${investigation(r,events)}
+ <details class="card agent-input"><summary>调研范围与原始文件</summary><div class="pair"><h2>俞凯 · 上海交通大学</h2>${runFile('input.json', '查看输入')}</div>
  <div class="process">${[
    [s.index_total, '索引作品'],
    [s.evaluated_prefix_count, '审查候选'],
@@ -268,7 +267,7 @@ function agentPage() {
    .map(([n, t]) => `<span><b>${n}</b>${t}</span>`)
    .join('')}</div>
  <p>${scope.year_from}–${scope.year_to} 年　·　检索截至 ${esc(scope.citation_cutoff_date)}　·　OpenAlex ${esc(run.scholar.candidate_author_id)}　·　模型请求 ${used.used_requests} / ${budget.max_llm_requests} 次</p>
- <div class="links"><button class="quiet" data-exec>本机 Agent</button>${btn('代表作为什么入选', 'selectplan', '', 'quiet')}${btn('9 篇补查依据', 'plan', '', 'quiet')}${runFile('events.json', '原始事件')}${runFile('coverage.json', '覆盖统计')}${runFile('report.html', '中文调研报告')}</div>
+ <div class="links">${btn('代表作为什么入选', 'selectplan', '', 'quiet')}${btn('9 篇补查依据', 'plan', '', 'quiet')}${runFile('events.json', '原始事件')}${runFile('coverage.json', '覆盖统计')}${runFile('report.html', '中文调研报告')}</div>
  <details class="coords"><summary>证据与文件完整性</summary>
  <p>正文或限定证据 ${allKeys.filter((k) => records[k].kind === 'body' && records[k].view?.verified).length} / ${stats.evidence.body} 处已在本机复验。所有证据中有 ${verifiedCount} / ${allKeys.filter((k) => records[k].locator.kind === 'pdf_char_range').length} 处字符区间通过核验。</p>
  <p>${allKeys
@@ -277,47 +276,10 @@ function agentPage() {
    .map((k) => readLink(k, codeOf(k) + ' · 未在本机核验'))
    .join(' ')}${readLink(keysByCode.get('E202'), 'E202 · 书目仅定位到页，双栏混排需人工复查')}</p>
  <p>清单中缺失文件　${esc(stats.absent.join('、') || '无')}。</p>
- <div class="links">${runFile('manifest.json', '快照清单')} ${runFile('evidence.json', '原始证据 JSON')} ${runFile('evidence_table.csv', '原始证据 CSV')}</div></details></section>
- <section class="card playback"><div class="pair"><h2>逐篇回看决策</h2>${btn('论文与证据', 'study', r.wid, 'quiet')}</div>
- <div class="picks">${[
-   ['W4416037241', '评价降级'],
-   ['W7164819714', '结构改动'],
-   ['W7163894534', '局部采用'],
-   [studies.find((x) => x.access !== 'ok').wid, '未获全文'],
- ]
-   .map(
-     ([wid, name]) => `<a href="#agent/${wid}" class="${wid === r.wid ? 'selected' : ''}">${name}</a>`,
-   )
-   .join('')}</div>
- <select id="agent-select" aria-label="切换调查论文">${studies.map((x) => `<option value="${x.wid}" ${x.wid === r.wid ? 'selected' : ''}>${x.target}　/　${esc(x.title)}</option>`).join('')}</select>
- <div class="story"><div class="trace">${events
-   .map(
-     (
-       ev,
-     ) => `<details ${ev.action === 'l4_falsification' || events.length === 1 ? 'open' : ''}><summary><span>#${ev.sequence}</span> ${acts[ev.action]?.[0] || esc(ev.action)}<small>${ev.source === 'model' ? '模型' : '规则'}</small></summary><p>${acts[ev.action]?.[1] || ''}</p>
- <code>${esc(ev.action)}　${esc(ev.reason)}</code>${ev.gap ? `<p>${esc(ev.gap)}</p>` : ''}
- ${ev.cost?.prompt_tokens ? `<small>输入 ${ev.cost.prompt_tokens.toLocaleString()} · 输出 ${ev.cost.completion_tokens.toLocaleString()} tokens</small>` : ''}</details>`,
-   )
-   .join('')}</div>
- <div class="verdict"><h3>结论与边界</h3>
- ${example ? `<blockquote lang="en">“${quoteText(key)}”</blockquote><p>${esc(example.why)}</p>` : ''}
- ${key ? readLink(key, `查看 ${codeOf(key)} 原句 · 第 ${records[key].page} 页`, 'primary') : ''}
- ${accessNote(r)}
- ${r.claims
-   .map(
-     (c) =>
-       `<article><b>${purpose[c.action]}　/　${c.sentiment === 'positive' ? '系统标为正面' : '中性'}</b><p>${esc(readingText(c))}</p><div class="sibling">${supports(
-         c,
-       )
-         .map((k) => readLink(k, codeOf(k), ''))
-         .join('')}</div>${reviewNote(c)}</article>`,
-   )
-   .join('')}
- ${r.extra ? `<p>补查入选依据　${esc(stats.works[r.k].reason)}</p>` : ''}
- <small>动作顺序和用量取自 events.json。中文说明解释工具功能。日志未记载的检索词或动机无法还原。</small></div></div></section>
- <section class="card agent-input"><h2>本机 Agent</h2><div id="execution"></div></section>
+ <div class="links">${runFile('manifest.json', '快照清单')} ${runFile('evidence.json', '原始证据 JSON')} ${runFile('evidence_table.csv', '原始证据 CSV')}</div></details></details>
+ <details class="card agent-input"><summary>本机 Agent</summary><div id="execution"></div></details>
 `;
-  $('#agent-select').onchange = (e) => (location.hash = 'agent/' + e.target.value);
+  bindInvestigation(r);
   executionPanel();
 }
 function selectPlan() {
@@ -386,7 +348,6 @@ document.addEventListener('click', (e) => {
   if (!t) return;
   const d = t.dataset;
   if ('toimage' in d) $('.read-image').scrollIntoView({ block: 'start' });
-  if ('exec' in d) $('#execution').parentElement.scrollIntoView({ block: 'start' });
   if ('withdraw' in d) {
     const k = keysByCode.get(d.withdraw);
     activeStudy = rowFor(k);

@@ -163,3 +163,44 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(len(set(eligible)), 7)
         self.assertEqual(sum(u for _, _, u in eligible), 2)
         self.assertEqual(Counter(p for _, p, _ in eligible)["Jinyu Li"], 2)
+
+    def test_interactive_explorer_matches_evidence_and_decisions(self):
+        evidence = self.dashboard["evidence"]
+        ids = {e["display_id"]: k for k, e in evidence.items()}
+        cap = next(r for r in self.dashboard["rows"] if r["wid"] == "W7164819714")
+        survey = next(r for r in self.dashboard["rows"] if r["wid"] == "W4416037241")
+        self.assertFalse(cap["extra"])
+        self.assertTrue(survey["extra"])
+        self.assertEqual(sum(r["extra"] for r in self.dashboard["rows"]), 9)
+        for code, row, phrase in [("[E113]", cap, "state-of-the-art NAR method"),
+                                  ("[E082]", survey, "Flow-based models")]:
+            ev = evidence[ids[code]]
+            self.assertEqual(ev["work_id"], row["wid"])
+            self.assertIn(phrase, ev["quote"])
+        fellow = next(p for p in cap["people"] if ids["[E184]"] in p["evidence_ids"])
+        self.assertIn(ids["[E133]"], fellow["evidence_ids"])
+        self.assertEqual(fellow["temporal_relation"], "prior_or_concurrent")
+        events = self.dashboard["run"]["events"]
+        self.assertEqual([e["action"] for e in events if e["edge_id"] == cap["edge_id"]],
+                         ["bind_target_reference", "search_paper", "submit_findings",
+                          "l4_falsification", "online_honor_verification"])
+        review = [e for e in events if e["edge_id"] == survey["edge_id"]]
+        self.assertIn("l4_evaluation_gate_downgrade", review[-1]["reason"])
+
+    def test_stream_matches_verified_papers(self):
+        rows = {row["edge_id"]: row for row in self.dashboard["rows"]}
+        events = self.dashboard["run"]["events"]
+        steps = [e for e in events if rows[e["edge_id"]]["binding"] == "bound"]
+        self.assertEqual(len(steps), 141)
+        self.assertEqual(len(set(e["edge_id"] for e in steps)), 36)
+        for edge_id, row in rows.items():
+            actions = [e["action"] for e in events if e["edge_id"] == edge_id]
+            if row["binding"] != "bound":
+                self.assertEqual(actions, ["acquire_unavailable"])
+                continue
+            self.assertEqual(actions[0], "bind_target_reference")
+            self.assertIn("submit_findings", actions)
+            for e in steps:
+                if e["edge_id"] == edge_id and e["action"] == "l4_falsification":
+                    self.assertTrue(any("claim=" + c["claim_id"] + " " in e["reason"]
+                                        for c in row["claims"]))

@@ -28,6 +28,9 @@ const action = {
   critique: '局限性',
 };
 const eventNames = {
+  online_honor_verification: '核实荣誉',
+  acquire_unavailable: '原文不可得',
+  model_turn: '分析材料',
   bind_target_reference: '核对参考文献',
   search_paper: '检索正文',
   read_pages: '扩读原页',
@@ -88,24 +91,61 @@ function sync() {
       (b) => (b.disabled = waiting || status.busy || (b.dataset.task === 'live' && !status.live)),
     );
 }
+// Real requests are counted only after settlement. Keep pending work visible before sampling.
+const roles = {
+  scholar_compiler: '学者消歧与方案生成',
+  contribution_extractor: '提取论文贡献',
+  lead_selector: '筛选引用线索',
+  explorer: '检索施引正文',
+  l4_verifier: '复核证据',
+  report_synthesizer: '撰写调研报告',
+};
+const requestState = {
+  in_flight: '等待响应',
+  completed: '已返回',
+  failed_settled: '调用失败',
+  needs_reconciliation: '待核对',
+};
+function streamTrack(titles, index) {
+  return `<div class="stream-track">${titles.map((t, i) => `<span class="${i === index ? 'here' : i < index ? 'past' : ''}" ${i === index ? 'aria-current="step"' : ''}>${esc(t)}</span>`).join('')}</div>`;
+}
+function livePanel(s) {
+  const p = s.progress || {},
+    last = p.last,
+    role = last?.role || '';
+  const settled =
+    p.used_requests != null
+      ? `计入预算 ${p.used_requests} 次　·　全文请求 ${p.used_fulltext_fetches} 次`
+      : '';
+  const phase =
+    role === 'report_synthesizer' ? 3 : p.total ? 2 : role && role !== 'scholar_compiler' ? 1 : 0;
+  const current = last
+    ? `${roles[role] || esc(role)} · ${requestState[last.status] || esc(last.status)}`
+    : esc(s.message);
+  return `<div class="row"><strong>${current}</strong><small>${settled}</small></div>
+ ${streamTrack(['确认输入', '选文与抽样', '核查引用', '生成报告'], phase)}
+ ${p.total ? `<div class="tools"><span>${p.decided ? '核查进度' : '初查进度'}　${p.done} / ${p.total}</span><progress aria-label="已处理引用" max="${p.total}" value="${p.done}"></progress></div>` : '<div class="sub">施引论文清单确定后显示逐篇进度。</div>'}
+ ${p.targets?.length ? `<div class="sub">${p.targets.map(esc).join(' · ')}</div>` : ''}
+ ${(p.recent || []).map((e) => `<div class="stream-entry"><b>${esc(e.citing_work_id)}</b> · ${esc(access[e.access] || e.access)}　${e.actions.map((a) => esc(eventNames[a] || a)).join(' → ')}　${e.review_status === 'completed' ? '核查完成' : '保留记录'}</div>`).join('')}`;
+}
+
 function feedback(s) {
+  const changed =
+    JSON.stringify(s) !== JSON.stringify(status) || notice.classList.contains('error') || notice.hidden;
   status = s;
   sync();
-  notice.hidden = !s.message;
-  notice.className = s.ok === false ? 'error' : '';
-  const p = s.progress;
-  notice.innerHTML =
-    `<div class="row"><strong>${esc(s.message)}</strong>${s.result ? `<a href="#run/${s.result}">查看结果 →</a>` : ''}</div>` +
-    (p?.used_requests != null
-      ? `<div>已调用模型 ${p.used_requests} 次 · 全文请求 ${p.used_fulltext_fetches} 次 · 已处理 ${p.done} / ${p.total} 条${p.decided ? '（含补样）' : '（初样）'}</div>
- ${p.total ? `<progress aria-label="已处理引用" max="${p.total}" value="${p.done}"></progress>` : ''}
- <div class="sub">${p.targets.map(esc).join(' · ')}</div>
- ${p.last ? `<div class="sub">最近调用 · ${esc(p.last.role)} / ${esc(p.last.status)}</div>` : ''}
- ${p.recent.map((e) => `<div class="sub">${esc(e.citing_work_id)}　${esc(access[e.access] || e.access)} · ${e.review_status === 'completed' ? '核查完成' : '保留记录'}　${e.actions.map((a) => esc(eventNames[a] || a)).join(' → ')}</div>`).join('')}`
-      : '');
+  if (changed) {
+    const live = s.busy && s.action === 'live';
+    notice.hidden = !s.message;
+    notice.className = s.ok === false ? 'error' : live ? 'stream-live' : '';
+    notice.innerHTML = live
+      ? livePanel(s)
+      : `<div class="row"><strong>${esc(s.message)}</strong>${s.result ? `<a href="#run/${s.result}">查看结果 →</a>` : ''}</div>`;
+  }
   clearTimeout(timer);
   if (s.busy) timer = setTimeout(poll, 1200);
 }
+
 async function poll() {
   try {
     const wasBusy = status.busy;
@@ -212,7 +252,7 @@ function formView() {
   const f = $('#create'),
     els = f.elements;
   function preview() {
-    if (!status.busy) notice.hidden = true;
+    if (!status.busy && (status.action !== 'live' || status.ok !== false)) notice.hidden = true;
     const custom = els.mode.value === 'custom';
     for (const id of ['preset', 'custom']) {
       const node = $('#' + id);
@@ -254,7 +294,7 @@ function source(e, label) {
 }
 function cite(r, k) {
   const e = r.evidence[k];
-  return `<button class="ref" data-key="${esc(k)}">${esc(e.display_id)} ${esc(kind[e.kind] || e.kind)}</button>`;
+  return `<button class="ref" data-key="${esc(k)}">${esc(kind[e.kind] || e.kind)}${e.page ? ' · 第 ' + esc(e.page) + ' 页' : ''} ${esc(e.display_id)}</button>`;
 }
 function openSource(r, key) {
   const e = r.evidence[key];
@@ -302,7 +342,13 @@ function group(r, w) {
           ? e.access === 'ok'
             ? '用途待定'
             : (access[e.access] || e.access) + ' · 用途未知'
-          : [...new Set(claims.map(label))].join(' / '),
+          : [
+              ...new Set(claims.map((i) => action[i.action] || i.action)),
+              claims.some((i) => i.sentiment === 'positive') ? '正面评价' : '',
+              claims.some((i) => i.sentiment === 'negative') ? '负面评价' : '',
+            ]
+              .filter(Boolean)
+              .join(' / '),
       };
     })
     .sort((a, b) => Number(b.used) - Number(a.used) || Number(b.people) - Number(a.people));
@@ -319,13 +365,51 @@ function sample(w) {
   const f = w.funnel;
   return `候选去重 ${f.deduplicated_pool} 篇，初抽 ${f.selected_initial} 篇，补查 ${f.selected_supplement} 篇。入样 ${f.selected_total_denominator} 篇，可读 ${f.parsed_readable} 篇，形成判断 ${f.adjudicable_with_claims} 篇。`;
 }
+// Group observations within one citing work. Shared metadata belongs to the paper,
+// while body excerpts and limiting evidence stay attached to their own finding.
+function findings(r, items) {
+  if (!items.length) return '';
+  const shared = new Set(
+    items[0].refs.filter(
+      (k) =>
+        ['work_contribution', 'date', 'reference_entry'].includes(r.evidence[k].kind) &&
+        items.every((i) => i.refs.includes(k)),
+    ),
+  );
+  const buckets = new Map();
+  for (const item of items) {
+    const title = label(item);
+    if (!buckets.has(title)) buckets.set(title, new Map());
+    const notes = buckets.get(title);
+    if (!notes.has(item.text)) notes.set(item.text, new Set());
+    for (const k of item.refs) if (!shared.has(k)) notes.get(item.text).add(k);
+  }
+  const buttons = (keys) => [...keys].map((k) => cite(r, k)).join('');
+  const note = ([text, keys]) => `<div class="observation"><p>${esc(text)}</p>${buttons(keys)}</div>`;
+  const sections = [...buckets].map(([title, notes]) => {
+    const [first, ...rest] = notes;
+    return `<article><b>${esc(title)}</b>${note(first)}
+      ${rest.length ? `<details><summary>同篇另有 ${rest.length} 条说明</summary>${rest.map(note).join('')}</details>` : ''}</article>`;
+  });
+  return (
+    sections.join('') +
+    (shared.size ? `<details><summary>论文信息与来源</summary>${buttons(shared)}</details>` : '')
+  );
+}
+
 function card(r, row) {
   const { e, items, title, desc, pending } = row;
   const events = r.events.filter((v) => v.edge_id === e.edge_id);
   return `<details class="paper"><summary>${esc(title)}<span class="muted">${esc(desc)}　${esc(context(e))}</span></summary>
  ${pending ? `<p>${esc(e.stop_reason)}</p>` : ''}
- ${items.map((i) => `<article><b>${esc(label(i))}</b><p>${esc(i.text)}</p>${i.refs.map((k) => cite(r, k)).join('')}</article>`).join('')}
- ${events.length ? `<details><summary>Agent 决策记录 · ${events.length} 条</summary>${events.map((v) => `<p><b>#${v.sequence}　${esc(eventNames[v.action] || v.action)}</b> · ${v.source === 'model' ? '模型' : '规则'}<br>${[v.gap, v.reason, v.judgment_delta, v.stop_reason].filter(Boolean).map(esc).join(' · ')}</p>`).join('')}</details>` : ''}
+ ${findings(r, items)}
+ ${
+   events.length
+     ? `<details><summary>Agent 核查过程</summary><p>${events.map((v) => esc(eventNames[v.action] || v.action)).join(' → ')}</p>
+ <details><summary>原始操作记录</summary><small># 表示本次调研中操作的先后顺序。E 开头的编号对应证据表中的原文。</small>
+ ${events.map((v) => `<p><b>操作 #${v.sequence}　${esc(eventNames[v.action] || v.action)}</b> · ${v.source === 'model' ? '模型' : '规则'}<br>${[v.gap, v.reason, v.judgment_delta, v.stop_reason].filter(Boolean).map(esc).join(' · ')}</p>`).join('')}</details></details>`
+     : ''
+ }
  </details>`;
 }
 function resultView(r) {
@@ -361,6 +445,7 @@ function resultView(r) {
    .map((pair) => file(...pair))
    .join('')}</div></details></section>
  <section id="papers" class="panel"></section>`;
+
   $('#brief').onclick = () => brief(r, groups);
   main.onclick = (ev) => {
     const key = ev.target.closest('[data-key]')?.dataset.key;
@@ -490,7 +575,8 @@ async function route() {
     if (token !== view) return;
     window.scrollTo(0, 0);
     feedback(state);
-    if (!state.busy && !waiting) notice.hidden = true;
+    if (!state.busy && !waiting && !(state.action === 'live' && state.ok === false && key === 'new'))
+      notice.hidden = true;
     if (key === 'run') resultView(data);
     else {
       library = data;

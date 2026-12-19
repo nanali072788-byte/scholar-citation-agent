@@ -448,3 +448,124 @@ mark {
     transition: none !important;
   }
 }
+/* Live milestones and recorded Agent activity */
+#notice.stream-live {
+  background: #0d282e;
+  color: #edf9f7;
+  border-color: #21434a;
+  --muted: #b4cdce;
+  --line: #355458;
+  --green: #83efd2;
+  --paper: #18383e;
+  --tint: #1d4646;
+  color-scheme: dark;
+}
+#notice.stream-live strong {
+  font-size: 20px;
+}
+.stream-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 20px;
+  font-size: 14px;
+  color: #b2cace;
+}
+.stream-track span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.stream-track span:not(:last-child) {
+  flex: 1;
+}
+.stream-track span:before {
+  content: '';
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border: 1px solid currentColor;
+}
+.stream-track span:not(:last-child):after {
+  content: '';
+  height: 2px;
+  background: #45656a;
+  flex: 1;
+  margin-left: 6px;
+}
+.stream-track .here,
+.stream-track .past {
+  color: var(--green);
+}
+.stream-track .past:before,
+.stream-track .here:before {
+  background: currentColor;
+}
+.stream-track .here:before {
+  box-shadow: 0 0 0 5px #75f2cd20;
+}
+.stream-track span.past:not(:last-child):after,
+.stream-track span.here:not(:last-child):after {
+  background: linear-gradient(to right, #408379 25%, #80ffdb 45%, #408379 60%) 100% 50% / 240% 100%;
+  animation: streamMove 1.7s linear infinite;
+}
+@keyframes streamMove {
+  to {
+    background-position: -70% 50%;
+  }
+}
+.stream-entry {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin-top: 10px;
+  border-left: 2px solid var(--line);
+  padding-left: 12px;
+}
+#notice.stream-live .stream-entry {
+  color: var(--green);
+  border-color: var(--green);
+}
+@media (max-width: 620px) {
+  .stream-track {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .stream-track span {
+    flex: 1;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .stream-track span:not(:last-child):after {
+    position: absolute;
+    width: calc(100% - 22px);
+    left: calc(50% + 8px);
+    top: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-track span:after {
+    animation: none !important;
+  }
+}
+.observation + .observation {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.paper article {
+  margin: 16px 0 22px;
+  border-left-color: var(--green);
+}
+.paper article details {
+  background: none;
+  padding: 0;
+  color: var(--ink);
+}
+.paper article summary {
+  color: var(--green);
+}
+#papers {
+  scroll-margin-top: 18px;
+}

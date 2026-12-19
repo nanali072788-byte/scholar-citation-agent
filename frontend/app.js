@@ -460,7 +460,7 @@ function route() {
     Object.assign(journal, { stage: focus === 'preview' ? 'preview' : '', seed: '', search: '' });
   if (to === 'formal' && !discovery.actual.ids.includes(focus))
     Object.assign(state, { target: '', kind: '', query: '' });
-  if (to === 'formal' && ['claims', 'papers', 'network'].includes(focus)) flowMode = focus;
+  if (to === 'formal' && ['claims', 'papers', 'network', 'stream'].includes(focus)) flowMode = focus;
   if (to === 'formal' && discovery.actual.ids.includes(focus)) {
     const k = groups.findIndex((g) => g.seed.id === focus);
     const kind = ['used', 'positive', 'notable'].includes(drill) ? drill : 'bound';

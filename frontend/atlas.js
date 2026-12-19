@@ -63,7 +63,7 @@ $('#export').onclick = () => {
   );
 };
 function originalLinks() {
-  return `<div class="scope-path originals"><strong>代表作原文</strong>${groups.map((g) => link(g.seed.pdf_url, g.name, 'original-link')).join('')}</div>`;
+  return `<div class="explore-entry"><div class="scope-path originals"><strong>代表作原文</strong>${groups.map((g) => link(g.seed.pdf_url, g.name, 'original-link')).join('')}</div></div>`;
 }
 function shell() {
   document.body.dataset.tab = tab;
@@ -124,7 +124,7 @@ function network() {
       const y = mid([i]),
         left = mid(works.get(r.k)),
         right = mid(authors.get(person.person_name));
-      return `<path class="c${r.k}" data-edges="${i}" d="M16 ${left} C20 ${left} 20 ${y} 24 ${y} M57 ${y} C61 ${y} 61 ${right} 65 ${right}"/>`;
+      return `<path class="c${r.k}" data-edges="${i}" d="M14 ${left} C19 ${left} 18 ${y} 23 ${y} M56 ${y} C60 ${y} 60 ${right} 64 ${right}"/>`;
     })
     .join('');
   const origins = [...works]
@@ -142,17 +142,22 @@ function network() {
         .split(':')[0]
         .replace('Evaluating NL2SQL via SQL2NL', 'NL2SQL via SQL2NL')
         .replace('A Survey of Text-to-SQL in the Era of LLMs', 'Text-to-SQL 综述');
-      return `<a ${pos([i])} class="net-paper c${r.k}" href="#reader/${codeOf(key)}" title="${esc(r.title)}" aria-label="${esc(r.title)} · ${codeOf(key)}"><b>${esc(short)}</b><small>${flowLabels.claims[r.claims[0].action]} · ${codeOf(key)}</small></a>`;
+      return `<a ${pos([i])} class="net-paper c${r.k}" href="#reader/${codeOf(key)}" title="${esc(r.title)}" aria-label="${esc(r.title)} · ${codeOf(key)}"><b>${esc(short)}</b><small>${flowLabels.claims[r.claims.find((c) => supports(c).includes(key)).action]}</small></a>`;
     })
     .join('');
   const people = [...authors]
     .map(([name, ids]) => {
       const p = creditRows[ids[0]].person;
-      return `<button ${pos(ids)} class="net-person" data-person="${ids[0]}"><b>${esc(name)}</b><small>${esc(p.honor)}</small></button>`;
+      const initials = name
+        .split(' ')
+        .map((part) => part[0])
+        .join('')
+        .slice(0, 2);
+      return `<button ${pos(ids)} class="net-person c${creditRows[ids[0]].r.k}" data-person="${ids[0]}"><span aria-hidden="true">${esc(initials)}</span><span><b>${esc(name)}</b><small>${esc(p.honor)}</small></span></button>`;
     })
     .join('');
-  return `<div class="net-labels"><span>代表作</span><span>施引论文</span><span>共同作者</span></div>
-  <div class="net"><svg aria-hidden="true" viewBox="0 0 100 ${n}" preserveAspectRatio="none">${edges}</svg>${origins}${articles}${people}</div>
+  return `<div class="relations"><div class="net-labels"><span>代表作</span><span>施引论文</span><span>共同作者</span></div>
+  <div class="net"><svg aria-hidden="true" viewBox="0 0 100 ${n}" preserveAspectRatio="none">${edges}</svg>${origins}${articles}${people}</div></div>
   <div class="flow-foot"><span>${authors.size} 位 Fellow · ${qualifiedPapers.length} 篇论文 · ${qualifiedPapers.filter((r) => r.used).length} 篇实质使用</span><button data-stat="notable">查看论文 ${icon('right', 14)}</button></div>`;
 }
 function personEvidence(index) {
@@ -185,8 +190,13 @@ function traceNetwork(e) {
 for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout'])
   document.addEventListener(event, traceNetwork);
 function chartHeader() {
-  const options = { claims: '引用用途', papers: '全文覆盖', network: '学者关系' };
-  return `<div class="pair flow-head"><h2>${flowMode === 'network' ? '引用关系' : '引用分布'}</h2><div class="flow-controls">${Object.entries(
+  const options = {
+    claims: '引用用途',
+    papers: '全文覆盖',
+    network: '学者关系',
+    stream: 'Agent 运行流',
+  };
+  return `<div class="pair flow-head"><h2>${flowMode === 'network' ? '引用关系' : flowMode === 'stream' ? '核查过程' : '引用分布'}</h2><div class="flow-controls">${Object.entries(
     options,
   )
     .map(
@@ -195,11 +205,12 @@ function chartHeader() {
     )
     .join(
       '',
-    )}${flowMode === 'network' ? '' : `<button data-matrix aria-label="切换${asTable ? '流向图' : '表格'}" title="切换${asTable ? '流向图' : '表格'}">${icon(asTable ? 'flow' : 'matrix', 17)}</button>`}</div></div>`;
+    )}${!flowLabels[flowMode] ? '' : `<button data-matrix aria-label="切换${asTable ? '流向图' : '表格'}" title="切换${asTable ? '流向图' : '表格'}">${icon(asTable ? 'flow' : 'matrix', 17)}</button>`}</div></div>`;
 }
 
 function flowChart() {
   if (flowMode === 'network') return chartHeader() + network();
+  if (flowMode === 'stream') return chartHeader() + eventStream();
   const d = distribution(flowMode),
     { labels, keys, grid, left, right, total, unit } = d;
   const height = 280,
@@ -241,7 +252,7 @@ function flowChart() {
           y += h;
           ends[i] += h;
           const name = `${groups[k].name} · ${labels[key]} ${count} ${unit}`;
-          return `<path class="ribbon c${k}" role="button" tabindex="0" aria-label="${name}" data-from="${k}" data-to="${key}" d="M0 ${from} C140 ${from} 140 ${top} 280 ${top} v${h} C140 ${top + h} 140 ${from + h} 0 ${from + h}Z"><title>${name}</title></path>`;
+          return `<path class="ribbon c${k}" role="button" tabindex="0" aria-label="${name}" data-from="${k}" data-to="${key}" d="M0 ${from} C140 ${from} 140 ${top} 280 ${top} v${h} C140 ${top + h} 140 ${from + h} 0 ${from + h}Z"><title>${name}</title></path><path class="ribbon-current" pathLength="100" d="M0 ${from + h / 2} C140 ${from + h / 2} 140 ${top + h / 2} 280 ${top + h / 2}" aria-hidden="true" style="--lag:${(i + k) * 0.16}s"/>`;
         })
         .join('');
     })
@@ -260,7 +271,7 @@ function flowChart() {
 }
 function setFlowFocus(node) {
   const el = $('#flow');
-  if (!el || flowMode === 'network') return;
+  if (!el || !flowLabels[flowMode]) return;
   const from =
     node?.dataset.from ??
     (!node && state.target ? String(groups.findIndex((g) => g.name === state.target)) : '');
@@ -364,6 +375,7 @@ function feature() {
 function displayExample(key, focus) {
   activeKey = key;
   $('#case').innerHTML = feature();
+  if (flowMode === 'stream') $('#flow').innerHTML = flowChart();
   if (focus) $('#case ' + focus)?.focus({ preventScroll: true });
 }
 document.addEventListener('change', (e) => {
@@ -545,8 +557,7 @@ document.addEventListener('click', (e) => {
     if ('matrix' in d) asTable = !asTable;
     else {
       flowMode = d.distribution;
-      if (location.protocol === 'http:' || location.protocol === 'https:')
-        history.replaceState(null, '', '#formal/' + flowMode);
+      history.replaceState(null, '', '#formal/' + flowMode);
     }
     $('#flow').innerHTML = flowChart();
     setFlowFocus();

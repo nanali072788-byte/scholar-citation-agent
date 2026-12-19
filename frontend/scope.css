@@ -584,6 +584,8 @@
   color: var(--green);
 }
 .impact-row div:not(:first-child) a {
+  margin-inline: auto;
+  justify-content: center;
   min-width: 44px;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -604,13 +606,6 @@
 .impact > small {
   display: block;
   margin-top: 7px;
-}
-.net .net-paper {
-  background: color-mix(in srgb, var(--tint) 7%, var(--surface));
-}
-.net .net-work {
-  border-right: 3px solid var(--tint);
-  border-radius: 0;
 }
 .featured-author .person-ref svg {
   display: none;
@@ -640,23 +635,5 @@
     display: inline-flex;
     min-height: 32px;
     align-items: center;
-  }
-  .net .net-work {
-    border: 0;
-  }
-}
-@media (max-width: 360px) {
-  .net .net-work {
-    font-size: 10.5px;
-  }
-  .net .net-paper {
-    font-size: 11px;
-  }
-  .net .net-person {
-    font-size: 11px;
-    overflow-wrap: anywhere;
-  }
-  .net small {
-    font-size: 10px;
   }
 }

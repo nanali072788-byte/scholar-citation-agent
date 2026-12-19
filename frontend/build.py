@@ -11,8 +11,8 @@ from evaluation.scope import selection_summary
 from frontend.reader import add_pages, enrich
 
 # Preserve the cascade and the order of the dashboard's shared JavaScript bindings.
-STYLES = ("assets/font.css", "style.css", "desk.css", "atlas.css", "scope.css")
-SCRIPTS = ("app.js", "formal.js", "desk.js", "atlas.js", "scope.js")
+STYLES = ("assets/font.css", "style.css", "desk.css", "atlas.css", "scope.css", "explore.css")
+SCRIPTS = ("app.js", "formal.js", "desk.js", "atlas.js", "scope.js", "explore.js")
 
 WORKS = [
     ("W4412945617", "F5-TTS", "语音合成"),
