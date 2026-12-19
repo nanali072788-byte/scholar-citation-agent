@@ -1,6 +1,6 @@
 # 学者引用调研智能体（B 层）
 
-基于学者配置自动完成代表作筛选、多源 PDF 获取与身份核验、原生 Tool Calling 全文精读、PDF 原文坐标回钉（`norm-v2`）、盲审 L4 复核、知名学者署名核源及 L5 确定性发布，输出中文 HTML 调研报告与可离线复验的七文件冻结快照。全部代码位于 `agent/`，只读复用 A 层 `backend/`。
+基于学者配置自动完成代表作筛选、多源 PDF 获取与身份核验、原生 Tool Calling 全文精读、PDF 原文坐标回钉（`norm-v2`）、盲审 L4 复核、知名学者署名核源及 L5 确定性发布，输出同源静态 HTML 与 A4 PDF 调研报告与可离线复验的七文件冻结快照。全部代码位于 `agent/`，只读复用 A 层 `backend/`。
 
 ## 核心流程
 
@@ -19,6 +19,21 @@
 
 - **必填**：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`（可选 `LLM_RPM_LIMIT`）
 - **可选**：`VISION_LLM_BASE_URL` / `VISION_LLM_API_KEY` / `VISION_LLM_MODEL`（视觉端点）、`L4_VERIFIER_MODEL`（独立 L4 核验模型）
+
+## 从冻结结果重渲染
+
+本仓库的[正式报告](../outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/report.pdf)与[交接说明](../docs/report-handoff.md)可直接阅读。安装依赖后，在仓库根目录执行以下命令即可预览。PDF 需要本地 Chrome 或 Edge，无需在线模型。
+
+```bash
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent render-report --study sjtu_yukai_20261219_final_complete --snapshot snap_20261219T025416Z --out-html outputs/preview/report.html
+```
+
+预览会并排生成 PDF。只需 HTML 时加 `--no-pdf`。移除 `--out-html outputs/preview/report.html` 会就地更新报告与清单中的两个摘要。浏览器版本、字体及打印时间可能改变 PDF 字节，原运行的模型、源码指纹和七份核心文件保持不变。
+
+```bash
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent replay --study sjtu_yukai_20261219_final_complete --snapshot snap_20261219T025416Z --offline --strict-current-metrics
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent audit-snapshot --study sjtu_yukai_20261219_final_complete --snapshot snap_20261219T025416Z --strict-current-metrics
+```
 
 ## 常用命令
 
@@ -48,7 +63,7 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent audit-snapshot --study <STUDY_ID>
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -v
 ```
 
-> 离线冷启动：`tiktoken` 按需惰性加载，`replay` / `audit-snapshot` / `run-retraction` / `evaluate-locked` 不接触网络；在无本地缓存的机器上设置 `AGENT_OFFLINE_ONLY=1` 可直接运行全量离线测试与审计。
+> 离线冷启动：`tiktoken` 按需惰性加载，`replay` / `audit-snapshot` / `run-retraction` / `evaluate-locked` 不接触网络；完整 PDF 切片复验仍需要本机具备对应的原文缓存。
 
 ## 目录结构
 

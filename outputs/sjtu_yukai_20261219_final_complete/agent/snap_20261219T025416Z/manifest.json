@@ -272,8 +272,8 @@
       "size_bytes": 23659
     },
     "report.html": {
-      "sha256": "95adbc5ce0e2df1eb1f602875a5ca4b1f94333e819a9cf9b93df437a1b1412e8",
-      "size_bytes": 270342
+      "sha256": "6fc97d82a8d1a87e939ae034b1ea8db4c1e3f1fa74f6f4cf5af22604a766a7c3",
+      "size_bytes": 315357
     }
   },
   "sidecar_files": {
@@ -286,8 +286,8 @@
       "size_bytes": 27872
     },
     "report.pdf": {
-      "sha256": "4c59d1a30d85cbf30a32dae4fa928a1feb795704de8c92ed177a05706b150198",
-      "size_bytes": 2807808
+      "sha256": "c28ed4a58531276c533162bf4bc88c6585ea65e74b6dfaf42f634c5ed0aeac86",
+      "size_bytes": 5523509
     }
   },
   "experiment_mode": "full_agent",

@@ -9,6 +9,7 @@ Supported commands:
 - `python -m agent run-ablation --study STUDY_ID --snapshot SNAPSHOT_ID`
 - `python -m agent predict-locked --lock LOCK.json --study STUDY_ID`
 - `python -m agent evaluate-locked --predictions PREDS.json --gold GOLD.json`
+- `python -m agent render-report --study STUDY_ID --snapshot SNAPSHOT_ID`
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ from .experiments import (
     run_deterministic_retraction_experiment,
     run_paired_ablation_experiment,
 )
-from .report import SnapshotValidationError
+from .report import SnapshotValidationError, rerender_snapshot_report
 from .run import DEFAULT_OUTPUTS_DIR, execute, replay, resume
 from .sources import (
     ZeroConfigScholarSeed,
@@ -126,6 +127,18 @@ def build_parser() -> argparse.ArgumentParser:
     eval_p.add_argument("--predictions", type=Path, nargs="+", required=True, help="一个或多个 frozen_locked_predictions.json 路径")
     eval_p.add_argument("--gold", type=Path, required=True, help="仲裁完成后的 adjudicated gold JSON 路径")
     eval_p.add_argument("--out-file", type=Path, default=None, help="可选评测报告 JSON 输出路径")
+
+    rerender_p = sub.add_parser(
+        "render-report",
+        help="基于已冻结快照离线重新渲染 report.html 与 report.pdf（不改动任何底层核心 JSON 数据）",
+    )
+    rerender_p.add_argument("--study", required=True, help="Study ID")
+    rerender_p.add_argument("--snapshot", required=True, help="Snapshot ID")
+    rerender_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
+    rerender_p.add_argument("--no-pdf", action="store_true", default=False, help="仅渲染 report.html，不导出 PDF")
+    rerender_p.add_argument("--no-manifest-update", action="store_true", default=False, help="不更新 manifest.json 中的报告文件摘要")
+    rerender_p.add_argument("--out-html", type=Path, default=None, help="可选另存 HTML 路径（设置时不修改原快照目录）")
+    rerender_p.add_argument("--out-pdf", type=Path, default=None, help="可选另存 PDF 路径")
 
     return parser
 
@@ -377,6 +390,28 @@ def main(argv: list[str] | None = None) -> int:
             f"readable={rep_el.readable_evaluated_items}/{rep_el.total_locked_items} "
             f"coverage_loss={rep_el.coverage_loss_items} "
             f"precision={m['precision']} recall={m['recall']} f1={m['f1']}"
+        )
+        return 0
+
+    if args.command == "render-report":
+        snap_dir = Path(args.output_root) / args.study / "agent" / args.snapshot
+        try:
+            res_rr = rerender_snapshot_report(
+                snap_dir,
+                export_pdf=not bool(args.no_pdf),
+                update_manifest=not bool(args.no_manifest_update),
+                output_html_path=args.out_html,
+                output_pdf_path=args.out_pdf,
+            )
+        except (SnapshotValidationError, FileNotFoundError, ValueError) as exc:
+            print(f"RENDER_REPORT_FAILED: {exc}", file=sys.stderr)
+            return 2
+        print(
+            f"study_id={res_rr['study_id']} snapshot_id={res_rr['snapshot_id']} "
+            f"html={res_rr['html_path']} ({res_rr['html_size_bytes']}B) "
+            f"pdf_exported={res_rr['pdf_exported']} "
+            f"pdf={res_rr['pdf_path'] or '-'} ({res_rr['pdf_size_bytes']}B) "
+            f"core_files_untouched={res_rr['core_files_untouched']}"
         )
         return 0
 

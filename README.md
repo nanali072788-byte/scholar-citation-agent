@@ -4,7 +4,11 @@
 
 [分工与并行开发](docs/team.md) · [数据接口](docs/api.md) · [首批运行与误判记录](docs/first-run.md)
 
-当前版本提供成员 A 的学术数据服务，可检索候选作品、获取后续引用、核对部分公开全文并导出可回查的候选片段。研究对象见[上海交大教师主页](https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html)。学者身份已核验，B 选出的 3 篇正式代表作已完成正式采集，见[正式代表作采集记录](docs/formal-run.md)；学术判断和最终展示由组内后续完成。
+## 正式调研成果
+
+[中文调研报告 PDF](outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/report.pdf) · [静态 HTML](outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/report.html) · [证据与运行记录](outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/) · [案例与撤证说明](docs/report-handoff.md) · [B 层复现说明](agent/README.md)
+
+本次运行围绕三篇代表作抽样 45 篇施引文献，取得 36 篇可读全文。报告汇总 52 条已发布主张，附录可按编号核对 234 条原子证据。报告由冻结快照离线生成，打开成品无需模型密钥。下文保留采集服务与开发样例说明。
 
 ## 直接取样例
 
@@ -17,10 +21,10 @@
 | 目录 | 用途 |
 | --- | --- |
 | [backend/](backend/) | A 的采集命令、PDF 工具、数据校验与本机查询接口 |
-| [agent/](agent/) | B 的工作区，具体实现由 B 决定 |
+| [agent/](agent/) | B 的调查、证据核验、报告渲染与离线复验 |
 | [frontend/](frontend/) 和 [evaluation/](evaluation/) | C 的工作区，具体实现由 C 决定 |
 | [config/](config/) · [examples/](examples/) · [docs/](docs/) | 研究对象、共享样例和交接说明 |
-| data/cache/ · outputs/ | 本机 PDF 缓存和按 UTC 编号保存的运行快照，默认不提交 |
+| data/cache/ · outputs/ | 本机缓存和按 UTC 编号保存的快照，正式交付文件单独跟踪 |
 
 ## 运行 A 的服务
 
