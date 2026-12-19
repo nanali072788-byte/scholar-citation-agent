@@ -1,0 +1,4160 @@
+{
+  "study_id": "sjtu_yukai_20261219_final_complete",
+  "snapshot_id": "snap_20261219T025416Z",
+  "created_at": "2026-12-19T02:55:12.513851+00:00",
+  "total_evidences_tested": 234,
+  "impactful_retractions_count": 234,
+  "transitions": [
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2250297846:1:q1",
+      "removed_display_id": "[E001]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2250297846:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2250297846:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2429300145:1:q1",
+      "removed_display_id": "[E002]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2429300145:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2429300145:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2432549722:1:q1",
+      "removed_display_id": "[E003]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2432549722:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2432549722:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2432549722:1:q2",
+      "removed_display_id": "[E004]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2432549722:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2432549722:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2889448364:1:q1",
+      "removed_display_id": "[E005]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2889448364:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2889448364:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2889448364:1:q2",
+      "removed_display_id": "[E006]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2889448364:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2889448364:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2963167310:1:q1",
+      "removed_display_id": "[E007]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2963167310:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2963167310:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2963167310:1:q2",
+      "removed_display_id": "[E008]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2963167310:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2963167310:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W2963206148:1:q1",
+      "removed_display_id": "[E009]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2963206148:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2963206148:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W3101652466:1:q1",
+      "removed_display_id": "[E010]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W3101652466:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W3101652466:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W3101652466:1:q2",
+      "removed_display_id": "[E011]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W3101652466:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W3101652466:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W3101652466:1:q3",
+      "removed_display_id": "[E012]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W3101652466:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W3101652466:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W4385570786:1:q1",
+      "removed_display_id": "[E013]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W4385570786:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W4385570786:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W602128623:1:q1",
+      "removed_display_id": "[E014]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W602128623:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W602128623:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W2115101920<-W602128623:1:q2",
+      "removed_display_id": "[E015]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W602128623:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W602128623:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:1:q1",
+      "removed_display_id": "[E016]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:1:q2",
+      "removed_display_id": "[E017]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:1:q3",
+      "removed_display_id": "[E018]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:2:q1",
+      "removed_display_id": "[E019]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:2:q2",
+      "removed_display_id": "[E020]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:3:q1",
+      "removed_display_id": "[E021]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:3:q2",
+      "removed_display_id": "[E022]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:3:q3",
+      "removed_display_id": "[E023]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4221161254:3:q4",
+      "removed_display_id": "[E024]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4225795377:1:q1",
+      "removed_display_id": "[E025]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4225795377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4225795377:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4225795377:1:q2",
+      "removed_display_id": "[E026]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4225795377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4225795377:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4225795377:1:q3",
+      "removed_display_id": "[E027]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4225795377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4225795377:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4226490385:1:q1",
+      "removed_display_id": "[E028]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4226490385:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4226490385:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4226490385:1:q2",
+      "removed_display_id": "[E029]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4226490385:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4226490385:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4296415390:1:q1",
+      "removed_display_id": "[E030]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4296415390:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4296415390:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4296415390:1:q2",
+      "removed_display_id": "[E031]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4296415390:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4296415390:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4296415390:1:q3",
+      "removed_display_id": "[E032]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4296415390:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4296415390:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4361019453:1:q1",
+      "removed_display_id": "[E033]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4361019453:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4361019453:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4361019453:2:q1",
+      "removed_display_id": "[E034]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4361019453:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4361019453:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202531:1:q1",
+      "removed_display_id": "[E035]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202531:1:q2",
+      "removed_display_id": "[E036]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202531:1:q3",
+      "removed_display_id": "[E037]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202531:2:q1",
+      "removed_display_id": "[E038]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202531:2:q2",
+      "removed_display_id": "[E039]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202531:2:q3",
+      "removed_display_id": "[E040]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:1:q1",
+      "removed_display_id": "[E041]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:1:q2",
+      "removed_display_id": "[E042]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:1:q3",
+      "removed_display_id": "[E043]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:1:q4",
+      "removed_display_id": "[E044]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:2:q1",
+      "removed_display_id": "[E045]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:3:q1",
+      "removed_display_id": "[E046]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:3:q2",
+      "removed_display_id": "[E047]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:3:q3",
+      "removed_display_id": "[E048]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:4:q1",
+      "removed_display_id": "[E049]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:4"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:4",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4382202695:4:q2",
+      "removed_display_id": "[E050]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:4"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:4",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4385574242:1:q1",
+      "removed_display_id": "[E051]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4385574242:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4385574242:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4399115971:1:q1",
+      "removed_display_id": "[E052]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399115971:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399115971:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4399115971:1:q2",
+      "removed_display_id": "[E053]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399115971:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399115971:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4399175046:1:q1",
+      "removed_display_id": "[E054]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399175046:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399175046:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4399175046:1:q2",
+      "removed_display_id": "[E055]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399175046:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399175046:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4412623423:1:q1",
+      "removed_display_id": "[E056]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4412623423:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4412623423:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4412623423:1:q2",
+      "removed_display_id": "[E057]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4412623423:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4412623423:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4414266741:1:q1",
+      "removed_display_id": "[E058]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4414266741:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4414266741:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4414266741:1:q2",
+      "removed_display_id": "[E059]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4414266741:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4414266741:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W3175488485<-W4416034261:1:q1",
+      "removed_display_id": "[E060]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4416034261:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4416034261:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415035377:1:q1",
+      "removed_display_id": "[E061]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415035377:1:q2",
+      "removed_display_id": "[E062]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415035377:1:q3",
+      "removed_display_id": "[E063]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415035377:1:q4",
+      "removed_display_id": "[E064]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415035377:1:q5",
+      "removed_display_id": "[E065]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415085369:1:q1",
+      "removed_display_id": "[E066]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415085369:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415085369:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415085369:1:q2",
+      "removed_display_id": "[E067]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415085369:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415085369:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415085369:1:q3",
+      "removed_display_id": "[E068]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415085369:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415085369:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415536424:1:q1",
+      "removed_display_id": "[E069]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415536424:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415536424:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415536424:1:q2",
+      "removed_display_id": "[E070]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415536424:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415536424:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415536424:2:q1",
+      "removed_display_id": "[E071]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415536424:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415536424:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415536424:2:q2",
+      "removed_display_id": "[E072]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415536424:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415536424:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415540898:1:q1",
+      "removed_display_id": "[E073]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415540898:1:q2",
+      "removed_display_id": "[E074]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415540898:2:q1",
+      "removed_display_id": "[E075]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415540898:2:q2",
+      "removed_display_id": "[E076]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415540898:3:q1",
+      "removed_display_id": "[E077]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415540898:3:q2",
+      "removed_display_id": "[E078]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415540898:3:q3",
+      "removed_display_id": "[E079]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4415540898:3:q4",
+      "removed_display_id": "[E080]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416037241:1:q1",
+      "removed_display_id": "[E081]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416037241:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416037241:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416037241:1:q2",
+      "removed_display_id": "[E082]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416037241:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416037241:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416037241:2:q1",
+      "removed_display_id": "[E083]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416037241:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416037241:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416037241:2:q2",
+      "removed_display_id": "[E084]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416037241:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416037241:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416037241:2:q3",
+      "removed_display_id": "[E085]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416037241:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416037241:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:1:q1",
+      "removed_display_id": "[E086]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:1:q2",
+      "removed_display_id": "[E087]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:1:q3",
+      "removed_display_id": "[E088]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:1:q4",
+      "removed_display_id": "[E089]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:2:q1",
+      "removed_display_id": "[E090]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:2:q2",
+      "removed_display_id": "[E091]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:2:q3",
+      "removed_display_id": "[E092]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:3:q1",
+      "removed_display_id": "[E093]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416416061:3:q2",
+      "removed_display_id": "[E094]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416417394:1:q1",
+      "removed_display_id": "[E095]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416417394:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416417394:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416417394:1:q2",
+      "removed_display_id": "[E096]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416417394:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416417394:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416417394:1:q3",
+      "removed_display_id": "[E097]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416417394:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416417394:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416526676:1:q1",
+      "removed_display_id": "[E098]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416526676:1:q2",
+      "removed_display_id": "[E099]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416526676:1:q3",
+      "removed_display_id": "[E100]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416526676:1:q4",
+      "removed_display_id": "[E101]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416526676:2:q1",
+      "removed_display_id": "[E102]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416526676:2:q2",
+      "removed_display_id": "[E103]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416526676:2:q3",
+      "removed_display_id": "[E104]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W4416526676:2:q4",
+      "removed_display_id": "[E105]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7155065291:1:q1",
+      "removed_display_id": "[E106]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7155065291:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7155065291:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7155065291:1:q2",
+      "removed_display_id": "[E107]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7155065291:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7155065291:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7163894534:1:q1",
+      "removed_display_id": "[E108]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7163894534:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7163894534:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7163894534:1:q2",
+      "removed_display_id": "[E109]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7163894534:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7163894534:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7163894534:2:q1",
+      "removed_display_id": "[E110]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7163894534:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7163894534:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7163894534:3:q1",
+      "removed_display_id": "[E111]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7163894534:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7163894534:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7163894534:3:q2",
+      "removed_display_id": "[E112]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7163894534:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7163894534:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7164819714:1:q1",
+      "removed_display_id": "[E113]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7164819714:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7164819714:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7164819714:1:q2",
+      "removed_display_id": "[E114]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7164819714:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7164819714:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7164819714:1:q3",
+      "removed_display_id": "[E115]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7164819714:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7164819714:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7166804802:1:q1",
+      "removed_display_id": "[E116]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7166804802:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7166804802:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7166804802:1:q2",
+      "removed_display_id": "[E117]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7166804802:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7166804802:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7166889682:1:q1",
+      "removed_display_id": "[E118]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7166889682:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7166889682:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7196937182:1:q1",
+      "removed_display_id": "[E119]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7196937182:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7196937182:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7196937182:1:q2",
+      "removed_display_id": "[E120]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7196937182:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7196937182:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7196937182:1:q3",
+      "removed_display_id": "[E121]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7196937182:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7196937182:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:body:edge:W4412945617<-W7196937182:1:q4",
+      "removed_display_id": "[E122]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7196937182:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7196937182:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W2115101920<-W2963167310:ver_w2963167310_2016:3",
+      "removed_display_id": "[E123]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W2115101920<-W2963167310:ver_w2963167310_2016:5",
+      "removed_display_id": "[E124]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W2115101920<-W2963206148:ver_w2963206148_2016:3",
+      "removed_display_id": "[E125]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W2115101920<-W3101652466:ver_w3101652466_2020:2",
+      "removed_display_id": "[E126]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W2115101920<-W3101652466:ver_w3101652466_2020:3",
+      "removed_display_id": "[E127]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W3175488485<-W4385574242:ver_w4385574242_2022:4",
+      "removed_display_id": "[E128]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W3175488485<-W4412623423:arxiv_2408_05109v7:7",
+      "removed_display_id": "[E129]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4412623423:arxiv_2408_05109v7:7"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4412623423:arxiv_2408_05109v7:7"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W3175488485<-W4416034261:ver_w4416034261_2025:2",
+      "removed_display_id": "[E130]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:3",
+      "removed_display_id": "[E131]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:2",
+      "removed_display_id": "[E132]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:11",
+      "removed_display_id": "[E133]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W4412945617<-W7166804802:ver_w7166804802_2026:7",
+      "removed_display_id": "[E134]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:byline:edge:W4412945617<-W7166889682:ver_w7166889682_2026:8",
+      "removed_display_id": "[E135]",
+      "removed_kind": "byline",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:contrib:W2115101920:1",
+      "removed_display_id": "[E136]",
+      "removed_kind": "work_contribution",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2250297846:1",
+        "claim:edge:W2115101920<-W2429300145:1",
+        "claim:edge:W2115101920<-W2432549722:1",
+        "claim:edge:W2115101920<-W2889448364:1",
+        "claim:edge:W2115101920<-W2963167310:1",
+        "claim:edge:W2115101920<-W2963206148:1",
+        "claim:edge:W2115101920<-W3101652466:1",
+        "claim:edge:W2115101920<-W4385570786:1",
+        "claim:edge:W2115101920<-W602128623:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2250297846:1",
+        "item:claim:edge:W2115101920<-W2429300145:1",
+        "item:claim:edge:W2115101920<-W2432549722:1",
+        "item:claim:edge:W2115101920<-W2889448364:1",
+        "item:claim:edge:W2115101920<-W2963167310:1",
+        "item:claim:edge:W2115101920<-W2963206148:1",
+        "item:claim:edge:W2115101920<-W3101652466:1",
+        "item:claim:edge:W2115101920<-W4385570786:1",
+        "item:claim:edge:W2115101920<-W602128623:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 43,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:contrib:W3175488485:1",
+      "removed_display_id": "[E137]",
+      "removed_kind": "work_contribution",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:1",
+        "claim:edge:W3175488485<-W4221161254:2",
+        "claim:edge:W3175488485<-W4221161254:3",
+        "claim:edge:W3175488485<-W4225795377:1",
+        "claim:edge:W3175488485<-W4226490385:1",
+        "claim:edge:W3175488485<-W4296415390:1",
+        "claim:edge:W3175488485<-W4361019453:1",
+        "claim:edge:W3175488485<-W4361019453:2",
+        "claim:edge:W3175488485<-W4382202531:1",
+        "claim:edge:W3175488485<-W4382202531:2",
+        "claim:edge:W3175488485<-W4382202695:1",
+        "claim:edge:W3175488485<-W4382202695:2",
+        "claim:edge:W3175488485<-W4382202695:3",
+        "claim:edge:W3175488485<-W4382202695:4",
+        "claim:edge:W3175488485<-W4385574242:1",
+        "claim:edge:W3175488485<-W4399115971:1",
+        "claim:edge:W3175488485<-W4399175046:1",
+        "claim:edge:W3175488485<-W4412623423:1",
+        "claim:edge:W3175488485<-W4414266741:1",
+        "claim:edge:W3175488485<-W4416034261:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:1",
+        "item:claim:edge:W3175488485<-W4221161254:2",
+        "item:claim:edge:W3175488485<-W4221161254:3",
+        "item:claim:edge:W3175488485<-W4225795377:1",
+        "item:claim:edge:W3175488485<-W4226490385:1",
+        "item:claim:edge:W3175488485<-W4296415390:1",
+        "item:claim:edge:W3175488485<-W4361019453:1",
+        "item:claim:edge:W3175488485<-W4361019453:2",
+        "item:claim:edge:W3175488485<-W4382202531:1",
+        "item:claim:edge:W3175488485<-W4382202531:2",
+        "item:claim:edge:W3175488485<-W4382202695:1",
+        "item:claim:edge:W3175488485<-W4382202695:2",
+        "item:claim:edge:W3175488485<-W4382202695:3",
+        "item:claim:edge:W3175488485<-W4382202695:4",
+        "item:claim:edge:W3175488485<-W4385574242:1",
+        "item:claim:edge:W3175488485<-W4399115971:1",
+        "item:claim:edge:W3175488485<-W4399175046:1",
+        "item:claim:edge:W3175488485<-W4412623423:1",
+        "item:claim:edge:W3175488485<-W4414266741:1",
+        "item:claim:edge:W3175488485<-W4416034261:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 32,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:contrib:W4412945617:1",
+      "removed_display_id": "[E138]",
+      "removed_kind": "work_contribution",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1",
+        "claim:edge:W4412945617<-W4415085369:1",
+        "claim:edge:W4412945617<-W4415536424:1",
+        "claim:edge:W4412945617<-W4415536424:2",
+        "claim:edge:W4412945617<-W4415540898:1",
+        "claim:edge:W4412945617<-W4415540898:2",
+        "claim:edge:W4412945617<-W4415540898:3",
+        "claim:edge:W4412945617<-W4416037241:1",
+        "claim:edge:W4412945617<-W4416037241:2",
+        "claim:edge:W4412945617<-W4416416061:1",
+        "claim:edge:W4412945617<-W4416416061:2",
+        "claim:edge:W4412945617<-W4416416061:3",
+        "claim:edge:W4412945617<-W4416417394:1",
+        "claim:edge:W4412945617<-W4416526676:1",
+        "claim:edge:W4412945617<-W4416526676:2",
+        "claim:edge:W4412945617<-W7155065291:1",
+        "claim:edge:W4412945617<-W7163894534:1",
+        "claim:edge:W4412945617<-W7163894534:2",
+        "claim:edge:W4412945617<-W7163894534:3",
+        "claim:edge:W4412945617<-W7164819714:1",
+        "claim:edge:W4412945617<-W7166804802:1",
+        "claim:edge:W4412945617<-W7166889682:1",
+        "claim:edge:W4412945617<-W7196937182:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:claim:edge:W4412945617<-W4415085369:1",
+        "item:claim:edge:W4412945617<-W4415536424:1",
+        "item:claim:edge:W4412945617<-W4415536424:2",
+        "item:claim:edge:W4412945617<-W4415540898:1",
+        "item:claim:edge:W4412945617<-W4415540898:2",
+        "item:claim:edge:W4412945617<-W4415540898:3",
+        "item:claim:edge:W4412945617<-W4416037241:1",
+        "item:claim:edge:W4412945617<-W4416037241:2",
+        "item:claim:edge:W4412945617<-W4416416061:1",
+        "item:claim:edge:W4412945617<-W4416416061:2",
+        "item:claim:edge:W4412945617<-W4416416061:3",
+        "item:claim:edge:W4412945617<-W4416417394:1",
+        "item:claim:edge:W4412945617<-W4416526676:1",
+        "item:claim:edge:W4412945617<-W4416526676:2",
+        "item:claim:edge:W4412945617<-W7155065291:1",
+        "item:claim:edge:W4412945617<-W7163894534:1",
+        "item:claim:edge:W4412945617<-W7163894534:2",
+        "item:claim:edge:W4412945617<-W7163894534:3",
+        "item:claim:edge:W4412945617<-W7164819714:1",
+        "item:claim:edge:W4412945617<-W7166804802:1",
+        "item:claim:edge:W4412945617<-W7166889682:1",
+        "item:claim:edge:W4412945617<-W7196937182:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 29,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W2250297846:ver:W2250297846:2014",
+      "removed_display_id": "[E139]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2250297846:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2250297846:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W2429300145:ver:W2429300145:2016",
+      "removed_display_id": "[E140]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2429300145:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2429300145:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W2432549722:ver:W2432549722:2017",
+      "removed_display_id": "[E141]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2432549722:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2432549722:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W2889448364:arXiv:1808.10596v1",
+      "removed_display_id": "[E142]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2889448364:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2889448364:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W2963167310:ver:W2963167310:2016",
+      "removed_display_id": "[E143]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2963167310:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky",
+        "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky",
+        "item:attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao",
+        "item:claim:edge:W2115101920<-W2963167310:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 11
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W2963206148:ver:W2963206148:2016",
+      "removed_display_id": "[E144]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2963206148:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao",
+        "item:claim:edge:W2115101920<-W2963206148:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W3101652466:ver:W3101652466:2020",
+      "removed_display_id": "[E145]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W3101652466:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao",
+        "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao",
+        "item:attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi",
+        "item:claim:edge:W2115101920<-W3101652466:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 11
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W4385570786:ver:W4385570786:2023",
+      "removed_display_id": "[E146]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W4385570786:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W4385570786:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W2115101920<-W602128623:ver:W602128623:2015",
+      "removed_display_id": "[E147]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W602128623:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W602128623:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4221161254:ver:W4221161254:2022",
+      "removed_display_id": "[E148]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:1",
+        "claim:edge:W3175488485<-W4221161254:2",
+        "claim:edge:W3175488485<-W4221161254:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:1",
+        "item:claim:edge:W3175488485<-W4221161254:2",
+        "item:claim:edge:W3175488485<-W4221161254:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 49,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4225795377:arXiv:2112.02212v1",
+      "removed_display_id": "[E149]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4225795377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4225795377:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4226490385:ver:W4226490385:2022",
+      "removed_display_id": "[E150]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4226490385:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4226490385:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4296415390:arXiv:2209.07692v2",
+      "removed_display_id": "[E151]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4296415390:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4296415390:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4361019453:arXiv:2303.13547v1",
+      "removed_display_id": "[E152]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4361019453:1",
+        "claim:edge:W3175488485<-W4361019453:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4361019453:1",
+        "item:claim:edge:W3175488485<-W4361019453:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4382202531:arXiv:2302.05965v3",
+      "removed_display_id": "[E153]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:1",
+        "claim:edge:W3175488485<-W4382202531:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:1",
+        "item:claim:edge:W3175488485<-W4382202531:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4382202695:arXiv:2301.07507v1",
+      "removed_display_id": "[E154]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:1",
+        "claim:edge:W3175488485<-W4382202695:2",
+        "claim:edge:W3175488485<-W4382202695:3",
+        "claim:edge:W3175488485<-W4382202695:4"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:1",
+        "item:claim:edge:W3175488485<-W4382202695:2",
+        "item:claim:edge:W3175488485<-W4382202695:3",
+        "item:claim:edge:W3175488485<-W4382202695:4",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 48,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4385574242:ver:W4385574242:2022",
+      "removed_display_id": "[E155]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4385574242:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he",
+        "item:claim:edge:W3175488485<-W4385574242:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4399115971:arXiv:2405.16755v3",
+      "removed_display_id": "[E156]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399115971:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399115971:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4399175046:arXiv:2402.16347v1",
+      "removed_display_id": "[E157]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399175046:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399175046:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4412623423:arXiv:2408.05109v7",
+      "removed_display_id": "[E158]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4412623423:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4412623423:arxiv_2408_05109v7:7"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4412623423:arxiv_2408_05109v7:7",
+        "item:claim:edge:W3175488485<-W4412623423:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4414266741:arXiv:2411.06102v3",
+      "removed_display_id": "[E159]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4414266741:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4414266741:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W3175488485<-W4416034261:ver:W4416034261:2025",
+      "removed_display_id": "[E160]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4416034261:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth",
+        "item:claim:edge:W3175488485<-W4416034261:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W4415035377:arXiv:2505.17589v2",
+      "removed_display_id": "[E161]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W4415085369:arXiv:2503.01710v1",
+      "removed_display_id": "[E162]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415085369:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415085369:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W4415536424:arXiv:2502.11128v2",
+      "removed_display_id": "[E163]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415536424:1",
+        "claim:edge:W4412945617<-W4415536424:2"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li",
+        "item:claim:edge:W4412945617<-W4415536424:1",
+        "item:claim:edge:W4412945617<-W4415536424:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W4415540898:arXiv:2504.10352v3",
+      "removed_display_id": "[E164]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:1",
+        "claim:edge:W4412945617<-W4415540898:2",
+        "claim:edge:W4412945617<-W4415540898:3"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li",
+        "item:claim:edge:W4412945617<-W4415540898:1",
+        "item:claim:edge:W4412945617<-W4415540898:2",
+        "item:claim:edge:W4412945617<-W4415540898:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 49,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W4416037241:ver:W4416037241:2025",
+      "removed_display_id": "[E165]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416037241:1",
+        "claim:edge:W4412945617<-W4416037241:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416037241:1",
+        "item:claim:edge:W4412945617<-W4416037241:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W4416416061:arXiv:2502.18924v4",
+      "removed_display_id": "[E166]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:1",
+        "claim:edge:W4412945617<-W4416416061:2",
+        "claim:edge:W4412945617<-W4416416061:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:1",
+        "item:claim:edge:W4412945617<-W4416416061:2",
+        "item:claim:edge:W4412945617<-W4416416061:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 49,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W4416417394:arXiv:2503.20499v3",
+      "removed_display_id": "[E167]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416417394:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416417394:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W4416526676:arXiv:2504.02407v3",
+      "removed_display_id": "[E168]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:1",
+        "claim:edge:W4412945617<-W4416526676:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:1",
+        "item:claim:edge:W4412945617<-W4416526676:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W7155065291:arXiv:2601.01459v1",
+      "removed_display_id": "[E169]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7155065291:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7155065291:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W7163894534:arXiv:2606.06928v1",
+      "removed_display_id": "[E170]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7163894534:1",
+        "claim:edge:W4412945617<-W7163894534:2",
+        "claim:edge:W4412945617<-W7163894534:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7163894534:1",
+        "item:claim:edge:W4412945617<-W7163894534:2",
+        "item:claim:edge:W4412945617<-W7163894534:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 49,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W7164819714:arXiv:2506.02863v2",
+      "removed_display_id": "[E171]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7164819714:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan",
+        "item:claim:edge:W4412945617<-W7164819714:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W7166804802:ver:W7166804802:2026",
+      "removed_display_id": "[E172]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7166804802:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li",
+        "item:claim:edge:W4412945617<-W7166804802:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W7166889682:ver:W7166889682:2026",
+      "removed_display_id": "[E173]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7166889682:1"
+      ],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li",
+        "item:claim:edge:W4412945617<-W7166889682:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:date:edge:W4412945617<-W7196937182:arXiv:2509.24629v2",
+      "removed_display_id": "[E174]",
+      "removed_kind": "date",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7196937182:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7196937182:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky",
+      "removed_display_id": "[E175]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao",
+      "removed_display_id": "[E176]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao",
+      "removed_display_id": "[E177]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao",
+      "removed_display_id": "[E178]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi",
+      "removed_display_id": "[E179]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he",
+      "removed_display_id": "[E180]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth",
+      "removed_display_id": "[E181]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li",
+      "removed_display_id": "[E182]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li",
+      "removed_display_id": "[E183]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan",
+      "removed_display_id": "[E184]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li",
+      "removed_display_id": "[E185]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li",
+      "removed_display_id": "[E186]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:honor_byline:edge:W3175488485<-W4412623423:arxiv_2408_05109v7:7",
+      "removed_display_id": "[E187]",
+      "removed_kind": "honor",
+      "withdrawn_claim_ids": [],
+      "withdrawn_attribution_ids": [
+        "attr:edge:W3175488485<-W4412623423:arxiv_2408_05109v7:7"
+      ],
+      "withdrawn_report_item_ids": [
+        "item:attr:edge:W3175488485<-W4412623423:arxiv_2408_05109v7:7"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 52,
+      "published_attributions_before": 13,
+      "published_attributions_after": 12
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W2115101920<-W2889448364:1:l1",
+      "removed_display_id": "[E188]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2889448364:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2889448364:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W2115101920<-W3101652466:1:l1",
+      "removed_display_id": "[E189]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W3101652466:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W3101652466:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W3175488485<-W4361019453:2:l1",
+      "removed_display_id": "[E190]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4361019453:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4361019453:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W3175488485<-W4382202531:2:l1",
+      "removed_display_id": "[E191]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W3175488485<-W4382202695:3:l1",
+      "removed_display_id": "[E192]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W3175488485<-W4399115971:1:l1",
+      "removed_display_id": "[E193]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399115971:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399115971:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W3175488485<-W4412623423:1:l1",
+      "removed_display_id": "[E194]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4412623423:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4412623423:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W4412945617<-W4415035377:1:l1",
+      "removed_display_id": "[E195]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W4412945617<-W4415540898:1:l1",
+      "removed_display_id": "[E196]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W4412945617<-W4415540898:3:l1",
+      "removed_display_id": "[E197]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:lim:edge:W4412945617<-W7196937182:1:l1",
+      "removed_display_id": "[E198]",
+      "removed_kind": "body",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7196937182:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7196937182:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W2250297846:1",
+      "removed_display_id": "[E199]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2250297846:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2250297846:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W2429300145:1",
+      "removed_display_id": "[E200]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2429300145:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2429300145:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W2432549722:1",
+      "removed_display_id": "[E201]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2432549722:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2432549722:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W2889448364:meta",
+      "removed_display_id": "[E202]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2889448364:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2889448364:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W2963167310:1",
+      "removed_display_id": "[E203]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2963167310:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2963167310:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W2963206148:1",
+      "removed_display_id": "[E204]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W2963206148:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W2963206148:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W3101652466:1",
+      "removed_display_id": "[E205]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W3101652466:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W3101652466:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W4385570786:1",
+      "removed_display_id": "[E206]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W4385570786:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W4385570786:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W2115101920<-W602128623:1",
+      "removed_display_id": "[E207]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W2115101920<-W602128623:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W2115101920<-W602128623:1",
+        "item:synth:W2115101920"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4221161254:1",
+      "removed_display_id": "[E208]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:1",
+        "claim:edge:W3175488485<-W4221161254:2",
+        "claim:edge:W3175488485<-W4221161254:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4221161254:1",
+        "item:claim:edge:W3175488485<-W4221161254:2",
+        "item:claim:edge:W3175488485<-W4221161254:3",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 49,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4225795377:1",
+      "removed_display_id": "[E209]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4225795377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4225795377:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4226490385:1",
+      "removed_display_id": "[E210]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4226490385:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4226490385:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4296415390:1",
+      "removed_display_id": "[E211]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4296415390:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4296415390:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4361019453:1",
+      "removed_display_id": "[E212]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4361019453:1",
+        "claim:edge:W3175488485<-W4361019453:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4361019453:1",
+        "item:claim:edge:W3175488485<-W4361019453:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4382202531:1",
+      "removed_display_id": "[E213]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:1",
+        "claim:edge:W3175488485<-W4382202531:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202531:1",
+        "item:claim:edge:W3175488485<-W4382202531:2",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4382202695:1",
+      "removed_display_id": "[E214]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4382202695:1",
+        "claim:edge:W3175488485<-W4382202695:2",
+        "claim:edge:W3175488485<-W4382202695:3",
+        "claim:edge:W3175488485<-W4382202695:4"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4382202695:1",
+        "item:claim:edge:W3175488485<-W4382202695:2",
+        "item:claim:edge:W3175488485<-W4382202695:3",
+        "item:claim:edge:W3175488485<-W4382202695:4",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 48,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4385574242:1",
+      "removed_display_id": "[E215]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4385574242:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4385574242:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4399115971:1",
+      "removed_display_id": "[E216]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399115971:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399115971:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4399175046:1",
+      "removed_display_id": "[E217]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4399175046:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4399175046:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4412623423:1",
+      "removed_display_id": "[E218]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4412623423:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4412623423:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4414266741:1",
+      "removed_display_id": "[E219]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4414266741:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4414266741:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W3175488485<-W4416034261:1",
+      "removed_display_id": "[E220]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W3175488485<-W4416034261:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W3175488485<-W4416034261:1",
+        "item:synth:W3175488485"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W4415035377:1",
+      "removed_display_id": "[E221]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415035377:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415035377:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W4415085369:1",
+      "removed_display_id": "[E222]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415085369:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415085369:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W4415536424:1",
+      "removed_display_id": "[E223]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415536424:1",
+        "claim:edge:W4412945617<-W4415536424:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415536424:1",
+        "item:claim:edge:W4412945617<-W4415536424:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W4415540898:1",
+      "removed_display_id": "[E224]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:1",
+        "claim:edge:W4412945617<-W4415540898:2",
+        "claim:edge:W4412945617<-W4415540898:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4415540898:1",
+        "item:claim:edge:W4412945617<-W4415540898:2",
+        "item:claim:edge:W4412945617<-W4415540898:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 49,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W4416037241:1",
+      "removed_display_id": "[E225]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416037241:1",
+        "claim:edge:W4412945617<-W4416037241:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416037241:1",
+        "item:claim:edge:W4412945617<-W4416037241:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W4416416061:1",
+      "removed_display_id": "[E226]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:1",
+        "claim:edge:W4412945617<-W4416416061:2",
+        "claim:edge:W4412945617<-W4416416061:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416416061:1",
+        "item:claim:edge:W4412945617<-W4416416061:2",
+        "item:claim:edge:W4412945617<-W4416416061:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 49,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W4416417394:1",
+      "removed_display_id": "[E227]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416417394:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416417394:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W4416526676:1",
+      "removed_display_id": "[E228]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:1",
+        "claim:edge:W4412945617<-W4416526676:2"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W4416526676:1",
+        "item:claim:edge:W4412945617<-W4416526676:2",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 50,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W7155065291:1",
+      "removed_display_id": "[E229]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7155065291:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7155065291:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W7163894534:1",
+      "removed_display_id": "[E230]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7163894534:1",
+        "claim:edge:W4412945617<-W7163894534:2",
+        "claim:edge:W4412945617<-W7163894534:3"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7163894534:1",
+        "item:claim:edge:W4412945617<-W7163894534:2",
+        "item:claim:edge:W4412945617<-W7163894534:3",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 49,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W7164819714:1",
+      "removed_display_id": "[E231]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7164819714:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7164819714:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W7166804802:1",
+      "removed_display_id": "[E232]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7166804802:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7166804802:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W7166889682:1",
+      "removed_display_id": "[E233]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7166889682:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7166889682:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    },
+    {
+      "removed_evidence_id": "ev:ref:edge:W4412945617<-W7196937182:1",
+      "removed_display_id": "[E234]",
+      "removed_kind": "reference_entry",
+      "withdrawn_claim_ids": [
+        "claim:edge:W4412945617<-W7196937182:1"
+      ],
+      "withdrawn_attribution_ids": [],
+      "withdrawn_report_item_ids": [
+        "item:claim:edge:W4412945617<-W7196937182:1",
+        "item:synth:W4412945617"
+      ],
+      "published_claims_before": 52,
+      "published_claims_after": 51,
+      "published_attributions_before": 13,
+      "published_attributions_after": 13
+    }
+  ]
+}

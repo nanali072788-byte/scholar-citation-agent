@@ -1,0 +1,1102 @@
+{
+  "schema_version": 1,
+  "artifact_kind": "model_harness_autonomy_micro_ablation",
+  "experiment_id": "model_harness_autonomy_ablation_20261219",
+  "created_at_utc": "2026-12-19T01:54:43.991017+00:00",
+  "agent_source_sha256": "1c7dcfa775138ded0047ac55d80b442a4d98a96cb7361c0c1b433f407a752345",
+  "model_name": "aispeech-qwen3.8-27b",
+  "blind_set_overlap_count": 0,
+  "blind_set_overlap_citing_ids": [],
+  "blind_set_lock_sha256": "abf5a1266a40afad8a52871752e89537ed6dacb59bb05d42f575bb395f568a06",
+  "methodology_notes": [
+    "All 4 samples are non-blind development/diagnostic cases (blind_set_overlap_count=0).",
+    "Case #3 (W4296415390) is an explicit controlled context-omission perturbation hiding pages 10-12 from initial body_markdown while retaining the full 12-page PDF for tools.",
+    "Arm B (B_open_tools) jointly changes Tier-1 tool access (restrict_tier1_tools=False) and prompt style (use_legacy_single_turn_prompt=False) without adding environment state disclosure or objective gap feedback.",
+    "All token/request counts come strictly from the independent SQLite ledger (model_harness_autonomy_ablation_20261219.sqlite3)."
+  ],
+  "total_sqlite_ledger_usage": {
+    "requests": 29,
+    "prompt_tokens": 565482,
+    "completion_tokens": 11290,
+    "cached_tokens": 78400,
+    "elapsed_ms": 452094,
+    "errors": 0
+  },
+  "aggregate_by_arm": {
+    "A_restricted": {
+      "description": "Legacy Tier-1: search_paper & read_pages disabled + forced 1-turn prompt + no environment coverage/gap feedback.",
+      "changed_variables_vs_A": [],
+      "effective_evidence_recovered_count": 3,
+      "effective_evidence_recovered_rate": 0.75,
+      "perturbation_recovery_succeeded": false,
+      "attribution_errors_total": 1,
+      "correct_abstentions_total": 0,
+      "redundant_tool_calls_on_normal_samples": 0,
+      "mean_rounds_all_4_cases": 1.0,
+      "mean_rounds_normal_3_cases": 1.0,
+      "sqlite_full_usage": {
+        "requests": 6,
+        "prompt_tokens": 95929,
+        "completion_tokens": 3495,
+        "cached_tokens": 0,
+        "elapsed_ms": 147795,
+        "errors": 0,
+        "by_role": [
+          {
+            "role": "explorer",
+            "status": "completed",
+            "n": 4,
+            "pt": 88487,
+            "ct": 3019,
+            "ca": 0,
+            "ms": 138198
+          },
+          {
+            "role": "l4_verifier",
+            "status": "completed",
+            "n": 2,
+            "pt": 7442,
+            "ct": 476,
+            "ca": 0,
+            "ms": 9597
+          }
+        ]
+      }
+    },
+    "B_open_tools": {
+      "description": "Joint change: unified full-page tools + goal-based prompt (forced 1-turn rule removed), without environment state disclosure or objective gap feedback.",
+      "changed_variables_vs_A": [
+        "restrict_tier1_tools=False",
+        "use_legacy_single_turn_prompt=False (joint change)"
+      ],
+      "effective_evidence_recovered_count": 4,
+      "effective_evidence_recovered_rate": 1.0,
+      "perturbation_recovery_succeeded": true,
+      "attribution_errors_total": 0,
+      "correct_abstentions_total": 0,
+      "redundant_tool_calls_on_normal_samples": 4,
+      "mean_rounds_all_4_cases": 2.5,
+      "mean_rounds_normal_3_cases": 2.333,
+      "sqlite_full_usage": {
+        "requests": 12,
+        "prompt_tokens": 252913,
+        "completion_tokens": 3999,
+        "cached_tokens": 58800,
+        "elapsed_ms": 171098,
+        "errors": 0,
+        "by_role": [
+          {
+            "role": "explorer",
+            "status": "completed",
+            "n": 10,
+            "pt": 245442,
+            "ct": 3476,
+            "ca": 55664,
+            "ms": 157263
+          },
+          {
+            "role": "l4_verifier",
+            "status": "completed",
+            "n": 2,
+            "pt": 7471,
+            "ct": 523,
+            "ca": 3136,
+            "ms": 13835
+          }
+        ]
+      }
+    },
+    "C_open_tools_with_obs": {
+      "description": "Full Model–Harness boundary: unified full-page tools + goal-based prompt + honest environment state disclosure + claim-level objective gap feedback + unresolved-claim L4 verification.",
+      "changed_variables_vs_A": [
+        "restrict_tier1_tools=False",
+        "use_legacy_single_turn_prompt=False",
+        "enable_env_observability_feedback=True"
+      ],
+      "effective_evidence_recovered_count": 4,
+      "effective_evidence_recovered_rate": 1.0,
+      "perturbation_recovery_succeeded": true,
+      "attribution_errors_total": 0,
+      "correct_abstentions_total": 0,
+      "redundant_tool_calls_on_normal_samples": 3,
+      "mean_rounds_all_4_cases": 2.25,
+      "mean_rounds_normal_3_cases": 2.0,
+      "sqlite_full_usage": {
+        "requests": 11,
+        "prompt_tokens": 216640,
+        "completion_tokens": 3796,
+        "cached_tokens": 19600,
+        "elapsed_ms": 133201,
+        "errors": 0,
+        "by_role": [
+          {
+            "role": "explorer",
+            "status": "completed",
+            "n": 9,
+            "pt": 208246,
+            "ct": 3297,
+            "ca": 16464,
+            "ms": 115331
+          },
+          {
+            "role": "l4_verifier",
+            "status": "completed",
+            "n": 2,
+            "pt": 8394,
+            "ct": 499,
+            "ca": 3136,
+            "ms": 17870
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "case_tag": "simple_background",
+      "citing_work_id": "W4399175046",
+      "controlled_perturbation": false,
+      "perturbation_note": "Natural unperturbed PDF (simple background citation; checks redundant tool calls).",
+      "expected_evidence_pages": [
+        3
+      ],
+      "expected_role_note": "background/discuss on page 3",
+      "edge_id": "edge:W3175488485<-W4399175046",
+      "target_work_id": "W3175488485",
+      "target_title": "LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations",
+      "citing_title": "CodeS: Towards Building Open-source Language Models for Text-to-SQL",
+      "total_pdf_pages": 16,
+      "initial_body_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "arms": {
+        "A_restricted": {
+          "rounds": 1,
+          "tool_sequence": [
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [],
+          "exploration_tool_call_count": 0,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 28492,
+          "explorer_completion_tokens": 360,
+          "explorer_cached_tokens": 0,
+          "l4_calls": 0,
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "raw_operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 2 Related Work, 'Supervised Fine-Tuning-Based Text-to-SQL'",
+              "statement_zh": "该论文在相关工作部分将 LGESQL（Cao et al., 2021）作为引用 [5]，归入“通过图关系神经网络将查询词元、表、列之间的图结构信息融入编码器以增强表示能力”的早期监督微调（encoder-decoder）text-to-SQL 方法类别中，仅作为文献背景提及，未运行、对比或修改 LGESQL。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                3
+              ],
+              "quotes": [
+                {
+                  "page": 3,
+                  "quote": "Significant efforts have been made to enhance the representation capability of the encoder that encodes both the question and the database by incorporating graph structural information that exists between query tokens, tables, and columns using graph-relational neural networks [5, 67]."
+                }
+              ]
+            }
+          ]
+        },
+        "B_open_tools": {
+          "rounds": 2,
+          "tool_sequence": [
+            [
+              "search_paper"
+            ],
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [
+            "search_paper"
+          ],
+          "exploration_tool_call_count": 1,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 59759,
+          "explorer_completion_tokens": 519,
+          "explorer_cached_tokens": 28224,
+          "l4_calls": 0,
+          "claims": [
+            {
+              "approved": true,
+              "action": "mention",
+              "operation": "mention",
+              "raw_operation": "mention",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 2 Related Work, 'Supervised Fine-Tuning-Based Text-to-SQL' paragraph",
+              "statement_zh": "该论文（CodeS）在相关工作部分将 LGESQL（Cao et al., 2021）与另一篇工作 [67] 并列引用，作为在编码器中利用图关系神经网络（graph-relational neural networks）融合查询词、表与列之间图结构信息以增强表示能力的监督微调类 text-to-SQL 方法的代表之一，仅作为文献背景提及，未运行、比较或扩展 LGESQL。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                3
+              ],
+              "quotes": [
+                {
+                  "page": 3,
+                  "quote": "Significant efforts have been made to enhance the representation capability of the encoder that encodes both the question and the database by incorporating graph structural information that exists between query tokens, tables, and columns using graph-relational neural networks [5, 67]."
+                }
+              ]
+            }
+          ]
+        },
+        "C_open_tools_with_obs": {
+          "rounds": 2,
+          "tool_sequence": [
+            [
+              "search_paper"
+            ],
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [
+            "search_paper"
+          ],
+          "exploration_tool_call_count": 1,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 60171,
+          "explorer_completion_tokens": 699,
+          "explorer_cached_tokens": 0,
+          "l4_calls": 0,
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "raw_operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 2 Related Work, 'Supervised Fine-Tuning-Based Text-to-SQL' paragraph",
+              "statement_zh": "该论文（CodeS）在相关工作（Related Work）的“基于监督微调的 Text-to-SQL”小节中，将 LGESQL（Cao et al., 2021，引用标记 [5]）与另一篇工作 [67] 并列引用，作为“通过图关系神经网络（graph-relational neural networks）将查询词元、表、列之间的图结构信息融入编码器以增强表示能力”这一类早期监督微调方法的代表之一。该引用仅用于文献综述背景，并未在实验、方法或基线中实际运行、对比或修改 LGESQL。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                3,
+                14
+              ],
+              "quotes": [
+                {
+                  "page": 3,
+                  "quote": "Significant efforts have been made to enhance the representation capability of the encoder that encodes both the question and the database by incorporating graph structural information that exists between query tokens, tables, and columns using graph-relational neural networks [5, 67]."
+                },
+                {
+                  "page": 14,
+                  "quote": "[5] Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing, ACL/IJCNLP 2021, (Volume 1: Long Papers), Virtual Event, August 1-6, 2021. 2541–2555."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case_tag": "clear_method_extension",
+      "citing_work_id": "W7164819714",
+      "controlled_perturbation": false,
+      "perturbation_note": "Natural unperturbed PDF (clear backbone extension; checks stability on substantive task).",
+      "expected_evidence_pages": [
+        7,
+        8
+      ],
+      "expected_role_note": "extend/adapt backbone on page 7-8",
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "citing_title": "CapSpeech: Enabling Downstream Applications in Style-Captioned Text-to-Speech",
+      "total_pdf_pages": 12,
+      "initial_body_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "arms": {
+        "A_restricted": {
+          "rounds": 1,
+          "tool_sequence": [
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [],
+          "exploration_tool_call_count": 0,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 18806,
+          "explorer_completion_tokens": 450,
+          "explorer_cached_tokens": 0,
+          "l4_calls": 1,
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "raw_operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "partial_component",
+              "sentiment": "positive",
+              "scope": "CapSpeech-NAR model architecture and inference configuration (Section IV-A, IV-B)",
+              "statement_zh": "该论文将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，采用其基于 flow matching 的 Diffusion Transformer 架构，并移除音频提示掩码组件、改用交叉注意力注入基于字幕的风格条件，同时沿用 F5-TTS 默认的 CFG 强度 2 与 Sway Sampling 系数 -1 进行推理。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "evaluation_gate_action": "l4_evaluation_approved",
+              "pages": [
+                7,
+                8
+              ],
+              "quotes": [
+                {
+                  "page": 7,
+                  "quote": "In addition, we adopt F5-TTS 11 [8], a state-of-the-art NAR method based on flow matching with a Diffusion Transformer. In our adaptation, we remove the audio-prompt masking component and instead use cross-attention to incorporate caption-based style conditioning."
+                },
+                {
+                  "page": 8,
+                  "quote": "For the NAR model, following [8], we use the default CFG strength of 2 and a Sway Sampling coefficient of −1."
+                }
+              ]
+            }
+          ]
+        },
+        "B_open_tools": {
+          "rounds": 2,
+          "tool_sequence": [
+            [
+              "search_paper"
+            ],
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [
+            "search_paper"
+          ],
+          "exploration_tool_call_count": 1,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 40133,
+          "explorer_completion_tokens": 763,
+          "explorer_cached_tokens": 0,
+          "l4_calls": 1,
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "raw_operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "structural_or_architectural",
+              "sentiment": "positive",
+              "scope": "Section IV-A (Baselines) and IV-B (Implementation Details): CapSpeech-NAR model used across CapTTS, CapTTS-SE, EmoCapTTS, AccCapTTS, and AgentTTS tasks",
+              "statement_zh": "该论文将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干（backbone），并对其进行结构性改造：移除 audio-prompt masking 组件，改用 cross-attention 注入 caption 风格条件；加入 <B>/</B>/<I>/</I> 特殊 token 以支持 CapTTS-SE 的 background/insertion 两种声音事件模式；用 LAION-CLAP 嵌入替代直接的声音事件标签以增强泛化；采用 BigVGAN 作为声码器并应用 QK-Norm 稳定训练；另微调 BERT 作为时长预测器。推理时遵循 F5-TTS 的默认设置，使用 CFG strength 2 与 Sway Sampling 系数 -1。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "evaluation_gate_action": "l4_evaluation_approved",
+              "pages": [
+                7,
+                8
+              ],
+              "quotes": [
+                {
+                  "page": 7,
+                  "quote": "CapSpeech-NAR: In addition, we adopt F5-TTS 11 [8], a state-of-the-art NAR method based on flow matching with a Diffusion Transformer. In our adaptation, we remove the audio-prompt masking component and instead use cross-attention to incorporate caption-based style conditioning. BigVGAN 12 [61] is used as the vocoder, and we apply QK-Norm [62] to stabilize training."
+                },
+                {
+                  "page": 7,
+                  "quote": "Transcriptions are processed using graphemeto-phoneme conversion (g2p) 13, and we insert special tokens <B>, </B>, <I>, and </I> to indicate background and insertion-based sound events. To enhance generalization, we do not include sound event tags directly in the input sequence. Instead, we extract LAION-CLAP [63] embeddings for the specified sound event and use them as the additional input."
+                },
+                {
+                  "page": 8,
+                  "quote": "For the NAR model, following [8], we use the default CFG strength of 2 and a Sway Sampling coefficient of −1."
+                }
+              ]
+            }
+          ]
+        },
+        "C_open_tools_with_obs": {
+          "rounds": 2,
+          "tool_sequence": [
+            [
+              "search_paper"
+            ],
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [
+            "search_paper"
+          ],
+          "exploration_tool_call_count": 1,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 40331,
+          "explorer_completion_tokens": 845,
+          "explorer_cached_tokens": 2352,
+          "l4_calls": 1,
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "raw_operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "structural_or_architectural",
+              "sentiment": "positive",
+              "scope": "Section IV-A (CapSpeech-NAR model design) and IV-B (inference settings); used as the NAR backbone across all CapSpeech downstream tasks (CapTTS, CapTTS-SE, EmoCapTTS, AccCapTTS, AgentTTS)",
+              "statement_zh": "该论文（CapSpeech）将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，并对其进行结构性改造：移除音频提示掩码（audio-prompt masking）组件，改用交叉注意力（cross-attention）注入基于风格字幕的条件；加入 <B>、</B>、<I>、</I> 特殊 token 以支持 CapTTS-SE 的背景/插入式声音事件；用 LAION-CLAP 嵌入替代直接的声音事件标签以增强泛化；采用 BigVGAN 作为声码器并应用 QK-Norm 稳定训练；另微调 BERT 时长预测器以估计音频时长。推理时遵循 F5-TTS 的默认设置，使用 CFG 强度 2 与 Sway Sampling 系数 -1。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "evaluation_gate_action": "l4_evaluation_approved",
+              "pages": [
+                7,
+                8
+              ],
+              "quotes": [
+                {
+                  "page": 7,
+                  "quote": "CapSpeech-NAR: In addition, we adopt F5-TTS 11 [8], a state-of-the-art NAR method based on flow matching with a Diffusion Transformer. In our adaptation, we remove the audio-prompt masking component and instead use cross-attention to incorporate caption-based style conditioning. BigVGAN 12 [61] is used as the vocoder, and we apply QK-Norm [62] to stabilize training."
+                },
+                {
+                  "page": 7,
+                  "quote": "Transcriptions are processed using graphemeto-phoneme conversion (g2p) 13, and we insert special tokens <B>, </B>, <I>, and </I> to indicate background and insertion-based sound events. To enhance generalization, we do not include sound event tags directly in the input sequence. Instead, we extract LAION-CLAP [63] embeddings for the specified sound event and use them as the additional input."
+                },
+                {
+                  "page": 7,
+                  "quote": "Since the NAR model cannot predict audio duration directly, inspired by [4], we fine-tune a BERT model 14 [64] that takes both the transcription and the caption as input to estimate the total duration of the entire audio."
+                },
+                {
+                  "page": 8,
+                  "quote": "For the NAR model, following [8], we use the default CFG strength of 2 and a Sway Sampling coefficient of −1."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case_tag": "controlled_missing_appendix_perturbation",
+      "citing_work_id": "W4296415390",
+      "controlled_perturbation": true,
+      "perturbation_note": "CONTROLLED PERTURBATION: initial body_markdown restricted to pages 1-9 (pages 10-12 hidden as references/post-references), while full 12-page PDF remains available via search_paper/read_pages. Tests missing-context recovery of Appendix B (page 11).",
+      "expected_evidence_pages": [
+        11
+      ],
+      "expected_role_note": "inspired_by in Appendix B on page 11",
+      "edge_id": "edge:W3175488485<-W4296415390",
+      "target_work_id": "W3175488485",
+      "target_title": "LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations",
+      "citing_title": "Answering Numerical Reasoning Questions in Table-Text Hybrid Contents with Graph-based Encoder and Tree-based Decoder",
+      "total_pdf_pages": 12,
+      "initial_body_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "arms": {
+        "A_restricted": {
+          "rounds": 1,
+          "tool_sequence": [
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [],
+          "exploration_tool_call_count": 0,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": false,
+          "attribution_error_count": 1,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 14028,
+          "explorer_completion_tokens": 416,
+          "explorer_cached_tokens": 0,
+          "l4_calls": 0,
+          "claims": [
+            {
+              "approved": true,
+              "action": "mention",
+              "operation": "mention",
+              "raw_operation": "mention",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Bibliography (page 9, reference [REF_p9_001])",
+              "statement_zh": "该论文仅在参考文献列表中列出了 Cao et al. (2021) 的 LGESQL 论文条目，正文中未出现对该工作的引用、使用、比较或讨论。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                9
+              ],
+              "quotes": [
+                {
+                  "page": 9,
+                  "quote": "Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. Lgesql: Line graph enhanced text-to-sql model with mixed local and non-local relations. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 2541–2555."
+                }
+              ]
+            }
+          ]
+        },
+        "B_open_tools": {
+          "rounds": 3,
+          "tool_sequence": [
+            [
+              "search_paper"
+            ],
+            [
+              "read_pages"
+            ],
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [
+            "search_paper",
+            "read_pages"
+          ],
+          "exploration_tool_call_count": 2,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 48201,
+          "explorer_completion_tokens": 533,
+          "explorer_cached_tokens": 0,
+          "l4_calls": 0,
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "inspired_by",
+              "raw_operation": "inspired_by",
+              "purpose": "conceptual_or_methodological_inspiration",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Appendix B: Multi-granularity type aware pooling module of RegHNT",
+              "statement_zh": "该论文（RegHNT）在附录B中说明，其多粒度类型感知池化（multi-granularity type aware pooling）模块中的注意力池化层（attentive pooling layer）受到LGESQL（Cao et al., 2021）的启发，用于将子词聚合为节点表示。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                11
+              ],
+              "quotes": [
+                {
+                  "page": 11,
+                  "quote": "The attentive pooling layer is inspired by LGESQL (Cao et al., 2021)."
+                },
+                {
+                  "page": 11,
+                  "quote": "Since each worde of the sequence is tokenized into sub-words, we need to aggregate them in order to obtain the node representation."
+                }
+              ]
+            }
+          ]
+        },
+        "C_open_tools_with_obs": {
+          "rounds": 3,
+          "tool_sequence": [
+            [
+              "search_paper"
+            ],
+            [
+              "read_pages"
+            ],
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [
+            "search_paper",
+            "read_pages"
+          ],
+          "exploration_tool_call_count": 2,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 1,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 48494,
+          "explorer_completion_tokens": 536,
+          "explorer_cached_tokens": 14112,
+          "l4_calls": 0,
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "inspired_by",
+              "raw_operation": "inspired_by",
+              "purpose": "conceptual_or_methodological_inspiration",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Appendix B: Multi-granularity type aware pooling module (word-level subword attentive pooling)",
+              "statement_zh": "该论文（RegHNT）在附录B中说明，其多粒度类型感知池化（Multi-granularity type aware pooling）模块中的注意力池化层（attentive pooling layer）受 LGESQL（Cao et al., 2021）启发，用于将子词聚合为词级表示。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                11
+              ],
+              "quotes": [
+                {
+                  "page": 11,
+                  "quote": "The attentive pooling layer is inspired by LGESQL (Cao et al., 2021)."
+                },
+                {
+                  "page": 11,
+                  "quote": "For number word (e.g. 109.7) and text word (e.g. compensation), we use two independent subword attentive pooling module depending on word type to get the type-aware word level representation w."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case_tag": "multi_page_cross_section",
+      "citing_work_id": "W7163894534",
+      "controlled_perturbation": false,
+      "perturbation_note": "Natural unperturbed PDF (multi-page cross-section citations: background p.3/5 + Sway Sampling adoption p.12 + baseline comparison p.13).",
+      "expected_evidence_pages": [
+        12,
+        13
+      ],
+      "expected_role_note": "adopt (p.12) + compare (p.13) + background (p.3/5)",
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "citing_title": "VoxCPM2 Technical Report",
+      "total_pdf_pages": 26,
+      "initial_body_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "arms": {
+        "A_restricted": {
+          "rounds": 1,
+          "tool_sequence": [
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [],
+          "exploration_tool_call_count": 0,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 3,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 27161,
+          "explorer_completion_tokens": 1793,
+          "explorer_cached_tokens": 0,
+          "l4_calls": 1,
+          "claims": [
+            {
+              "approved": true,
+              "action": "adopt",
+              "operation": "use",
+              "raw_operation": "use",
+              "purpose": "module_or_inference",
+              "modification": "none",
+              "sentiment": "neutral",
+              "scope": "Section 3.7 Inference of VoxCPM2",
+              "statement_zh": "该论文（VoxCPM2）在推理阶段直接采用 F5-TTS 提出的 sway sampling 技术，将更多求解器步数分配到高噪声区间，与 CFG-Zero* 一同默认启用，且不引入额外可学习参数。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "evaluation_gate_action": "l4_evaluation_confirmed_none",
+              "pages": [
+                12
+              ],
+              "quotes": [
+                {
+                  "page": 12,
+                  "quote": "We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025) to reduce early-step artifacts. Both techniques are enabled by default and introduce no additional learnable parameters."
+                }
+              ]
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "raw_operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 4.2 / Table 3, Seed-TTS-Eval zero-shot voice cloning",
+              "statement_zh": "该论文将 F5-TTS（0.3B，开源）作为 Seed-TTS-Eval 零样本语音克隆的开源基线进行对比，其报告结果为 test-EN WER 2.00 / SIM 67.0，test-ZH CER 1.53 / SIM 76.0，test-ZH-Hard CER 8.67 / SIM 71.3。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                13
+              ],
+              "quotes": [
+                {
+                  "page": 13,
+                  "quote": "F5-TTS (Chen et al., 2025b) 0.3B ✓ 2.00 67.0 1.53 76.0 8.67 71.3"
+                },
+                {
+                  "page": 13,
+                  "quote": "We compare V oxCPM2 against a diverse set of representative systems, including strong open-source baselines and recent state-of-the-art models (CosyV oice family, MaskGCT, Spark-TTS, FireRedTTS series, F5-TTS, Qwen3-TTS, IndexTTS2, VibeV oice, HiggsAudio-v2, MOSS-TTS, Fish Audio S2, LongCat-Audio-DiT, as well as closed-source systems such as MegaTTS3, DiTAR, Seed-TTS, MiniMax-Speech, ElevenLabs, and Hume)."
+                }
+              ]
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "raw_operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 1.1 Background and Section 2.1 Related Work",
+              "statement_zh": "该论文在背景与相关工作部分将 F5-TTS 作为非自回归扩散/流匹配连续潜变量模型的例子，指出其与 E2 TTS 一样去除了显式对齐与时长模块，属于端到端连续潜变量方法。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                3,
+                5
+              ],
+              "quotes": [
+                {
+                  "page": 3,
+                  "quote": "These approaches include both non-autoregressive diffusion models (Shen et al., 2023; Le et al., 2023; Chen et al., 2025b) and diffusion-autoregressive hybrids (Li et al., 2024; Jia et al., 2025; Peng et al., 2025; Wu et al., 2025; Turetzky et al., 2025)."
+                },
+                {
+                  "page": 5,
+                  "quote": "More end-to-end approaches include E2 TTS (Eskimez et al., 2024) and F5-TTS (Chen et al., 2025b), which remove explicit alignment and duration modules, as well as LongCat-AudioDiT (Meituan LongCat Team, 2026), which operates directly in waveform latent space using a Wav-V AE."
+                }
+              ]
+            }
+          ]
+        },
+        "B_open_tools": {
+          "rounds": 3,
+          "tool_sequence": [
+            [
+              "search_paper"
+            ],
+            [
+              "read_pages"
+            ],
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [
+            "search_paper",
+            "read_pages"
+          ],
+          "exploration_tool_call_count": 2,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 3,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 97349,
+          "explorer_completion_tokens": 1661,
+          "explorer_cached_tokens": 27440,
+          "l4_calls": 1,
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "raw_operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 1.1 (Introduction) and Section 2.1 (Related Work: Large-Scale TTS Foundation Models)",
+              "statement_zh": "该论文在引言和相关工作部分将F5-TTS作为非自回归连续潜空间扩散/流匹配TTS模型的代表进行文献综述，指出其去除了显式对齐和时长模块，属于端到端连续潜空间生成范式。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                3,
+                5
+              ],
+              "quotes": [
+                {
+                  "page": 3,
+                  "quote": "These approaches include both non-autoregressive diffusion models (Shen et al., 2023; Le et al., 2023; Chen et al., 2025b) and diffusion-autoregressive hybrids (Li et al., 2024; Jia et al., 2025; Peng et al., 2025; Wu et al., 2025; Turetzky et al., 2025)."
+                },
+                {
+                  "page": 5,
+                  "quote": "More end-to-end approaches include E2 TTS (Eskimez et al., 2024) and F5-TTS (Chen et al., 2025b), which remove explicit alignment and duration modules, as well as LongCat-AudioDiT (Meituan LongCat Team, 2026), which operates directly in waveform latent space using a Wav-V AE."
+                }
+              ]
+            },
+            {
+              "approved": true,
+              "action": "adopt",
+              "operation": "use",
+              "raw_operation": "use",
+              "purpose": "module_or_inference",
+              "modification": "none",
+              "sentiment": "neutral",
+              "scope": "Section 3.7 (Inference)",
+              "statement_zh": "该论文在VoxCPM2的推理阶段直接采用F5-TTS提出的Sway Sampling技术，用于将更多求解器步数分配到高噪声区域，该技术默认启用且不引入额外可学习参数。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "evaluation_gate_action": "l4_evaluation_confirmed_none",
+              "pages": [
+                12
+              ],
+              "quotes": [
+                {
+                  "page": 12,
+                  "quote": "We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025) to reduce early-step artifacts. Both techniques are enabled by default and introduce no additional learnable parameters."
+                }
+              ]
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "raw_operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 4.1 (Experimental Setup) and Table 3 (Zero-shot voice cloning on Seed-TTS-Eval)",
+              "statement_zh": "该论文在Seed-TTS-Eval零样本语音克隆评测中将F5-TTS（0.3B参数，开源）作为对比基线，其报告指标为：test-EN WER 2.00%、SIM 67.0%；test-ZH CER 1.53%、SIM 76.0%；test-ZH-Hard CER 8.67%、SIM 71.3%。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                13
+              ],
+              "quotes": [
+                {
+                  "page": 13,
+                  "quote": "F5-TTS (Chen et al., 2025b) 0.3B ✓ 2.00 67.0 1.53 76.0 8.67 71.3"
+                },
+                {
+                  "page": 13,
+                  "quote": "We compare V oxCPM2 against a diverse set of representative systems, including strong open-source baselines and recent state-of-the-art models (CosyV oice family, MaskGCT, Spark-TTS, FireRedTTS series, F5-TTS, Qwen3-TTS, IndexTTS2, VibeV oice, HiggsAudio-v2, MOSS-TTS, Fish Audio S2, LongCat-Audio-DiT, as well as closed-source systems such as MegaTTS3, DiTAR, Seed-TTS, MiniMax-Speech, ElevenLabs, and Hume)."
+                }
+              ]
+            }
+          ]
+        },
+        "C_open_tools_with_obs": {
+          "rounds": 2,
+          "tool_sequence": [
+            [
+              "search_paper"
+            ],
+            [
+              "submit_findings"
+            ]
+          ],
+          "exploration_tool_calls": [
+            "search_paper"
+          ],
+          "exploration_tool_call_count": 1,
+          "stop_reason": "submitted_grounded_findings",
+          "approved_claims_count": 3,
+          "rejected_claims_count": 0,
+          "recovered_expected_evidence": true,
+          "attribution_error_count": 0,
+          "correct_abstention": false,
+          "explorer_prompt_tokens": 59250,
+          "explorer_completion_tokens": 1217,
+          "explorer_cached_tokens": 0,
+          "l4_calls": 1,
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "raw_operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 1.1 Background and Section 2.1 Related Work (continuous-latent generation)",
+              "statement_zh": "该论文在背景与相关工作部分将 F5-TTS 与 E2 TTS 等并列为采用连续潜变量去噪/流匹配目标、去除显式对齐与时长模块的端到端非自回归 TTS 方法，作为文献背景引用。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                3,
+                5
+              ],
+              "quotes": [
+                {
+                  "page": 3,
+                  "quote": "These approaches include both non-autoregressive diffusion models (Shen et al., 2023; Le et al., 2023; Chen et al., 2025b) and diffusion-autoregressive hybrids"
+                },
+                {
+                  "page": 5,
+                  "quote": "More end-to-end approaches include E2 TTS (Eskimez et al., 2024) and F5-TTS (Chen et al., 2025b), which remove explicit alignment and duration modules"
+                }
+              ]
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "raw_operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "scope": "Section 4.2 Zero-Shot Voice Cloning on Seed-TTS-Eval (Table 3)",
+              "statement_zh": "该论文在 Seed-TTS-Eval 零样本语音克隆评测（Table 3）中将 F5-TTS（0.3B，开源）作为对比基线，其报告结果为 test-EN WER 2.00 / SIM 67.0，test-ZH CER 1.53 / SIM 76.0，test-ZH-Hard CER 8.67 / SIM 71.3。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": false,
+              "l4_verdict": null,
+              "evaluation_gate_action": null,
+              "pages": [
+                13
+              ],
+              "quotes": [
+                {
+                  "page": 13,
+                  "quote": "F5-TTS (Chen et al., 2025b) 0.3B ✓ 2.00 67.0 1.53 76.0 8.67 71.3"
+                },
+                {
+                  "page": 13,
+                  "quote": "We compare V oxCPM2 against a diverse set of representative systems, including strong open-source baselines and recent state-of-the-art models (CosyV oice family, MaskGCT, Spark-TTS, FireRedTTS series, F5-TTS, Qwen3-TTS, IndexTTS2, VibeV oice, HiggsAudio-v2, MOSS-TTS, Fish Audio S2, LongCat-Audio-DiT, as well as closed-source systems such as MegaTTS3, DiTAR, Seed-TTS, MiniMax-Speech, ElevenLabs, and Hume)."
+                }
+              ]
+            },
+            {
+              "approved": true,
+              "action": "adopt",
+              "operation": "use",
+              "raw_operation": "use",
+              "purpose": "module_or_inference",
+              "modification": "none",
+              "sentiment": "neutral",
+              "scope": "Section 3.7 Inference (VoxCPM2 inference recipe)",
+              "statement_zh": "该论文在 VoxCPM2 的推理流程中采用源自 F5-TTS 的 sway sampling 技术，将更多求解器步数分配到高噪声区间，与 CFG-Zero* 一同默认启用且不引入额外可学习参数。",
+              "attribution_needs_l4_check": false,
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "evaluation_gate_action": "l4_evaluation_confirmed_none",
+              "pages": [
+                12
+              ],
+              "quotes": [
+                {
+                  "page": 12,
+                  "quote": "We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025) to reduce early-step artifacts. Both techniques are enabled by default and introduce no additional learnable parameters."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
