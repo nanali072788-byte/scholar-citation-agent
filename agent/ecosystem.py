@@ -61,6 +61,28 @@ class _LLMEcosystemOutput(BaseModel):
     decisions: list[_LLMRepoDecision]
 
 
+_NEGATED_ADOPTION_RE = re.compile(
+    r"(?:非其官方代码或衍生|非官方或衍生|并非其衍生|无直接衍生|不属于衍生|与代表作无直接关联)"
+)
+_EXPLICIT_ADOPTION_ACTION_RE = re.compile(
+    r"(?:采用|复现|扩展|改进|基于.+构建|用于生成|作为.+数据|合成样本|微调|集成)"
+)
+
+
+def _normalize_ecosystem_category(
+    category: Literal["official_artifact", "community_derivative_or_adoption", "upstream_dependency_excluded"],
+    rationale_zh: str,
+) -> Literal["official_artifact", "community_derivative_or_adoption", "upstream_dependency_excluded"]:
+    """Prevent self-contradictory `community_derivative_or_adoption` rows whose own rationale denies adoption/derivation."""
+    if (
+        category == "community_derivative_or_adoption"
+        and _NEGATED_ADOPTION_RE.search(rationale_zh)
+        and not _EXPLICIT_ADOPTION_ACTION_RE.search(rationale_zh)
+    ):
+        return "upstream_dependency_excluded"
+    return category
+
+
 def _clean_repo_segment(seg: str) -> str:
     cleaned = seg.strip().rstrip(".,;)]}>\"'”’")
     if cleaned.lower().endswith(".git"):
@@ -464,9 +486,9 @@ async def analyze_open_source_ecosystem_async(
         meta = meta_by_key.get(rk) or {}
         dec = decisions_map.get(rk.lower())
         if dec is not None:
-            cat = dec.category
-            tid = dec.target_work_id if dec.target_work_id in valid_tids else it["target_work_id"]
             why = dec.rationale_zh.strip()
+            cat = _normalize_ecosystem_category(dec.category, why)
+            tid = dec.target_work_id if dec.target_work_id in valid_tids else it["target_work_id"]
         elif gateway is None:
             # Offline/no-LLM fallback: keep only Page 1-2 links directly embedded in target representative work PDFs
             if it["work_role"] != "target" or int(it.get("page") or 99) > 2:

@@ -75,12 +75,14 @@ def build_parser() -> argparse.ArgumentParser:
     replay_p.add_argument("--snapshot", required=True, help="Snapshot ID")
     replay_p.add_argument("--offline", action="store_true", default=True, help="强制断网离线回放")
     replay_p.add_argument("--verify-pdf-slices", action="store_true", default=False, help="同时复验全部 PDF 页哈希与字符切片")
+    replay_p.add_argument("--strict-current-metrics", action="store_true", default=False, help="要求快照也严格匹配当前最新版统计口径（v2）")
     replay_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
     replay_p.add_argument("--cache-dir", type=Path, default=CACHE, help="本地 PDF 缓存目录（默认 data/cache）")
 
     audit_p = sub.add_parser("audit-snapshot", help="离线回放快照并按 content_sha256 逐条复验全部 PDF 证据切片")
     audit_p.add_argument("--study", required=True, help="Study ID")
     audit_p.add_argument("--snapshot", required=True, help="Snapshot ID")
+    audit_p.add_argument("--strict-current-metrics", action="store_true", default=False, help="要求快照也严格匹配当前最新版统计口径（v2）")
     audit_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
     audit_p.add_argument("--cache-dir", type=Path, default=CACHE, help="本地 PDF 缓存目录（默认 data/cache）")
 
@@ -193,18 +195,24 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "replay":
-        res = replay(
-            args.study,
-            args.snapshot,
-            output_root=args.output_root,
-            offline=bool(args.offline),
-            verify_pdf_slices=bool(args.verify_pdf_slices),
-            cache_dir=args.cache_dir,
-        )
+        try:
+            res = replay(
+                args.study,
+                args.snapshot,
+                output_root=args.output_root,
+                offline=bool(args.offline),
+                verify_pdf_slices=bool(args.verify_pdf_slices),
+                cache_dir=args.cache_dir,
+            )
+        except (SnapshotValidationError, PdfSliceVerificationError, FileNotFoundError, ValueError) as exc:
+            print(f"REPLAY_FAILED: {exc}", file=sys.stderr)
+            return 2
         msg = (
             f"study_id={res.study_id} snapshot_id={res.snapshot_id} "
             f"offline={res.offline_enforced} manifest_valid={res.manifest_valid} "
+            f"metrics_schema={res.snapshot_metrics_schema_version} "
             f"coverage_match={res.coverage_matches_snapshot} "
+            f"current_v2_match={res.coverage_matches_current_metrics} "
             f"published_claims={len(res.published_claim_ids)}"
         )
         if res.pdf_audit is not None:
@@ -213,6 +221,20 @@ def main(argv: list[str] | None = None) -> int:
                 f"pdf_pages={res.pdf_audit.total_pages_parsed}"
             )
         print(msg)
+        if res.coverage_diff_fields:
+            print(f"coverage_diff_fields={res.coverage_diff_fields}", file=sys.stderr)
+        if (
+            not res.manifest_valid
+            or not res.coverage_matches_snapshot
+            or (bool(args.strict_current_metrics) and not res.coverage_matches_current_metrics)
+        ):
+            print(
+                f"REPLAY_MISMATCH: manifest_valid={res.manifest_valid} "
+                f"coverage_match={res.coverage_matches_snapshot} "
+                f"current_v2_match={res.coverage_matches_current_metrics}",
+                file=sys.stderr,
+            )
+            return 2
         return 0
 
     if args.command == "audit-snapshot":
@@ -232,13 +254,30 @@ def main(argv: list[str] | None = None) -> int:
         pa = rep.pdf_audit
         print(
             f"study_id={rep.study_id} snapshot_id={rep.snapshot_id} "
-            f"manifest_valid={rep.manifest_valid} coverage_match={rep.coverage_matches_snapshot} "
+            f"manifest_valid={rep.manifest_valid} "
+            f"metrics_schema={rep.snapshot_metrics_schema_version} "
+            f"coverage_match={rep.coverage_matches_snapshot} "
+            f"current_v2_match={rep.coverage_matches_current_metrics} "
             f"published_claims={len(rep.published_claim_ids)} "
             f"unique_pdfs={pa.unique_pdfs_verified}/{pa.unique_pdfs_referenced} "
             f"pages_parsed={pa.total_pages_parsed} "
             f"pdf_slices={pa.verified_pdf_evidences}/{pa.total_pdf_evidences} "
             f"by_kind={pa.verified_by_kind}"
         )
+        if rep.coverage_diff_fields:
+            print(f"coverage_diff_fields={rep.coverage_diff_fields}", file=sys.stderr)
+        if (
+            not rep.manifest_valid
+            or not rep.coverage_matches_snapshot
+            or (bool(args.strict_current_metrics) and not rep.coverage_matches_current_metrics)
+        ):
+            print(
+                f"AUDIT_MISMATCH: manifest_valid={rep.manifest_valid} "
+                f"coverage_match={rep.coverage_matches_snapshot} "
+                f"current_v2_match={rep.coverage_matches_current_metrics}",
+                file=sys.stderr,
+            )
+            return 2
         return 0
 
     if args.command == "run-retraction":

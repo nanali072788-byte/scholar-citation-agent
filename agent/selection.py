@@ -1147,6 +1147,20 @@ def _deduplicate_citing_rows(raw_citing_rows: Sequence[dict[str, Any]]) -> list[
     return deduped
 
 
+def _row_exceeds_citation_cutoff(row: dict[str, Any], cutoff_date: str | None) -> bool:
+    """True iff a candidate citing paper's publication date/year strictly exceeds `citation_cutoff_date`."""
+    if not cutoff_date or len(cutoff_date.strip()) < 4:
+        return False
+    cutoff = cutoff_date.strip()
+    pub_date = str(row.get("publication_date") or "").strip()
+    if len(pub_date) >= 10 and re.match(r"^\d{4}-\d{2}-\d{2}", pub_date):
+        return pub_date[:10] > cutoff[:10]
+    yr = row.get("year")
+    if isinstance(yr, int) and cutoff[:4].isdigit():
+        return yr > int(cutoff[:4])
+    return False
+
+
 def sample_citations_for_target(
     *,
     target_work: Work,
@@ -1159,16 +1173,31 @@ def sample_citations_for_target(
     contract: StudyInputContract,
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
     llm_selected_leads: Sequence[tuple[str, str, str]] | None = None,
+    excluded_citing_work_ids: set[str] | None = None,
 ) -> TargetCitationSamplingPlan:
-    """Deduplicate first, compute multi-label `CandidateFeatures`, then stratify `4 + 4 + 4 = 12`."""
+    """Deduplicate first, apply cutoff/exclusion guards, compute multi-label features, then stratify."""
     snippets_map = shared_snippets_by_citing or {}
     enriched_abs_map = enriched_abstracts_by_citing or {}
     cfg = contract.citation_sampling
+    cutoff_date = contract.scope.citation_cutoff_date
     eff_scholar_names = list(
         scholar_names or [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
     )
+    excl_ids = set(excluded_citing_work_ids or ())
 
-    deduped = _deduplicate_citing_rows(raw_citing_rows)
+    raw_deduped = _deduplicate_citing_rows(raw_citing_rows)
+    cutoff_excluded_cnt = 0
+    blind_excluded_cnt = 0
+    deduped: list[dict[str, Any]] = []
+    for row in raw_deduped:
+        cid = str(row["id"])
+        if cid in excl_ids:
+            blind_excluded_cnt += 1
+            continue
+        if _row_exceeds_citation_cutoff(row, cutoff_date):
+            cutoff_excluded_cnt += 1
+            continue
+        deduped.append(row)
     deduped_ids = {str(r["id"]) for r in deduped}
     llm_lead_rank: dict[str, tuple[int, str, str]] = {}
     for rank_idx, (l_cid, l_role, l_why) in enumerate(llm_selected_leads or ()):
@@ -1199,6 +1228,8 @@ def sample_citations_for_target(
         h_clues: list[str] = []
         for a in authors:
             for h_rec in honor_registry.lookup_candidates(a):
+                if not h_rec.is_publishable_official_evidence():
+                    continue
                 clue = f"{a} ({h_rec.honor})"
                 if clue not in h_clues:
                     h_clues.append(clue)
@@ -1319,11 +1350,28 @@ def sample_citations_for_target(
     picked_h = all_honor[:q_h]
     picked_h_ids = {r.citing_work_id for r in picked_h}
 
+    def _contrib_lead_priority_tier(r: SampledCitationRow) -> int:
+        has_llm = r.citing_work_id in llm_lead_rank
+        has_method_intent = any(
+            it.lower() in {"methodology", "extends"} for it in r.features.s2_intents
+        )
+        has_strong_det = bool(r.features.alias_matches) or has_method_intent
+        has_open = r.features.source_availability in {"trusted_pdf_url", "doi_mappable_open_url"}
+        if has_llm and has_strong_det:
+            return 0
+        if has_strong_det and has_open:
+            return 1
+        if has_llm:
+            return 2
+        return 3
+
     eligible_contrib = sorted(
         [r for r in evaluated_rows if r.features.contribution_leads and r.citing_work_id not in picked_h_ids],
         key=lambda r: (
+            _contrib_lead_priority_tier(r),
             llm_lead_rank[r.citing_work_id][0] if r.citing_work_id in llm_lead_rank else 10_000,
             0 if r.features.source_availability in {"trusted_pdf_url", "doi_mappable_open_url"} else 1,
+            -len(r.features.alias_matches),
             -len(r.features.contribution_leads),
             -r.cited_by_count,
             r.citing_work_id,
@@ -1401,6 +1449,12 @@ def sample_citations_for_target(
             f"contribution_lead 组入选 {len(picked_c)} 篇，余下 {q_c - len(picked_c)} 席由固定种子（seed={cfg.random_seed}）余组确定性补足。"
         )
 
+    enr_audit_out = dict(abstract_enrichment_audit or {})
+    if cutoff_excluded_cnt:
+        enr_audit_out["cutoff_date_excluded_count"] = cutoff_excluded_cnt
+    if blind_excluded_cnt:
+        enr_audit_out["locked_blind_excluded_count"] = blind_excluded_cnt
+
     return TargetCitationSamplingPlan(
         target_work_id=target_work.work_id,
         raw_recalled_count=len(raw_citing_rows),
@@ -1413,7 +1467,7 @@ def sample_citations_for_target(
             "remainder_random": len(pure_rem),
         },
         feature_hit_counts=feature_counts,
-        abstract_enrichment_audit=dict(abstract_enrichment_audit or {}),
+        abstract_enrichment_audit=enr_audit_out,
         strata_fallback_disclosure=fallback_note,
         initial_sample=selected,
         reserve_honor_leads=rem_h,
@@ -1531,17 +1585,25 @@ async def sample_citations_for_target_async(
     honor_registry: HonorAuditRegistry = DEFAULT_HONOR_REGISTRY,
     gateway: LLMGateway | None = None,
     enable_llm_lead_selection: bool = True,
+    excluded_citing_work_ids: set[str] | None = None,
 ) -> TargetCitationSamplingPlan:
     """Async wrapper running 1-shot LLM semantic lead selection (with deterministic ID verification) when online."""
     eff_scholar_names = list(
         scholar_names or [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
     )
+    excl_ids = set(excluded_citing_work_ids or ())
+    filtered_for_llm = [
+        r
+        for r in raw_citing_rows
+        if str(r.get("id") or "") not in excl_ids
+        and not _row_exceeds_citation_cutoff(r, contract.scope.citation_cutoff_date)
+    ]
     llm_leads: list[tuple[str, str, str]] = []
     if gateway is not None and enable_llm_lead_selection:
         llm_leads = await select_citation_leads_with_llm_async(
             target_work=target_work,
             contributions=contributions,
-            raw_citing_rows=raw_citing_rows,
+            raw_citing_rows=filtered_for_llm,
             shared_snippets_by_citing=shared_snippets_by_citing,
             enriched_abstracts_by_citing=enriched_abstracts_by_citing,
             scholar_names=eff_scholar_names,
@@ -1562,6 +1624,7 @@ async def sample_citations_for_target_async(
         contract=contract,
         honor_registry=honor_registry,
         llm_selected_leads=llm_leads or None,
+        excluded_citing_work_ids=excl_ids or None,
     )
 
 

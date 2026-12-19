@@ -578,6 +578,8 @@ def project_semantics_to_legacy(
         action = "compare"
     elif op == "inspired_by" or purpose == "conceptual_or_methodological_inspiration":
         action = "background"
+    elif purpose == "literature_context" and op in {"use", "adapt", "extend"}:
+        action = "background"
     elif purpose in {"dataset_generation", "evaluation_protocol", "resource_or_weights_reuse"}:
         action = "reuse_resource"
     elif op in {"extend", "adapt"} and mod in {"partial_component", "structural_or_architectural"}:
@@ -869,6 +871,10 @@ class VerificationRecord(ExtensibleModel):
     evidence_ids: list[str] = Field(default_factory=list)
     counterexample: str | None = None
     round_index: int = Field(default=1, ge=1)
+    evaluated_subject: str | None = None
+    evaluation_phrase_verbatim: str | None = None
+    evaluation_subject_alignment: str | None = None
+    gate_action: str | None = None
 
 
 RecordStatus = Literal[

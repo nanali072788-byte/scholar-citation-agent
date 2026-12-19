@@ -147,7 +147,7 @@ def build_html(
       <div class="mono" style="color:#cbd5e1;font-size:11.5px;" id="progressText">加载中...</div>
     </div>
     <div class="controls">
-      <input type="text" id="adjudicatorId" placeholder="标注/仲裁人 ID (如 adj_human_1)" value="human_adjudicator_1" style="width:190px;" />
+      <input type="text" id="adjudicatorId" placeholder="标注/仲裁人 ID (必填，如 adj_human_1)" value="" style="width:220px;" />
       <label style="margin:0;color:#fff;cursor:pointer;" class="btn-ghost">
         导入已有 JSON <input type="file" id="importFile" accept=".json" style="display:none;" />
       </label>
@@ -192,7 +192,7 @@ def build_html(
     return {{ action, sentiment }};
   }}
 
-  let state = {{ adjudicator_id: "human_adjudicator_1", items: {{}} }};
+  let state = {{ adjudicator_id: "", items: {{}} }};
   try {{
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) state = JSON.parse(saved);
@@ -211,7 +211,7 @@ def build_html(
   }}
 
   const adjInput = document.getElementById("adjudicatorId");
-  adjInput.value = state.adjudicator_id || "human_adjudicator_1";
+  adjInput.value = state.adjudicator_id || "";
   adjInput.addEventListener("input", () => {{ state.adjudicator_id = adjInput.value.trim(); saveState(); }});
 
   document.getElementById("protocolRule").textContent = DATA.protocol_rule || "";
@@ -382,12 +382,61 @@ def build_html(
   }}
 
   document.getElementById("exportBtn").addEventListener("click", () => {{
-    const adjId = (state.adjudicator_id || "human_adjudicator_1").trim();
-    if (!adjId) {{ alert("请填写标注/仲裁人 ID！"); return; }}
+    const adjId = (state.adjudicator_id || "").trim();
+    if (!adjId) {{ alert("请先填写标注/仲裁人 ID（不可留空）！"); return; }}
+
+    const unreviewed = [];
+    const missingZeroRationale = [];
+    const missingEvidenceLoc = [];
+    const pageOnlyClaims = [];
+    for (const it of DATA.items) {{
+      const lm = it.locked_material || {{}};
+      const readable = Boolean(lm.readable_for_annotation) && lm.access_status === "ok";
+      if (!readable) continue;
+      const st = state.items[it.edge_id] || {{ reviewed: false, claims: [], rationale: "" }};
+      if (!st.reviewed) {{
+        unreviewed.push("#" + it.item_index + " " + it.citing_work_id);
+        continue;
+      }}
+      const claims = st.claims || [];
+      if (claims.length === 0 && (st.rationale || "").trim().length < 5) {{
+        missingZeroRationale.push("#" + it.item_index + " " + it.citing_work_id);
+      }}
+      claims.forEach((cl, idx) => {{
+        const pages = (cl.pages_csv || "").split(/[,\\s]+/).map(s => parseInt(s, 10)).filter(n => Number.isInteger(n) && n >= 1);
+        const q = (cl.quote || "").trim();
+        if (pages.length === 0 && !q) {{
+          missingEvidenceLoc.push("#" + it.item_index + " 主张#" + (idx + 1));
+        }} else if (pages.length > 0 && !q) {{
+          pageOnlyClaims.push("#" + it.item_index + " 主张#" + (idx + 1));
+        }}
+      }});
+    }}
+    if (unreviewed.length > 0) {{
+      alert("拒绝导出：仍有 " + unreviewed.length + " 篇可读论文未勾选「已完成本篇核查」：\\n" + unreviewed.slice(0, 8).join("、"));
+      return;
+    }}
+    if (missingZeroRationale.length > 0) {{
+      alert("拒绝导出：以下可读论文无主张单元，请填写不少于 5 字的仲裁说明（如未检出正文引用原因）：\\n" + missingZeroRationale.slice(0, 8).join("、"));
+      return;
+    }}
+    if (missingEvidenceLoc.length > 0) {{
+      alert("拒绝导出：以下主张单元缺少证据页码与原文短引（至少填一项）：\\n" + missingEvidenceLoc.slice(0, 8).join("、"));
+      return;
+    }}
+    if (pageOnlyClaims.length > 0) {{
+      const proceed = confirm(
+        "提示：有 " + pageOnlyClaims.length + " 条主张仅填写了页码、未填写原文逐字短引（" +
+        pageOnlyClaims.slice(0, 6).join("、") +
+        "）。评测报告会将这些条目单独归入 page_only 粒度（不计入 span_or_quote 精确对齐）。\\n\\n点击「取消」返回补充逐字短引，或点击「确定」继续导出。"
+      );
+      if (!proceed) return;
+    }}
+
     const outItems = DATA.items.map(it => {{
       const lm = it.locked_material || {{}};
       const readable = Boolean(lm.readable_for_annotation) && lm.access_status === "ok";
-      const st = state.items[it.edge_id] || {{ claims: [], rationale: "" }};
+      const st = state.items[it.edge_id] || {{ reviewed: !readable, claims: [], rationale: "" }};
       const units = readable ? (st.claims || []).map(cl => {{
         const proj = projectSemantics(cl);
         const pages = (cl.pages_csv || "").split(/[,\\s]+/).map(s => parseInt(s, 10)).filter(n => Number.isInteger(n) && n >= 1);
@@ -421,6 +470,7 @@ def build_html(
         locked_material: lm,
         adjudicated_gold: {{
           adjudicator_id: adjId,
+          reviewed: Boolean(st.reviewed),
           readable: readable,
           coverage_loss: !readable,
           gold_claim_units: units,
@@ -469,7 +519,7 @@ def build_html(
             quote: ((u.evidence_quotes || [])[0]) || u.quote || ""
           }}));
           state.items[row.edge_id] = {{
-            reviewed: true,
+            reviewed: Boolean(ag.reviewed),
             rationale: ag.adjudication_rationale || "",
             claims: units
           }};

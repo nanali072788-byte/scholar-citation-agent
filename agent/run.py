@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 from typing import Any, Callable, Literal, Sequence
 
@@ -71,6 +73,9 @@ from .investigator import InvestigationResult, TurnTelemetry, investigate_paper
 from .ledger import StudyLedger
 from .llm import EndpointConfig, GatewayConfig, LLMGateway
 from .metrics import (
+    CURRENT_METRICS_SCHEMA_VERSION,
+    METRICS_SCHEMA_V1,
+    MetricsSchemaVersion,
     build_study_fact_table,
     compute_supplement_diagnostic,
     is_explicit_target_positive_evaluation,
@@ -154,7 +159,11 @@ class ReplayVerificationResult(StrictModel):
     snapshot_id: str
     offline_enforced: bool = True
     manifest_valid: bool = True
+    snapshot_metrics_schema_version: str = METRICS_SCHEMA_V1
+    current_metrics_schema_version: str = CURRENT_METRICS_SCHEMA_VERSION
     coverage_matches_snapshot: bool = True
+    coverage_matches_current_metrics: bool = True
+    coverage_diff_fields: dict[str, dict[str, Any]] = Field(default_factory=dict)
     published_claim_ids: list[str] = Field(default_factory=list)
     published_attribution_ids: list[str] = Field(default_factory=list)
     published_report_item_ids: list[str] = Field(default_factory=list)
@@ -218,6 +227,19 @@ def build_gateway_config(contract: StudyInputContract) -> GatewayConfig:
             timeout_seconds=float(m.timeout_seconds),
         )
 
+    l4_url = os.getenv("L4_VERIFIER_BASE_URL")
+    l4_key = os.getenv("L4_VERIFIER_API_KEY")
+    l4_model = os.getenv("L4_VERIFIER_MODEL")
+    l4_cfg: EndpointConfig | None = None
+    if l4_url or l4_key or l4_model:
+        l4_cfg = EndpointConfig(
+            base_url=l4_url or text_url,
+            api_key=l4_key or text_key,
+            model_name=l4_model or text_model,
+            rpm_limit=eff_rpm,
+            timeout_seconds=float(m.timeout_seconds),
+        )
+
     thinking = dict(m.thinking_by_role)
     for aux_role in (
         "biblio_resolver",
@@ -227,6 +249,9 @@ def build_gateway_config(contract: StudyInputContract) -> GatewayConfig:
         "honor_verifier",
         "scholar_compiler",
         "ecosystem_analyst",
+        "l4_verifier_fill",
+        "l4_verifier_eval_fill",
+        "l4_verifier_rewrite",
         "vision",
     ):
         thinking.setdefault(aux_role, False)
@@ -250,6 +275,7 @@ def build_gateway_config(contract: StudyInputContract) -> GatewayConfig:
     return GatewayConfig(
         text=text_cfg,
         vision=vision_cfg,
+        l4_verifier=l4_cfg,
         temperature=m.temperature,
         thinking_by_role=thinking,
     )
@@ -293,6 +319,135 @@ def _build_audit_index(doc: ParsedPaperDocument, source_url: str | None) -> Audi
 # ---------------------------------------------------------------------------
 # Shared Clean Edge Investigation Coordinator (reused by run / blind_eval / experiments)
 # ---------------------------------------------------------------------------
+
+
+def _date_range_from_arxiv_id(raw_arxiv: str | None) -> DateRange | None:
+    """Convert an arXiv identifier like `2410.06885` or `arXiv:2410.06885v1` into a conservative month bound."""
+    if not raw_arxiv:
+        return None
+    m = re.search(r"(\d{4})\.\d{4,5}", str(raw_arxiv))
+    if not m:
+        return None
+    yymm = m.group(1)
+    yr = 2000 + int(yymm[:2])
+    mo = int(yymm[2:4])
+    if not (1 <= mo <= 12):
+        return None
+    last_day = (
+        31
+        if mo in {1, 3, 5, 7, 8, 10, 12}
+        else (30 if mo in {4, 6, 9, 11} else (29 if yr % 4 == 0 else 28))
+    )
+    return DateRange(
+        date_from=f"{yr:04d}-{mo:02d}-01",
+        date_to=f"{yr:04d}-{mo:02d}-{last_day:02d}",
+        date_basis="month_bound",
+    )
+
+
+DEFAULT_BLIND_EXCLUSION_MANIFEST_PATH = (
+    REPO_ROOT / "agent" / "config" / "blind_set_exclusion_manifest.json"
+)
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _safe_rel_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except Exception:
+        return path.name
+
+
+def load_blind_set_isolation_audit(
+    output_root: Path,
+    *,
+    fallback_manifest_path: Path | None = DEFAULT_BLIND_EXCLUSION_MANIFEST_PATH,
+) -> tuple[dict[str, set[str]], dict[str, Any]]:
+    """Load locked blind-test citing IDs with strict fail-fast validation & structured audit metadata.
+
+    Search order:
+    1. `<output_root>/p2_semantics/blind_material_lock_27.json` (physical lock)
+    2. `outputs/p2_semantics/blind_material_lock_27.json` (default physical lock)
+    3. `agent/config/blind_set_exclusion_manifest.json` (Git-tracked zero-prediction exclusion manifest)
+
+    If a candidate file exists on disk but is corrupt/malformed, raises `ValueError` instead of
+    silently falling back to an empty exclusion set.
+    """
+    candidates: list[tuple[Path, str]] = [
+        (output_root / "p2_semantics" / "blind_material_lock_27.json", "physical_lock"),
+        (DEFAULT_OUTPUTS_DIR / "p2_semantics" / "blind_material_lock_27.json", "physical_lock"),
+    ]
+    if fallback_manifest_path is not None:
+        candidates.append((fallback_manifest_path, "git_exclusion_manifest"))
+
+    seen_resolved: set[Path] = set()
+    for lp, kind in candidates:
+        res_p = lp.resolve()
+        if res_p in seen_resolved or not lp.is_file():
+            continue
+        seen_resolved.add(res_p)
+        raw_bytes = lp.read_bytes()
+        try:
+            doc = json.loads(raw_bytes.decode("utf-8"))
+        except Exception as exc:
+            raise ValueError(f"Corrupt blind-set exclusion file {lp.name}: {exc}") from exc
+        if not isinstance(doc, dict) or not isinstance(doc.get("items"), list) or not doc["items"]:
+            raise ValueError(f"Malformed blind-set exclusion file {lp.name}: missing non-empty `items` list.")
+
+        out: dict[str, set[str]] = {}
+        edge_cnt = 0
+        for idx, item in enumerate(doc["items"]):
+            if not isinstance(item, dict):
+                raise ValueError(f"Malformed entry at items[{idx}] in {lp.name}.")
+            tid = str(item.get("target_work_id") or "").strip()
+            cid = str(item.get("citing_work_id") or "").strip()
+            if not tid or not cid:
+                raise ValueError(f"Missing target_work_id/citing_work_id at items[{idx}] in {lp.name}.")
+            out.setdefault(tid, set()).add(cid)
+            edge_cnt += 1
+
+        if kind == "physical_lock":
+            lock_sha = hashlib.sha256(raw_bytes).hexdigest()
+        else:
+            lock_sha = str(doc.get("source_lock_manifest_sha256") or "").strip()
+            if not _HEX64_RE.fullmatch(lock_sha):
+                raise ValueError(
+                    f"Malformed Git exclusion manifest {lp.name}: invalid `source_lock_manifest_sha256` ({lock_sha!r})."
+                )
+
+        audit = {
+            "enabled": True,
+            "lock_source": _safe_rel_path(lp),
+            "lock_source_kind": kind,
+            "lock_manifest_sha256": lock_sha,
+            "locked_citing_edges_total": edge_cnt,
+            "locked_citing_ids_by_target_counts": {t: len(s) for t, s in sorted(out.items())},
+            "excluded_candidates_by_target": {},
+            "excluded_candidates_total": 0,
+            "historical_contact_disclosure": (
+                "本次正式运行严格剔除全部 27 条锁定盲测引用边；早期版本快照在锁定清单生成前曾接触部分同源文献，"
+                "正式盲测结论仅以冻结锁之后的独立 blind_eval 为准。"
+            ),
+        }
+        return out, audit
+
+    return {}, {
+        "enabled": False,
+        "lock_source": None,
+        "lock_source_kind": "none_found",
+        "lock_manifest_sha256": None,
+        "locked_citing_edges_total": 0,
+        "locked_citing_ids_by_target_counts": {},
+        "excluded_candidates_by_target": {},
+        "excluded_candidates_total": 0,
+        "historical_contact_disclosure": "未检测到锁定盲测隔离清单。",
+    }
+
+
+def _load_locked_blind_citing_ids_by_target(output_root: Path) -> dict[str, set[str]]:
+    """Load physically locked or Git-tracked blind-test citing work IDs per target."""
+    by_target, _audit = load_blind_set_isolation_audit(output_root)
+    return by_target
 
 
 def _infer_target_preprint_range_from_binding(
@@ -524,7 +679,7 @@ async def investigate_edge_clean(
     )
     if (
         binding.status == "bound"
-        and out_edge.chronology in {"invalid_order", "unknown"}
+        and out_edge.chronology in {"invalid_order", "undetermined"}
         and target_preprint_range is None
     ):
         inferred_pre = _infer_target_preprint_range_from_binding(binding, target_work)
@@ -682,6 +837,7 @@ async def investigate_edge_clean(
             citing=citing_work,
             doc=doc,
             gateway=gateway,
+            aliases=aliases,
         )
     else:
         # Ablation Group C (`autonomous_no_verifier`): deterministic projection only, zero L4 calls
@@ -805,9 +961,33 @@ async def investigate_edge_clean(
                     reason=vc.l4_reason or "l4_checked",
                     evidence_ids=body_ev_ids,
                     round_index=1,
+                    evaluated_subject=vc.evaluated_subject,
+                    evaluation_phrase_verbatim=vc.evaluation_phrase_verbatim,
+                    evaluation_subject_alignment=vc.evaluation_subject_alignment,
+                    gate_action=vc.evaluation_gate_action,
                 )
             )
-            if vc.l4_verdict == "RESTRICT_SCOPE" and vc.approved and vc.l4_revision_applied:
+            if vc.evaluation_gate_action in {
+                "l4_evaluation_gate_downgrade",
+                "l4_evaluation_incomplete",
+                "l4_pure_evaluate_rejected",
+            }:
+                review_records.append(
+                    VerificationRecord(
+                        target_object_id=claim_id,
+                        layer="L4_semantic",
+                        check_name=vc.evaluation_gate_action,
+                        verdict="SUPPORTED" if vc.approved else "REJECT",
+                        reason=vc.evaluation_gate_reason or vc.evaluation_gate_action,
+                        evidence_ids=body_ev_ids,
+                        round_index=2,
+                        evaluated_subject=vc.evaluated_subject,
+                        evaluation_phrase_verbatim=vc.evaluation_phrase_verbatim,
+                        evaluation_subject_alignment=vc.evaluation_subject_alignment,
+                        gate_action=vc.evaluation_gate_action,
+                    )
+                )
+            elif vc.l4_verdict == "RESTRICT_SCOPE" and vc.approved and vc.l4_revision_applied:
                 review_records.append(
                     VerificationRecord(
                         target_object_id=claim_id,
@@ -817,12 +997,16 @@ async def investigate_edge_clean(
                         reason="Applied L4 RESTRICT_SCOPE revised_semantics and revised_statement_zh.",
                         evidence_ids=body_ev_ids,
                         round_index=2,
+                        evaluated_subject=vc.evaluated_subject,
+                        evaluation_phrase_verbatim=vc.evaluation_phrase_verbatim,
+                        evaluation_subject_alignment=vc.evaluation_subject_alignment,
+                        gate_action=vc.evaluation_gate_action,
                     )
                 )
             _add_event(
                 "model",
                 "l4_falsification",
-                f"claim={claim_id} verdict={vc.l4_verdict} approved={vc.approved}",
+                f"claim={claim_id} verdict={vc.l4_verdict} approved={vc.approved} gate={vc.evaluation_gate_action or 'none'}",
                 result_ids=[claim_id],
                 cost={
                     "prompt_tokens": vc.l4_prompt_tokens,
@@ -1085,6 +1269,7 @@ async def run_study_async(
         sampling_plans: dict[str, TargetCitationSamplingPlan] = {}
         upstream_index_totals: dict[str, int] = {}
         raw_citing_by_target: dict[str, dict[str, dict[str, Any]]] = {}
+        recorded_upstream_run_ids: list[str] = []
         supplement_already_frozen = False
 
         frozen_sampling_records = (
@@ -1133,10 +1318,13 @@ async def run_study_async(
                     },
                     "upstream_index_totals": upstream_index_totals,
                     "raw_citing_by_target": raw_citing_by_target,
+                    "upstream_run_ids": recorded_upstream_run_ids,
+                    "blind_set_isolation": blind_set_isolation_audit,
                     "supplement_decided": supplement_decided,
                 },
             )
 
+        blind_set_isolation_audit: dict[str, Any] | None = None
         if isinstance(frozen_st, dict) and frozen_st.get("selection_plan") and frozen_st.get("sampling_plans"):
             selection_plan = RepresentativeSelectionPlan.model_validate(frozen_st["selection_plan"])
             for tid, w_obj in (frozen_st.get("target_works") or {}).items():
@@ -1166,6 +1354,14 @@ async def run_study_async(
                 str(tid): {str(cid): dict(crow) for cid, crow in (cmap or {}).items()}
                 for tid, cmap in (frozen_st.get("raw_citing_by_target") or {}).items()
             }
+            recorded_upstream_run_ids = [
+                str(x) for x in (frozen_st.get("upstream_run_ids") or []) if str(x).strip()
+            ]
+            blind_set_isolation_audit = (
+                dict(frozen_st["blind_set_isolation"])
+                if isinstance(frozen_st.get("blind_set_isolation"), dict)
+                else None
+            )
             supplement_already_frozen = bool(frozen_st.get("supplement_decided"))
         else:
             # ── Stage 1: Author Disambiguation & Representative Work Selection ──
@@ -1205,10 +1401,21 @@ async def run_study_async(
                         else None
                     )
                 )
+                seed_meta = adapter.get_seed_metadata(tid)
+                seed_arxiv = (
+                    t_work.source_ids.get("arxiv")
+                    or t_raw.get("arxiv_id")
+                    or seed_meta.get("arxiv_id")
+                )
+                if seed_arxiv and not t_work.source_ids.get("arxiv"):
+                    t_work = t_work.model_copy(
+                        update={"source_ids": {**t_work.source_ids, "arxiv": str(seed_arxiv)}}
+                    )
+                    works_map[tid] = t_work
                 t_pre_range = (
                     t_acq.version.date_range
                     if (t_acq.version and t_acq.version.publication_stage == "preprint")
-                    else None
+                    else _date_range_from_arxiv_id(str(seed_arxiv) if seed_arxiv else None)
                 )
                 target_ranges[tid] = (t_pub_range, t_pre_range)
 
@@ -1223,11 +1430,23 @@ async def run_study_async(
                 target_evs_by_target[tid] = t_evs
 
             # ── Stage 3: Stratified Sampling, Material Acquisition & Concurrent Investigation ──
+            if exp_spec.formal_report_eligible:
+                locked_blind_by_target, blind_set_isolation_audit = load_blind_set_isolation_audit(eff_out_root)
+            else:
+                locked_blind_by_target = {}
+                blind_set_isolation_audit = None
+            excluded_by_target: dict[str, int] = {}
             for tid in selection_plan.selected_work_ids:
                 c_res = adapter.get_citations(tid, limit=contract.citation_sampling.per_seed_query_limit)
                 raw_cits = list(c_res.get("citing") or [])
                 upstream_index_totals[tid] = int(c_res.get("index_total") or len(raw_cits))
                 shared_snips = adapter.load_shared_snippets_by_citing(tid)
+                # Refresh target preprint range if `get_citations` hydrated `seed.arxiv_id` from session/shared bundle
+                if target_ranges.get(tid, (None, None))[1] is None:
+                    late_seed = adapter.get_seed_metadata(tid)
+                    late_pre = _date_range_from_arxiv_id(late_seed.get("arxiv_id"))
+                    if late_pre is not None:
+                        target_ranges[tid] = (target_ranges[tid][0], late_pre)
 
                 abs_enr = enrich_citing_candidates_abstracts(
                     raw_cits,
@@ -1237,6 +1456,11 @@ async def run_study_async(
                     study_id=eff_study_id,
                 )
                 raw_citing_by_target[tid] = {str(r["id"]): r for r in raw_cits if r.get("id")}
+                locked_for_t = locked_blind_by_target.get(tid) or set()
+                if locked_for_t:
+                    excluded_by_target[tid] = len({str(r["id"]) for r in raw_cits if r.get("id")} & locked_for_t)
+                else:
+                    excluded_by_target[tid] = 0
                 sampling_plans[tid] = await sample_citations_for_target_async(
                     target_work=works_map[tid],
                     contributions=contribs_by_target[tid],
@@ -1249,7 +1473,12 @@ async def run_study_async(
                     honor_registry=honor_registry,
                     gateway=gateway if eff_allow_net else None,
                     enable_llm_lead_selection=eff_allow_net,
+                    excluded_citing_work_ids=locked_for_t or None,
                 )
+            if blind_set_isolation_audit is not None:
+                blind_set_isolation_audit["excluded_candidates_by_target"] = excluded_by_target
+                blind_set_isolation_audit["excluded_candidates_total"] = sum(excluded_by_target.values())
+            recorded_upstream_run_ids = adapter.get_recorded_upstream_run_ids()
             _persist_frozen_sampling_state(supplement_decided=False)
 
         edges_list: list[CitationEdge] = []
@@ -1597,12 +1826,14 @@ async def run_study_async(
 
         snapshot_id = datetime.now(timezone.utc).strftime("snap_%Y%m%dT%H%M%SZ")
         src_sha, _ = compute_agent_source_sha256()
+        actual_llm_usage = ledger.summarize_actual_llm_usage(eff_study_id)
+        eff_upstream_ids = recorded_upstream_run_ids or adapter.get_recorded_upstream_run_ids()
         snap_dir = export_frozen_snapshot(
             output_root=eff_out_root,
             study_id=eff_study_id,
             snapshot_id=snapshot_id,
             git_commit=current_git_commit(),
-            upstream_run_ids=[str(adapter.load_shared_metadata().get("run_id") or "shared_bundle")],
+            upstream_run_ids=eff_upstream_ids,
             prompt_sha256=prompt_bundle_sha256(),
             prompt_components_sha256=prompt_components_sha256(),
             contract=contract,
@@ -1624,6 +1855,10 @@ async def run_study_async(
             agent_source_sha256=src_sha,
             extra_manifest_meta=exp_cfg["extra_manifest_meta"],
             ecosystem_data=ecosystem_data,
+            effective_model_name=gw_cfg.text.model_name,
+            effective_vision_model_name=gw_cfg.effective_vision.model_name,
+            actual_model_usage=actual_llm_usage,
+            blind_set_isolation=blind_set_isolation_audit,
         )
 
         return StudyRunSummary(
@@ -1719,6 +1954,16 @@ def replay(
             for r in (cov_json.get("per_representative_work") or [])
         }
         works_map = {w.work_id: w for w in ev_bundle.works}
+        raw_snap_ver = str(
+            cov_json.get("metrics_schema_version")
+            or manifest.get("metrics_schema_version")
+            or METRICS_SCHEMA_V1
+        )
+        snap_metrics_ver: MetricsSchemaVersion = (
+            CURRENT_METRICS_SCHEMA_VERSION
+            if raw_snap_ver == CURRENT_METRICS_SCHEMA_VERSION
+            else METRICS_SCHEMA_V1
+        )
         recomputed_cov = compute_coverage_summary(
             study_id=study_id,
             snapshot_id=snapshot_id,
@@ -1733,8 +1978,43 @@ def replay(
             events=events,
             include_extended_metrics="stratified_fact_summary" in cov_json,
             checked_catalogs_override=(cov_json.get("identity_catalog_audit") or {}).get("checked_catalogs"),
+            metrics_schema_version=snap_metrics_ver,
         )
-        cov_match = recomputed_cov.get("global_summary") == cov_json.get("global_summary")
+        saved_gs = cov_json.get("global_summary") or {}
+        recomp_gs = recomputed_cov.get("global_summary") or {}
+        cov_match = recomp_gs == saved_gs
+
+        if snap_metrics_ver != CURRENT_METRICS_SCHEMA_VERSION:
+            recomputed_cov_cur = compute_coverage_summary(
+                study_id=study_id,
+                snapshot_id=snapshot_id,
+                selected_target_ids=selected_ids,
+                works_map=works_map,
+                sampling_plans=sampling_plans,
+                upstream_index_totals=upstream_totals,
+                edges=ev_bundle.edges,
+                publication=recomputed_pub,
+                versions=ev_bundle.versions,
+                evidences=ev_bundle.evidence,
+                events=events,
+                include_extended_metrics="stratified_fact_summary" in cov_json,
+                checked_catalogs_override=(cov_json.get("identity_catalog_audit") or {}).get("checked_catalogs"),
+                metrics_schema_version=CURRENT_METRICS_SCHEMA_VERSION,
+            )
+            cur_gs = recomputed_cov_cur.get("global_summary") or {}
+            cov_match_cur = cur_gs == saved_gs
+            diff_fields = {
+                k: {"snapshot": saved_gs.get(k), "current_v2": cur_gs.get(k)}
+                for k in sorted(set(saved_gs) | set(cur_gs))
+                if saved_gs.get(k) != cur_gs.get(k)
+            }
+        else:
+            cov_match_cur = cov_match
+            diff_fields = {
+                k: {"snapshot": saved_gs.get(k), "recomputed": recomp_gs.get(k)}
+                for k in sorted(set(saved_gs) | set(recomp_gs))
+                if saved_gs.get(k) != recomp_gs.get(k)
+            }
 
         pdf_audit: SnapshotPdfAuditResult | None = None
         if verify_pdf_slices:
@@ -1752,7 +2032,11 @@ def replay(
             snapshot_id=snapshot_id,
             offline_enforced=offline,
             manifest_valid=True,
+            snapshot_metrics_schema_version=snap_metrics_ver,
+            current_metrics_schema_version=CURRENT_METRICS_SCHEMA_VERSION,
             coverage_matches_snapshot=cov_match,
+            coverage_matches_current_metrics=cov_match_cur,
+            coverage_diff_fields=diff_fields,
             published_claim_ids=recomputed_pub.published_claim_ids,
             published_attribution_ids=recomputed_pub.published_attribution_ids,
             published_report_item_ids=recomputed_pub.published_report_item_ids,

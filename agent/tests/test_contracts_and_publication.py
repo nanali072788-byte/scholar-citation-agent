@@ -79,6 +79,26 @@ class TestContractsAndPublication(unittest.TestCase):
             self.assertEqual(sent, "neutral")
             self.assertIsNone(stgt)
 
+    def test_project_semantics_literature_context_never_projects_to_adopt_or_extend(self) -> None:
+        for op in ("use", "adapt", "extend"):
+            sem = CitationSemantics(
+                object="TargetMethod",
+                operation="adapt" if op == "extend" else op,  # type: ignore[arg-type]
+                purpose="literature_context",
+                modification="partial_component" if op != "use" else "not_applicable",
+            )
+            act, sent, _ = project_semantics_to_legacy(sem, raw_operation=op)
+            self.assertEqual(act, "background", msg=f"op={op} with literature_context must project to background")
+            self.assertEqual(sent, "neutral")
+        # Ensure experimental_baseline still cleanly projects to compare
+        cmp_sem = CitationSemantics(
+            object="TargetMethod",
+            operation="compare",
+            purpose="experimental_baseline",
+            modification="not_applicable",
+        )
+        self.assertEqual(project_semantics_to_legacy(cmp_sem)[0], "compare")
+
     def test_dnf_report_item_keeps_winning_branch_when_first_branch_retracted(self) -> None:
         evs = [
             _make_ev("e_contrib", "work_contribution", work_id="W1", version_id="tv1"),

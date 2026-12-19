@@ -62,7 +62,22 @@ class AuthoritativeHonorRecord(StrictModel):
     awarded_at: str | None = None
     source_url: str
     source_locator: str
-    checked_at: str = "2026-12-15"
+    verbatim_quote: str = ""
+    fact_summary: str = ""
+    official_quote: str = ""
+    quote_verified_against_source: bool = False
+    source_page_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    verification_status: Literal["verified_official", "candidate_lead_only"] = "verified_official"
+    checked_at: str = "2026-12-18"
+
+    def is_publishable_official_evidence(self) -> bool:
+        """True iff this registry entry is explicitly verified against an official URL with a real verbatim quote."""
+        return (
+            self.verification_status == "verified_official"
+            and bool(self.source_url and self.source_url.strip().startswith(("https://", "http://")))
+            and self.quote_verified_against_source is True
+            and len(self.verbatim_quote.strip()) >= 15
+        )
 
 
 def strip_diacritics(text: str) -> str:
@@ -291,26 +306,41 @@ def audit_person_attributions_for_version(
             candidate_matched_cnt += 1
 
         verified_record: AuthoritativeHonorRecord | None = None
+        unverified_candidate_rec: AuthoritativeHonorRecord | None = None
         for rec in honor_matches:
             if (
                 not rec.affiliation_keywords
                 or any(strip_diacritics(kw).lower() in p1_low for kw in rec.affiliation_keywords)
                 or printed_fellow
             ):
-                verified_record = rec
-                break
+                if rec.is_publishable_official_evidence():
+                    verified_record = rec
+                    break
+                if unverified_candidate_rec is None:
+                    unverified_candidate_rec = rec
 
         if honor_matches and verified_record is None and not printed_fellow:
-            ambiguities.append(
-                {
-                    "author_name": author_name,
-                    "reason": "homonym_or_uncorroborated_affiliation_on_pdf_page1",
-                    "candidate_honors": [r.honor for r in honor_matches],
-                    "expected_affiliations": [
-                        kw for r in honor_matches for kw in r.affiliation_keywords
-                    ],
-                }
-            )
+            if unverified_candidate_rec is not None:
+                ambiguities.append(
+                    {
+                        "author_name": author_name,
+                        "reason": "candidate_lead_only_missing_verified_official_quote",
+                        "candidate_honors": [unverified_candidate_rec.honor],
+                        "expected_affiliations": list(unverified_candidate_rec.affiliation_keywords),
+                        "source_locator": unverified_candidate_rec.source_locator,
+                    }
+                )
+            else:
+                ambiguities.append(
+                    {
+                        "author_name": author_name,
+                        "reason": "homonym_or_uncorroborated_affiliation_on_pdf_page1",
+                        "candidate_honors": [r.honor for r in honor_matches],
+                        "expected_affiliations": [
+                            kw for r in honor_matches for kw in r.affiliation_keywords
+                        ],
+                    }
+                )
 
         if verified_record is None and not printed_fellow:
             if author_name not in extra_requested_names:
@@ -440,14 +470,19 @@ def audit_person_attributions_for_version(
                     retrieved_at=verified_record.checked_at,
                     locator=EvidenceLocator(
                         kind="web_snapshot",
+                        url=verified_record.source_url,
                         note=verified_record.source_locator,
                     ),
-                    quote=(
-                        f"{verified_record.canonical_name} — {verified_record.honor}"
-                        + (f" ({verified_record.awarded_at})" if verified_record.awarded_at else "")
-                    ),
+                    quote=verified_record.verbatim_quote.strip(),
                     verified=True,
-                    metadata={"awarded_at": verified_record.awarded_at},
+                    metadata={
+                        "awarded_at": verified_record.awarded_at,
+                        "verification_status": verified_record.verification_status,
+                        "official_source_locator": verified_record.source_locator,
+                        "fact_summary": verified_record.fact_summary,
+                        "quote_type": "verbatim_official_quote",
+                        "source_page_sha256": verified_record.source_page_sha256,
+                    },
                 )
             )
 
@@ -725,6 +760,7 @@ async def verify_core_authors_online_honors_async(
     allow_network: bool = False,
     cache_dir: Path = CACHE,
     session_cache: dict[str, dict[str, Any]] | None = None,
+    max_online_queries_per_study: int = 12,
     http_get: Callable[..., Any] | None = None,
     http_post: Callable[..., Any] | None = None,
 ) -> tuple[list[Evidence], list[PersonAttribution], EdgeIdentityAuditSummary, int]:
@@ -796,10 +832,20 @@ async def verify_core_authors_online_honors_async(
                     cached_entry = None
 
         if cached_entry is None:
+            # Cap study-wide online honor queries so unindexed authors never exhaust shared external_queries quota
+            if session_cache is not None:
+                study_q_meta = session_cache.get("__meta_online_queries__")
+                current_study_q = int((study_q_meta or {}).get("count", 0)) if isinstance(study_q_meta, dict) else 0
+            else:
+                current_study_q = queries_made
+            if current_study_q >= max_online_queries_per_study:
+                break
             if ledger is not None and study_id is not None:
                 if not ledger.record_external_usage(study_id, external_queries=1):
                     break
             queries_made += 1
+            if session_cache is not None:
+                session_cache["__meta_online_queries__"] = {"count": current_study_q + 1}
             sources = await asyncio.to_thread(
                 fetch_author_honor_evidence_bundle,
                 author_name,

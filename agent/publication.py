@@ -921,10 +921,25 @@ def evaluate(
     for c in evaluated_claims:
         if c.status != "published":
             continue
+        has_explicit_target_praise = (
+            c.sentiment == "positive"
+            and (
+                (
+                    c.semantics is not None
+                    and c.semantics.evaluation is not None
+                    and c.semantics.evaluation.polarity == "positive"
+                    and c.semantics.evaluation.target == "target_work"
+                )
+                or (c.semantics is None and bool(c.sentiment_target and c.sentiment_target.strip()))
+            )
+        )
         is_positive_substantive = (
-            c.action in POSITIVE_SUBSTANTIVE_ACTIONS
-            and c.sentiment in {"positive", "descriptive", "neutral"}
-            and not (c.action == "evaluate" and c.sentiment != "positive")
+            (
+                c.action in POSITIVE_SUBSTANTIVE_ACTIONS
+                and c.sentiment in {"positive", "descriptive", "neutral"}
+                and not (c.action == "evaluate" and c.sentiment != "positive")
+            )
+            or has_explicit_target_praise
         )
         if is_positive_substantive:
             substantive_positive_claim_ids.append(c.claim_id)

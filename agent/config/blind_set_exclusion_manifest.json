@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "artifact_kind": "blind_set_exclusion_manifest",
+  "source_lock_manifest_path": "outputs/p2_semantics/blind_material_lock_27.json",
+  "source_lock_manifest_sha256": "abf5a1266a40afad8a52871752e89537ed6dacb59bb05d42f575bb395f568a06",
+  "predictions_included": false,
+  "human_labels_included": false,
+  "total_excluded_edges": 27,
+  "items": [
+    {
+      "edge_id": "edge:W4412945617<-W4409051416",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4409051416"
+    },
+    {
+      "edge_id": "edge:W4412945617<-W4405433404",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4405433404"
+    },
+    {
+      "edge_id": "edge:W4412945617<-W7154947098",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7154947098"
+    },
+    {
+      "edge_id": "edge:W4412945617<-W7197016966",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7197016966"
+    },
+    {
+      "edge_id": "edge:W4412945617<-W4416058506",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4416058506"
+    },
+    {
+      "edge_id": "edge:W4412945617<-W7134971911",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7134971911"
+    },
+    {
+      "edge_id": "edge:W4412945617<-W7138385117",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7138385117"
+    },
+    {
+      "edge_id": "edge:W4412945617<-W7168597461",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7168597461"
+    },
+    {
+      "edge_id": "edge:W4412945617<-W7168500566",
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7168500566"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W2884001105",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2884001105"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W4290742115",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W4290742115"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W2891416139",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2891416139"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W2062295023",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2062295023"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W2808093377",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2808093377"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W2946824041",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2946824041"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W1507806757",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W1507806757"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W2096968458",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2096968458"
+    },
+    {
+      "edge_id": "edge:W2115101920<-W2172501646",
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2172501646"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W7133239790",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W7133239790"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W7133205963",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W7133205963"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W3200285169",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W3200285169"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W4402683779",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4402683779"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W4283733706",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4283733706"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W4385573058",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4385573058"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W4414871933",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4414871933"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W4409919353",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4409919353"
+    },
+    {
+      "edge_id": "edge:W3175488485<-W4387994678",
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4387994678"
+    }
+  ]
+}

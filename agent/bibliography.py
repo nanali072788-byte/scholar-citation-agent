@@ -27,7 +27,7 @@ from .contracts import Work
 _REF_NUM_PREFIX_RE = re.compile(r"^(?:\[\s*(\d{1,4})\s*\]|(\d{1,4})[.)])\s+")
 _DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s,;)\]>\"'⟨⟩«»›‹（）【】《》]+)", re.IGNORECASE)
 _EXPLICIT_ARXIV_RE = re.compile(
-    r"(?:arXiv\s*[:.]\s*|arxiv\.org/(?:abs|pdf)/|10\.48550/arXiv\.)(\d{4}\.\d{4,5})(?:v\d+)?\b",
+    r"(?:arXiv\s*[:.]\s*|arxiv\.org/(?:abs|pdf)/|10\.48550/arXiv\.|\bCoRR[\s,]+abs/|\babs/)(\d{4}\.\d{4,5})(?:v\d+)?\b",
     re.IGNORECASE,
 )
 _YEAR_LABEL_RE = re.compile(r"\b((?:19|20)\d{2}[a-z]?)\b")
