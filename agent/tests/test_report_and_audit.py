@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
+import re
+from unittest.mock import patch
 import tempfile
 import unittest
 
@@ -29,6 +31,7 @@ from agent.publication import PublicationPolicy, derive_atomic_report_items, eva
 from agent.report import (
     SnapshotValidationError,
     export_frozen_snapshot,
+    rerender_snapshot_report,
     validate_snapshot_directory,
     validate_synthesis_observation,
     validate_tiered_summary_citations,
@@ -416,6 +419,26 @@ class TestReportAndAudit(unittest.TestCase):
             self.assertNotIn("其余可读文献（", html_txt)
             self.assertIn("按边互斥归类（每条抽样引用边仅归入最高优先级一档，总计 = 4）", html_txt)
             self.assertIn("按引用角色统计（可重叠：单篇施引论文可同时具备多种角色）", html_txt)
+            # Static paper academic report invariants: no <details> foldouts, localized labels, inline eval basis & quotes
+            self.assertNotIn("<details", html_txt)
+            for raw_enum in (
+                "strict_post_publication",
+                "no_overlap_found",
+                "temporal_relation=",
+                "mod=structural_or_architectural",
+                "candidate_lead_only",
+            ):
+                self.assertNotIn(raw_enum, html_txt)
+            self.assertIn("remarkably effective", html_txt)
+            self.assertIn("智能体由证据触发的自主决策与核验纠偏", html_txt)
+
+            # Offline frozen-snapshot re-render preserves every core JSON file bit-for-bit and passes validation
+            rr = rerender_snapshot_report(snap_dir, export_pdf=False, update_manifest=True)
+            self.assertTrue(rr["core_files_untouched"])
+            validate_snapshot_directory(snap_dir)
+            rep_after = replay("audit_fix_study", "snap_20261218T000000Z", output_root=tmp, offline=True)
+            self.assertTrue(rep_after.manifest_valid)
+            self.assertTrue(rep_after.coverage_matches_snapshot)
 
             # Corrupting manifest["model_name"] to disagree with actual_model_usage MUST fail validation
             m_path = snap_dir / "manifest.json"
@@ -424,6 +447,43 @@ class TestReportAndAudit(unittest.TestCase):
             m_path.write_text(json.dumps(bad_m, ensure_ascii=False, indent=2), encoding="utf-8")
             with self.assertRaises(SnapshotValidationError):
                 validate_snapshot_directory(snap_dir)
+
+    def test_report_publication_failure_preserves_frozen_outputs(self) -> None:
+        import shutil
+        source = REPO_ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = Path(tmp) / "copy"
+            shutil.copytree(source, snap)
+            before = {f.name: f.read_bytes() for f in snap.iterdir() if f.is_file()}
+            with patch("agent.report.try_export_headless_pdf", return_value=False):
+                with self.assertRaisesRegex(SnapshotValidationError, "PDF export failed"):
+                    rerender_snapshot_report(snap)
+            with self.assertRaises(SnapshotValidationError):
+                rerender_snapshot_report(snap, export_pdf=False, output_html_path=snap / "input.json")
+            self.assertEqual(before, {f.name: f.read_bytes() for f in snap.iterdir() if f.is_file()})
+
+    def test_report_links_gate_explanations_and_withdrawal(self) -> None:
+        from agent.report import load_report_view_from_snapshot, render_report_view_html
+        source = REPO_ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        view, _ = load_report_view_from_snapshot(source)
+        rendered = render_report_view_html(view)
+        self.assertEqual(rendered, (source / "report.html").read_text(encoding="utf-8"))
+        ids = re.findall(r' id="([^"]+)"', rendered)
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertFalse(set(re.findall(r'href="#([^"]+)"', rendered)) - set(ids))
+        self.assertIn("inferior performance", rendered.split("evt:0133")[0])
+        self.assertNotIn("褒奖短语主语错位", rendered)
+        self.assertIn("evt:0138", rendered)
+        self.assertIn("2506.02863v2#page=7", rendered)
+        self.assertIn("代表作使用外部基准", rendered)
+        self.assertIn("种子 20261215", rendered)
+        self.assertRegex(rendered, r'summary-positive-clause">[^<]*<a href="#ev-E')
+        experiment = REPO_ROOT / "outputs/experiments/retraction_sjtu_yukai_20261219_final_complete_snap_20261219T025416Z.json"
+        rows = {r["removed_display_id"]: r for r in json.loads(experiment.read_text())["transitions"]}
+        for key in ("[E113]", "[E133]", "[E184]"):
+            row = rows[key]
+            flags = ["撤回" if row[f"withdrawn_{kind}_ids"] else "保留" for kind in ("claim", "attribution")]
+            self.assertRegex(rendered, re.escape(key) + r"</a> [^<]+</td><td>" + "</td><td>".join(flags) + "</td>")
 
     def test_phase4_metrics_versioning_cli_exit_code_and_blind_isolation_manifest(self) -> None:
         """Phase 4 regression: metrics v1/v2 versioning, CLI exit code 2 on mismatch, and Git blind-set manifest fail-fast."""

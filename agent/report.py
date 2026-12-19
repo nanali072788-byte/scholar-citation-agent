@@ -28,10 +28,11 @@ import platform
 import re
 import shutil
 import subprocess
+import tempfile
 from typing import Any, Literal, Sequence
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from markupsafe import escape as markup_escape
+from markupsafe import Markup, escape as markup_escape
 
 from .contracts import (
     AgentEvent,
@@ -353,6 +354,882 @@ def build_deterministic_fallback_synthesis(
 
 
 # ---------------------------------------------------------------------------
+# 2.5 Chinese Localization, Short-Title, Executive Summary & Decision Builders
+# ---------------------------------------------------------------------------
+
+_ACTION_ZH: dict[str, str] = {
+    "adopt": "方法采用",
+    "extend": "架构扩展",
+    "evaluate": "显式评价",
+    "compare": "基线对比",
+    "reuse_resource": "资源复用",
+    "background": "背景综述",
+    "critique": "局限讨论",
+    "mention": "一般提及",
+}
+
+_SENTIMENT_ZH: dict[str, str] = {
+    "positive": "显式正面评价",
+    "negative": "负向/局限讨论",
+    "mixed": "混合评价",
+    "neutral": "中性陈述",
+}
+
+_OPERATION_ZH: dict[str, str] = {
+    "use": "直接调用",
+    "adapt": "结构适配改造",
+    "extend": "扩展改进",
+    "compare": "实验对比",
+    "inspired_by": "概念/方法启发",
+    "discuss": "文献讨论",
+    "mention": "简要提及",
+}
+
+_PURPOSE_ZH: dict[str, str] = {
+    "proposed_system_backbone": "主干框架",
+    "module_or_inference": "功能/推理组件",
+    "experimental_baseline": "实验对比基线",
+    "dataset_generation": "数据合成来源",
+    "evaluation_protocol": "评测协议/基准",
+    "resource_or_weights_reuse": "资源/权重复用",
+    "conceptual_or_methodological_inspiration": "设计启发",
+    "literature_context": "文献背景",
+    "other": "其他用途",
+}
+
+_MODIFICATION_ZH: dict[str, str] = {
+    "none": "原样沿用",
+    "config_or_hyperparam": "配置/参数调整",
+    "partial_component": "局部组件修改",
+    "structural_or_architectural": "核心架构改造",
+    "not_applicable": "不适用",
+    "unknown": "未明确",
+}
+
+_SAMPLE_GROUP_ZH: dict[str, str] = {
+    "honor_lead": "知名学者线索层",
+    "contribution_lead": "核心贡献线索层",
+    "remainder_random": "随机分层抽样",
+    "supplement": "中间线索增补",
+}
+
+_CHRONOLOGY_ZH: dict[str, str] = {
+    "strict_post_publication": "正式发表后",
+    "post_preprint_only": "预印本后",
+    "undetermined": "时序未定",
+    "invalid_order": "逆序拦截",
+}
+
+_OVERLAP_ZH: dict[str, str] = {
+    "no_overlap_found": "外部独立研究",
+    "coauthor_overlap": "合作者重叠",
+    "self_citation": "团队自引",
+    "unknown": "作者重叠未知",
+}
+
+_CONTRIB_KIND_ZH: dict[str, str] = {
+    "method": "方法/模型",
+    "dataset": "数据集",
+    "benchmark": "评测基准",
+    "system": "系统框架",
+    "metric": "评测指标",
+    "theory": "理论框架",
+    "survey": "综述",
+    "weights": "预训练权重",
+    "protocol": "评测协议",
+}
+
+_AUTHOR_ROLE_ZH: dict[str, str] = {
+    "coauthor": "共同作者",
+    "first_author": "第一作者",
+    "last_author": "末位作者",
+    "corresponding": "通讯作者",
+    "author": "署名作者",
+}
+
+_TEMPORAL_RELATION_ZH: dict[str, str] = {
+    "prior_or_concurrent": "按实读版本年份核实（授予年份 ≤ 论文版本年份）",
+    "subsequent_to_version": "撰文后当选（授予年份 > 论文版本年份，不计入当期统计）",
+    "undated": "授予年份未明（不计入当期统计）",
+}
+
+_ACCESS_STATUS_ZH: dict[str, str] = {
+    "ok": "全文可读",
+    "no_link": "无公开全文链接",
+    "unsupported_source": "付费/非开放出版源",
+    "download_failed": "下载受阻",
+    "parse_failed": "解析失败",
+}
+
+_BINDING_STATUS_ZH: dict[str, str] = {
+    "bound": "书目已绑定",
+    "unverified": "未绑定",
+    "conflict": "书目冲突",
+    "missing": "无匹配书目",
+}
+
+_REVIEW_STATUS_ZH: dict[str, str] = {
+    "completed": "已完成核查",
+    "abstained": "按规则止损/弃权",
+    "pending": "未核查",
+}
+
+_MODEL_ROLE_ZH: dict[str, str] = {
+    "explorer": "正文多轮探索（Explorer）",
+    "l4_verifier": "独立 L4 语义复核",
+    "l4_verifier_rewrite": "L4 证据边界重写",
+    "contribution_extractor": "代表作核心贡献抽取",
+    "lead_selector": "高价值线索预筛",
+    "report_synthesizer": "代表作技术观察合成",
+    "ecosystem_analyst": "开源生态归属判读",
+    "biblio_resolver": "参考文献消歧绑定",
+    "honor_verifier": "知名学者身份核验",
+    "scholar_compiler": "学者档案编译",
+}
+
+_EVIDENCE_KIND_ZH: dict[str, str] = {
+    "body": "正文摘录",
+    "visual_region": "图表区域",
+    "table": "表格摘录",
+    "caption": "图表说明",
+    "footnote": "脚注摘录",
+    "byline": "首页署名",
+    "honor": "头衔核源",
+    "reference_entry": "参考文献条目",
+    "date": "版本日期",
+    "work_contribution": "代表作贡献锚点",
+}
+
+_EVENT_ACTION_ZH: dict[str, str] = {
+    "bind_target_reference": "书目绑定",
+    "search_paper": "正文检索",
+    "read_pages": "翻页深读",
+    "inspect_visual_region": "图表核查",
+    "submit_findings": "主张提交",
+    "l4_falsification": "L4 复核",
+    "online_honor_verification": "在线身份核验",
+    "acquire_unavailable": "获取受阻止损",
+}
+
+
+def _short_work_title(title: str, *, max_len: int = 44) -> str:
+    """Derive a concise readable paper title/acronym without hardcoding any work names."""
+    clean = " ".join(_clean_ctrl(title).split())
+    if not clean:
+        return ""
+    if ":" in clean:
+        prefix = clean.split(":", 1)[0].strip()
+        if 2 <= len(prefix) <= 34:
+            return prefix
+    if len(clean) <= max_len:
+        return clean
+    cut = clean[:max_len].rsplit(" ", 1)[0].strip()
+    return (cut or clean[:max_len]).rstrip(",;:-") + "…"
+
+
+def _localize_stop_or_gap_reason(raw_reason: str) -> str:
+    txt = _clean_ctrl(raw_reason).strip()
+    if not txt:
+        return "未能获取公开可读全文，按规则保留于抽样分母"
+    mapping = {
+        "no_authorized_open_pdf_link": "无公开授权开放获取 PDF 链接",
+        "non_open_or_paywalled_source_url": "出版源受付费墙或访问权限限制",
+        "no_link": "无公开全文链接",
+        "unsupported_source": "非开放获取或受限出版源",
+        "download_failed": "全文下载受阻",
+        "HTTP 429": "上游出版源触发请求限流 [HTTP 429]，按预算规则止损",
+    }
+    parts = [p.strip() for p in re.split(r"[;；]+", txt) if p.strip()]
+    out: list[str] = []
+    for part in parts:
+        if part in mapping:
+            translated = mapping[part]
+        elif "429" in part:
+            translated = "上游出版源触发请求限流 [HTTP 429]，按预算规则止损"
+        elif "paywall" in part.lower():
+            translated = "出版源受付费墙限制，未能取得公开全文"
+        elif "no_authorized_open" in part.lower() or "no_open" in part.lower():
+            translated = "无公开授权开放获取 PDF 链接"
+        elif "timeout" in part.lower():
+            translated = "全文获取超时，按规则止损"
+        else:
+            translated = part
+        if translated not in out:
+            out.append(translated)
+    return "；".join(out)
+
+
+def _localize_supplement_decision(raw_decision: str | None) -> str:
+    txt = _clean_ctrl(raw_decision or "").strip()
+    if not txt or txt == "not_applicable":
+        return "未触发增补"
+    m = re.match(r"supplemented_(\d+)_pairs(?::(.*))?", txt)
+    if not m:
+        return txt
+    cnt = m.group(1)
+    detail = m.group(2) or ""
+    reasons: list[str] = []
+    if "contribution" in detail:
+        reasons.append("核心贡献")
+    if "honor" in detail:
+        reasons.append("知名学者")
+    if "zero_adoption" in detail:
+        reasons.append("初抽零采用扩大排查")
+    reason_str = f"未核查的高价值{'与'.join(reasons)}线索" if reasons else "待核查高价值线索"
+    return f"因存在{reason_str}，自动触发增补 {cnt} 篇"
+
+
+def _localize_audit_basis(raw_basis: str) -> str:
+    txt = _clean_ctrl(raw_basis).strip()
+    if not txt:
+        return "归属信息不足，暂存待核"
+    m_unrec = re.search(r"Unrecognized affiliation (\[.*?\]) with insufficient lab co-author overlap \((\d+)\)", txt)
+    if m_unrec:
+        raw_list = m_unrec.group(1).strip("[]")
+        cleaned_aff = "、".join(s.strip().strip("'\"") for s in raw_list.split("',") if s.strip()) or raw_list.strip("'\"")
+        return f"署名机构“{cleaned_aff}”不在已知任职机构名单内，且高频合作者重叠数为 {m_unrec.group(2)}，暂存待核"
+    m_miss = re.search(r"Missing affiliation string with only (\d+) recurring lab co-author", txt)
+    if m_miss:
+        return f"上游元数据缺失机构字段，且仅匹配到 {m_miss.group(1)} 位高频合作者，不足以单独确权，暂存待核"
+    return txt
+
+
+def _localize_checked_catalog(cat: dict[str, Any]) -> dict[str, str]:
+    name = _clean_ctrl(cat.get("catalog") or "")
+    gap = _clean_ctrl(cat.get("known_gap") or "")
+    name_low = name.lower()
+    gap_low = gap.lower()
+    if "acl fellows" in name_low:
+        name_zh = "ACL Fellows 官方名录（2011–2025）"
+    elif "isca fellows" in name_low:
+        name_zh = "ISCA Fellows 官方会士名录"
+    elif "institutional faculty pages" in name_low:
+        name_zh = "高校院系官方教师主页与权威机构公告（含 IEEE Fellow 公开核源）"
+    else:
+        name_zh = name or "—"
+
+    if "requires page-1 affiliation corroboration" in gap_low:
+        gap_zh = "须同时核实实读 PDF 首页署名机构与官方名录原句；未命中名录绝不标注为非知名学者。"
+    elif "requires matching speech-domain institution" in gap_low:
+        gap_zh = "须匹配领域所属机构与官方名录原句；引文截点之后的增选公告不作外推。"
+    elif "http 403/waf" in gap_low or "candidate_lead_only" in gap_low:
+        gap_zh = "部分学会页面存在访问限制（HTTP 403/WAF），凡缺乏公开可复验官方原句者均仅保留为线索而不挂头衔。"
+    else:
+        gap_zh = gap or "—"
+    return {
+        "catalog_zh": name_zh,
+        "checked_at": _clean_ctrl(cat.get("checked_at") or "—"),
+        "known_gap_zh": gap_zh,
+    }
+
+
+def _localize_semantics_phrase(cl: Claim) -> str:
+    if cl.semantics is None:
+        return _ACTION_ZH.get(cl.action, cl.action)
+    op = _OPERATION_ZH.get(cl.semantics.operation, cl.semantics.operation)
+    purp = _PURPOSE_ZH.get(cl.semantics.purpose, cl.semantics.purpose)
+    mod = cl.semantics.modification
+    bits = [op, purp]
+    if mod and mod not in {"not_applicable", "unknown"}:
+        bits.append(_MODIFICATION_ZH.get(mod, mod))
+    return " · ".join(dict.fromkeys(bits))
+
+
+def _trim_quote_for_inline(quote: str, *, max_chars: int = 340) -> str:
+    clean = " ".join(_clean_ctrl(quote).split())
+    footnote = re.search(r"\s+\d+https?://", clean)
+    if footnote and 80 <= footnote.start() <= max_chars:
+        return clean[:footnote.start()] + "…"
+    if len(clean) <= max_chars:
+        return clean
+    ends = list(re.finditer(r"[.!?。](?=\s)", clean[:max_chars]))
+    if ends and ends[-1].end() >= max_chars // 2:
+        return clean[:ends[-1].end()] + "…"
+    cut = clean[:max_chars].rsplit(" ", 1)[0].strip()
+    return (cut or clean[:max_chars]) + "…"
+
+
+def _select_inline_quotes(
+    claim: Claim,
+    ev_map: dict[str, Evidence],
+    *,
+    eval_basis: str | None = None,
+    max_quotes: int = 2,
+) -> list[dict[str, Any]]:
+    """Select 1–2 highest-signal verbatim body quotes for inline verification inside Tier 1/2 records."""
+    prim_eids = _claim_primary_evidence_ids(claim, ev_map)
+    body_evs = [
+        ev_map[eid]
+        for eid in prim_eids
+        if eid in ev_map
+        and ev_map[eid].kind in {"body", "visual_region", "table", "caption", "footnote"}
+        and ev_map[eid].quote.strip()
+    ]
+    if not body_evs:
+        return []
+
+    basis_low = (eval_basis or "").strip().lower()
+
+    def _score(ev: Evidence) -> tuple[int, int, int]:
+        q = ev.quote.strip()
+        q_low = q.lower()
+        has_basis = 1 if (basis_low and basis_low in q_low) else 0
+        # Prefer full prose sentences over terse numeric table rows when both exist
+        alpha_words = len(re.findall(r"[A-Za-z]{3,}", q))
+        is_prose = 1 if alpha_words >= 8 else 0
+        ideal_len = 1 if 60 <= len(q) <= 460 else 0
+        return (has_basis, is_prose, ideal_len)
+
+    ranked = sorted(body_evs, key=_score, reverse=True)
+    chosen: list[dict[str, Any]] = []
+    seen_q: set[str] = set()
+    for ev in ranked:
+        norm_q = " ".join(ev.quote.split())
+        if norm_q in seen_q:
+            continue
+        seen_q.add(norm_q)
+        disp = ev.display_id or ev.evidence_id
+        chosen.append(
+            {
+                "display_id": disp,
+                "anchor": disp.strip("[]"),
+                "page": ev.locator.page,
+                "quote": _trim_quote_for_inline(ev.quote),
+            }
+        )
+        if len(chosen) >= max_quotes:
+            break
+    return chosen
+
+
+def _format_locator_compact(ev: Evidence) -> str:
+    loc = ev.locator
+    if loc.kind == "pdf_char_range":
+        return f"第 {loc.page} 页 [{loc.char_start}, {loc.char_end})"
+    if loc.kind == "pdf_visual_region":
+        return f"第 {loc.page} 页 图表区域"
+    if loc.kind == "web_snapshot":
+        return "网页快照核源"
+    if loc.kind == "metadata_record":
+        return "元数据记录"
+    return _clean_ctrl(loc.note or loc.section or loc.kind)
+
+
+def _select_representative_claim_eids(
+    claims: Sequence[Claim],
+    ev_map: dict[str, Evidence],
+    *,
+    per_claim: int = 2,
+    max_total: int = 6,
+) -> list[str]:
+    """Pick concise primary body evidence IDs (avoiding boilerplate date/ref/contribution badges)."""
+    picked: list[str] = []
+    for cl in claims:
+        eids = _claim_primary_evidence_ids(cl, ev_map)
+        for eid in eids[:per_claim]:
+            if eid not in picked:
+                picked.append(eid)
+            if len(picked) >= max_total:
+                return picked
+    return picked
+
+
+def _build_global_executive_summary(
+    *,
+    scholar_name: str,
+    global_summary: dict[str, Any],
+    honor_temporal_summary: dict[str, Any],
+    rep_sections: Sequence[dict[str, Any]],
+    ecosystem: dict[str, Any] | None,
+) -> list[str]:
+    """Build restrained, inverted-pyramid executive summary paragraphs strictly from verified data."""
+    rep_cnt = global_summary.get("representative_works_count", len(rep_sections))
+    edges_total = global_summary.get("total_citation_edges", 0)
+    indep_works = global_summary.get("independent_citing_works_total", 0)
+    readable = global_summary.get("independent_fulltext_accessible_works", 0)
+    claims_total = global_summary.get("published_claims_total", 0)
+    pos_works = global_summary.get("independent_substantive_positive_citing_works", 0)
+    notable_pos = global_summary.get("independent_notable_scholar_positive_citing_works", 0)
+    read_pct = round(100.0 * readable / indep_works, 1) if indep_works else 0.0
+
+    p1 = (
+        f"本次调查覆盖{scholar_name}的 {rep_cnt} 篇代表作。在抽样的 {edges_total} 条引用关系中，"
+        f"去重后共有 {indep_works} 篇施引文献，其中 {readable} 篇取得可读全文（{read_pct}%）。"
+        f"按第一、二档合并去重，{pos_works} 篇存在方法采用、扩展、明确正面评价或资源复用证据。"
+        f"全文核查共形成 {claims_total} 条可回查主张，同一篇论文可支持多项判断。"
+    )
+
+    with_pos = [r for r in rep_sections if (r["tier1_claims"] or r["tier2_claims"])]
+    without_pos = [r for r in rep_sections if not (r["tier1_claims"] or r["tier2_claims"])]
+
+    eco_official_by_tid: dict[str, str] = {}
+    if ecosystem and ecosystem.get("repositories"):
+        for repo in ecosystem["repositories"]:
+            if repo.get("category") == "official_artifact" and repo.get("target_work_id"):
+                eco_official_by_tid[repo["target_work_id"]] = (
+                    f"{repo.get('repo_id')}（{repo.get('metrics_summary', '')}）"
+                )
+
+    p2_parts: list[str] = []
+    if with_pos:
+        for r in with_pos:
+            ext_t1 = r["tier1_external_works"]
+            self_t1 = r["tier1_self_works"]
+            t2_w = len({c["citing_work_id"] for c in r["tier2_claims"]})
+            names = list(
+                dict.fromkeys(
+                    c["citing_short_title"]
+                    for c in r["tier1_claims"]
+                    if not c["is_self_citation"]
+                )
+            )[:4]
+            name_str = f"（如 {'、'.join(names)} 等）" if names else ""
+            self_note = f"（另检出团队自引 {self_t1} 篇，已在正文中与外部研究区分标示）" if self_t1 else ""
+            t2_note = f"及 {t2_w} 篇配套数据/评测协议复用" if t2_w else ""
+            eco_note = (
+                f"；其官方开源仓库 {eco_official_by_tid[r['work_id']]} 反映了社区关注度，不能据此认定实际采用"
+                if r["work_id"] in eco_official_by_tid
+                else ""
+            )
+            p2_parts.append(
+                f"《{r['short_title']}》（{r['year'] or '—'}）的 {r['funnel']['fulltext_accessible']} 篇可读施引文献中，"
+                f"检出外部独立方法采用、架构扩展或显式正面评价 {ext_t1} 篇{name_str}{self_note}{t2_note}{eco_note}"
+            )
+    if without_pos:
+        no_pos_bits: list[str] = []
+        for r in without_pos:
+            rd = r["funnel"]["fulltext_accessible"]
+            tot = r["funnel"]["selected_total_denominator"]
+            gap = len(r["gaps"])
+            t3_cmp = len({c["citing_work_id"] for c in r["tier3_claims"] if c["action"] == "compare"})
+            t3_bg = len({c["citing_work_id"] for c in r["tier3_claims"] if c["action"] in {"background", "mention", "critique"}})
+            t3_insp = len(
+                {
+                    c["citing_work_id"]
+                    for c in r["tier3_claims"]
+                    if c["operation"] == "inspired_by"
+                }
+            )
+            role_desc: list[str] = []
+            if t3_cmp:
+                role_desc.append(f"{t3_cmp} 篇实验基线对比")
+            if t3_insp:
+                role_desc.append(f"{t3_insp} 篇设计概念启发")
+            if t3_bg:
+                role_desc.append(f"{t3_bg} 篇背景或局限讨论")
+            gap_desc = f"，另有 {gap} 篇用途未定" if gap else ""
+            no_pos_bits.append(
+                f"《{r['short_title']}》（{r['year'] or '—'}，可读 {rd}/{tot} 篇，主要体现为{'、'.join(role_desc) or '背景引用'}{gap_desc}）"
+            )
+        p2_parts.append(
+            f"{'、'.join(no_pos_bits)}在本次抽样可读文献中未检出直接代码或架构级采用改造，相关记录仅用于说明引用语境"
+        )
+    if not p2_parts:
+        p2_parts.append(f"本次抽样累计检出实质性正向影响施引文献 {pos_works} 篇")
+    p2 = "；".join(p2_parts) + "。"
+
+    contemp_total = honor_temporal_summary.get("contemporaneous_attributions_total", 0)
+    contemp_uniq = honor_temporal_summary.get("contemporaneous_unique_scholars", 0)
+    subseq_total = honor_temporal_summary.get("subsequent_or_undated_disclosures_total", 0)
+    subseq_uniq = honor_temporal_summary.get("subsequent_or_undated_unique_scholars", 0)
+    subseq_note = (
+        f"；另有 {subseq_total} 条（{subseq_uniq} 位学者）属于撰文后当选头衔，已按时序门控严格隔离为历史附注而不计入当期统计"
+        if subseq_total
+        else ""
+    )
+    p3 = (
+        f"高影响力引用者核验方面，按实读版本年份核实了知名学者共同署名 {contemp_total} 篇次（涉及 {contemp_uniq} 位独立学者，"
+        f"其中与非自引的第一、二档施引论文重合 {notable_pos} 篇），所有共同署名均严格遵循“仅记署名参与、不自动推断个人显性背书”原则{subseq_note}。"
+        f"全部判断均严格限定于本次实际可读的 {readable} 篇公开版本，未获取全文的 {max(0, indep_works - readable)} 篇文献保留于抽样分母而不作外推。"
+    )
+    return [p1, p2, p3]
+
+
+def _build_agent_decision_highlights(
+    *,
+    selection_summary: dict[str, Any],
+    rep_sections: Sequence[dict[str, Any]],
+    works_map: dict[str, Work],
+    edges_map: dict[str, CitationEdge],
+    events: Sequence[AgentEvent],
+    evidence_map: dict[str, Evidence],
+    pub_claims: Sequence[Claim],
+    pub_attrs: Sequence[PersonAttribution],
+    coverage: dict[str, Any],
+) -> dict[str, Any]:
+    """Dynamically extract evidence-triggered autonomous agent decisions from frozen run artifacts."""
+    # 1. Selection & disambiguation decisions
+    ambiguous_cases = selection_summary.get("ambiguous_works", [])[:5]
+
+    # 2. Supplement sampling & multi-round deep reading
+    supplement_notes: list[dict[str, str]] = []
+    for rep in rep_sections:
+        raw_supp = rep.get("supplement_decision") or ""
+        if raw_supp and raw_supp != "not_applicable":
+            supplement_notes.append(
+                {
+                    "target_short_title": rep["short_title"],
+                    "decision_zh": _localize_supplement_decision(raw_supp),
+                }
+            )
+
+    events_by_edge: dict[str, list[AgentEvent]] = {}
+    search_cnt = 0
+    read_pages_cnt = 0
+    l4_cnt = 0
+    online_honor_edges: set[str] = set()
+    online_honor_queries = 0
+    unavailable_events: list[AgentEvent] = []
+    for ev in events:
+        if ev.edge_id:
+            events_by_edge.setdefault(ev.edge_id, []).append(ev)
+        if ev.action == "search_paper":
+            search_cnt += 1
+        elif ev.action == "read_pages":
+            read_pages_cnt += 1
+        elif ev.action == "l4_falsification":
+            l4_cnt += 1
+        elif ev.action == "online_honor_verification":
+            if ev.edge_id:
+                online_honor_edges.add(ev.edge_id)
+            m_q = re.search(r"queries=(\d+)", ev.reason or "")
+            if m_q:
+                online_honor_queries += int(m_q.group(1))
+        elif ev.action == "acquire_unavailable":
+            unavailable_events.append(ev)
+
+    claims_by_edge: dict[str, list[Claim]] = {}
+    for cl in pub_claims:
+        claims_by_edge.setdefault(cl.edge_id, []).append(cl)
+
+    deep_reading_cases: list[dict[str, Any]] = []
+    for eid, ev_list in events_by_edge.items():
+        actions = [e.action for e in ev_list]
+        if "read_pages" not in actions:
+            continue
+        edge = edges_map.get(eid)
+        if edge is None:
+            continue
+        tw = works_map.get(edge.target_work_id)
+        cw = works_map.get(edge.citing_work_id)
+        edge_claims = claims_by_edge.get(eid, [])
+        # Prioritize edges with re-reads, multiple submissions, or substantive findings
+        priority = (
+            1 if actions.count("submit_findings") > 1 else 0,
+            1 if any(classify_claim_tier(c) in {1, 2} for c in edge_claims) else 0,
+            len(actions),
+            len(edge_claims),
+        )
+        traj_zh = " → ".join(_EVENT_ACTION_ZH.get(a, a) for a in actions)
+        roles_zh = "、".join(dict.fromkeys(_ACTION_ZH.get(c.action, c.action) for c in edge_claims)) or "完成核查"
+        deep_reading_cases.append(
+            {
+                "_priority": priority,
+                "target_short_title": _short_work_title(tw.title if tw else edge.target_work_id),
+                "citing_title": _short_work_title(cw.title if cw else edge.citing_work_id, max_len=52),
+                "citing_year": cw.year if cw else None,
+                "steps_count": len(actions),
+                "trajectory_zh": traj_zh,
+                "outcome_zh": f"形成 {len(edge_claims)} 条主张（{roles_zh}）",
+            }
+        )
+    deep_reading_cases.sort(key=lambda x: x["_priority"], reverse=True)
+    for item in deep_reading_cases:
+        item.pop("_priority", None)
+
+    # 3. L4 independent semantic verification interceptions / downgrades / scope revisions
+    l4_interceptions: list[dict[str, Any]] = []
+    seen_claim_ids: set[str] = set()
+    for cl in pub_claims:
+        l4_recs = [r for r in cl.review if r.layer == "L4_semantic"]
+        if not l4_recs:
+            continue
+        reasons_joined = " | ".join(r.reason for r in l4_recs)
+        verdicts = [r.verdict for r in l4_recs]
+        is_intercepted = (
+            "revoked_by_gate" in reasons_joined
+            or "downgraded" in reasons_joined
+            or any(v in {"RESTRICT_SCOPE", "CONTRADICTED", "INSUFFICIENT_CONTEXT"} for v in verdicts)
+        )
+        if not is_intercepted or cl.claim_id in seen_claim_ids:
+            continue
+        seen_claim_ids.add(cl.claim_id)
+        edge = edges_map.get(cl.edge_id)
+        tw = works_map.get(edge.target_work_id) if edge else None
+        cw = works_map.get(edge.citing_work_id) if edge else None
+        review = next((r for r in l4_recs if r.evaluation_phrase_verbatim), l4_recs[-1])
+        phrase = review.evaluation_phrase_verbatim or ""
+        subject = review.evaluated_subject or "未确定"
+        alignment = review.evaluation_subject_alignment
+        if alignment == "other_work_or_baseline":
+            trigger_zh = "该比较语境不足以证明对目标工作的单独肯定。"
+            action_zh = "不采纳独立正面评价"
+        elif alignment == "joint_multiple_works":
+            trigger_zh = "该评价针对多种方法，无法单独归于目标工作。"
+            action_zh = "不计入第一档"
+        elif alignment == "citing_own_system":
+            trigger_zh = "评价对象为施引论文自身系统。"
+            action_zh = "不采纳独立正面评价"
+        elif "RESTRICT_SCOPE" in verdicts:
+            trigger_zh = "初判主张范围偏宽或角色归类需收窄"
+            action_zh = "L4 复核收窄限定语境并按绑定原文边界重写"
+        else:
+            trigger_zh = "独立语义复核触发门控修正"
+            action_zh = "按 L4 门控规则降级或限制发布"
+        if phrase:
+            trigger_zh = f"“{phrase}”的评价对象为 {subject}。{trigger_zh}"
+        cited = [eid for eid in review.evidence_ids if phrase and eid in evidence_map
+                 and phrase.casefold() in (evidence_map[eid].quote or "").casefold()]
+        event_id = next((e.event_id for e in events_by_edge.get(cl.edge_id, [])
+                         if e.action == "l4_falsification" and f"claim={cl.claim_id}" in e.reason.split()), "")
+        l4_interceptions.append(
+            {
+                "target_short_title": _short_work_title(tw.title if tw else ""),
+                "citing_title": _short_work_title(cw.title if cw else cl.subject, max_len=52),
+                "citing_year": cw.year if cw else None,
+                "trigger_zh": trigger_zh,
+                "event_id": event_id,
+                "refs": _badge_dicts([*cited, *cl.limiting_evidence_ids], evidence_map),
+                "action_zh": action_zh,
+                "final_role_zh": f"{_ACTION_ZH.get(cl.action, cl.action)} / {_SENTIMENT_ZH.get(cl.sentiment, cl.sentiment)}",
+            }
+        )
+
+    # 4. Notable scholar temporal gate & homonym/byline ambiguity interceptions
+    subseq_cases: list[dict[str, Any]] = []
+    for att in pub_attrs:
+        if att.honor and att.temporal_relation != "prior_or_concurrent":
+            edge = edges_map.get(att.edge_id or "") if att.edge_id else None
+            tw = works_map.get(edge.target_work_id) if edge else None
+            cw = works_map.get(edge.citing_work_id) if edge else None
+            subseq_cases.append(
+                {
+                    "person_name": _clean_ctrl(att.person_name or att.person_id),
+                    "honor": _clean_ctrl(att.honor),
+                    "awarded_at": att.awarded_at or "年份未明",
+                    "citing_title": _short_work_title(cw.title if cw else (att.edge_id or ""), max_len=46),
+                    "citing_year": cw.year if cw else None,
+                    "target_short_title": _short_work_title(tw.title if tw else ""),
+                }
+            )
+
+    ambiguity_cases: list[dict[str, str]] = []
+    seen_amb: set[tuple[str, str]] = set()
+    for p_cov in (coverage.get("per_representative_work") or []):
+        idv = p_cov.get("identity_verification") or {}
+        t_short = _short_work_title(p_cov.get("target_title") or p_cov.get("target_work_id") or "")
+        for amb in (idv.get("homonym_or_affiliation_ambiguities") or []):
+            aname = _clean_ctrl(amb.get("author_name") or "")
+            raw_r = _clean_ctrl(amb.get("reason") or "")
+            key = (aname, raw_r)
+            if key in seen_amb:
+                continue
+            seen_amb.add(key)
+            if "absent_from_pdf_page1_byline" in raw_r:
+                r_zh = "元数据作者名命中候选名录，但在实读 PDF 首页署名区未逐字匹配，按核验纪律拦截不挂头衔"
+            else:
+                r_zh = raw_r or "存在同名或机构核验歧义，按规则拦截不挂头衔"
+            honors_c = "、".join(amb.get("candidate_honors") or [])
+            ambiguity_cases.append(
+                {
+                    "target_short_title": t_short,
+                    "author_name": aname,
+                    "candidate_honors": honors_c or "—",
+                    "reason_zh": r_zh,
+                }
+            )
+
+    # 5. Acquisition stop-loss summary
+    stop_counts = Counter(_localize_stop_or_gap_reason(e.stop_reason or e.reason) for e in unavailable_events)
+    stop_summary_parts = [f"{k} {v} 篇" for k, v in stop_counts.items()]
+
+    return {
+        "ambiguous_works": ambiguous_cases,
+        "supplement_notes": supplement_notes,
+        "search_paper_count": search_cnt,
+        "read_pages_count": read_pages_cnt,
+        "deep_reading_cases": deep_reading_cases[:4],
+        "l4_total_checks": l4_cnt,
+        "l4_interceptions": l4_interceptions,
+        "online_honor_edges_count": len(online_honor_edges),
+        "online_honor_queries": online_honor_queries,
+        "subsequent_honor_cases": subseq_cases,
+        "byline_ambiguity_cases": ambiguity_cases,
+        "unavailable_total": len(unavailable_events),
+        "stop_summary_text": "、".join(stop_summary_parts) if stop_summary_parts else "本次运行全部抽样文献均顺利取得全文",
+    }
+
+
+def _evidence_link(ev: Evidence) -> str:
+    url = _clean_ctrl(ev.source_url or "").strip()
+    if not re.match(r"^https?://[^\s/]+/", url, re.I):
+        return ""
+    version = re.fullmatch(r"arXiv:(\d{4}\.\d{4,5}v\d+)", ev.version_id or "", re.I)
+    if version and url.startswith("https://arxiv.org/pdf/"):
+        url = "https://arxiv.org/pdf/" + version[1]
+    return f"{url.split('#')[0]}#page={ev.locator.page}" if ev.locator.page else url
+
+
+def _summary_links(text: str) -> Markup:
+    return Markup(re.sub(r"(?<=[\[、])(E\d{2,4})(?=[、\]])",
+                         r'<a href="#ev-\1">\1</a>', str(markup_escape(text))))
+
+
+_JINJA_ENV.filters["summary_links"] = _summary_links
+
+
+def _build_grouped_evidence_appendix(
+    *,
+    selected_target_ids: Sequence[str],
+    works_map: dict[str, Work],
+    edges_map: dict[str, CitationEdge],
+    evidences: Sequence[Evidence],
+    pub_claims: Sequence[Claim],
+    pub_attrs: Sequence[PersonAttribution],
+) -> list[dict[str, Any]]:
+    """Group all atomic evidences by representative work and evidence category, preserving every single `id="ev-E###"`."""
+    ev_to_claims: dict[str, list[Claim]] = {}
+    for cl in pub_claims:
+        for grp in cl.support_sets:
+            for eid in grp:
+                ev_to_claims.setdefault(eid, []).append(cl)
+        for lid in cl.limiting_evidence_ids:
+            ev_to_claims.setdefault(lid, []).append(cl)
+
+    ev_to_attrs: dict[str, list[PersonAttribution]] = {}
+    for att in pub_attrs:
+        for eid in att.evidence_ids:
+            ev_to_attrs.setdefault(eid, []).append(att)
+
+    edges_by_citing: dict[str, list[CitationEdge]] = {}
+    for e in edges_map.values():
+        edges_by_citing.setdefault(e.citing_work_id, []).append(e)
+
+    target_order = list(selected_target_ids)
+    groups_map: dict[str, dict[str, list[dict[str, Any]]]] = {
+        tid: {"body_items": [], "honor_items": [], "meta_items": []}
+        for tid in target_order
+    }
+    other_bucket: dict[str, list[dict[str, Any]]] = {
+        "body_items": [],
+        "honor_items": [],
+        "meta_items": [],
+    }
+
+    seen_ev_ids: set[str] = set()
+    for ev in evidences:
+        if ev.evidence_id in seen_ev_ids:
+            continue
+        seen_ev_ids.add(ev.evidence_id)
+
+        linked_claims = ev_to_claims.get(ev.evidence_id, [])
+        linked_attrs = ev_to_attrs.get(ev.evidence_id, [])
+        edge: CitationEdge | None = None
+        if linked_claims:
+            edge = edges_map.get(linked_claims[0].edge_id)
+        elif linked_attrs and linked_attrs[0].edge_id:
+            edge = edges_map.get(linked_attrs[0].edge_id)
+        elif ev.work_id and ev.work_id in edges_by_citing:
+            edge = edges_by_citing[ev.work_id][0]
+
+        if ev.kind == "work_contribution" and ev.work_id in groups_map:
+            tid = ev.work_id
+        elif edge is not None and edge.target_work_id in groups_map:
+            tid = edge.target_work_id
+        else:
+            tid = None
+            for cand_tid in target_order:
+                if cand_tid in ev.evidence_id:
+                    tid = cand_tid
+                    break
+
+        citing_wid = edge.citing_work_id if edge else (ev.work_id if ev.kind != "work_contribution" else None)
+        citing_w = works_map.get(citing_wid or "")
+        best_tier = min((classify_claim_tier(c) for c in linked_claims), default=4)
+
+        if ev.kind == "honor" and linked_attrs:
+            a0 = linked_attrs[0]
+            ctx_label = f"{_clean_ctrl(a0.person_name or a0.person_id)}（{_clean_ctrl(a0.honor or '')}）"
+        elif ev.kind == "work_contribution":
+            tw_obj = works_map.get(tid or ev.work_id or "")
+            ctx_label = f"代表作《{_short_work_title(tw_obj.title if tw_obj else (tid or ''))}》"
+        elif citing_w is not None:
+            yr = f"（{citing_w.year}）" if citing_w.year else ""
+            ctx_label = f"{_short_work_title(citing_w.title, max_len=44)}{yr}"
+        else:
+            ctx_label = _clean_ctrl(ev.version_id or ev.work_id or "—")
+
+        disp = ev.display_id or ev.evidence_id
+        row_vm = {
+            "display_id": disp,
+            "anchor": disp.strip("[]"),
+            "kind": ev.kind,
+            "kind_zh": _EVIDENCE_KIND_ZH.get(ev.kind, ev.kind),
+            "context_label": ctx_label,
+            "locator_compact": _format_locator_compact(ev),
+            "content_sha_short": ev.content_sha256[:10] if ev.content_sha256 else "",
+            "page_sha_short": ev.locator.page_text_sha256[:10] if ev.locator.page_text_sha256 else "",
+            "quote": _clean_ctrl(ev.quote),
+            "source_url": _evidence_link(ev),
+            "version": ev.version_id or "",
+            "return_index": target_order.index(tid) + 1 if tid in target_order else None,
+            "_sort_key": (best_tier, ctx_label, ev.locator.page or 9999, ev.locator.char_start or 0, disp),
+        }
+
+        bucket = groups_map[tid] if tid in groups_map else other_bucket
+        if ev.kind in {"body", "visual_region", "table", "caption", "footnote"}:
+            bucket["body_items"].append(row_vm)
+        elif ev.kind in {"byline", "honor"}:
+            bucket["honor_items"].append(row_vm)
+        else:
+            bucket["meta_items"].append(row_vm)
+
+    grouped_out: list[dict[str, Any]] = []
+    for idx, tid in enumerate(target_order, start=1):
+        b = groups_map[tid]
+        for key in ("body_items", "honor_items", "meta_items"):
+            b[key].sort(key=lambda r: r["_sort_key"])
+            for r in b[key]:
+                r.pop("_sort_key", None)
+        tw = works_map.get(tid)
+        total_cnt = len(b["body_items"]) + len(b["honor_items"]) + len(b["meta_items"])
+        if total_cnt == 0:
+            continue
+        grouped_out.append(
+            {
+                "group_index": idx,
+                "target_work_id": tid,
+                "title": _clean_ctrl(tw.title if tw else tid),
+                "short_title": _short_work_title(tw.title if tw else tid),
+                "total_count": total_cnt,
+                "body_items": b["body_items"],
+                "honor_items": b["honor_items"],
+                "meta_items": b["meta_items"],
+            }
+        )
+
+    other_cnt = len(other_bucket["body_items"]) + len(other_bucket["honor_items"]) + len(other_bucket["meta_items"])
+    if other_cnt > 0:
+        for key in ("body_items", "honor_items", "meta_items"):
+            other_bucket[key].sort(key=lambda r: r["_sort_key"])
+            for r in other_bucket[key]:
+                r.pop("_sort_key", None)
+        grouped_out.append(
+            {
+                "group_index": len(grouped_out) + 1,
+                "target_work_id": "other",
+                "title": "其他全局与辅助核验记录",
+                "short_title": "其他全局记录",
+                "total_count": other_cnt,
+                "body_items": other_bucket["body_items"],
+                "honor_items": other_bucket["honor_items"],
+                "meta_items": other_bucket["meta_items"],
+            }
+        )
+    return grouped_out
+
+
+# ---------------------------------------------------------------------------
 # 3. Unified `[E01]` Display ID Assignment & Jinja2 HTML Renderer
 # ---------------------------------------------------------------------------
 
@@ -544,50 +1421,119 @@ def build_tiered_executive_summary(
     tier4_inaccessible_count: int | None = None,
     tier4_unbound_count: int | None = None,
     tier4_readable_bound_abstained_count: int | None = None,
+    works_map: dict[str, Work] | None = None,
+    edges_map: dict[str, CitationEdge] | None = None,
+    contemp_attrs_on_tier2: Sequence[PersonAttribution] = (),
 ) -> tuple[str, str]:
-    """Construct restrained `.docx`-style two-clause `[E##]` summary and verify strict tier attribution."""
+    """Construct restrained, readable `.docx` Section-3-style narrative summary with strict `[E##]` tier validation."""
+    wmap = works_map or {}
+    emap = edges_map or {}
+
+    def _citing_label(cl: Claim) -> str:
+        edge = emap.get(cl.edge_id)
+        cw = wmap.get(edge.citing_work_id) if edge else None
+        return _short_work_title(cw.title if cw else cl.subject, max_len=36)
+
+    def _is_self(cl: Claim) -> bool:
+        edge = emap.get(cl.edge_id)
+        return bool(edge and edge.overlap == "self_citation")
+
     pos_parts: list[str] = []
     t12_edge_ids = {c.edge_id for c in [*tier1_claims, *tier2_claims]}
+    short_target = _short_work_title(target_title, max_len=48)
+
     if tier1_claims:
-        adopt_c = [c for c in tier1_claims if c.action == "adopt"]
-        extend_c = [c for c in tier1_claims if c.action == "extend"]
-        praise_c = [c for c in tier1_claims if is_explicit_target_positive_evaluation(c)]
-        t1_eids = [eid for c in tier1_claims for eid in _claim_primary_evidence_ids(c, ev_map)]
-        t1_eids.extend(eid for a in contemp_attrs_on_tier1 for eid in a.evidence_ids)
-        sub_bits: list[str] = []
-        if adopt_c:
-            sub_bits.append(f"方法/模块直接采用 {len(adopt_c)} 项")
-        if extend_c:
-            sub_bits.append(f"架构或组件扩展改进 {len(extend_c)} 项")
-        if praise_c:
-            sub_bits.append(f"针对目标工作的显式正面评价 {len(praise_c)} 项")
-        if contemp_attrs_on_tier1:
-            honors_str = "、".join(
-                dict.fromkeys(f"{a.person_name}（{a.honor}）" for a in contemp_attrs_on_tier1 if a.honor)
+        ext_t1 = [c for c in tier1_claims if not _is_self(c)]
+        self_t1 = [c for c in tier1_claims if _is_self(c)]
+
+        t1_sentences: list[str] = []
+        if ext_t1:
+            ext_extend = [c for c in ext_t1 if c.action == "extend"]
+            ext_adopt = [c for c in ext_t1 if c.action == "adopt"]
+            ext_praise_only = [
+                c
+                for c in ext_t1
+                if c.action not in {"adopt", "extend"} and is_explicit_target_positive_evaluation(c)
+            ]
+            ext_eids = _select_representative_claim_eids(ext_t1, ev_map, per_claim=2, max_total=5)
+            ext_eids.extend(
+                eid for a in contemp_attrs_on_tier1 for eid in a.evidence_ids[:1]
             )
-            sub_bits.append(f"含当期在任知名学者参著团队核实记录（{honors_str}，仅记署名参与）")
-        pos_parts.append(
-            f"在本次核查样本中，《{target_title}》检出实质正向学术影响证据（{'；'.join(sub_bits)}）"
-            f"{_format_display_id_list(t1_eids, ev_map)}"
-        )
+            sub_clauses: list[str] = []
+            if ext_extend:
+                names = list(dict.fromkeys(_citing_label(c) for c in ext_extend))[:4]
+                praise_phrases = list(
+                    dict.fromkeys(
+                        f"“{c.semantics.evaluation.basis}”"
+                        for c in ext_extend
+                        if is_explicit_target_positive_evaluation(c)
+                        and c.semantics
+                        and c.semantics.evaluation
+                        and c.semantics.evaluation.basis
+                    )
+                )[:2]
+                praise_str = f"并给出{'、'.join(praise_phrases)}等显式正面评价" if praise_phrases else ""
+                sub_clauses.append(
+                    f"外部独立研究 {'、'.join(names)} 将其作为主干框架进行结构或组件扩展改进{('，' + praise_str) if praise_str else ''}"
+                )
+            if ext_adopt:
+                names = list(dict.fromkeys(_citing_label(c) for c in ext_adopt))[:4]
+                sub_clauses.append(f"{'、'.join(names)} 直接采用其核心方法或推理组件")
+            if ext_praise_only:
+                names = list(dict.fromkeys(_citing_label(c) for c in ext_praise_only))[:3]
+                sub_clauses.append(f"{'、'.join(names)} 给出针对该工作的显式正面评价")
+            if contemp_attrs_on_tier1:
+                honors_str = "、".join(
+                    dict.fromkeys(
+                        f"{a.person_name}（{a.honor}）" for a in contemp_attrs_on_tier1 if a.honor
+                    )
+                )
+                sub_clauses.append(f"涉及当期在任知名学者 {honors_str} 共同署名（仅记署名参与）")
+            t1_sentences.append(
+                f"在本次核查样本中，《{short_target}》获得了明确的实质性方法采用、架构扩展或同行正面评价："
+                + "；".join(sub_clauses)
+                + _format_display_id_list(ext_eids, ev_map, limit=6)
+            )
+        if self_t1:
+            self_names = list(dict.fromkeys(_citing_label(c) for c in self_t1))[:2]
+            self_eids = _select_representative_claim_eids(self_t1, ev_map, per_claim=1, max_total=3)
+            self_roles = list(dict.fromkeys(_ACTION_ZH.get(c.action, c.action) for c in self_t1))
+            prefix = "另检出" if t1_sentences else f"在本次核查样本中，《{short_target}》检出"
+            t1_sentences.append(
+                f"{prefix}团队自引文献 {'、'.join(self_names)} 存在{'与'.join(self_roles)}记录"
+                f"（已与外部独立研究区分标示）{_format_display_id_list(self_eids, ev_map, limit=4)}"
+            )
+        pos_parts.append("；".join(t1_sentences))
 
     if tier2_claims:
-        t2_eids = [eid for c in tier2_claims for eid in _claim_primary_evidence_ids(c, ev_map)]
+        t2_names = list(dict.fromkeys(_citing_label(c) for c in tier2_claims))[:4]
+        t2_eids = _select_representative_claim_eids(tier2_claims, ev_map, per_claim=1, max_total=4)
+        t2_eids.extend(eid for a in contemp_attrs_on_tier2 for eid in a.evidence_ids[:1])
         is_resource_paper = primary_contrib_kind in {"dataset", "benchmark", "weights", "protocol", "metric"}
         qual = (
             "直接复用了该代表作发布的核心数据/基准资源"
             if is_resource_paper
-            else "复用了配套数据、生成样本、权重或评测协议（未见直接改动原核心方法架构）"
+            else "复用了其生成样本、配套数据或评测协议（未改动原核心方法架构）"
         )
-        lead = "此外，" if pos_parts else f"在本次核查样本中，《{target_title}》"
+        t2_honor_note = ""
+        if contemp_attrs_on_tier2:
+            h_str = "、".join(
+                dict.fromkeys(f"{a.person_name}（{a.honor}）" for a in contemp_attrs_on_tier2 if a.honor)
+            )
+            t2_honor_note = f"（含当期知名学者 {h_str} 共同署名，仅记署名参与）"
+        lead = "此外，" if pos_parts else f"在本次核查样本中，《{short_target}》"
         pos_parts.append(
-            f"{lead}共有 {len(tier2_claims)} 项记录{qual}{_format_display_id_list(t2_eids, ev_map)}"
+            f"{lead}{'、'.join(t2_names)} 等 {len(tier2_claims)} 项记录{qual}{t2_honor_note}"
+            f"{_format_display_id_list(t2_eids, ev_map, limit=5)}"
         )
 
     if not pos_parts:
-        positive_clause = f"在本次实际核查的可读全文样本范围内，《{target_title}》暂未检出方法采用、架构扩展、显式正面评价或资源复用记录。"
+        positive_clause = (
+            f"在本次实际核查的可读全文样本范围内，《{short_target}》暂未检出直接的方法采用、"
+            "架构扩展、针对目标工作的显式正面评价或配套资源复用记录。"
+        )
     else:
-        positive_clause = "；".join(pos_parts) + "。"
+        positive_clause = "。".join(pos_parts) + "。"
 
     flt_parts: list[str] = []
     if tier3_claims:
@@ -595,17 +1541,38 @@ def build_tiered_executive_summary(
         t3_works = len(t3_edge_ids)
         t3_overlap = len(t3_edge_ids & t12_edge_ids)
         t3_only = t3_works - t3_overlap
-        t3_eids = [eid for c in tier3_claims for eid in _claim_primary_evidence_ids(c, ev_map)]
+        t3_cmp_w = len({c.edge_id for c in tier3_claims if c.action == "compare"})
+        t3_insp_w = len(
+            {c.edge_id for c in tier3_claims if c.semantics and c.semantics.operation == "inspired_by"}
+        )
+        t3_bg_w = len(
+            {
+                c.edge_id
+                for c in tier3_claims
+                if c.action in {"background", "mention", "critique"}
+                and not (c.semantics and c.semantics.operation == "inspired_by")
+            }
+        )
+        role_bits: list[str] = []
+        if t3_cmp_w:
+            role_bits.append(f"实验基线对比 {t3_cmp_w} 篇")
+        if t3_insp_w:
+            role_bits.append(f"设计概念启发 {t3_insp_w} 篇")
+        if t3_bg_w:
+            role_bits.append(f"背景综述/局限提及 {t3_bg_w} 篇")
+        role_desc = "、".join(role_bits) if role_bits else "基线对比与背景提及"
+        t3_eids = _select_representative_claim_eids(tier3_claims, ev_map, per_claim=1, max_total=6)
         if t3_overlap > 0:
             flt_parts.append(
-                f"过滤项方面，共有 {t3_works} 篇可读文献（{len(tier3_claims)} 条主张，其中 {t3_only} 篇仅含过滤项、{t3_overlap} 篇与上述正向影响论文重叠属于多角色引用）"
-                f"涉及实验基线对比、局限性讨论或泛泛背景提及，已按规则未计入正向影响力主证据{_format_display_id_list(t3_eids, ev_map)}"
+                f"过滤项方面，共有 {t3_works} 篇可读文献（{len(tier3_claims)} 条主张，含仅过滤项 {t3_only} 篇及与上述正向文献多角色重叠 {t3_overlap} 篇）"
+                f"涉及{role_desc}，已按规则过滤未计入正向影响力主证据{_format_display_id_list(t3_eids, ev_map, limit=6)}"
             )
         else:
             flt_parts.append(
-                f"另有 {t3_works} 篇可读文献（{len(tier3_claims)} 条主张）仅属于实验基线对比、局限性讨论或泛泛背景提及，"
-                f"已按规则过滤未计入正向影响力主证据{_format_display_id_list(t3_eids, ev_map)}"
+                f"另有 {t3_works} 篇可读文献（{len(tier3_claims)} 条主张）属于{role_desc}，"
+                f"已按规则过滤未计入正向影响力主证据{_format_display_id_list(t3_eids, ev_map, limit=6)}"
             )
+
     if tier4_gap_count > 0:
         inacc = tier4_inaccessible_count or 0
         unbnd = tier4_unbound_count or 0
@@ -617,14 +1584,16 @@ def build_tiered_executive_summary(
             breakdown_bits.append(f"{unbnd} 篇全文可读但书目未绑定或冲突")
         if abstn > 0:
             breakdown_bits.append(f"{abstn} 篇全文可读且书目已绑定但正文未检出可核验目标引用或按规则弃权")
-        if breakdown_bits:
-            reason_phrase = "（" + "；".join(breakdown_bits) + "）"
-        else:
-            reason_phrase = "因缺少公开可读全文、书目未绑定或未检出可核验正文引用"
+        reason_phrase = (
+            "（" + "；".join(breakdown_bits) + "）"
+            if breakdown_bits
+            else "（因缺少公开可读全文、书目未绑定或未检出可核验正文引用）"
+        )
         flt_parts.append(
             f"{'另有' if flt_parts else '本次抽样中有'} {tier4_gap_count} 篇文献未能形成已发布用途判断{reason_phrase}，"
-            f"均保留于抽样总分母但未纳入上述统计{_format_display_id_list(tier4_eids, ev_map)}"
+            f"均保留于抽样总分母而未纳入上述统计{_format_display_id_list(tier4_eids, ev_map, limit=4)}"
         )
+
     filtered_clause = (
         ("；".join(flt_parts) + "。本次结论严格限定于实际核查材料与实读版本。")
         if flt_parts
@@ -709,10 +1678,51 @@ def _badge_dicts(eids: Sequence[str], ev_map: dict[str, Evidence]) -> list[dict[
     return out
 
 
+def _repository_direction(repo: dict[str, Any]) -> str:
+    basis = repo.get("rationale_zh") or ""
+    if repo.get("category") == "official_artifact":
+        return "代表作团队发布"
+    if "外部基准" in basis or "引用其测试集" in basis:
+        return "代表作使用外部基准"
+    if "衍生" in basis and "扩展" in basis:
+        return "下游研究扩展代表作"
+    return "关联方向待核"
+
+
+def _withdrawal_example(
+    claims: Sequence[Claim], attrs: Sequence[PersonAttribution], evidence: dict[str, Evidence],
+    edges: dict[str, CitationEdge], works: dict[str, Work],
+) -> dict[str, Any] | None:
+    """Find a first-tier case and simulate loss of one required item per evidence type."""
+    def depends(record: Claim | PersonAttribution, eid: str) -> bool:
+        return bool(record.support_sets) and all(eid in group for group in record.support_sets)
+
+    for claim in claims:
+        edge = edges.get(claim.edge_id)
+        if not edge or edge.overlap != "no_overlap_found" or classify_claim_tier(claim) != 1:
+            continue
+        for attr in attrs:
+            if attr.edge_id != claim.edge_id or attr.temporal_relation != "prior_or_concurrent":
+                continue
+            rows = []
+            for kind, record in (("body", claim), ("byline", attr), ("honor", attr)):
+                ev = next((e for e in evidence.values() if e.kind == kind and depends(record, e.evidence_id)), None)
+                if ev:
+                    rows.append(dict(ref=_badge_dicts([ev.evidence_id], evidence)[0],
+                                     kind=_EVIDENCE_KIND_ZH[kind],
+                                     claim=depends(claim, ev.evidence_id),
+                                     attribution=depends(attr, ev.evidence_id)))
+            if len(rows) == 3 and edge.citing_work_id in works:
+                return dict(title=_short_work_title(works[edge.citing_work_id].title),
+                            person=attr.person_name, honor=attr.honor, rows=rows)
+    return None
+
+
 def render_report_view_html(view: StudyReportView) -> str:
     """Pure Jinja2 HTML renderer taking an already-built `StudyReportView` (zero side effects)."""
     contract = view.contract
     works_map = {w.work_id: w for w in view.works}
+    versions = {v.version_id: v for v in view.versions}
     edges_map = {e.edge_id: e for e in view.edges}
     ev_map = {e.evidence_id: e for e in view.evidences}
     contribs_by_work: dict[str, list[Contribution]] = {}
@@ -753,7 +1763,7 @@ def render_report_view_html(view: StudyReportView) -> str:
     }
 
     rep_sections: list[dict[str, Any]] = []
-    for tid in view.selection_plan.selected_work_ids:
+    for rep_idx, tid in enumerate(view.selection_plan.selected_work_ids, start=1):
         t_work = works_map.get(tid)
         sel_item = sel_by_wid.get(tid)
         dir_def = dirs_by_id.get(sel_item.direction_id) if sel_item else None
@@ -773,41 +1783,47 @@ def render_report_view_html(view: StudyReportView) -> str:
             ),
             None,
         )
-        synth_text = (
-            _clean_ctrl(synth_item.text)
-            if synth_item is not None
-            else build_deterministic_fallback_synthesis(
-                t_work or Work(work_id=tid, title=tid, role="target"), t_claims_raw
-            )
-        )
+        synth_is_published = bool(synth_item is not None and synth_item.status == "published")
+        synth_text = _clean_ctrl(synth_item.text) if synth_is_published else ""
 
         attrs_contemp_vm: list[dict[str, Any]] = []
         attrs_subseq_vm: list[dict[str, Any]] = []
         contemp_attrs_by_edge: dict[str, list[dict[str, Any]]] = {}
-        contemp_attr_objs_by_edge: dict[str, list[PersonAttribution]] = {}
+        subseq_attrs_by_edge: dict[str, list[dict[str, Any]]] = {}
+        non_self_contemp_attr_objs_by_edge: dict[str, list[PersonAttribution]] = {}
         for att in pub_attrs:
             edge = edges_map.get(att.edge_id or "") if att.edge_id else None
             if edge is None or edge.target_work_id != tid:
                 continue
             cw = works_map.get(edge.citing_work_id)
+            c_title = _clean_ctrl(cw.title if cw else edge.citing_work_id)
             att_vm = {
-                "citing_title": _clean_ctrl(cw.title if cw else edge.citing_work_id),
+                "edge_id": att.edge_id or "",
+                "citing_title": c_title,
+                "citing_short_title": _short_work_title(c_title, max_len=46),
+                "citing_year": cw.year if cw else None,
+                "is_self_citation": edge.overlap == "self_citation",
                 "version_id": att.version_id,
                 "person_name": _clean_ctrl(att.person_name or att.person_id),
                 "role": att.role,
+                "role_zh": _AUTHOR_ROLE_ZH.get(att.role, att.role),
                 "honor": _clean_ctrl(att.honor or "—"),
                 "awarded_at": att.awarded_at,
                 "temporal_relation": att.temporal_relation,
+                "temporal_relation_zh": _TEMPORAL_RELATION_ZH.get(att.temporal_relation, att.temporal_relation),
                 "text": _clean_ctrl(att.text or ""),
                 "badges": _badge_dicts(att.evidence_ids, ev_map),
             }
             if att.temporal_relation == "prior_or_concurrent":
                 attrs_contemp_vm.append(att_vm)
-                if att.edge_id and edge.overlap != "self_citation":
+                if att.edge_id:
                     contemp_attrs_by_edge.setdefault(att.edge_id, []).append(att_vm)
-                    contemp_attr_objs_by_edge.setdefault(att.edge_id, []).append(att)
+                    if edge.overlap != "self_citation":
+                        non_self_contemp_attr_objs_by_edge.setdefault(att.edge_id, []).append(att)
             else:
                 attrs_subseq_vm.append(att_vm)
+                if att.edge_id:
+                    subseq_attrs_by_edge.setdefault(att.edge_id, []).append(att_vm)
 
         claims_vm: list[dict[str, Any]] = []
         tier1_vm: list[dict[str, Any]] = []
@@ -820,30 +1836,56 @@ def render_report_view_html(view: StudyReportView) -> str:
         for cl in t_claims_raw:
             edge = edges_map[cl.edge_id]
             cw = works_map.get(edge.citing_work_id)
+            c_title = _clean_ctrl(cw.title if cw else edge.citing_work_id)
             eids = [eid for grp in cl.support_sets for eid in grp] + list(cl.limiting_evidence_ids)
             prim_eids = _claim_primary_evidence_ids(cl, ev_map)
-            sem_txt = ""
-            if cl.semantics is not None:
-                sem_txt = f"{cl.semantics.operation} / {cl.semantics.purpose} / mod={cl.semantics.modification}"
             tier_num = classify_claim_tier(cl)
-            inline_honors = contemp_attrs_by_edge.get(cl.edge_id, []) if tier_num in {1, 2} else []
+            is_expl_pos = is_explicit_target_positive_evaluation(cl)
+            eval_basis = (
+                _clean_ctrl(cl.semantics.evaluation.basis)
+                if (is_expl_pos and cl.semantics and cl.semantics.evaluation and cl.semantics.evaluation.basis)
+                else ""
+            )
+            inline_quotes = (
+                _select_inline_quotes(cl, ev_map, eval_basis=eval_basis, max_quotes=2)
+                if tier_num in {1, 2}
+                else []
+            )
+            version = next((versions[ev_map[e].version_id] for e in prim_eids
+                            if e in ev_map and ev_map[e].version_id in versions), None)
             vm_row = {
+                "read_version": f"{version.version_label}（{version.date_range.date_from}）"
+                                if version and version.date_range and version.date_range.date_from == version.date_range.date_to
+                                else (version.version_label if version else ""),
                 "tier": tier_num,
-                "citing_title": _clean_ctrl(cw.title if cw else edge.citing_work_id),
+                "edge_id": cl.edge_id,
+                "citing_title": c_title,
+                "citing_short_title": _short_work_title(c_title, max_len=46),
                 "citing_year": cw.year if cw else None,
                 "citing_work_id": edge.citing_work_id,
                 "sample_group": edge.sample_group,
+                "sample_group_zh": _SAMPLE_GROUP_ZH.get(edge.sample_group, edge.sample_group),
                 "chronology": edge.chronology,
+                "chronology_zh": _CHRONOLOGY_ZH.get(edge.chronology, edge.chronology),
                 "overlap": edge.overlap,
+                "overlap_zh": _OVERLAP_ZH.get(edge.overlap, edge.overlap),
+                "is_self_citation": edge.overlap == "self_citation",
+                "is_coauthor_overlap": edge.overlap == "coauthor_overlap",
                 "action": cl.action,
+                "action_zh": _ACTION_ZH.get(cl.action, cl.action),
                 "sentiment": cl.sentiment,
-                "is_explicit_positive": is_explicit_target_positive_evaluation(cl),
-                "semantics_summary": sem_txt,
+                "sentiment_zh": _SENTIMENT_ZH.get(cl.sentiment, cl.sentiment),
+                "operation": cl.semantics.operation if cl.semantics else "",
+                "is_explicit_positive": is_expl_pos,
+                "evaluation_basis": eval_basis,
+                "semantics_zh": _localize_semantics_phrase(cl),
                 "text": _clean_ctrl(cl.text),
                 "scope": _clean_ctrl(cl.scope),
                 "primary_badges": _badge_dicts(prim_eids, ev_map),
                 "badges": _badge_dicts(eids, ev_map),
-                "inline_honors": inline_honors,
+                "inline_quotes": inline_quotes,
+                "inline_honors": contemp_attrs_by_edge.get(cl.edge_id, []),
+                "inline_subseq_honors": subseq_attrs_by_edge.get(cl.edge_id, []),
             }
             claims_vm.append(vm_row)
             if tier_num == 1:
@@ -855,6 +1897,52 @@ def render_report_view_html(view: StudyReportView) -> str:
             else:
                 tier3_vm.append(vm_row)
                 t3_objs.append(cl)
+
+        # Sort Tier 1 so external independent works always lead, followed by coauthor overlap, then self-citations
+        _overlap_rank = {"no_overlap_found": 0, "unknown": 1, "coauthor_overlap": 2, "self_citation": 3}
+        _action_rank = {"extend": 0, "adopt": 1, "evaluate": 2, "compare": 3}
+        tier1_vm.sort(
+            key=lambda r: (
+                _overlap_rank.get(r["overlap"], 2),
+                _action_rank.get(r["action"], 9),
+                -(r["citing_year"] or 0),
+                r["citing_title"],
+            )
+        )
+        tier3_vm.sort(
+            key=lambda r: (
+                0 if r["action"] == "compare" else (1 if r["operation"] == "inspired_by" else 2),
+                0 if r["inline_honors"] else 1,
+                -(r["citing_year"] or 0),
+                r["citing_title"],
+            )
+        )
+
+        # Deduplicate inline honors across multiple claims from the SAME citing edge inside Tier 1/2/3
+        for bucket_vm in (tier1_vm, tier2_vm, tier3_vm):
+            shown_honor_edges: set[str] = set()
+            for r in bucket_vm:
+                if r["edge_id"] in shown_honor_edges:
+                    r["inline_honors_dedup"] = []
+                    r["inline_subseq_honors_dedup"] = []
+                else:
+                    shown_honor_edges.add(r["edge_id"])
+                    r["inline_honors_dedup"] = r["inline_honors"]
+                    r["inline_subseq_honors_dedup"] = r["inline_subseq_honors"]
+
+        tier1_external_vm = [r for r in tier1_vm if not r["is_self_citation"]]
+        tier1_self_vm = [r for r in tier1_vm if r["is_self_citation"]]
+
+        # Compact per-work deduplicated contemporary honor digest (avoids repeating the same scholar boilerplate)
+        contemp_scholar_counts: dict[tuple[str, str, str], int] = {}
+        for att_vm in attrs_contemp_vm:
+            k = (att_vm["person_name"], att_vm["honor"], str(att_vm["awarded_at"] or ""))
+            contemp_scholar_counts[k] = contemp_scholar_counts.get(k, 0) + 1
+        contemp_digest_parts: list[str] = []
+        for (pname, htitle, award_yr), cnt in contemp_scholar_counts.items():
+            yr_bit = f"，{award_yr}" if award_yr else ""
+            cnt_bit = f"，{cnt} 篇次" if cnt > 1 else ""
+            contemp_digest_parts.append(f"{pname}（{htitle}{yr_bit}{cnt_bit}）")
 
         gaps_vm: list[dict[str, Any]] = []
         tier4_eids: list[str] = []
@@ -879,22 +1967,31 @@ def render_report_view_html(view: StudyReportView) -> str:
                 if ev.work_id == row.work_identity.citing_work_id or row.edge_id in ev.evidence_id
             ]
             tier4_eids.extend(row_eids)
+            raw_gap_reason = (
+                "; ".join(row.unresolved_gaps.gap_reasons)
+                or row.unresolved_gaps.stop_reason
+                or row.access.status
+            )
             gaps_vm.append(
                 {
                     "citing_title": _clean_ctrl(row.work_identity.citing_title),
                     "citing_year": row.work_identity.citing_year,
                     "citing_work_id": row.work_identity.citing_work_id,
                     "sample_group": row.work_identity.sample_group,
+                    "sample_group_zh": _SAMPLE_GROUP_ZH.get(
+                        row.work_identity.sample_group, row.work_identity.sample_group
+                    ),
                     "access": row.access.status,
+                    "access_zh": _ACCESS_STATUS_ZH.get(row.access.status, row.access.status),
                     "binding": row.binding,
+                    "binding_zh": _BINDING_STATUS_ZH.get(row.binding, row.binding),
                     "review_status": row.unresolved_gaps.review_status,
+                    "review_status_zh": _REVIEW_STATUS_ZH.get(
+                        row.unresolved_gaps.review_status, row.unresolved_gaps.review_status
+                    ),
                     "gap_category_zh": gap_cat_zh,
                     "badges": _badge_dicts(row_eids, ev_map),
-                    "reason": _clean_ctrl(
-                        "; ".join(row.unresolved_gaps.gap_reasons)
-                        or row.unresolved_gaps.stop_reason
-                        or row.access.status
-                    ),
+                    "reason_zh": _localize_stop_or_gap_reason(raw_gap_reason),
                 }
             )
 
@@ -912,16 +2009,32 @@ def render_report_view_html(view: StudyReportView) -> str:
         }
 
         t_contribs = contribs_by_work.get(tid, [])
+        t_contribs_vm = [
+            {
+                "name": _clean_ctrl(c.name),
+                "kind": c.kind,
+                "kind_zh": _CONTRIB_KIND_ZH.get(c.kind, c.kind),
+                "aliases": [_clean_ctrl(a) for a in (c.aliases or [])],
+                "generic_mechanisms": [_clean_ctrl(g) for g in (c.generic_mechanisms or [])],
+            }
+            for c in t_contribs
+        ]
         prim_kind = t_contribs[0].kind if t_contribs else "method"
         t12_disp, t34_disp = compute_target_tier_display_sets(tid, bundle_for_tiers)
         t1_contemp_attrs = [
             a
             for eid in dict.fromkeys(c.edge_id for c in t1_objs)
-            for a in contemp_attr_objs_by_edge.get(eid, [])
+            for a in non_self_contemp_attr_objs_by_edge.get(eid, [])
         ]
+        t2_contemp_attrs = [
+            a
+            for eid in dict.fromkeys(c.edge_id for c in t2_objs)
+            for a in non_self_contemp_attr_objs_by_edge.get(eid, [])
+        ]
+        t_title_clean = _clean_ctrl(t_work.title if t_work else tid)
         pos_clause, flt_clause = build_tiered_executive_summary(
             target_work_id=tid,
-            target_title=_clean_ctrl(t_work.title if t_work else tid),
+            target_title=t_title_clean,
             primary_contrib_kind=prim_kind,
             tier1_claims=t1_objs,
             tier2_claims=t2_objs,
@@ -929,25 +2042,69 @@ def render_report_view_html(view: StudyReportView) -> str:
             tier4_gap_count=len(gaps_vm),
             tier4_eids=tier4_eids,
             contemp_attrs_on_tier1=t1_contemp_attrs,
+            contemp_attrs_on_tier2=t2_contemp_attrs,
             ev_map=ev_map,
             tier12_disp=t12_disp,
             tier34_disp=t34_disp,
             tier4_inaccessible_count=t4_inaccessible,
             tier4_unbound_count=t4_unbound,
             tier4_readable_bound_abstained_count=t4_readable_bound_abstained,
+            works_map=works_map,
+            edges_map=edges_map,
         )
+
+        # Runners-up from selection_plan for transparent selection comparison
+        runners_up_vm: list[dict[str, Any]] = []
+        if sel_item is not None:
+            for ru in getattr(sel_item, "nearest_runners_up", None) or []:
+                if isinstance(ru, dict):
+                    ru_title = _clean_ctrl(ru.get("title") or ru.get("work_id") or "")
+                    ru_year = ru.get("year")
+                    ru_cited = ru.get("cited_by_count")
+                else:
+                    ru_title = _clean_ctrl(getattr(ru, "title", "") or getattr(ru, "work_id", ""))
+                    ru_year = getattr(ru, "year", None)
+                    ru_cited = getattr(ru, "cited_by_count", None)
+                runners_up_vm.append(
+                    {
+                        "title": ru_title,
+                        "short_title": _short_work_title(ru_title, max_len=48),
+                        "year": ru_year,
+                        "cited_by_count": ru_cited,
+                    }
+                )
+
+        # Objective open-access gap note for older or paywalled works (purely threshold-driven, zero hardcoding)
+        gap_ratio = (len(gaps_vm) / len(view.fact_table.rows_for_target(tid))) if view.fact_table.rows_for_target(tid) else 0.0
+        gap_coverage_note = ""
+        if gap_ratio >= 0.30 and t4_inaccessible >= 3:
+            gap_coverage_note = (
+                f"注：该代表作抽样样本中有 {t4_inaccessible}/{len(view.fact_table.rows_for_target(tid))} 篇"
+                f"（{round(100.0 * t4_inaccessible / len(view.fact_table.rows_for_target(tid)), 1)}%）"
+                "因缺少公开授权全文或受早期期刊/会议付费墙限制未能进入正文核查，存在客观的开放获取覆盖偏差；"
+                "未获取全文的文献不外推其引用性质，全部保留于抽样总分母中。"
+            )
 
         rep_sections.append(
             {
+                "index": rep_idx,
                 "work_id": tid,
-                "title": _clean_ctrl(t_work.title if t_work else tid),
+                "title": t_title_clean,
+                "short_title": _short_work_title(t_title_clean, max_len=44),
                 "year": t_work.year if t_work else None,
                 "cited_by_count": (sel_item.selected_cited_by_count or 0) if sel_item else 0,
+                "direction_candidate_count": (sel_item.candidate_count or 0) if sel_item else 0,
                 "direction_name": _clean_ctrl(dir_def.name if dir_def else (sel_item.direction_id if sel_item else "")),
                 "direction_basis": _clean_ctrl(dir_def.basis if dir_def else ""),
-                "contributions": t_contribs,
+                "nearest_runners_up": runners_up_vm,
+                "contributions": t_contribs_vm,
+                "samples": Counter(e.sample_group for e in view.edges if e.target_work_id == tid),
+                "recalled": t_funnel.get("recalled_candidates", "—"),
+                "supplement_decision": t_cov.get("supplement_decision"),
+                "supplement_decision_zh": _localize_supplement_decision(t_cov.get("supplement_decision")),
                 "funnel": {
                     "upstream_index_total": t_funnel.get("upstream_index_total", 0),
+                    "deduplicated_pool": t_funnel.get("deduplicated_pool", 0),
                     "selected_total_denominator": t_funnel.get("selected_total_denominator", 0),
                     "selected_initial": t_funnel.get("selected_initial", 0),
                     "selected_supplement": t_funnel.get("selected_supplement", 0),
@@ -960,39 +2117,97 @@ def render_report_view_html(view: StudyReportView) -> str:
                 "synthesis_text": synth_text,
                 "claims": claims_vm,
                 "tier1_claims": tier1_vm,
+                "tier1_external_claims": tier1_external_vm,
+                "tier1_self_claims": tier1_self_vm,
+                "tier1_external_works": len({r["citing_work_id"] for r in tier1_external_vm}),
+                "tier1_self_works": len({r["citing_work_id"] for r in tier1_self_vm}),
                 "tier2_claims": tier2_vm,
                 "tier3_claims": tier3_vm,
+                "tier3_unique_works": len({r["citing_work_id"] for r in tier3_vm}),
                 "attributions": [*attrs_contemp_vm, *attrs_subseq_vm],
                 "contemp_attributions": attrs_contemp_vm,
+                "contemp_unique_scholars": len(contemp_scholar_counts),
+                "contemp_digest_text": "、".join(contemp_digest_parts),
                 "subseq_attributions": attrs_subseq_vm,
                 "gaps": gaps_vm,
+                "gap_coverage_note": gap_coverage_note,
                 "exclusive_disposition": t_exclusive_disp,
             }
         )
 
-    evidence_rows: list[dict[str, Any]] = []
-    for ev in view.evidences:
-        disp = ev.display_id or ev.evidence_id
-        loc = ev.locator
-        if loc.kind == "pdf_char_range":
-            loc_sum = f"p.{loc.page} [{loc.char_start}, {loc.char_end}) ({loc.normalizer_version or 'norm-v2'})"
-        elif loc.kind == "pdf_visual_region":
-            loc_sum = f"p.{loc.page} bbox={loc.bbox} dpi={loc.render_dpi or 150} region={(loc.region_sha256 or '')[:12]}"
-        else:
-            loc_sum = f"{loc.kind}: {_clean_ctrl(loc.note or loc.section or '')}"
-        evidence_rows.append(
-            {
-                "display_id": disp,
-                "anchor": disp.strip("[]"),
-                "kind": ev.kind,
-                "version_id": ev.version_id,
-                "locator_summary": loc_sum,
-                "content_sha_short": ev.content_sha256[:12] if ev.content_sha256 else "",
-                "page_sha_short": loc.page_text_sha256[:12] if loc.page_text_sha256 else "",
-                "quote": _clean_ctrl(ev.quote),
-                "source_url": _clean_ctrl(ev.source_url or ""),
-            }
-        )
+    # Selection overview & ambiguous disambiguation records
+    ambiguous_works_vm: list[dict[str, Any]] = []
+    for cand in getattr(view.selection_plan, "audited_candidates", None) or []:
+        st = getattr(cand, "audit_status", None) if not isinstance(cand, dict) else cand.get("audit_status")
+        if st == "held_ambiguous":
+            c_title = _clean_ctrl(getattr(cand, "title", "") if not isinstance(cand, dict) else cand.get("title", ""))
+            c_basis = getattr(cand, "audit_basis", "") if not isinstance(cand, dict) else cand.get("audit_basis", "")
+            ambiguous_works_vm.append(
+                {
+                    "work_id": getattr(cand, "work_id", "") if not isinstance(cand, dict) else cand.get("work_id", ""),
+                    "title": c_title,
+                    "short_title": _short_work_title(c_title, max_len=52),
+                    "year": getattr(cand, "year", None) if not isinstance(cand, dict) else cand.get("year"),
+                    "cited_by_count": getattr(cand, "cited_by_count", 0) if not isinstance(cand, dict) else cand.get("cited_by_count", 0),
+                    "basis_zh": _localize_audit_basis(c_basis),
+                }
+            )
+    selection_summary = {
+        "index_total": int(getattr(view.selection_plan, "index_total", 0) or 0),
+        "evaluated_prefix_count": int(getattr(view.selection_plan, "evaluated_prefix_count", 0) or 0),
+        "confirmed_count": int(getattr(view.selection_plan, "confirmed_count", 0) or 0),
+        "held_ambiguous_count": int(getattr(view.selection_plan, "held_ambiguous_count", 0) or 0),
+        "excluded_count": int(getattr(view.selection_plan, "excluded_count", 0) or 0),
+        "exploratory_disclosure": _clean_ctrl(getattr(view.selection_plan, "exploratory_disclosure", "") or ""),
+        "ambiguous_works": ambiguous_works_vm,
+        "has_citation_count_diff": any(
+            r["cited_by_count"] and r["funnel"]["upstream_index_total"] and r["cited_by_count"] != r["funnel"]["upstream_index_total"]
+            for r in rep_sections
+        ),
+    }
+
+    # Ecosystem view model with resolved target paper titles (no bare W-IDs)
+    ecosystem_vm: dict[str, Any] | None = None
+    if view.ecosystem and view.ecosystem.get("repositories"):
+        enriched_repos: list[dict[str, Any]] = []
+        for repo in view.ecosystem.get("repositories") or []:
+            r_tid = repo.get("target_work_id") or ""
+            r_tw = works_map.get(r_tid)
+            r_t_title = _clean_ctrl(r_tw.title if r_tw else r_tid)
+            enriched_repos.append(
+                {
+                    "repo_id": _clean_ctrl(repo.get("repo_id") or ""),
+                    "platform": _clean_ctrl(repo.get("platform") or ""),
+                    "url": _clean_ctrl(repo.get("url") or ""),
+                    "category": repo.get("category") or "",
+                    "category_zh": _clean_ctrl(repo.get("category_zh") or ""),
+                    "direction": _repository_direction(repo),
+                    "target_work_id": r_tid,
+                    "target_title": r_t_title,
+                    "target_short_title": _short_work_title(r_t_title, max_len=36),
+                    "target_year": r_tw.year if r_tw else None,
+                    "metrics_summary": _clean_ctrl(repo.get("metrics_summary") or "—"),
+                    "rationale_zh": _clean_ctrl(repo.get("rationale_zh") or ""),
+                }
+            )
+        ecosystem_vm = {
+            "total_links_extracted": view.ecosystem.get("total_links_extracted", len(enriched_repos)),
+            "official_artifacts_count": view.ecosystem.get("official_artifacts_count", 0),
+            "community_derivatives_count": view.ecosystem.get("community_derivatives_count", 0),
+            "excluded_upstream_count": view.ecosystem.get("excluded_upstream_count", 0),
+            "summary_note": _clean_ctrl(view.ecosystem.get("summary_note") or ""),
+            "repositories": enriched_repos,
+        }
+
+    # Grouped & compact atomic evidence appendix (100% of evidences preserved with unique `id="ev-E###"`)
+    evidence_groups = _build_grouped_evidence_appendix(
+        selected_target_ids=view.selection_plan.selected_work_ids,
+        works_map=works_map,
+        edges_map=edges_map,
+        evidences=view.evidences,
+        pub_claims=pub_claims,
+        pub_attrs=pub_attrs,
+    )
 
     usage_meta = view.actual_model_usage or {}
     reported_model = (
@@ -1001,6 +2216,37 @@ def render_report_view_html(view: StudyReportView) -> str:
         or contract.model.model_name
     )
     declared_model = contract.model.model_name
+    usage_rows_vm: list[dict[str, Any]] = []
+    usage_totals = {"requests": 0, "prompt_tokens": 0, "cached_tokens": 0, "completion_tokens": 0}
+    if isinstance(usage_meta.get("by_role"), dict):
+        for role_name, info in usage_meta["by_role"].items():
+            reqs = int(info.get("requests") or sum((info.get("models") or {}).values()))
+            pt = int(info.get("prompt_tokens") or 0)
+            ct = int(info.get("cached_tokens") or 0)
+            ot = int(info.get("completion_tokens") or 0)
+            usage_totals["requests"] += reqs
+            usage_totals["prompt_tokens"] += pt
+            usage_totals["cached_tokens"] += ct
+            usage_totals["completion_tokens"] += ot
+            models_str = "，".join(f"{mn}（{cnt} 次）" for mn, cnt in (info.get("models") or {}).items())
+            usage_rows_vm.append(
+                {
+                    "role_name": role_name,
+                    "role_zh": _MODEL_ROLE_ZH.get(role_name, role_name),
+                    "models_str": models_str,
+                    "requests": reqs,
+                    "prompt_tokens": f"{pt:,}",
+                    "cached_tokens": f"{ct:,}",
+                    "completion_tokens": f"{ot:,}",
+                }
+            )
+    usage_totals_fmt = {
+        "requests": usage_totals["requests"],
+        "prompt_tokens": f"{usage_totals['prompt_tokens']:,}",
+        "cached_tokens": f"{usage_totals['cached_tokens']:,}",
+        "completion_tokens": f"{usage_totals['completion_tokens']:,}",
+    }
+
     l4_checked_cnt = sum(
         1 for c in pub_claims if any(r.layer == "L4_semantic" for r in c.review)
     )
@@ -1018,6 +2264,36 @@ def render_report_view_html(view: StudyReportView) -> str:
         "tier4_readable_abstained_edges": sum(r["exclusive_disposition"]["tier4_readable_abstained_works"] for r in rep_sections),
         "total_edges": sum(r["exclusive_disposition"]["total_edges"] for r in rep_sections),
     }
+
+    global_summary_obj = view.coverage.get("global_summary") or {}
+    honor_temporal_obj = view.coverage.get("honor_temporal_summary") or {
+        "contemporaneous_attributions_total": len(contemp_attrs_global),
+        "contemporaneous_unique_scholars": len({a.person_id for a in contemp_attrs_global}),
+        "subsequent_or_undated_disclosures_total": len(subseq_attrs_global),
+        "subsequent_or_undated_unique_scholars": len({a.person_id for a in subseq_attrs_global}),
+    }
+
+    executive_paragraphs = _build_global_executive_summary(
+        scholar_name=contract.disambiguation.primary_name,
+        global_summary=global_summary_obj,
+        honor_temporal_summary=honor_temporal_obj,
+        rep_sections=rep_sections,
+        ecosystem=ecosystem_vm,
+    )
+
+    decision_highlights = _build_agent_decision_highlights(
+        selection_summary=selection_summary,
+        rep_sections=rep_sections,
+        works_map=works_map,
+        edges_map=edges_map,
+        events=view.events,
+        evidence_map=ev_map,
+        pub_claims=pub_claims,
+        pub_attrs=pub_attrs,
+        coverage=view.coverage,
+    )
+
+    id_catalog_audit = view.coverage.get("identity_catalog_audit") or {}
 
     tpl = _JINJA_ENV.get_template("report.html.j2")
     return tpl.render(
@@ -1037,21 +2313,29 @@ def render_report_view_html(view: StudyReportView) -> str:
         declared_model_name=declared_model,
         model_overridden=(reported_model != declared_model),
         actual_model_usage=usage_meta,
+        usage_rows=usage_rows_vm,
+        usage_totals=usage_totals_fmt,
         l4_coverage=l4_coverage,
         global_exclusive=global_exclusive,
-        global_summary=view.coverage.get("global_summary") or {},
-        honor_temporal_summary=view.coverage.get("honor_temporal_summary") or {
-            "contemporaneous_attributions_total": len(contemp_attrs_global),
-            "contemporaneous_unique_scholars": len({a.person_id for a in contemp_attrs_global}),
-            "subsequent_or_undated_disclosures_total": len(subseq_attrs_global),
-            "subsequent_or_undated_unique_scholars": len({a.person_id for a in subseq_attrs_global}),
-        },
+        sample_seed=contract.citation_sampling.random_seed,
+        retraction_case=_withdrawal_example(pub_claims, pub_attrs, ev_map, edges_map, works_map),
+        global_summary=global_summary_obj,
+        honor_temporal_summary=honor_temporal_obj,
         stratified=view.coverage.get("stratified_fact_summary"),
         event_breakdown=view.coverage.get("event_breakdown"),
-        identity_policy_note=(view.coverage.get("identity_catalog_audit") or {}).get("policy_note", ""),
+        identity_policy_note=id_catalog_audit.get("policy_note", ""),
+        checked_catalogs=[
+            _localize_checked_catalog(cat)
+            for cat in (id_catalog_audit.get("checked_catalogs") or [])
+            if isinstance(cat, dict)
+        ],
+        executive_paragraphs=executive_paragraphs,
+        selection_summary=selection_summary,
+        decision_highlights=decision_highlights,
         rep_sections=rep_sections,
-        evidence_rows=evidence_rows,
-        ecosystem=view.ecosystem,
+        evidence_groups=evidence_groups,
+        evidence_total_count=len(view.evidences),
+        ecosystem=ecosystem_vm,
         blind_set_isolation=view.blind_set_isolation,
     )
 
@@ -1349,6 +2633,30 @@ def _discover_headless_browser() -> str | None:
     return None
 
 
+def _bookmark_report(html_path: Path, pdf_path: Path) -> None:
+    """Use the printed headings to locate sections after the browser paginates."""
+    import pymupdf
+
+    headings = re.findall(r"<h([23])\b[^>]*>(.*?)</h\1>", html_path.read_text(encoding="utf-8"), re.S)
+    if not headings:
+        return
+    with pymupdf.open(pdf_path, filetype="pdf") as doc:
+        pages = [re.sub(r"\s+", "", page.get_text()) for page in doc]
+        toc = []
+        start = 0
+        for level, label in headings:
+            title = html.unescape(re.sub(r"<[^>]*>", "", label)).strip()
+            prefix = re.sub(r"\s+", "", title)[:14]
+            page = next((i for i in range(start, len(pages)) if prefix in pages[i]), None)
+            if page is None or (level == "3" and not toc):
+                continue
+            toc.append([int(level) - 1, title, page + 1])
+            start = page
+        if toc:
+            doc.set_toc(toc)
+            doc.saveIncr()
+
+
 def try_export_headless_pdf(
     html_path: Path,
     pdf_path: Path,
@@ -1376,7 +2684,10 @@ def try_export_headless_pdf(
             timeout=timeout_seconds,
             check=False,
         )
-        return pdf_path.is_file() and pdf_path.stat().st_size > 512 and pdf_path.read_bytes()[:5] == b"%PDF-"
+        if not pdf_path.is_file() or pdf_path.stat().st_size <= 512:
+            return False
+        _bookmark_report(html_path, pdf_path)
+        return True
     except Exception:
         return False
 
@@ -1803,3 +3114,219 @@ def export_frozen_snapshot(
         if staging_dir.exists():
             shutil.rmtree(staging_dir)
         raise
+
+
+# ---------------------------------------------------------------------------
+# 5. Offline Frozen-Snapshot Report Re-Renderer (Zero Core JSON Mutation)
+# ---------------------------------------------------------------------------
+
+_FROZEN_CORE_JSON_FILES: tuple[str, ...] = (
+    "input.json",
+    "selection.json",
+    "evidence.json",
+    "coverage.json",
+    "events.json",
+    "ecosystem.json",
+    "evidence_table.csv",
+)
+
+
+def load_report_view_from_snapshot(snapshot_dir: Path | str) -> tuple[StudyReportView, dict[str, Any]]:
+    """Reconstruct an immutable `StudyReportView` strictly read-only from a frozen snapshot directory."""
+    from .selection import RepresentativeSelectionPlan
+
+    sdir = Path(snapshot_dir)
+    if not sdir.is_dir():
+        raise FileNotFoundError(f"Snapshot directory not found: {sdir}")
+
+    input_obj = json.loads((sdir / "input.json").read_text(encoding="utf-8"))
+    sel_obj = json.loads((sdir / "selection.json").read_text(encoding="utf-8"))
+    ev_obj = json.loads((sdir / "evidence.json").read_text(encoding="utf-8"))
+    cov_obj = json.loads((sdir / "coverage.json").read_text(encoding="utf-8"))
+    events_obj = json.loads((sdir / "events.json").read_text(encoding="utf-8"))
+    manifest_obj = json.loads((sdir / "manifest.json").read_text(encoding="utf-8"))
+    eco_path = sdir / "ecosystem.json"
+    eco_obj = json.loads(eco_path.read_text(encoding="utf-8")) if eco_path.is_file() else None
+
+    study_id = str(manifest_obj["study_id"])
+    snapshot_id = str(manifest_obj["snapshot_id"])
+    contract = StudyInputContract.model_validate(input_obj["contract"])
+    selection_plan = RepresentativeSelectionPlan.model_validate(sel_obj["selection_plan"])
+    contributions = [Contribution.model_validate(c) for c in (sel_obj.get("contributions") or [])]
+    ev_bundle = EvidenceBundleExport.model_validate(ev_obj)
+    events = [AgentEvent.model_validate(e) for e in (events_obj.get("events") or [])]
+
+    pub_claim_ids = [c.claim_id for c in ev_bundle.claims if c.status == "published"]
+    pub_attr_ids = [a.attribution_id for a in ev_bundle.attributions if a.status == "published"]
+    pub_item_ids = [r.item_id for r in ev_bundle.report_items if r.status in {"published", "fallback"}]
+    edges_map = {e.edge_id: e for e in ev_bundle.edges}
+    sub_pos_claim_ids = [
+        c.claim_id
+        for c in ev_bundle.claims
+        if c.status == "published" and classify_claim_tier(c) in {1, 2}
+    ]
+    sub_pos_work_ids = list(
+        dict.fromkeys(
+            edges_map[c.edge_id].citing_work_id
+            for c in ev_bundle.claims
+            if c.status == "published" and classify_claim_tier(c) in {1, 2} and c.edge_id in edges_map
+        )
+    )
+    contemp_non_self_edge_ids = {
+        a.edge_id
+        for a in ev_bundle.attributions
+        if a.status == "published"
+        and a.honor
+        and a.temporal_relation == "prior_or_concurrent"
+        and a.edge_id in edges_map
+        and edges_map[a.edge_id].overlap != "self_citation"
+    }
+    notable_pos_work_ids = list(
+        dict.fromkeys(
+            edges_map[c.edge_id].citing_work_id
+            for c in ev_bundle.claims
+            if c.status == "published"
+            and classify_claim_tier(c) in {1, 2}
+            and c.edge_id in contemp_non_self_edge_ids
+        )
+    )
+    publication = PublicationResult(
+        claims=ev_bundle.claims,
+        attributions=ev_bundle.attributions,
+        report_items=ev_bundle.report_items,
+        active_evidence_ids=[ev.evidence_id for ev in ev_bundle.evidence],
+        removed_evidence_ids=[],
+        published_claim_ids=pub_claim_ids,
+        published_attribution_ids=pub_attr_ids,
+        published_report_item_ids=pub_item_ids,
+        all_published_ids=[*pub_claim_ids, *pub_attr_ids, *pub_item_ids],
+        substantive_positive_claim_ids=sub_pos_claim_ids,
+        substantive_positive_citing_work_ids=sub_pos_work_ids,
+        notable_scholar_positive_citing_work_ids=notable_pos_work_ids,
+    )
+
+    view = build_report_view(
+        study_id=study_id,
+        snapshot_id=snapshot_id,
+        contract=contract,
+        selection_plan=selection_plan,
+        contributions=contributions,
+        coverage=cov_obj,
+        works=ev_bundle.works,
+        versions=ev_bundle.versions,
+        edges=ev_bundle.edges,
+        evidences=ev_bundle.evidence,
+        publication=publication,
+        events=events,
+        ecosystem=eco_obj,
+        effective_model_name=manifest_obj.get("effective_model_name") or manifest_obj.get("model_name"),
+        effective_vision_model_name=manifest_obj.get("effective_vision_model_name"),
+        actual_model_usage=manifest_obj.get("actual_model_usage"),
+        blind_set_isolation=manifest_obj.get("blind_set_isolation"),
+    )
+    return view, manifest_obj
+
+
+def rerender_snapshot_report(
+    snapshot_dir: Path | str,
+    *,
+    export_pdf: bool = True,
+    update_manifest: bool = True,
+    output_html_path: Path | str | None = None,
+    output_pdf_path: Path | str | None = None,
+    forbidden_secrets: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Offline re-render `report.html` and `report.pdf` from a frozen snapshot without mutating any core JSON data."""
+    sdir = Path(snapshot_dir)
+    pre_digests: dict[str, str] = {
+        fname: _file_sha256(sdir / fname)
+        for fname in _FROZEN_CORE_JSON_FILES
+        if (sdir / fname).is_file()
+    }
+
+    view, manifest_obj = load_report_view_from_snapshot(sdir)
+    recorded = {**manifest_obj.get("files", {}), **manifest_obj.get("sidecar_files", {})}
+    for name in _FROZEN_CORE_JSON_FILES:
+        if name in recorded and recorded[name]["sha256"] != pre_digests.get(name):
+            raise SnapshotValidationError(f"Frozen file missing or changed: {name}")
+    html_str = render_report_view_html(view)
+
+    ev_bundle = EvidenceBundleExport(
+        study_id=view.study_id,
+        snapshot_id=view.snapshot_id,
+        works=view.works,
+        versions=view.versions,
+        edges=view.edges,
+        evidence=view.evidences,
+        claims=view.publication.claims,
+        attributions=view.publication.attributions,
+        report_items=view.publication.report_items,
+    )
+    check_html_and_json_consistency(
+        ev_bundle=ev_bundle,
+        coverage_obj=view.coverage,
+        html_text=html_str,
+    )
+
+    in_place = output_html_path is None and output_pdf_path is None
+    target_html = Path(output_html_path) if output_html_path else (
+        Path(output_pdf_path).with_suffix(".html") if output_pdf_path else sdir / "report.html"
+    )
+    target_pdf = Path(output_pdf_path) if output_pdf_path else target_html.with_suffix(".pdf")
+    protected = {(sdir / name).resolve() for name in (*_FROZEN_CORE_JSON_FILES, "manifest.json")}
+    if not in_place:
+        protected.update((sdir / name).resolve() for name in ("report.html", "report.pdf"))
+    if target_html.resolve() == target_pdf.resolve() or protected.intersection(
+        (target_html.resolve(), target_pdf.resolve())
+    ):
+        raise SnapshotValidationError("Output paths must be distinct and outside protected snapshot files")
+
+    target_html.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target_html.parent) as tmp:
+        stage = Path(tmp).resolve()
+        staged_html = stage / "report.html"
+        staged_pdf = stage / "report.pdf"
+        staged_html.write_text(html_str, encoding="utf-8")
+        pdf_exported = export_pdf and try_export_headless_pdf(staged_html, staged_pdf)
+        if export_pdf and not pdf_exported:
+            raise SnapshotValidationError("PDF export failed. Check Chrome/Edge and PyMuPDF.")
+        if in_place and update_manifest and not export_pdf and (sdir / "report.pdf").exists():
+            if not target_html.exists() or target_html.read_bytes() != staged_html.read_bytes():
+                raise SnapshotValidationError("Use --out-html for a preview or regenerate both report files.")
+        if in_place and update_manifest:
+            for name in pre_digests:
+                shutil.copyfile(sdir / name, stage / name)
+            for group, file in (("files", staged_html), ("sidecar_files", staged_pdf)):
+                if file.exists():
+                    manifest_obj.setdefault(group, {})[file.name] = {
+                        "sha256": _file_sha256(file), "size_bytes": file.stat().st_size,
+                    }
+            (stage / "manifest.json").write_text(
+                json.dumps(manifest_obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            validate_snapshot_directory(stage, forbidden_secrets=forbidden_secrets)
+        if pdf_exported:
+            target_pdf.parent.mkdir(parents=True, exist_ok=True)
+            staged_pdf.replace(target_pdf)
+        staged_html.replace(target_html)
+        if in_place and update_manifest:
+            (stage / "manifest.json").replace(sdir / "manifest.json")
+
+    # Hard assertion: zero bytes changed in any frozen core JSON / CSV file
+    for fname, before_sha in pre_digests.items():
+        after_sha = _file_sha256(sdir / fname)
+        if after_sha != before_sha:
+            raise SnapshotValidationError(
+                f"Frozen snapshot data file {fname} was unexpectedly modified during report re-render!"
+            )
+
+    return {
+        "study_id": view.study_id,
+        "snapshot_id": view.snapshot_id,
+        "html_path": str(target_html),
+        "html_size_bytes": target_html.stat().st_size,
+        "pdf_exported": pdf_exported,
+        "pdf_path": str(target_pdf) if pdf_exported else None,
+        "pdf_size_bytes": target_pdf.stat().st_size if pdf_exported else 0,
+        "core_files_untouched": True,
+    }
