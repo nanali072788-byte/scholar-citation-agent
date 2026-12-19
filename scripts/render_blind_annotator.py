@@ -67,7 +67,7 @@ def build_html(
     lock_sha256: str,
     guidelines: dict[str, Any],
     target_meta: dict[str, dict[str, Any]],
-    repo_root: Path,
+    rel_repo_prefix: str = "../..",
 ) -> str:
     payload = {
         "lock_sha256": lock_sha256,
@@ -76,7 +76,7 @@ def build_html(
         "protocol_rule": lock_doc.get("protocol_rule", ""),
         "guidelines": guidelines,
         "targets": target_meta,
-        "repo_root": repo_root.as_posix(),
+        "rel_repo_prefix": rel_repo_prefix,
         "items": lock_doc.get("items") or [],
     }
     embedded_json = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
@@ -255,9 +255,9 @@ def build_html(
       const card = document.createElement("div");
       card.className = "card" + (readable ? "" : " loss");
 
-      const pdfAbs = lm.cache_filename ? ("file://" + DATA.repo_root + "/" + lm.cache_filename) : "";
+      const pdfRel = lm.cache_filename ? ((DATA.rel_repo_prefix || "../..") + "/" + lm.cache_filename) : "";
       const pdfLinkHtml = (readable && lm.cache_filename)
-        ? `<a href="${{pdfAbs}}" target="_blank" rel="noopener" class="mono">${{lm.cache_filename}}</a>`
+        ? `<a href="${{pdfRel}}" target="_blank" rel="noopener" class="mono">${{lm.cache_filename}}</a>`
         : `<span class="mono">${{lm.access_status || "unavailable"}}</span>`;
 
       card.innerHTML = `
@@ -566,7 +566,6 @@ def render_blind_annotator(
         lock_sha256=lock_sha,
         guidelines=guidelines,
         target_meta=target_meta,
-        repo_root=REPO_ROOT,
     )
     out_html_path.parent.mkdir(parents=True, exist_ok=True)
     out_html_path.write_text(html, encoding="utf-8")

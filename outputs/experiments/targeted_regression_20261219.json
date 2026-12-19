@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "artifact_kind": "targeted_historical_error_regression",
+  "experiment_id": "targeted_regression_20261219",
+  "created_at_utc": "2026-12-19T01:47:11.057469+00:00",
+  "agent_source_sha256": "1c7dcfa775138ded0047ac55d80b442a4d98a96cb7361c0c1b433f407a752345",
+  "model_name": "aispeech-qwen3.8-27b",
+  "blind_set_overlap_count": 0,
+  "blind_set_lock_sha256": "abf5a1266a40afad8a52871752e89537ed6dacb59bb05d42f575bb395f568a06",
+  "sqlite_usage": {
+    "requests": 6,
+    "prompt_tokens": 156495,
+    "completion_tokens": 1539,
+    "cached_tokens": 67424,
+    "elapsed_ms": 40507,
+    "errors": 0,
+    "by_role": [
+      {
+        "role": "explorer",
+        "status": "completed",
+        "n": 6,
+        "pt": 156495,
+        "ct": 1539,
+        "ca": 67424,
+        "ms": 40507
+      }
+    ]
+  },
+  "cases": [
+    {
+      "citing_work_id": "W4296415390",
+      "edge_id": "edge:W3175488485<-W4296415390",
+      "citing_title": "Answering Numerical Reasoning Questions in Table-Text Hybrid Contents with Graph-based Encoder and Tree-based Decoder",
+      "target_work_id": "W3175488485",
+      "parsed_references_pages": [
+        9,
+        10,
+        11
+      ],
+      "body_pages_in_initial_context": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12
+      ],
+      "binding_status": "bound",
+      "target_markers": [
+        "Cao et al., 2021",
+        "Cao et al. (2021)"
+      ],
+      "rounds": 3,
+      "tool_sequence": [
+        [
+          "search_paper"
+        ],
+        [
+          "read_pages"
+        ],
+        [
+          "submit_findings"
+        ]
+      ],
+      "stop_reason": "submitted_grounded_findings",
+      "verified_claims": [
+        {
+          "approved": true,
+          "action": "background",
+          "operation": "inspired_by",
+          "raw_operation": "inspired_by",
+          "purpose": "conceptual_or_methodological_inspiration",
+          "modification": "not_applicable",
+          "sentiment": "neutral",
+          "scope": "Appendix B: Multi-granularity type aware pooling module (word-level subword aggregation in the graph input module of RegHNT)",
+          "statement_zh": "该论文（RegHNT）在附录B中说明，其多粒度类型感知池化模块中的注意力池化层（attentive pooling layer）的设计灵感来源于LGESQL（Cao et al., 2021），用于将子词表示聚合为词级表示。",
+          "attribution_needs_l4_check": false,
+          "l4_checked": false,
+          "l4_verdict": null,
+          "evaluation_gate_action": null,
+          "pages": [
+            11
+          ],
+          "quotes": [
+            {
+              "page": 11,
+              "quote": "The attentive pooling layer is inspired by LGESQL (Cao et al., 2021)."
+            },
+            {
+              "page": 11,
+              "quote": "Word level: For number word (e.g. 109.7) and text word (e.g. compensation), we use two independent subword attentive pooling module depending on word type to get the type-aware word level representation w."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "citing_work_id": "W4412623423",
+      "edge_id": "edge:W3175488485<-W4412623423",
+      "citing_title": "A Survey of Text-to-SQL in the Era of LLMs: Where Are We, and Where Are We Going?",
+      "target_work_id": "W3175488485",
+      "parsed_references_pages": [
+        18,
+        19,
+        20
+      ],
+      "body_pages_in_initial_context": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "binding_status": "bound",
+      "target_markers": [
+        "[107]",
+        "Cao et al., 2021",
+        "Cao et al. (2021)"
+      ],
+      "rounds": 3,
+      "tool_sequence": [
+        [
+          "search_paper"
+        ],
+        [
+          "read_pages"
+        ],
+        [
+          "submit_findings"
+        ]
+      ],
+      "stop_reason": "submitted_grounded_findings",
+      "verified_claims": [
+        {
+          "approved": true,
+          "action": "background",
+          "operation": "discuss",
+          "raw_operation": "discuss",
+          "purpose": "literature_context",
+          "modification": "not_applicable",
+          "sentiment": "neutral",
+          "scope": "Section V-A (Encoding Strategy), Graph-based Encoding Strategy subsection",
+          "statement_zh": "该综述论文在介绍基于图的编码策略（Graph-based Encoding）时，提到第三方系统 G³R 采用了 LGESQL 的编码器并结合图注意力网络（GAT）来捕获多源异构信息，以此作为图编码方法的一个示例。该论文本身并未运行、修改或实验评估 LGESQL，仅作为文献背景进行描述性引用。",
+          "attribution_needs_l4_check": false,
+          "l4_checked": false,
+          "l4_verdict": null,
+          "evaluation_gate_action": null,
+          "pages": [
+            10
+          ],
+          "quotes": [
+            {
+              "page": 10,
+              "quote": "G 3R [73] uses the LGESQL [107] encoder and Graph Attention Network (GAT) [108] to capture multi-source heterogeneous information."
+            },
+            {
+              "page": 10,
+              "quote": "Graph-based encoding in Text-to-SQL models represents bothNLand database schema as interconnected graphs, leveraging the relational structure of databases and inter-dependencies in the input data, as shown in Figure 7(b)."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

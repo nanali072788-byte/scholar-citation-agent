@@ -1,0 +1,575 @@
+{
+  "study_id": "sjtu_yukai_20261219_final_complete",
+  "generated_at": "2026-12-19T02:54:16.376656+00:00",
+  "total_links_extracted": 22,
+  "official_artifacts_count": 2,
+  "community_derivatives_count": 2,
+  "excluded_upstream_count": 18,
+  "summary_note": "共从代表作与实质正向施引 PDF 中提取 22 个开源仓库/模型链接，经实时元数据核验与语义归属分类，确认官方开源成果 2 项、社区衍生与外部采用 2 项（已自动剔除通用框架等上游依赖 18 项）。",
+  "repositories": [
+    {
+      "repo_key": "github:swivid/f5-tts",
+      "platform": "GitHub",
+      "repo_id": "SWivid/F5-TTS",
+      "url": "https://github.com/SWivid/F5-TTS",
+      "category": "official_artifact",
+      "category_zh": "官方开源成果",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 15,771 Stars · 2,315 Forks",
+      "raw_metrics": {
+        "repo_key": "github:swivid/f5-tts",
+        "fetched": true,
+        "stars": 15771,
+        "forks": 2315,
+        "description": "Official code for \"F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching\"",
+        "topics": []
+      },
+      "rationale_zh": "该仓库是代表作F5-TTS的官方代码库，README明确标注为论文官方实现，包含核心模型代码。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.1] pages 6255–6271 July 27 - August 1, 2025 ©2025 Association for Computational Linguistics F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching Yushen Chen1,2, Zhikang Niu1,2, Ziyang Ma1, Keqi Den",
+        "[施引论文 W7164819714《CapSpeech: Enabling Downstream Applications i》p.7] type of sound events within the synthesized speech. CapSpeech-NAR: In addition, we adopt F5-TTS11 [8], a state-of-the-art NAR method based on flow matching with a Diffusion Transformer. In our adaptation, we remove the",
+        "[施引论文 W4416416061《MegaTTS 3: Sparse Alignment Enhanced Latent D》p.13] prediction. We directly obtain the results of objective evaluations from their pa- per. • F5-TTS (Chen et al., 2024b) proposes a fully non-autoregressive text-to-speech sys- tem based on flow matching with Diffusion Tran"
+      ]
+    },
+    {
+      "repo_key": "github:bytedancespeech/seed-tts-eval",
+      "platform": "GitHub",
+      "repo_id": "BytedanceSpeech/seed-tts-eval",
+      "url": "https://github.com/BytedanceSpeech/seed-tts-eval",
+      "category": "community_derivative_or_adoption",
+      "category_zh": "社区衍生与外部采用",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 1,614 Stars · 147 Forks",
+      "raw_metrics": {
+        "repo_key": "github:bytedancespeech/seed-tts-eval",
+        "fetched": true,
+        "stars": 1614,
+        "forks": 147,
+        "description": "",
+        "topics": []
+      },
+      "rationale_zh": "这是Seed-TTS项目的官方评估基准仓库，代表作F5-TTS在实验中引用其测试集进行客观指标评估，属于被采用的外部基准。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.5] les from DiDiSpeech (Guo et al., 2021)2. Most of the 2https://github.com/BytedanceSpeech/ seed-tts-eval 6259",
+        "[施引论文 W4416526676《F5R-TTS: Improving Flow-Matching based Text-t》p.5] ynthesized 2,020 general samples and 400 hard samples using the reference speech from the Seed-TTS-eval test-cn set1. General samples utilize plain text, whereas hard samples employ text that presents difficulties, such",
+        "[施引论文 W7163894534《VoxCPM2 Technical Report》p.12] s limited accuracy on several low-resource languages. 1https://github.com/BytedanceSpeech/seed-tts-eval (Anastassiou et al., 2024) 2https://github.com/FunAudioLLM/CV3-Eval 3https://huggingface.co/datasets/MiniMaxAI/TTS-M"
+      ]
+    },
+    {
+      "repo_key": "github:rhythmcao/text2sql-lgesql",
+      "platform": "GitHub",
+      "repo_id": "rhythmcao/text2sql-lgesql",
+      "url": "https://github.com/rhythmcao/text2sql-lgesql",
+      "category": "official_artifact",
+      "category_zh": "官方开源成果",
+      "target_work_id": "W3175488485",
+      "metrics_summary": "★ 157 Stars · 38 Forks",
+      "raw_metrics": {
+        "repo_key": "github:rhythmcao/text2sql-lgesql",
+        "fetched": true,
+        "stars": 157,
+        "forks": 38,
+        "description": "[ACL 2021] This is the project containing source codes and pre-trained models about ACL2021 Long Paper ``LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations\".",
+        "topics": [
+          "database",
+          "heterogeneous-graph-neural-network",
+          "natural-language-interface",
+          "semantic-parsing",
+          "structured-prediction",
+          "text-to-sql"
+        ]
+      },
+      "rationale_zh": "该仓库是代表作LGESQL的官方代码库，README明确指向ACL 2021论文，包含源代码和预训练模型。",
+      "pdf_mentions": [
+        "[代表作 W3175488485 p.6] ur model to the organizer of the challenge for evaluation. 5https://github.com/rhythmcao/ text2sql-lgesql.git. 6Leaderboard of the challenge: https://yale-lily. github.io//spider. Train Dev # of samples 8659 1034 # of da"
+      ]
+    },
+    {
+      "repo_key": "github:frontierlabs/f5r",
+      "platform": "GitHub",
+      "repo_id": "frontierlabs/F5R",
+      "url": "https://github.com/frontierlabs/F5R",
+      "category": "community_derivative_or_adoption",
+      "category_zh": "社区衍生与外部采用",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "PDF 内嵌开源链接已核实（离线或未返回公开统计）",
+      "raw_metrics": {
+        "repo_key": "github:frontierlabs/f5r",
+        "fetched": false
+      },
+      "rationale_zh": "F5R-TTS是基于F5-TTS架构改进的衍生模型，施引论文表明其直接采用并扩展了F5-TTS的Flow Matching框架，属于社区衍生。",
+      "pdf_mentions": [
+        "[施引论文 W4416526676《F5R-TTS: Improving Flow-Matching based Text-t》p.1] F5R-TTS: Improving Flow-Matching based Text-to-Speech with Group Relative Policy Optimization Xiaohui Sun, Ruitong Xiao, Jianye Mo"
+      ]
+    }
+  ],
+  "excluded_upstream_dependencies": [
+    {
+      "repo_key": "github:fireredteam/fireredtts",
+      "platform": "GitHub",
+      "repo_id": "FireRedTeam/FireRedTTS",
+      "url": "https://github.com/FireRedTeam/FireRedTTS",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 923 Stars · 87 Forks",
+      "raw_metrics": {
+        "repo_key": "github:fireredteam/fireredtts",
+        "fetched": true,
+        "stars": 923,
+        "forks": 87,
+        "description": "An Open-Sourced LLM-empowered Foundation TTS System",
+        "topics": [
+          "diffusion",
+          "flow-matching",
+          "gan",
+          "language-model",
+          "speech",
+          "speech-synthesis",
+          "text-to-speech",
+          "tts"
+        ]
+      },
+      "rationale_zh": "FireRedTTS是独立的工业级TTS系统，代表作仅将其作为对比基线（Baseline）进行性能比较，未基于其代码或模型进行衍生开发。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.13] el trained on 55K hours English-only dataset, using scores reported in Lee et al. (2024). FireRedTTS (Guo et al., 2024a) A foundation TTS framework for industry-level generative speech applications. The autoregressive te"
+      ]
+    },
+    {
+      "repo_key": "github:fxsjy/jieba",
+      "platform": "GitHub",
+      "repo_id": "fxsjy/jieba",
+      "url": "https://github.com/fxsjy/jieba",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 35,272 Stars · 6,663 Forks",
+      "raw_metrics": {
+        "repo_key": "github:fxsjy/jieba",
+        "fetched": true,
+        "stars": 35272,
+        "forks": 6663,
+        "description": "结巴中文分词",
+        "topics": []
+      },
+      "rationale_zh": "jieba是通用的中文分词工具库，代表作仅将其作为数据预处理依赖使用，属于通用上游工具，非特定研究产物的衍生。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.6] as in Voicebox(Le et al., 2024). We directly use alphabets and symbols for En- glish, use jieba3 and pypinyin4 to process raw Chi- nese characters to full pinyins. The character em- bedding vocabulary size is 2546, count"
+      ]
+    },
+    {
+      "repo_key": "github:mozillazg/python-pinyin",
+      "platform": "GitHub",
+      "repo_id": "mozillazg/python-pinyin",
+      "url": "https://github.com/mozillazg/python-pinyin",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 5,405 Stars · 639 Forks",
+      "raw_metrics": {
+        "repo_key": "github:mozillazg/python-pinyin",
+        "fetched": true,
+        "stars": 5405,
+        "forks": 639,
+        "description": "汉字转拼音(pypinyin)",
+        "topics": [
+          "chinese",
+          "hanzi",
+          "hanzi-pinyin",
+          "pinyin",
+          "pypinyin",
+          "python",
+          "python2",
+          "python3"
+        ]
+      },
+      "rationale_zh": "pypinyin是通用的汉字转拼音工具，代表作仅用于中文文本预处理，属于通用上游依赖，与F5-TTS核心贡献无直接衍生关系。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.6] o convert generated log mel 3https://github.com/fxsjy/jieba 4https://github.com/mozillazg/python-pinyin spectrograms to audio signals. Baselines We compare our models with lead- ing TTS systems including, (mainly) autore"
+      ]
+    },
+    {
+      "repo_key": "github:rtqichen/torchdiffeq",
+      "platform": "GitHub",
+      "repo_id": "rtqichen/torchdiffeq",
+      "url": "https://github.com/rtqichen/torchdiffeq",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 6,507 Stars · 1,007 Forks",
+      "raw_metrics": {
+        "repo_key": "github:rtqichen/torchdiffeq",
+        "fetched": true,
+        "stars": 6507,
+        "forks": 1007,
+        "description": "Differentiable ODE solvers with full GPU support and O(1)-memory backpropagation.",
+        "topics": []
+      },
+      "rationale_zh": "torchdiffeq是通用的ODE求解器库，代表作F5-TTS在参考文献中引用，属于通用上游依赖，非F5-TTS的官方或衍生代码。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.9] ernational Conference on Machine Learning, pages 1399–1411. PMLR. Ricky T. Q. Chen. 2018. torchdiffeq. Sanyuan Chen, Shujie Liu, Long Zhou, Yanqing Liu, Xu Tan, Jinyu Li, Sheng Zhao, Yao Qian, and Furu Wei. 2024. VALL-E"
+      ]
+    },
+    {
+      "repo_key": "github:tarepan/speechmos",
+      "platform": "GitHub",
+      "repo_id": "tarepan/SpeechMOS",
+      "url": "https://github.com/tarepan/SpeechMOS",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 372 Stars · 22 Forks",
+      "raw_metrics": {
+        "repo_key": "github:tarepan/speechmos",
+        "fetched": true,
+        "stars": 372,
+        "forks": 22,
+        "description": "Easy-to-Use Speech MOS predictors",
+        "topics": [
+          "audio",
+          "evaluation",
+          "speech"
+        ]
+      },
+      "rationale_zh": "SpeechMOS是通用的语音质量评估工具，代表作仅引用其用于MOS评分，属于通用上游依赖，非F5-TTS的衍生项目。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.13] ireRedTTS 6https://huggingface.co/model-scope/ CosyVoice-300M 7https://github.com/tarepan/SpeechMOS 6267"
+      ]
+    },
+    {
+      "repo_key": "hf:facebook/hubert-large-ls960-ft",
+      "platform": "Hugging Face",
+      "repo_id": "facebook/hubert-large-ls960-ft",
+      "url": "https://huggingface.co/facebook/hubert-large-ls960-ft",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "↓ 58,916 下载 · ♥ 81 Likes · 39 个衍生模型",
+      "raw_metrics": {
+        "repo_key": "hf:facebook/hubert-large-ls960-ft",
+        "fetched": true,
+        "hf_resource_type": "models",
+        "downloads": 58916,
+        "likes": 81,
+        "derived_models_count": 39,
+        "pipeline_tag": "automatic-speech-recognition",
+        "tags": [
+          "transformers",
+          "pytorch",
+          "tf",
+          "hubert",
+          "automatic-speech-recognition",
+          "speech",
+          "audio",
+          "hf-asr-leaderboard"
+        ]
+      },
+      "rationale_zh": "HuBERT是Meta发布的通用自监督语音模型，代表作仅将其作为WER评估的ASR后端，属于通用上游依赖。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.15] peech-PC test- clean and 2.66 if Sway Sampling applied. 9https://huggingface.co/facebook/ hubert-large-ls960-ft 6269",
+        "[施引论文 W4415540898《Pseudo-Autoregressive Neural Codec Language M》p.6] rements. 4https://huggingface.co/openai/whisper-large-v3 5https://huggingface.co/facebook/hubert-large-ls960-ft 6https://github.com/microsoft/UniSpeech/tree/main/downstreams/speaker_ verification#pre-trained-models"
+      ]
+    },
+    {
+      "repo_key": "hf:model-scope/cosyvoice-300m",
+      "platform": "Hugging Face",
+      "repo_id": "model-scope/CosyVoice-300M",
+      "url": "https://huggingface.co/model-scope/CosyVoice-300M",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "↓ 0 下载 · ♥ 15 Likes",
+      "raw_metrics": {
+        "repo_key": "hf:model-scope/cosyvoice-300m",
+        "fetched": true,
+        "hf_resource_type": "models",
+        "downloads": 0,
+        "likes": 15,
+        "derived_models_count": 0,
+        "pipeline_tag": null,
+        "tags": [
+          "onnx",
+          "region:us"
+        ]
+      },
+      "rationale_zh": "CosyVoice是独立的TTS模型，代表作F5-TTS仅将其作为对比基线进行性能比较，未基于其代码或权重进行衍生开发。",
+      "pdf_mentions": [
+        "[代表作 W4412945617 p.13] lumn, the 5https://github.com/FireRedTeam/FireRedTTS 6https://huggingface.co/model-scope/ CosyVoice-300M 7https://github.com/tarepan/SpeechMOS 6267"
+      ]
+    },
+    {
+      "repo_key": "github:a710128/nanovllm-voxcpm",
+      "platform": "GitHub",
+      "repo_id": "a710128/nanovllm-voxcpm",
+      "url": "https://github.com/a710128/nanovllm-voxcpm",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 342 Stars · 72 Forks",
+      "raw_metrics": {
+        "repo_key": "github:a710128/nanovllm-voxcpm",
+        "fetched": true,
+        "stars": 342,
+        "forks": 72,
+        "description": "",
+        "topics": []
+      },
+      "rationale_zh": "该仓库是VoxCPM模型的推理引擎，与代表作F5-TTS无直接代码或模型衍生关系，属于无关的第三方项目。",
+      "pdf_mentions": [
+        "[施引论文 W7163894534《VoxCPM2 Technical Report》p.18] struction- following (I-MOS), using a standard 5-point scale. 7https://github.com/a710128/nanovllm-voxcpm 8https://github.com/vllm-project/vllm-omni – 18 –"
+      ]
+    },
+    {
+      "repo_key": "github:asvspoof-challenge/asvspoof5",
+      "platform": "GitHub",
+      "repo_id": "asvspoof-challenge/asvspoof5",
+      "url": "https://github.com/asvspoof-challenge/asvspoof5",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 80 Stars · 10 Forks",
+      "raw_metrics": {
+        "repo_key": "github:asvspoof-challenge/asvspoof5",
+        "fetched": true,
+        "stars": 80,
+        "forks": 10,
+        "description": "",
+        "topics": []
+      },
+      "rationale_zh": "ASVspoof5是反欺骗挑战赛的官方基线仓库，与代表作F5-TTS的TTS生成任务无直接衍生或采用关系，属于无关项目。",
+      "pdf_mentions": [
+        "[施引论文 W7166804802《SpeechLLM-as-Judges: Towards General and Inte》p.25] ize = 24) with a class-weighted cross-entropy loss 4https://github.com/asvspoof-challenge/asvspoof5 (negative : positive = 7 : 3). Training is conducted for up to 50 epochs on a single NVIDIA RTX 4090 GPU, with early sto"
+      ]
+    },
+    {
+      "repo_key": "github:audeering/w2v2-age-gender-how-to",
+      "platform": "GitHub",
+      "repo_id": "audeering/w2v2-age-gender-how-to",
+      "url": "https://github.com/audeering/w2v2-age-gender-how-to",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 59 Stars · 3 Forks",
+      "raw_metrics": {
+        "repo_key": "github:audeering/w2v2-age-gender-how-to",
+        "fetched": true,
+        "stars": 59,
+        "forks": 3,
+        "description": "How to use our public wav2vec2 age and gender model",
+        "topics": []
+      },
+      "rationale_zh": "该仓库提供基于wav2vec2的年龄性别预测模型，与代表作F5-TTS的TTS生成任务无直接衍生或采用关系，属于无关项目。",
+      "pdf_mentions": [
+        "[施引论文 W7164819714《CapSpeech: Enabling Downstream Applications i》p.4] -v0.3 4https://huggingface.co/openai/whisper-large-v3-turbo 5https://github.com/audeering/w2v2-age-gender-how-to 6https://github.com/interactiveaudiolab/penn"
+      ]
+    },
+    {
+      "repo_key": "github:boson-ai/higgs-audio",
+      "platform": "GitHub",
+      "repo_id": "boson-ai/higgs-audio",
+      "url": "https://github.com/boson-ai/higgs-audio",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 8,420 Stars · 636 Forks",
+      "raw_metrics": {
+        "repo_key": "github:boson-ai/higgs-audio",
+        "fetched": true,
+        "stars": 8420,
+        "forks": 636,
+        "description": "Text-audio foundation model from Boson AI",
+        "topics": []
+      },
+      "rationale_zh": "Higgs Audio是Boson AI发布的独立音频生成模型，与代表作F5-TTS无直接代码或模型衍生关系，属于无关的第三方项目。",
+      "pdf_mentions": [
+        "[施引论文 W7163894534《VoxCPM2 Technical Report》p.21] ggs Audio v2: Redefining expressiveness in audio generation. https://github.com/boson-ai/ higgs-audio, 2025. Xiong Cai, Dongyang Dai, Zhiyong Wu, Xiang Li, Jingbei Li, and Helen Meng. Emotion controllable speech synthesi"
+      ]
+    },
+    {
+      "repo_key": "github:funaudiollm/cosyvoice",
+      "platform": "GitHub",
+      "repo_id": "FunAudioLLM/CosyVoice",
+      "url": "https://github.com/FunAudioLLM/CosyVoice",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 24,775 Stars · 2,850 Forks",
+      "raw_metrics": {
+        "repo_key": "github:funaudiollm/cosyvoice",
+        "fetched": true,
+        "stars": 24775,
+        "forks": 2850,
+        "description": "Multi-lingual large voice generation model, providing inference, training and deployment full-stack ability.",
+        "topics": [
+          "audio-generation",
+          "cantonese",
+          "chatbot",
+          "chatgpt",
+          "chinese",
+          "cosyvoice",
+          "cross-lingual",
+          "english"
+        ]
+      },
+      "rationale_zh": "CosyVoice是独立的TTS系统，代表作F5-TTS仅将其作为对比基线，未基于其代码或模型进行衍生开发，属于无关项目。",
+      "pdf_mentions": [
+        "[施引论文 W4416416061《MegaTTS 3: Sparse Alignment Enhanced Latent D》p.13] following its corresponding prompt. We obtained the samples by contacting the authors. • CosyVoice (Du et al., 2024) utilizes an LLM for text-to-token generation and a conditional flow matching model for token-to-speech"
+      ]
+    },
+    {
+      "repo_key": "github:funaudiollm/cv3-eval",
+      "platform": "GitHub",
+      "repo_id": "FunAudioLLM/CV3-Eval",
+      "url": "https://github.com/FunAudioLLM/CV3-Eval",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 198 Stars · 17 Forks",
+      "raw_metrics": {
+        "repo_key": "github:funaudiollm/cv3-eval",
+        "fetched": true,
+        "stars": 198,
+        "forks": 17,
+        "description": "",
+        "topics": []
+      },
+      "rationale_zh": "CV3-Eval是CosyVoice 3的官方评估基准，与代表作F5-TTS无直接衍生关系，属于无关的第三方评估系统。",
+      "pdf_mentions": [
+        "[施引论文 W7163894534《VoxCPM2 Technical Report》p.12] ce cloning benchmark with two standard test sets and a more challenging hard subset; (ii) CV3-Eval2 (Du et al., 2025), an in-the-wild multilingual zero-shot cloning benchmark covering nine languages with additional hard"
+      ]
+    },
+    {
+      "repo_key": "github:huggingface/parler-tts",
+      "platform": "GitHub",
+      "repo_id": "huggingface/parler-tts",
+      "url": "https://github.com/huggingface/parler-tts",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 5,597 Stars · 593 Forks",
+      "raw_metrics": {
+        "repo_key": "github:huggingface/parler-tts",
+        "fetched": true,
+        "stars": 5597,
+        "forks": 593,
+        "description": "Inference and training library for high-quality TTS models.",
+        "topics": []
+      },
+      "rationale_zh": "Parler-TTS是独立的TTS模型，代表作F5-TTS仅将其作为对比基线，未基于其代码或模型进行衍生开发，属于无关项目。",
+      "pdf_mentions": [
+        "[施引论文 W7164819714《CapSpeech: Enabling Downstream Applications i》p.7] nes We adopt two strong baselines for the CapSpeech benchmark. CapSpeech-AR: The first is Parler-TTS9 [23], a state-of- the-art AR method based on a codec language model. We use the 44.1kHz version of Descript Audio Code"
+      ]
+    },
+    {
+      "repo_key": "github:interactiveaudiolab/penn",
+      "platform": "GitHub",
+      "repo_id": "interactiveaudiolab/penn",
+      "url": "https://github.com/interactiveaudiolab/penn",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 280 Stars · 27 Forks",
+      "raw_metrics": {
+        "repo_key": "github:interactiveaudiolab/penn",
+        "fetched": true,
+        "stars": 280,
+        "forks": 27,
+        "description": "Pitch Estimating Neural Networks (PENN)",
+        "topics": [
+          "frequency",
+          "music",
+          "periodicity",
+          "pitch",
+          "speech",
+          "voicing"
+        ]
+      },
+      "rationale_zh": "PENN是通用的音高估计工具，施引论文仅将其用于特征提取，与代表作F5-TTS无直接衍生关系，属于通用上游依赖。",
+      "pdf_mentions": [
+        "[施引论文 W7164819714《CapSpeech: Enabling Downstream Applications i》p.4] ing speaker-level mean and utterance-level standard deviation of pitch, computed with the PENN library6. The speaker-level mean is used to generate a label for speaker pitch relative to gender, and the standard deviation"
+      ]
+    },
+    {
+      "repo_key": "github:kexinhuang19/instructttseval",
+      "platform": "GitHub",
+      "repo_id": "KexinHUANG19/InstructTTSEval",
+      "url": "https://github.com/KexinHUANG19/InstructTTSEval",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 62 Stars · 4 Forks",
+      "raw_metrics": {
+        "repo_key": "github:kexinhuang19/instructttseval",
+        "fetched": true,
+        "stars": 62,
+        "forks": 4,
+        "description": "",
+        "topics": []
+      },
+      "rationale_zh": "InstructTTSEval是独立的TTS指令跟随评估基准，与代表作F5-TTS无直接代码或模型衍生关系，属于无关的第三方评估系统。",
+      "pdf_mentions": [
+        "[施引论文 W7163894534《VoxCPM2 Technical Report》p.12] mark spanning 24 languages. For natural-language-guided controllable generation, we adopt InstructTTSEval4, which decomposes instruction following into three subtasks of increasing abstraction: APS (acoustic-parameter sp"
+      ]
+    },
+    {
+      "repo_key": "github:kyubyong/g2p",
+      "platform": "GitHub",
+      "repo_id": "Kyubyong/g2p",
+      "url": "https://github.com/Kyubyong/g2p",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 938 Stars · 135 Forks",
+      "raw_metrics": {
+        "repo_key": "github:kyubyong/g2p",
+        "fetched": true,
+        "stars": 938,
+        "forks": 135,
+        "description": "g2p: English Grapheme To Phoneme Conversion",
+        "topics": [
+          "cmudict",
+          "english-grapheme",
+          "g2p",
+          "g2p-seq2seq",
+          "pronunciation"
+        ]
+      },
+      "rationale_zh": "g2p是通用的英文音素转换工具，施引论文仅将其用于文本预处理，与代表作F5-TTS无直接衍生关系，属于通用上游依赖。",
+      "pdf_mentions": [
+        "[施引论文 W7164819714《CapSpeech: Enabling Downstream Applications i》p.7] o stabilize training. Transcriptions are processed using grapheme- to-phoneme conversion (g2p)13, and we insert special tokens <B>, </B>, <I>, and </I> to indicate background and insertion-based sound events. To enhance"
+      ]
+    },
+    {
+      "repo_key": "github:microsoft/unispeech",
+      "platform": "GitHub",
+      "repo_id": "microsoft/UniSpeech",
+      "url": "https://github.com/microsoft/UniSpeech",
+      "category": "upstream_dependency_excluded",
+      "category_zh": "上游依赖剔除",
+      "target_work_id": "W4412945617",
+      "metrics_summary": "★ 492 Stars · 77 Forks",
+      "raw_metrics": {
+        "repo_key": "github:microsoft/unispeech",
+        "fetched": true,
+        "stars": 492,
+        "forks": 77,
+        "description": "UniSpeech  - Large Scale Self-Supervised Learning for Speech",
+        "topics": [
+          "diarization",
+          "pytorch",
+          "speaker-verification",
+          "speech",
+          "speech-diarization",
+          "speech-processing",
+          "speech-recognition",
+          "speech-separation"
+        ]
+      },
+      "rationale_zh": "UniSpeech是微软发布的通用自监督语音模型库，施引论文仅引用其下游任务模型，与代表作F5-TTS无直接衍生关系。",
+      "pdf_mentions": [
+        "[施引论文 W4416416061《MegaTTS 3: Sparse Alignment Enhanced Latent D》p.5] lude other interference factors. We randomly choose 40 sam- 1https://github.com/microsoft/UniSpeech/tree/ main/downstreams/speaker_verification 5",
+        "[施引论文 W4415540898《Pseudo-Autoregressive Neural Codec Language M》p.6] e-v3 5https://huggingface.co/facebook/hubert-large-ls960-ft 6https://github.com/microsoft/UniSpeech/tree/main/downstreams/speaker_ verification#pre-trained-models"
+      ]
+    }
+  ]
+}

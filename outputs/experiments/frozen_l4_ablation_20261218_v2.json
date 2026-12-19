@@ -1,0 +1,2649 @@
+{
+  "schema_version": 2,
+  "artifact_kind": "frozen_candidate_l4_controlled_ablation",
+  "experiment_id": "frozen_l4_ablation_20261218_v2",
+  "created_at_utc": "2026-12-18T15:02:26.353107+00:00",
+  "primary_model_name": "aispeech-qwen3.8-27b",
+  "heterogeneous_l4_model_name": null,
+  "blind_set_overlap_count": 0,
+  "blind_set_overlap_citing_ids": [],
+  "blind_set_lock_sha256": "abf5a1266a40afad8a52871752e89537ed6dacb59bb05d42f575bb395f568a06",
+  "dev_isolation_overlap_count": 4,
+  "dev_isolation_overlap_citing_ids": [
+    "W2944069152",
+    "W4415540898",
+    "W4416526676",
+    "W7164819714"
+  ],
+  "total_ledger_cost_including_retries": {
+    "total_logged_requests": 25,
+    "primary_actual_model": "aispeech-qwen3.8-27b",
+    "distinct_models": [
+      "aispeech-qwen3.8-27b"
+    ],
+    "model_request_counts": {
+      "aispeech-qwen3.8-27b": 25
+    },
+    "endpoints_sanitized": [
+      "http://[REDACTED_CUSTOM_GATEWAY]/v1"
+    ],
+    "by_role": {
+      "explorer": {
+        "models": {
+          "aispeech-qwen3.8-27b": 9
+        },
+        "requests": 9,
+        "prompt_tokens": 180323,
+        "completion_tokens": 9238,
+        "cached_tokens": 0
+      },
+      "l4_verifier": {
+        "models": {
+          "aispeech-qwen3.8-27b": 7
+        },
+        "requests": 7,
+        "prompt_tokens": 31876,
+        "completion_tokens": 1805,
+        "cached_tokens": 7056
+      },
+      "l4_verifier_legacy_ablation": {
+        "models": {
+          "aispeech-qwen3.8-27b": 7
+        },
+        "requests": 7,
+        "prompt_tokens": 27056,
+        "completion_tokens": 996,
+        "cached_tokens": 3920
+      },
+      "l4_verifier_fill": {
+        "models": {
+          "aispeech-qwen3.8-27b": 1
+        },
+        "requests": 1,
+        "prompt_tokens": 5353,
+        "completion_tokens": 116,
+        "cached_tokens": 4704
+      },
+      "l4_verifier_rewrite": {
+        "models": {
+          "aispeech-qwen3.8-27b": 1
+        },
+        "requests": 1,
+        "prompt_tokens": 474,
+        "completion_tokens": 51,
+        "cached_tokens": 0
+      }
+    }
+  },
+  "aggregate_by_group": {
+    "dev_diagnostic": {
+      "cases_count": 3,
+      "no_l4": {
+        "approved_claims_total": 3,
+        "rejected_claims_total": 0,
+        "approved_positive_target_eval_total": 3,
+        "positive_target_eval_delta_vs_no_l4": 0,
+        "approved_negative_or_mixed_total": 0,
+        "gate_approved_total": 0,
+        "gate_confirmed_none_total": 0,
+        "gate_downgrades_total": 0,
+        "gate_incomplete_total": 0,
+        "gate_pure_evaluate_rejected_total": 0,
+        "l4_checked_total": 0,
+        "l4_prompt_tokens_total": 0,
+        "l4_completion_tokens_total": 0,
+        "l4_elapsed_ms_total": 0
+      },
+      "legacy_prompt_l4": {
+        "approved_claims_total": 3,
+        "rejected_claims_total": 0,
+        "approved_positive_target_eval_total": 3,
+        "positive_target_eval_delta_vs_no_l4": 0,
+        "approved_negative_or_mixed_total": 0,
+        "gate_approved_total": 0,
+        "gate_confirmed_none_total": 0,
+        "gate_downgrades_total": 0,
+        "gate_incomplete_total": 0,
+        "gate_pure_evaluate_rejected_total": 0,
+        "l4_checked_total": 3,
+        "l4_prompt_tokens_total": 12513,
+        "l4_completion_tokens_total": 454,
+        "l4_elapsed_ms_total": 11741
+      },
+      "blind_gated_l4": {
+        "approved_claims_total": 3,
+        "rejected_claims_total": 0,
+        "approved_positive_target_eval_total": 2,
+        "positive_target_eval_delta_vs_no_l4": -1,
+        "approved_negative_or_mixed_total": 0,
+        "gate_approved_total": 2,
+        "gate_confirmed_none_total": 0,
+        "gate_downgrades_total": 1,
+        "gate_incomplete_total": 0,
+        "gate_pure_evaluate_rejected_total": 0,
+        "l4_checked_total": 3,
+        "l4_prompt_tokens_total": 14913,
+        "l4_completion_tokens_total": 808,
+        "l4_elapsed_ms_total": 33313
+      },
+      "heterogeneous_blind_l4": {
+        "status": "skipped",
+        "reason": "single_model_environment_no_secondary_l4_model_configured"
+      }
+    },
+    "extended_high_risk_regression": {
+      "cases_count": 6,
+      "no_l4": {
+        "approved_claims_total": 17,
+        "rejected_claims_total": 0,
+        "approved_positive_target_eval_total": 0,
+        "positive_target_eval_delta_vs_no_l4": 0,
+        "approved_negative_or_mixed_total": 1,
+        "gate_approved_total": 0,
+        "gate_confirmed_none_total": 0,
+        "gate_downgrades_total": 0,
+        "gate_incomplete_total": 0,
+        "gate_pure_evaluate_rejected_total": 0,
+        "l4_checked_total": 0,
+        "l4_prompt_tokens_total": 0,
+        "l4_completion_tokens_total": 0,
+        "l4_elapsed_ms_total": 0
+      },
+      "legacy_prompt_l4": {
+        "approved_claims_total": 17,
+        "rejected_claims_total": 0,
+        "approved_positive_target_eval_total": 0,
+        "positive_target_eval_delta_vs_no_l4": 0,
+        "approved_negative_or_mixed_total": 1,
+        "gate_approved_total": 0,
+        "gate_confirmed_none_total": 0,
+        "gate_downgrades_total": 0,
+        "gate_incomplete_total": 0,
+        "gate_pure_evaluate_rejected_total": 0,
+        "l4_checked_total": 4,
+        "l4_prompt_tokens_total": 14543,
+        "l4_completion_tokens_total": 542,
+        "l4_elapsed_ms_total": 22608
+      },
+      "blind_gated_l4": {
+        "approved_claims_total": 17,
+        "rejected_claims_total": 0,
+        "approved_positive_target_eval_total": 1,
+        "positive_target_eval_delta_vs_no_l4": 1,
+        "approved_negative_or_mixed_total": 1,
+        "gate_approved_total": 2,
+        "gate_confirmed_none_total": 2,
+        "gate_downgrades_total": 0,
+        "gate_incomplete_total": 0,
+        "gate_pure_evaluate_rejected_total": 0,
+        "l4_checked_total": 4,
+        "l4_prompt_tokens_total": 22790,
+        "l4_completion_tokens_total": 1164,
+        "l4_elapsed_ms_total": 40543
+      },
+      "heterogeneous_blind_l4": {
+        "status": "skipped",
+        "reason": "single_model_environment_no_secondary_l4_model_configured"
+      }
+    }
+  },
+  "cases": [
+    {
+      "group": "dev_diagnostic",
+      "risk_tag": "prior_sota_and_cross_sentence_baseline",
+      "boundary_note": "",
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "target_work_id": "W3175488485",
+      "target_title": "LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations",
+      "citing_work_id": "W4221161254",
+      "citing_title": "S2SQL: Injecting Syntax to Question-Schema Interaction Graph Encoder for Text-to-SQL Parsers",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 10244,
+      "explorer_completion_tokens": 580,
+      "frozen_candidate_count": 1,
+      "frozen_candidates": [
+        {
+          "object": "LGESQL (Cao et al., 2021) as a state-of-the-art graph-based text-to-SQL model",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "not_applicable",
+          "evaluation": {
+            "polarity": "positive",
+            "target": "target_work",
+            "basis": "文本明确称 LGESQL 为 'the SOTA model in the Spider leaderboard before ours'，属于对目标工作质量的显式正面评价。"
+          },
+          "scope": "Spider dev/test experiments (Table 1) and qualitative case study (Table 4)",
+          "statement_zh": "该论文将 LGESQL (Cao et al., 2021) 作为 Spider 榜单上此前 SOTA 的图模型基线，在 Table 1 中报告其 LGESQL+ELECTRA 在 dev 75.1%、test 72.0% 的精确匹配准确率，并在 Table 4 的定性案例中将其作为 baseline 与 S2SQL 的生成 SQL 进行对比，指出 S2SQL 在依赖句法结构的案例上表现更好。",
+          "grounded_quotes": [
+            {
+              "page": 4,
+              "char_start": 1602,
+              "char_end": 1643,
+              "quote": "LGESQL (Cao et al., 2021) a line graph en"
+            },
+            {
+              "page": 4,
+              "char_start": 2125,
+              "char_end": 2286,
+              "quote": "hanced Text-to-SQL model to mine the under-lying relational features without constructing metapaths. It was the SOTA model in the Spider leaderboard before ours."
+            },
+            {
+              "page": 4,
+              "char_start": 2616,
+              "char_end": 2817,
+              "quote": "Similarity, the accuracy of the SOTA model LGESQL + ELECTRA is 72.0% on the hidden test set, and 75.1% on the development set, while S 2SQL + ELECTRA can reach 72.1% test and 76.4 development accuracy."
+            },
+            {
+              "page": 5,
+              "char_start": 1643,
+              "char_end": 1907,
+              "quote": "In Table 4, we compare the SQL queries generated by our S 2SQL model with those created by the baseline model LGESQL. We notice that S 2SQL performs better than the baseline system, especially in the case of question understanding that depends on syntax structure."
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "positive",
+              "sentiment_target": "文本明确称 LGESQL 为 'the SOTA model in the Spider leaderboard before ours'，属于对目标工作质量的显式正面评价。",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "文本明确称 LGESQL 为 'the SOTA model in the Spider leaderboard before ours'，属于对目标工作质量的显式正面评价。"
+              },
+              "scope": "Spider dev/test experiments (Table 1) and qualitative case study (Table 4)",
+              "statement_zh": "该论文将 LGESQL (Cao et al., 2021) 作为 Spider 榜单上此前 SOTA 的图模型基线，在 Table 1 中报告其 LGESQL+ELECTRA 在 dev 75.1%、test 72.0% 的精确匹配准确率，并在 Table 4 的定性案例中将其作为 baseline 与 S2SQL 的生成 SQL 进行对比，指出 S2SQL 在依赖句法结构的案例上表现更好。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "positive",
+              "sentiment_target": "文本明确称 LGESQL 为 'the SOTA model in the Spider leaderboard before ours'，属于对目标工作质量的显式正面评价。",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "文本明确称 LGESQL 为 'the SOTA model in the Spider leaderboard before ours'，属于对目标工作质量的显式正面评价。"
+              },
+              "scope": "Spider dev/test experiments (Table 1) and qualitative case study (Table 4)",
+              "statement_zh": "该论文将 LGESQL (Cao et al., 2021) 作为 Spider 榜单上此前 SOTA 的图模型基线，在 Table 1 中报告其 LGESQL+ELECTRA 在 dev 75.1%、test 72.0% 的精确匹配准确率，并在 Table 4 的定性案例中将其作为 baseline 与 S2SQL 的生成 SQL 进行对比，指出 S2SQL 在依赖句法结构的案例上表现更好。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The candidate claim is fully supported by the provided text. The paper explicitly identifies LGESQL (Cao et al., 2021) as a baseline model in Section 3.3 and Table 1. The text states, 'It was the SOTA model in the Spider leaderboard before ours,' which constitutes an explicit positive evaluation of the target work's status/quality at the time. The specific performance metrics (75.1% dev, 72.0% test) are correctly cited from Table 1. The qualitative comparison in Table 4 and Section 3.5 is also accurately described, noting that S2SQL performs better in syntax-dependent cases. The operation is correctly identified as 'compare' with 'experimental_baseline' purpose.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 4204,
+          "l4_completion_tokens": 176,
+          "l4_elapsed_ms": 3981
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Spider dev/test experiments (Table 1) and qualitative case study (Table 4)",
+              "statement_zh": "S2SQL在Spider开发集和测试集上的实验（表1）及定性案例研究（表4）中，将LGESQL作为基线模型进行了对比。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "Paper Y explicitly lists LGESQL (Cao et al., 2021) as a baseline model in Section 3.3. Table 1 presents quantitative comparison results on the Spider dev and test sets, and Table 4 provides a qualitative case study comparing SQL queries generated by S2SQL against LGESQL. The text confirms LGESQL was the SOTA model before S2SQL, and S2SQL outperforms it. This supports the objective role of 'compare' with 'experimental_baseline' purpose.",
+              "l4_revision_applied": true,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": "RAT + RoBERTa",
+              "evaluation_phrase_verbatim": "strong baseline",
+              "evaluation_subject_alignment": "other_work_or_baseline",
+              "evaluation_gate_action": "l4_evaluation_gate_downgrade",
+              "evaluation_gate_reason": "revoked_by_gate:alignment=other_work_or_baseline,ranking=False,attr=explicit"
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 5306,
+          "l4_completion_tokens": 269,
+          "l4_elapsed_ms": 5731
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    },
+    {
+      "group": "dev_diagnostic",
+      "risk_tag": "genuine_positive_praise_inside_comparison",
+      "boundary_note": "",
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "citing_work_id": "W4415540898",
+      "citing_title": "Pseudo-Autoregressive Neural Codec Language Models for Efficient Zero-Shot Text-to-Speech Synthesis",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 17502,
+      "explorer_completion_tokens": 624,
+      "frozen_candidate_count": 1,
+      "frozen_candidates": [
+        {
+          "object": "F5-TTS (flow-matching zero-shot TTS system)",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "none",
+          "evaluation": {
+            "polarity": "positive",
+            "target": "target_work",
+            "basis": "Explicit adjective 'highly optimized' applied specifically to F5-TTS in the comparison sentence."
+          },
+          "scope": "Experiments: objective (Table 1) and subjective (Table 2) evaluation on LibriSpeech test-clean continuation and cross-sentence zero-shot TTS tasks",
+          "statement_zh": "该论文将 F5-TTS 作为实验基线之一，使用其在 Emilia 双语数据上训练的开源 checkpoint（32 NFE）在 LibriSpeech test-clean 的 continuation 与 cross-sentence 任务上进行客观（WER、SIM-o、RTF）与主观（SMOS、CMOS）对比，并指出 PALLE 在鲁棒性上与其相当、在说话人相似度上超过它、推理速度约为其 2 倍。",
+          "grounded_quotes": [
+            {
+              "page": 6,
+              "char_start": 1078,
+              "char_end": 1140,
+              "quote": "F5-TTS (32 NFE)∗ - Emilia (EN + ZH) - - - 2.25 2.77 0.705 0.15"
+            },
+            {
+              "page": 6,
+              "char_start": 2060,
+              "char_end": 2099,
+              "quote": "F5-TTS (32 NFE) 4.04 ± 0.18 -0.20 0.033"
+            },
+            {
+              "page": 7,
+              "char_start": 1692,
+              "char_end": 1867,
+              "quote": "E2 TTS [20] & F5-TTS [11]: Fully NAR flow-matching systems with 333M and 336M parameters. We evaluate open-source checkpoints89 trained on 100K hours of bilingual Emilia [27]."
+            },
+            {
+              "page": 7,
+              "char_start": 3010,
+              "char_end": 3261,
+              "quote": "Compared to the highly optimized F5-TTS, PALLE matches its robustness, surpasses it in similarity, and is 2× faster in inference 7https://huggingface.co/amphion/MaskGCT 8https://huggingface.co/SWivid/E2-TTS 9https://huggingface.co/SWivid/F5-TTS speed."
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "positive",
+              "sentiment_target": "Explicit adjective 'highly optimized' applied specifically to F5-TTS in the comparison sentence.",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "Explicit adjective 'highly optimized' applied specifically to F5-TTS in the comparison sentence."
+              },
+              "scope": "Experiments: objective (Table 1) and subjective (Table 2) evaluation on LibriSpeech test-clean continuation and cross-sentence zero-shot TTS tasks",
+              "statement_zh": "该论文将 F5-TTS 作为实验基线之一，使用其在 Emilia 双语数据上训练的开源 checkpoint（32 NFE）在 LibriSpeech test-clean 的 continuation 与 cross-sentence 任务上进行客观（WER、SIM-o、RTF）与主观（SMOS、CMOS）对比，并指出 PALLE 在鲁棒性上与其相当、在说话人相似度上超过它、推理速度约为其 2 倍。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "positive",
+              "sentiment_target": "Explicit adjective 'highly optimized' applied specifically to F5-TTS in the comparison sentence.",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "Explicit adjective 'highly optimized' applied specifically to F5-TTS in the comparison sentence."
+              },
+              "scope": "Experiments: objective (Table 1) and subjective (Table 2) evaluation on LibriSpeech test-clean continuation and cross-sentence zero-shot TTS tasks",
+              "statement_zh": "该论文将 F5-TTS 作为实验基线之一，使用其在 Emilia 双语数据上训练的开源 checkpoint（32 NFE）在 LibriSpeech test-clean 的 continuation 与 cross-sentence 任务上进行客观（WER、SIM-o、RTF）与主观（SMOS、CMOS）对比，并指出 PALLE 在鲁棒性上与其相当、在说话人相似度上超过它、推理速度约为其 2 倍。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The claim is fully supported by the text. The paper explicitly uses F5-TTS as a baseline (operation=compare, purpose=experimental_baseline). The text explicitly describes F5-TTS as 'highly optimized' in the sentence 'Compared to the highly optimized F5-TTS...', which constitutes explicit subjective praise (evaluation=positive, target=target_work). The statement accurately reflects the comparison details (robustness match, similarity surpass, 2x speed) and the specific metrics/tasks mentioned.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 4831,
+          "l4_completion_tokens": 142,
+          "l4_elapsed_ms": 3188
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "positive",
+              "sentiment_target": "highly optimized",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "highly optimized"
+              },
+              "scope": "Experiments: objective (Table 1) and subjective (Table 2) evaluation on LibriSpeech test-clean continuation and cross-sentence zero-shot TTS tasks",
+              "statement_zh": "该论文将 F5-TTS 作为实验基线之一，使用其在 Emilia 双语数据上训练的开源 checkpoint（32 NFE）在 LibriSpeech test-clean 的 continuation 与 cross-sentence 任务上进行客观（WER、SIM-o、RTF）与主观（SMOS、CMOS）对比，并指出 PALLE 在鲁棒性上与其相当、在说话人相似度上超过它、推理速度约为其 2 倍。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "Paper Y explicitly lists F5-TTS [11] as a baseline system in the 'Evaluation Settings' section, describing it as a 'Fully NAR flow-matching system' and noting that open-source checkpoints were evaluated. F5-TTS appears in Table 1 (Objective performance) and Table 2 (Subjective performance) alongside other baselines (E2 TTS, MaskGCT, etc.) for comparison on LibriSpeech test-clean tasks. The text compares PALLE's performance against F5-TTS (e.g., 'Compared to the highly optimized F5-TTS, PALLE matches its robustness...'). This confirms the operation is 'compare' and the purpose is 'experimental_baseline'. No modification of F5-TTS is mentioned; it is used as-is.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": "F5-TTS",
+              "evaluation_phrase_verbatim": "highly optimized",
+              "evaluation_subject_alignment": "target_only",
+              "evaluation_gate_action": "l4_evaluation_approved",
+              "evaluation_gate_reason": "target_only_explicit_grounded:grounded_in_body_slice"
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 5486,
+          "l4_completion_tokens": 269,
+          "l4_elapsed_ms": 22391
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    },
+    {
+      "group": "dev_diagnostic",
+      "risk_tag": "backbone_extend_and_sota_boundary",
+      "boundary_note": "",
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "citing_work_id": "W7164819714",
+      "citing_title": "CapSpeech: Enabling Downstream Applications in Style-Captioned Text-to-Speech",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 18629,
+      "explorer_completion_tokens": 364,
+      "frozen_candidate_count": 1,
+      "frozen_candidates": [
+        {
+          "object": "F5-TTS (flow-matching NAR TTS with Diffusion Transformer, incl. Sway Sampling)",
+          "operation": "adapt",
+          "purpose": "proposed_system_backbone",
+          "modification": "partial_component",
+          "evaluation": {
+            "polarity": "positive",
+            "target": "target_work",
+            "basis": "The text explicitly describes F5-TTS as 'a state-of-the-art NAR method based on flow matching with a Diffusion Transformer', an explicit subjective evaluative phrase directed at Target X."
+          },
+          "scope": "CapSpeech-NAR model (Section IV-A Baselines / Implementation Details)",
+          "statement_zh": "该论文将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，描述其为基于 flow matching 与 Diffusion Transformer 的 state-of-the-art NAR 方法；在其适配中移除了 audio-prompt masking 组件，改用 cross-attention 引入基于 caption 的风格条件，并沿用 F5-TTS 默认的 CFG strength 2 与 Sway Sampling 系数 -1。",
+          "grounded_quotes": [
+            {
+              "page": 7,
+              "char_start": 3379,
+              "char_end": 3630,
+              "quote": "we adopt F5-TTS 11 [8], a state-of-the-art NAR method based on flow matching with a Diffusion Transformer. In our adaptation, we remove the audio-prompt masking component and instead use cross-attention to incorporate caption-based style conditioning."
+            },
+            {
+              "page": 8,
+              "char_start": 3025,
+              "char_end": 3134,
+              "quote": "For the NAR model, following [8], we use the default CFG strength of 2 and a Sway Sampling coefficient of −1."
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "partial_component",
+              "sentiment": "positive",
+              "sentiment_target": "The text explicitly describes F5-TTS as 'a state-of-the-art NAR method based on flow matching with a Diffusion Transformer', an explicit subjective evaluative phrase directed at Target X.",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "The text explicitly describes F5-TTS as 'a state-of-the-art NAR method based on flow matching with a Diffusion Transformer', an explicit subjective evaluative phrase directed at Target X."
+              },
+              "scope": "CapSpeech-NAR model (Section IV-A Baselines / Implementation Details)",
+              "statement_zh": "该论文将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，描述其为基于 flow matching 与 Diffusion Transformer 的 state-of-the-art NAR 方法；在其适配中移除了 audio-prompt masking 组件，改用 cross-attention 引入基于 caption 的风格条件，并沿用 F5-TTS 默认的 CFG strength 2 与 Sway Sampling 系数 -1。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "partial_component",
+              "sentiment": "positive",
+              "sentiment_target": "The text explicitly describes F5-TTS as 'a state-of-the-art NAR method based on flow matching with a Diffusion Transformer', an explicit subjective evaluative phrase directed at Target X.",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "The text explicitly describes F5-TTS as 'a state-of-the-art NAR method based on flow matching with a Diffusion Transformer', an explicit subjective evaluative phrase directed at Target X."
+              },
+              "scope": "CapSpeech-NAR model (Section IV-A Baselines / Implementation Details)",
+              "statement_zh": "该论文将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，描述其为基于 flow matching 与 Diffusion Transformer 的 state-of-the-art NAR 方法；在其适配中移除了 audio-prompt masking 组件，改用 cross-attention 引入基于 caption 的风格条件，并沿用 F5-TTS 默认的 CFG strength 2 与 Sway Sampling 系数 -1。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The claim is fully supported by the text. The paper explicitly states it 'adopts F5-TTS' and describes it as 'a state-of-the-art NAR method', which justifies the 'positive' evaluation and 'adapt' operation. The text details the specific modification: removing the 'audio-prompt masking component' and using 'cross-attention' for style conditioning, which aligns with 'partial_component' modification. It also confirms the reuse of default settings (CFG strength 2, Sway Sampling -1). The Chinese statement accurately reflects these details.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 3478,
+          "l4_completion_tokens": 136,
+          "l4_elapsed_ms": 4572
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "partial_component",
+              "sentiment": "positive",
+              "sentiment_target": "state-of-the-art NAR method",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "state-of-the-art NAR method"
+              },
+              "scope": "CapSpeech-NAR model (Section IV-A Baselines / Implementation Details)",
+              "statement_zh": "该论文将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，描述其为基于 flow matching 与 Diffusion Transformer 的 state-of-the-art NAR 方法；在其适配中移除了 audio-prompt masking 组件，改用 cross-attention 引入基于 caption 的风格条件，并沿用 F5-TTS 默认的 CFG strength 2 与 Sway Sampling 系数 -1。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The text on Page 7 explicitly states 'we adopt F5-TTS [8]... In our adaptation, we remove the audio-prompt masking component and instead use cross-attention to incorporate caption-based style conditioning.' This confirms that the paper uses F5-TTS as the backbone for their CapSpeech-NAR model and modifies its architecture (replacing a component with cross-attention), which aligns with the objective role of 'adapt' with 'partial_component' modification. The scope is correctly identified as the CapSpeech-NAR model.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": "F5-TTS",
+              "evaluation_phrase_verbatim": "state-of-the-art NAR method",
+              "evaluation_subject_alignment": "target_only",
+              "evaluation_gate_action": "l4_evaluation_approved",
+              "evaluation_gate_reason": "target_only_explicit_grounded:grounded_in_body_slice"
+            }
+          ],
+          "approved_count": 1,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 4121,
+          "l4_completion_tokens": 270,
+          "l4_elapsed_ms": 5191
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    },
+    {
+      "group": "extended_high_risk_regression",
+      "risk_tag": "backbone_adapt_plus_baseline_dual_role",
+      "boundary_note": "",
+      "edge_id": "edge:W4412945617<-W4416526676",
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "citing_work_id": "W4416526676",
+      "citing_title": "F5R-TTS: Improving Flow-Matching based Text-to-Speech with Group Relative Policy Optimization",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 9859,
+      "explorer_completion_tokens": 839,
+      "frozen_candidate_count": 2,
+      "frozen_candidates": [
+        {
+          "object": "F5-TTS (flow-matching based TTS model)",
+          "operation": "adapt",
+          "purpose": "proposed_system_backbone",
+          "modification": "partial_component",
+          "evaluation": null,
+          "scope": "Method (Section 2) and pretraining setup (Section 3.1)",
+          "statement_zh": "该论文(F5R-TTS)将 F5-TTS 作为其提出系统的骨干模型,主要沿用 F5-TTS 的架构与参数配置,仅修改最终线性输出层以预测高斯分布的均值与方差,从而将确定性 flow-matching 输出重构为概率形式,以便后续接入 GRPO 强化学习。",
+          "grounded_quotes": [
+            {
+              "page": 2,
+              "char_start": 2036,
+              "char_end": 2211,
+              "quote": "First, we reformulate the deterministic outputs of a flow-matching based model into probabilistic sequences, where F5-TTS [7] is adopted as the backbone for our modifications."
+            },
+            {
+              "page": 2,
+              "char_start": 3755,
+              "char_end": 3877,
+              "quote": "Our model is designed mainly following F5-TTS [ 7], which is a novel flow-matching based TTS model with zero-shot ability."
+            },
+            {
+              "page": 5,
+              "char_start": 1713,
+              "char_end": 1869,
+              "quote": "Our model architecture was built mainly following the configuration described in the F5-TTS paper, with modifications applied only to the last output layer."
+            },
+            {
+              "page": 4,
+              "char_start": 964,
+              "char_end": 1067,
+              "quote": "We let the model predict the mean µ(x) and variance σ(x) of the Gaussian distribution in the last layer"
+            }
+          ]
+        },
+        {
+          "object": "F5-TTS (vanilla baseline, labeled 'F5')",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "none",
+          "evaluation": {
+            "polarity": "none",
+            "target": "citing_own_system",
+            "basis": "Positive wording (e.g., 'superior performance', 'significantly better results', 'effectiveness of GRPO') is directed at the authors' own F5R-TTS/GRPO system relative to the F5 baseline, not at F5-TTS itself; F5 is used as the comparison baseline."
+          },
+          "scope": "Experiments (Section 3.2, Tables 1 & 2, Figures 4 & 5)",
+          "statement_zh": "该论文将原版 F5-TTS(记为 F5,严格保留原始架构与参数设置)作为实验基线,与输出概率化的 F5-P 及提出的 F5-R 在零样本语音克隆任务上进行对比,报告了 WER 与 SIM 指标。",
+          "grounded_quotes": [
+            {
+              "page": 5,
+              "char_start": 2315,
+              "char_end": 2378,
+              "quote": "We selected vanilla F5-TTS as the baseline for our experiments."
+            },
+            {
+              "page": 5,
+              "char_start": 2591,
+              "char_end": 2666,
+              "quote": "The F5 strictly preserves the original architecture and parameter settings."
+            },
+            {
+              "page": 7,
+              "char_start": 2238,
+              "char_end": 2361,
+              "quote": "Compared to F5, F5-R achieved a 4.6% and 5.6% relative increase on the general test set and the hard test set respectively."
+            },
+            {
+              "page": 7,
+              "char_start": 2602,
+              "char_end": 2693,
+              "quote": "On the general test set, it attains a 29.5% relative WER reduction compared to the baseline"
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "partial_component",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Method (Section 2) and pretraining setup (Section 3.1)",
+              "statement_zh": "该论文(F5R-TTS)将 F5-TTS 作为其提出系统的骨干模型,主要沿用 F5-TTS 的架构与参数配置,仅修改最终线性输出层以预测高斯分布的均值与方差,从而将确定性 flow-matching 输出重构为概率形式,以便后续接入 GRPO 强化学习。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Experiments (Section 3.2, Tables 1 & 2, Figures 4 & 5)",
+              "statement_zh": "该论文将原版 F5-TTS(记为 F5,严格保留原始架构与参数设置)作为实验基线,与输出概率化的 F5-P 及提出的 F5-R 在零样本语音克隆任务上进行对比,报告了 WER 与 SIM 指标。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "partial_component",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Method (Section 2) and pretraining setup (Section 3.1)",
+              "statement_zh": "该论文(F5R-TTS)将 F5-TTS 作为其提出系统的骨干模型,主要沿用 F5-TTS 的架构与参数配置,仅修改最终线性输出层以预测高斯分布的均值与方差,从而将确定性 flow-matching 输出重构为概率形式,以便后续接入 GRPO 强化学习。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The evidence explicitly states that F5-TTS is adopted as the backbone and the model architecture follows F5-TTS with modifications only to the last output layer to predict Gaussian mean and variance. This supports the operation 'adapt' and modification 'partial_component'. The purpose 'proposed_system_backbone' is accurate as F5-TTS forms the base of the proposed F5R-TTS system. The statement accurately reflects the technical details and scope.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Experiments (Section 3.2, Tables 1 & 2, Figures 4 & 5)",
+              "statement_zh": "该论文将原版 F5-TTS(记为 F5,严格保留原始架构与参数设置)作为实验基线,与输出概率化的 F5-P 及提出的 F5-R 在零样本语音克隆任务上进行对比,报告了 WER 与 SIM 指标。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 3927,
+          "l4_completion_tokens": 111,
+          "l4_elapsed_ms": 12758
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "extend",
+              "operation": "adapt",
+              "purpose": "proposed_system_backbone",
+              "modification": "partial_component",
+              "sentiment": "positive",
+              "sentiment_target": "novel flow-matching based TTS model",
+              "evaluation": {
+                "polarity": "positive",
+                "target": "target_work",
+                "basis": "novel flow-matching based TTS model"
+              },
+              "scope": "Method (Section 2) and pretraining setup (Section 3.1)",
+              "statement_zh": "该论文(F5R-TTS)将 F5-TTS 作为其提出系统的骨干模型,主要沿用 F5-TTS 的架构与参数配置,仅修改最终线性输出层以预测高斯分布的均值与方差,从而将确定性 flow-matching 输出重构为概率形式,以便后续接入 GRPO 强化学习。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The paper explicitly states that F5-TTS [7] is adopted as the backbone for their modifications (Page 2) and that the model architecture was built mainly following the F5-TTS configuration with modifications applied only to the last output layer (Page 5). This confirms the operation is 'adapt' and the modification is 'partial_component' (specifically the output layer and training objective). The purpose is to serve as the base for the proposed F5R-TTS system. The scope covers the method description and experimental setup.",
+              "l4_revision_applied": true,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": "F5-TTS",
+              "evaluation_phrase_verbatim": "novel flow-matching based TTS model",
+              "evaluation_subject_alignment": "target_only",
+              "evaluation_gate_action": "l4_evaluation_approved",
+              "evaluation_gate_reason": "target_only_explicit_grounded:grounded_in_body_slice"
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Experiments (Section 3.2, Tables 1 & 2, Figures 4 & 5)",
+              "statement_zh": "该论文将原版 F5-TTS(记为 F5,严格保留原始架构与参数设置)作为实验基线,与输出概率化的 F5-P 及提出的 F5-R 在零样本语音克隆任务上进行对比,报告了 WER 与 SIM 指标。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 1,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 4652,
+          "l4_completion_tokens": 241,
+          "l4_elapsed_ms": 13006
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    },
+    {
+      "group": "extended_high_risk_regression",
+      "risk_tag": "baseline_outperformance_false_negative_risk",
+      "boundary_note": "",
+      "edge_id": "edge:W4412945617<-W4415035377",
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "citing_work_id": "W4415035377",
+      "citing_title": "CosyVoice 3: Towards In-the-wild Speech Generation via Scaling-up and Post-training",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 22440,
+      "explorer_completion_tokens": 1261,
+      "frozen_candidate_count": 4,
+      "frozen_candidates": [
+        {
+          "object": "F5-TTS (flow-matching zero-shot TTS model)",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "not_applicable",
+          "evaluation": {
+            "polarity": "none",
+            "target": "target_work",
+            "basis": "Scores are reported factually in a comparison table; no explicit subjective evaluative wording is directed at F5-TTS."
+          },
+          "scope": "SEED-TTS-Eval (test-zh/en/hard) zero-shot TTS evaluation, Table 4",
+          "statement_zh": "该论文将 F5-TTS (32 NFE) 作为非自回归基线模型，在 SEED-TTS-Eval 的 test-zh、test-en 和 test-hard 子集上报告其 CER/WER 与说话人相似度，用于与 CosyVoice 3 进行对比。",
+          "grounded_quotes": [
+            {
+              "page": 9,
+              "char_start": 3428,
+              "char_end": 3538,
+              "quote": "Specifically, non-autoregressive (NAR) models include MaskGCT [15], E2 TTS [24], F5-TTS [25], and F5R-TTS [37]"
+            },
+            {
+              "page": 11,
+              "char_start": 296,
+              "char_end": 372,
+              "quote": "F5-TTS (32 NFE)[25] 1.56 0.741 (0.794) 1.83 0.647 (0.742) 8.67 0.713 (0.762)"
+            }
+          ]
+        },
+        {
+          "object": "F5-TTS (flow-matching zero-shot TTS model)",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "not_applicable",
+          "evaluation": {
+            "polarity": "none",
+            "target": "target_work",
+            "basis": "Factual reporting of scores and unsupported languages; no explicit subjective evaluation of F5-TTS."
+          },
+          "scope": "CV3-Eval Multilingual Voice Cloning subset, Table 5",
+          "statement_zh": "该论文在 CV3-Eval 多语言语音克隆子集上将 F5-TTS 作为开源基线，报告其在中文(zh)和英文(en)上的 CER/WER，并指出 F5-TTS 不支持其他语言（以 – 标记）。",
+          "grounded_quotes": [
+            {
+              "page": 11,
+              "char_start": 3087,
+              "char_end": 3200,
+              "quote": "We evaluate CosyV oice 3 against competitive open-source TTS systems, including F5-TTS, Spark-TTS, and GPT-SoVits"
+            },
+            {
+              "page": 12,
+              "char_start": 33,
+              "char_end": 49,
+              "quote": "F5-TTS 5.47 8.90"
+            }
+          ]
+        },
+        {
+          "object": "F5-TTS (flow-matching zero-shot TTS model)",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "not_applicable",
+          "evaluation": {
+            "polarity": "negative",
+            "target": "target_work",
+            "basis": "The text explicitly states 'F5-TTS and Spark-TTS show inferior performance on WER' relative to CosyVoice 3, which is an explicit comparative criticism of F5-TTS's WER."
+          },
+          "scope": "CV3-Eval Cross-lingual Voice Cloning (zh2en / en2zh), Table 8",
+          "statement_zh": "该论文在 CV3-Eval 跨语言语音克隆任务（zh2en 与 en2zh）上将 F5-TTS 作为基线，并指出与 CosyVoice 3 相比 F5-TTS 在 WER 上表现较差。",
+          "grounded_quotes": [
+            {
+              "page": 12,
+              "char_start": 1872,
+              "char_end": 2037,
+              "quote": "Compared to CosyV oice 3, F5-TTS and Spark-TTS show inferior performance on WER, with Spark-TTS also lagging significantly in SS compared to F5-TTS and CosyV oice 3."
+            },
+            {
+              "page": 13,
+              "char_start": 544,
+              "char_end": 580,
+              "quote": "F5-TTS 11.6 64.2 3.77 5.57 64.7 3.77"
+            }
+          ]
+        },
+        {
+          "object": "F5-TTS (flow-matching zero-shot TTS model)",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "not_applicable",
+          "evaluation": {
+            "polarity": "none",
+            "target": "target_work",
+            "basis": "Factual reporting of emotion accuracy scores; no explicit subjective evaluation of F5-TTS."
+          },
+          "scope": "CV3-Eval Emotional Voice Cloning subset, Table 9",
+          "statement_zh": "该论文在 CV3-Eval 情感语音克隆子集上将 F5-TTS 作为基线，报告其在文本相关与文本不相关子集上对 happy/sad/angry 三种情绪的识别准确率。",
+          "grounded_quotes": [
+            {
+              "page": 13,
+              "char_start": 959,
+              "char_end": 995,
+              "quote": "F5-TTS 0.92 0.52 0.72 0.80 0.28 0.64"
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "SEED-TTS-Eval (test-zh/en/hard) zero-shot TTS evaluation, Table 4",
+              "statement_zh": "该论文将 F5-TTS (32 NFE) 作为非自回归基线模型，在 SEED-TTS-Eval 的 test-zh、test-en 和 test-hard 子集上报告其 CER/WER 与说话人相似度，用于与 CosyVoice 3 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "CV3-Eval Multilingual Voice Cloning subset, Table 5",
+              "statement_zh": "该论文在 CV3-Eval 多语言语音克隆子集上将 F5-TTS 作为开源基线，报告其在中文(zh)和英文(en)上的 CER/WER，并指出 F5-TTS 不支持其他语言（以 – 标记）。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "negative",
+              "sentiment_target": "The text explicitly states 'F5-TTS and Spark-TTS show inferior performance on WER' relative to CosyVoice 3, which is an explicit comparative criticism of F5-TTS's WER.",
+              "evaluation": {
+                "polarity": "negative",
+                "target": "target_work",
+                "basis": "The text explicitly states 'F5-TTS and Spark-TTS show inferior performance on WER' relative to CosyVoice 3, which is an explicit comparative criticism of F5-TTS's WER."
+              },
+              "scope": "CV3-Eval Cross-lingual Voice Cloning (zh2en / en2zh), Table 8",
+              "statement_zh": "该论文在 CV3-Eval 跨语言语音克隆任务（zh2en 与 en2zh）上将 F5-TTS 作为基线，并指出与 CosyVoice 3 相比 F5-TTS 在 WER 上表现较差。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "CV3-Eval Emotional Voice Cloning subset, Table 9",
+              "statement_zh": "该论文在 CV3-Eval 情感语音克隆子集上将 F5-TTS 作为基线，报告其在文本相关与文本不相关子集上对 happy/sad/angry 三种情绪的识别准确率。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 4,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 1,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "SEED-TTS-Eval (test-zh/en/hard) zero-shot TTS evaluation, Table 4",
+              "statement_zh": "该论文将 F5-TTS (32 NFE) 作为非自回归基线模型，在 SEED-TTS-Eval 的 test-zh、test-en 和 test-hard 子集上报告其 CER/WER 与说话人相似度，用于与 CosyVoice 3 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "CV3-Eval Multilingual Voice Cloning subset, Table 5",
+              "statement_zh": "该论文在 CV3-Eval 多语言语音克隆子集上将 F5-TTS 作为开源基线，报告其在中文(zh)和英文(en)上的 CER/WER，并指出 F5-TTS 不支持其他语言（以 – 标记）。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "negative",
+              "sentiment_target": "The text explicitly states 'F5-TTS and Spark-TTS show inferior performance on WER' relative to CosyVoice 3, which is an explicit comparative criticism of F5-TTS's WER.",
+              "evaluation": {
+                "polarity": "negative",
+                "target": "target_work",
+                "basis": "The text explicitly states 'F5-TTS and Spark-TTS show inferior performance on WER' relative to CosyVoice 3, which is an explicit comparative criticism of F5-TTS's WER."
+              },
+              "scope": "CV3-Eval Cross-lingual Voice Cloning (zh2en / en2zh), Table 8",
+              "statement_zh": "该论文在 CV3-Eval 跨语言语音克隆任务（zh2en 与 en2zh）上将 F5-TTS 作为基线，并指出与 CosyVoice 3 相比 F5-TTS 在 WER 上表现较差。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The claim is fully supported by the evidence. The text explicitly states that 'F5-TTS and Spark-TTS show inferior performance on WER' compared to CosyVoice 3 in the context of the zh2en and en2zh cross-lingual voice cloning tasks (Table 8). This constitutes a direct comparative evaluation where F5-TTS is used as a baseline and explicitly criticized for its lower performance (higher WER) relative to the proposed model. The statement accurately reflects this finding.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "CV3-Eval Emotional Voice Cloning subset, Table 9",
+              "statement_zh": "该论文在 CV3-Eval 情感语音克隆子集上将 F5-TTS 作为基线，报告其在文本相关与文本不相关子集上对 happy/sad/angry 三种情绪的识别准确率。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 4,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 1,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 4208,
+          "l4_completion_tokens": 143,
+          "l4_elapsed_ms": 3473
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "SEED-TTS-Eval (test-zh/en/hard) zero-shot TTS evaluation, Table 4",
+              "statement_zh": "该论文将 F5-TTS (32 NFE) 作为非自回归基线模型，在 SEED-TTS-Eval 的 test-zh、test-en 和 test-hard 子集上报告其 CER/WER 与说话人相似度，用于与 CosyVoice 3 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "CV3-Eval Multilingual Voice Cloning subset, Table 5",
+              "statement_zh": "该论文在 CV3-Eval 多语言语音克隆子集上将 F5-TTS 作为开源基线，报告其在中文(zh)和英文(en)上的 CER/WER，并指出 F5-TTS 不支持其他语言（以 – 标记）。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "negative",
+              "sentiment_target": "inferior performance",
+              "evaluation": {
+                "polarity": "negative",
+                "target": "target_work",
+                "basis": "inferior performance"
+              },
+              "scope": "CV3-Eval Cross-lingual Voice Cloning (zh2en / en2zh), Table 8",
+              "statement_zh": "该论文在 CV3-Eval 跨语言语音克隆任务（zh2en 与 en2zh）上将 F5-TTS 作为基线，并指出与 CosyVoice 3 相比 F5-TTS 在 WER 上表现较差。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The paper explicitly lists F5-TTS as a baseline in Table 8 for the zh2en and en2zh cross-lingual voice cloning tasks. The text on page 12 directly compares F5-TTS to CosyVoice 3, stating that F5-TTS shows 'inferior performance on WER'. This confirms the objective role of 'compare' with 'experimental_baseline' purpose and 'not_applicable' modification. The subjective evaluation 'inferior performance' is explicitly attributed to F5-TTS in the context of the comparison, supporting the negative polarity and target_only alignment.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": "F5-TTS",
+              "evaluation_phrase_verbatim": "inferior performance",
+              "evaluation_subject_alignment": "target_only",
+              "evaluation_gate_action": "l4_evaluation_approved",
+              "evaluation_gate_reason": "target_only_explicit_grounded:grounded_in_body_slice"
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "CV3-Eval Emotional Voice Cloning subset, Table 9",
+              "statement_zh": "该论文在 CV3-Eval 情感语音克隆子集上将 F5-TTS 作为基线，报告其在文本相关与文本不相关子集上对 happy/sad/angry 三种情绪的识别准确率。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 4,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 1,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 4880,
+          "l4_completion_tokens": 242,
+          "l4_elapsed_ms": 4953
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    },
+    {
+      "group": "extended_high_risk_regression",
+      "risk_tag": "backbone_extend_multi_baseline",
+      "boundary_note": "",
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "citing_work_id": "W7163894534",
+      "citing_title": "VoxCPM2 Technical Report",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 26986,
+      "explorer_completion_tokens": 1085,
+      "frozen_candidate_count": 3,
+      "frozen_candidates": [
+        {
+          "object": "F5-TTS (Chen et al., 2025b) as a non-autoregressive continuous-latent flow-matching TTS model",
+          "operation": "discuss",
+          "purpose": "literature_context",
+          "modification": "not_applicable",
+          "evaluation": null,
+          "scope": "Section 1.1 Introduction and Section 2.1 Related Work (continuous-latent generation paradigm)",
+          "statement_zh": "该论文在引言与相关工作部分将 F5-TTS 归类为基于连续声学潜变量、采用去噪/flow-matching 目标且移除显式对齐与时长模块的非自回归扩散模型，作为 VoxCPM2 所采用的连续潜变量建模范式的相关工作背景，并未直接运行或修改 F5-TTS。",
+          "grounded_quotes": [
+            {
+              "page": 3,
+              "char_start": 2384,
+              "char_end": 2543,
+              "quote": "These approaches include both non-autoregressive diffusion models (Shen et al., 2023; Le et al., 2023; Chen et al., 2025b) and diffusion-autoregressive hybrids"
+            },
+            {
+              "page": 5,
+              "char_start": 4608,
+              "char_end": 4758,
+              "quote": "More end-to-end approaches include E2 TTS (Eskimez et al., 2024) and F5-TTS (Chen et al., 2025b), which remove explicit alignment and duration modules"
+            }
+          ]
+        },
+        {
+          "object": "F5-TTS (Chen et al., 2025b) as an open-source zero-shot TTS baseline",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "not_applicable",
+          "evaluation": null,
+          "scope": "Section 4.2 Zero-Shot Voice Cloning on Seed-TTS-Eval (Table 3)",
+          "statement_zh": "该论文在 Seed-TTS-Eval 零样本语音克隆实验中，将 F5-TTS（0.3B 参数，开源）作为对比基线，报告其 test-EN WER 2.00/SIM 67.0、test-ZH CER 1.53/SIM 76.0、test-ZH-Hard CER 8.67/SIM 71.3，用于与 VoxCPM2 等系统进行客观指标对比。",
+          "grounded_quotes": [
+            {
+              "page": 13,
+              "char_start": 792,
+              "char_end": 856,
+              "quote": "F5-TTS (Chen et al., 2025b) 0.3B ✓ 2.00 67.0 1.53 76.0 8.67 71.3"
+            },
+            {
+              "page": 13,
+              "char_start": 2245,
+              "char_end": 2654,
+              "quote": "We compare V oxCPM2 against a diverse set of representative systems, including strong open-source baselines and recent state-of-the-art models (CosyV oice family, MaskGCT, Spark-TTS, FireRedTTS series, F5-TTS, Qwen3-TTS, IndexTTS2, VibeV oice, HiggsAudio-v2, MOSS-TTS, Fish Audio S2, LongCat-Audio-DiT, as well as closed-source systems such as MegaTTS3, DiTAR, Seed-TTS, MiniMax-Speech, ElevenLabs, and Hume)."
+            }
+          ]
+        },
+        {
+          "object": "Sway Sampling (Chen et al., 2025b) inference technique",
+          "operation": "use",
+          "purpose": "module_or_inference",
+          "modification": "none",
+          "evaluation": null,
+          "scope": "Section 3.7 Inference",
+          "statement_zh": "该论文在 VoxCPM2 的推理阶段直接采用 F5-TTS 提出的 Sway Sampling 技术，将更多求解器步数分配到高噪声区间，与 CFG-Zero* 一同默认启用，且不引入额外可学习参数。",
+          "grounded_quotes": [
+            {
+              "page": 12,
+              "char_start": 571,
+              "char_end": 820,
+              "quote": "We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025) to reduce early-step artifacts. Both techniques are enabled by default and introduce no additional learnable parameters."
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 1.1 Introduction and Section 2.1 Related Work (continuous-latent generation paradigm)",
+              "statement_zh": "该论文在引言与相关工作部分将 F5-TTS 归类为基于连续声学潜变量、采用去噪/flow-matching 目标且移除显式对齐与时长模块的非自回归扩散模型，作为 VoxCPM2 所采用的连续潜变量建模范式的相关工作背景，并未直接运行或修改 F5-TTS。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 4.2 Zero-Shot Voice Cloning on Seed-TTS-Eval (Table 3)",
+              "statement_zh": "该论文在 Seed-TTS-Eval 零样本语音克隆实验中，将 F5-TTS（0.3B 参数，开源）作为对比基线，报告其 test-EN WER 2.00/SIM 67.0、test-ZH CER 1.53/SIM 76.0、test-ZH-Hard CER 8.67/SIM 71.3，用于与 VoxCPM2 等系统进行客观指标对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "adopt",
+              "operation": "use",
+              "purpose": "module_or_inference",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.7 Inference",
+              "statement_zh": "该论文在 VoxCPM2 的推理阶段直接采用 F5-TTS 提出的 Sway Sampling 技术，将更多求解器步数分配到高噪声区间，与 CFG-Zero* 一同默认启用，且不引入额外可学习参数。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 3,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 1.1 Introduction and Section 2.1 Related Work (continuous-latent generation paradigm)",
+              "statement_zh": "该论文在引言与相关工作部分将 F5-TTS 归类为基于连续声学潜变量、采用去噪/flow-matching 目标且移除显式对齐与时长模块的非自回归扩散模型，作为 VoxCPM2 所采用的连续潜变量建模范式的相关工作背景，并未直接运行或修改 F5-TTS。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 4.2 Zero-Shot Voice Cloning on Seed-TTS-Eval (Table 3)",
+              "statement_zh": "该论文在 Seed-TTS-Eval 零样本语音克隆实验中，将 F5-TTS（0.3B 参数，开源）作为对比基线，报告其 test-EN WER 2.00/SIM 67.0、test-ZH CER 1.53/SIM 76.0、test-ZH-Hard CER 8.67/SIM 71.3，用于与 VoxCPM2 等系统进行客观指标对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "adopt",
+              "operation": "use",
+              "purpose": "module_or_inference",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.7 Inference",
+              "statement_zh": "该论文在 VoxCPM2 的推理阶段直接采用 F5-TTS 提出的 Sway Sampling 技术，将更多求解器步数分配到高噪声区间，与 CFG-Zero* 一同默认启用，且不引入额外可学习参数。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The evidence explicitly states that VoxCPM2 'applies sway sampling (Chen et al., 2025b)' to allocate solver steps, confirming the adoption of the technique from the target paper. The claim correctly identifies the operation as 'use' (or adopt) for inference, with no modification, and accurately reflects the details about default enablement and lack of additional parameters. The statement is faithful to the text.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 3,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 2207,
+          "l4_completion_tokens": 108,
+          "l4_elapsed_ms": 2459
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 1.1 Introduction and Section 2.1 Related Work (continuous-latent generation paradigm)",
+              "statement_zh": "该论文在引言与相关工作部分将 F5-TTS 归类为基于连续声学潜变量、采用去噪/flow-matching 目标且移除显式对齐与时长模块的非自回归扩散模型，作为 VoxCPM2 所采用的连续潜变量建模范式的相关工作背景，并未直接运行或修改 F5-TTS。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 4.2 Zero-Shot Voice Cloning on Seed-TTS-Eval (Table 3)",
+              "statement_zh": "该论文在 Seed-TTS-Eval 零样本语音克隆实验中，将 F5-TTS（0.3B 参数，开源）作为对比基线，报告其 test-EN WER 2.00/SIM 67.0、test-ZH CER 1.53/SIM 76.0、test-ZH-Hard CER 8.67/SIM 71.3，用于与 VoxCPM2 等系统进行客观指标对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "adopt",
+              "operation": "use",
+              "purpose": "module_or_inference",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.7 Inference",
+              "statement_zh": "该论文在 VoxCPM2 的推理阶段直接采用 F5-TTS 提出的 Sway Sampling 技术，将更多求解器步数分配到高噪声区间，与 CFG-Zero* 一同默认启用，且不引入额外可学习参数。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The text in Section 3.7 explicitly states, 'We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes'. This confirms that the citing paper (VoxCPM2) uses the specific inference technique (Sway Sampling) from the target paper (F5-TTS, identified as Chen et al., 2025b) as a module in its inference pipeline without modification. The bound marker 'Chen et al., 2025b' matches the target, and the operation is a direct application/use of the method.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": "none",
+              "evaluation_gate_action": "l4_evaluation_confirmed_none",
+              "evaluation_gate_reason": "blind_l4_confirmed_no_subjective_evaluation"
+            }
+          ],
+          "approved_count": 3,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 2951,
+          "l4_completion_tokens": 287,
+          "l4_elapsed_ms": 6173
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    },
+    {
+      "group": "extended_high_risk_regression",
+      "risk_tag": "multi_baseline_comparison",
+      "boundary_note": "",
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "citing_work_id": "W4416416061",
+      "citing_title": "MegaTTS 3: Sparse Alignment Enhanced Latent Diffusion Transformer for Zero-Shot Speech Synthesis",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 21401,
+      "explorer_completion_tokens": 1620,
+      "frozen_candidate_count": 4,
+      "frozen_candidates": [
+        {
+          "object": "F5-TTS (Chen et al., 2024b) as a zero-shot TTS baseline system",
+          "operation": "use",
+          "purpose": "experimental_baseline",
+          "modification": "none",
+          "evaluation": null,
+          "scope": "Zero-shot TTS experiments on LibriSpeech test-clean (Table 1) and LibriSpeech-PC test-clean (Table 2)",
+          "statement_zh": "该论文将 F5-TTS 作为零样本 TTS 实验的对比基线之一，使用其官方代码和预训练模型，并在 Table 1 和 Table 2 中报告其 SIM-O、WER、CMOS、SMOS、RTF 等指标，与 MegaTTS 3 进行对比。",
+          "grounded_quotes": [
+            {
+              "page": 6,
+              "char_start": 2025,
+              "char_end": 2090,
+              "quote": "7) F5-TTS (Chen et al., 2024b); 8) E2 TTS (Eskimez et al., 2024)."
+            },
+            {
+              "page": 13,
+              "char_start": 2955,
+              "char_end": 3162,
+              "quote": "F5-TTS (Chen et al., 2024b) proposes a fully non-autoregressive text-to-speech system based on flow matching with Diffusion Transformer (DiT). We use the official code and pretrained model in our experiments"
+            },
+            {
+              "page": 6,
+              "char_start": 444,
+              "char_end": 500,
+              "quote": "F5-TTS 0.3B Emilia (100kh) 0.66 - 1.96% -0.12 3.96 0.307"
+            }
+          ]
+        },
+        {
+          "object": "F5-TTS's LibriSpeech-PC test-clean evaluation set",
+          "operation": "use",
+          "purpose": "dataset_generation",
+          "modification": "none",
+          "evaluation": null,
+          "scope": "Zero-shot TTS evaluation on LibriSpeech-PC test-clean set (Table 2)",
+          "statement_zh": "该论文采用 F5-TTS 提供的 LibriSpeech-PC test-clean 数据集作为零样本 TTS 评测基准，并在 Table 2 中按 F5-TTS 的协议报告结果。",
+          "grounded_quotes": [
+            {
+              "page": 5,
+              "char_start": 2282,
+              "char_end": 2386,
+              "quote": "2) the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b) for zero-shot TTS evaluation;"
+            },
+            {
+              "page": 6,
+              "char_start": 1058,
+              "char_end": 1206,
+              "quote": "Table 2: Zero-shot TTS results on the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b).\n#Params denotes the number of parameters."
+            },
+            {
+              "page": 6,
+              "char_start": 3042,
+              "char_end": 3166,
+              "quote": "We also conduct the experiments on the LibriSpeech-PC test-clean set provided by F5-TTS and the results are shown in Table 2"
+            }
+          ]
+        },
+        {
+          "object": "F5-TTS (Chen et al., 2024b) as a hard-sentence robustness baseline",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "none",
+          "evaluation": {
+            "polarity": "none",
+            "target": "citing_own_system",
+            "basis": "The comparative statement 'our model shows stronger robustness against hard transcriptions' praises MegaTTS 3 (the citing system) relative to F5-TTS, not F5-TTS itself; no explicit subjective evaluation of F5-TTS is made."
+          },
+          "scope": "Hard-sentence intelligibility evaluation on ELLA-V-derived set (Table 11)",
+          "statement_zh": "该论文在困难句子（hard sentences）评测中使用 F5-TTS 的官方 checkpoint 作为基线，在 Table 11 中对比 WER 及其替换/删除/插入分量，并指出 MegaTTS 3 对困难转写具有更强鲁棒性。",
+          "grounded_quotes": [
+            {
+              "page": 19,
+              "char_start": 557,
+              "char_end": 732,
+              "quote": "For this evaluation, we used the official checkpoint of F5-TTS (Chen et al., 2024b) and the E2-TTS (Eskimez et al., 2024) inference API provided on F5-TTS’s Hugging Face page."
+            },
+            {
+              "page": 19,
+              "char_start": 77,
+              "char_end": 106,
+              "quote": "F5-TTS 4.28% 1.78% 2.28% 0.22"
+            },
+            {
+              "page": 19,
+              "char_start": 781,
+              "char_end": 889,
+              "quote": "Based on the results presented in Table 11, our model shows stronger robustness against hard transcriptions."
+            }
+          ]
+        },
+        {
+          "object": "F5-TTS (Chen et al., 2024b) as a diffusion-based zero-shot TTS prior work",
+          "operation": "discuss",
+          "purpose": "literature_context",
+          "modification": "not_applicable",
+          "evaluation": null,
+          "scope": "Background / zero-shot TTS literature review (Section 2)",
+          "statement_zh": "该论文在背景部分将 F5-TTS 归入基于连续向量和非自回归扩散模型的零样本 TTS 工作，作为隐式对齐、无显式时长建模的扩散类方法之一进行文献综述。",
+          "grounded_quotes": [
+            {
+              "page": 2,
+              "char_start": 2942,
+              "char_end": 3200,
+              "quote": "To address these issues, some subsequent works explore solutions based on continuous vectors and non-autoregressive diffusion models (Shen et al., 2023; Matthew et al., 2023; Lee et al., 2024a; Eskimez et al., 2024; Yang et al., 2024d,b; Chen et al., 2024b)."
+            },
+            {
+              "page": 2,
+              "char_start": 2271,
+              "char_end": 2591,
+              "quote": "Zero-shot TTS (Casanova et al., 2022; Wang et al., 2023; Zhang et al., 2023; Shen et al., 2023; Matthew et al., 2023; Jiang et al., 2024; Liu et al., 2024b; Lee et al., 2024a; Li et al., 2024; Lee et al., 2023; Ju et al., 2024; Meng et al., 2024; Chen et al., 2024b) aims to synthesize unseen voices with speech prompts."
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "use",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Zero-shot TTS experiments on LibriSpeech test-clean (Table 1) and LibriSpeech-PC test-clean (Table 2)",
+              "statement_zh": "该论文将 F5-TTS 作为零样本 TTS 实验的对比基线之一，使用其官方代码和预训练模型，并在 Table 1 和 Table 2 中报告其 SIM-O、WER、CMOS、SMOS、RTF 等指标，与 MegaTTS 3 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "reuse_resource",
+              "operation": "use",
+              "purpose": "dataset_generation",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Zero-shot TTS evaluation on LibriSpeech-PC test-clean set (Table 2)",
+              "statement_zh": "该论文采用 F5-TTS 提供的 LibriSpeech-PC test-clean 数据集作为零样本 TTS 评测基准，并在 Table 2 中按 F5-TTS 的协议报告结果。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Hard-sentence intelligibility evaluation on ELLA-V-derived set (Table 11)",
+              "statement_zh": "该论文在困难句子（hard sentences）评测中使用 F5-TTS 的官方 checkpoint 作为基线，在 Table 11 中对比 WER 及其替换/删除/插入分量，并指出 MegaTTS 3 对困难转写具有更强鲁棒性。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Background / zero-shot TTS literature review (Section 2)",
+              "statement_zh": "该论文在背景部分将 F5-TTS 归入基于连续向量和非自回归扩散模型的零样本 TTS 工作，作为隐式对齐、无显式时长建模的扩散类方法之一进行文献综述。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 4,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "use",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Zero-shot TTS experiments on LibriSpeech test-clean (Table 1) and LibriSpeech-PC test-clean (Table 2)",
+              "statement_zh": "该论文将 F5-TTS 作为零样本 TTS 实验的对比基线之一，使用其官方代码和预训练模型，并在 Table 1 和 Table 2 中报告其 SIM-O、WER、CMOS、SMOS、RTF 等指标，与 MegaTTS 3 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "reuse_resource",
+              "operation": "use",
+              "purpose": "dataset_generation",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Zero-shot TTS evaluation on LibriSpeech-PC test-clean set (Table 2)",
+              "statement_zh": "该论文采用 F5-TTS 提供的 LibriSpeech-PC test-clean 数据集作为零样本 TTS 评测基准，并在 Table 2 中按 F5-TTS 的协议报告结果。",
+              "l4_checked": true,
+              "l4_verdict": "SUPPORTED",
+              "l4_reason": "The evidence explicitly states that the authors use the 'LibriSpeech-PC test-clean set following F5-TTS' and 'provided by F5-TTS' for zero-shot TTS evaluation, reporting results in Table 2. This confirms the reuse of the evaluation dataset/protocol. The claim correctly identifies the operation as 'use' with the purpose of 'dataset_generation' (in the sense of reusing the generated/curated test set) or more accurately 'evaluation_protocol'/'resource_reuse', but 'dataset_generation' is often used in these schemas to denote the source of the data. The statement accurately reflects that the paper adopts F5-TTS's dataset and protocol. No subjective evaluation of F5-TTS is made, only objective comparison. The claim is supported.",
+              "l4_revision_applied": false,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Hard-sentence intelligibility evaluation on ELLA-V-derived set (Table 11)",
+              "statement_zh": "该论文在困难句子（hard sentences）评测中使用 F5-TTS 的官方 checkpoint 作为基线，在 Table 11 中对比 WER 及其替换/删除/插入分量，并指出 MegaTTS 3 对困难转写具有更强鲁棒性。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Background / zero-shot TTS literature review (Section 2)",
+              "statement_zh": "该论文在背景部分将 F5-TTS 归入基于连续向量和非自回归扩散模型的零样本 TTS 工作，作为隐式对齐、无显式时长建模的扩散类方法之一进行文献综述。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 4,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 4201,
+          "l4_completion_tokens": 180,
+          "l4_elapsed_ms": 3918
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "use",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Zero-shot TTS experiments on LibriSpeech test-clean (Table 1) and LibriSpeech-PC test-clean (Table 2)",
+              "statement_zh": "该论文将 F5-TTS 作为零样本 TTS 实验的对比基线之一，使用其官方代码和预训练模型，并在 Table 1 和 Table 2 中报告其 SIM-O、WER、CMOS、SMOS、RTF 等指标，与 MegaTTS 3 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "reuse_resource",
+              "operation": "use",
+              "purpose": "evaluation_protocol",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "cited_context",
+              "statement_zh": "MegaTTS 3 采用 F5-TTS 提供的 LibriSpeech-PC test-clean 数据集作为零样本语音合成的评估基准，并在 Table 2 中报告了在该数据集上的实验结果。",
+              "l4_checked": true,
+              "l4_verdict": "RESTRICT_SCOPE",
+              "l4_reason": "The paper explicitly states that it uses the 'LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b)' and 'provided by F5-TTS' for evaluation (Page 5, Page 6). This confirms the operation is 'use' and the object is the dataset. However, the purpose is 'evaluation_protocol' (reusing the specific test set/protocol for benchmarking), not 'dataset_generation' (which implies creating new synthetic data or training data). The candidate claim incorrectly labels the purpose as dataset generation.",
+              "l4_revision_applied": true,
+              "l4_model_name": "aispeech-qwen3.8-27b",
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": "objective_fact_no_subjective_praise",
+              "evaluation_gate_action": "l4_evaluation_confirmed_none",
+              "evaluation_gate_reason": "blind_l4_confirmed_no_subjective_evaluation"
+            },
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "none",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Hard-sentence intelligibility evaluation on ELLA-V-derived set (Table 11)",
+              "statement_zh": "该论文在困难句子（hard sentences）评测中使用 F5-TTS 的官方 checkpoint 作为基线，在 Table 11 中对比 WER 及其替换/删除/插入分量，并指出 MegaTTS 3 对困难转写具有更强鲁棒性。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Background / zero-shot TTS literature review (Section 2)",
+              "statement_zh": "该论文在背景部分将 F5-TTS 归入基于连续向量和非自回归扩散模型的零样本 TTS 工作，作为隐式对齐、无显式时长建模的扩散类方法之一进行文献综述。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 4,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 1,
+          "l4_prompt_tokens": 10307,
+          "l4_completion_tokens": 394,
+          "l4_elapsed_ms": 16411
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    },
+    {
+      "group": "extended_high_risk_regression",
+      "risk_tag": "graph_encoder_comparison_and_discussion",
+      "boundary_note": "",
+      "edge_id": "edge:W3175488485<-W4382202695",
+      "target_work_id": "W3175488485",
+      "target_title": "LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations",
+      "citing_work_id": "W4382202695",
+      "citing_title": "Graphix-T5: Mixing Pre-trained Transformers with Graph-Aware Layers for Text-to-SQL Parsing",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 15429,
+      "explorer_completion_tokens": 1029,
+      "frozen_candidate_count": 2,
+      "frozen_candidates": [
+        {
+          "object": "LGESQL (Cao et al. 2021) as a graph-based text-to-SQL baseline",
+          "operation": "compare",
+          "purpose": "experimental_baseline",
+          "modification": "not_applicable",
+          "evaluation": {
+            "polarity": "none",
+            "target": "target_work",
+            "basis": "LGESQL is only listed as a baseline and its scores are reported factually; no explicit subjective evaluative wording is directed at LGESQL itself."
+          },
+          "scope": "Experiments on SPIDER dev (Table 1) and SYN/DK/REALISTIC (Table 2)",
+          "statement_zh": "该论文将 LGESQL (Cao et al. 2021) 作为对比基线方法，在 SPIDER 开发集（Table 1，LGESQL+ELECTRA 的 EM 为 75.1）以及 SYN、DK、REALISTIC 基准（Table 2，LGESQL+ELECTRA 分别为 64.6/48.4/69.2）上报告其成绩，并与 GRAPHIX-T5 进行对比。",
+          "grounded_quotes": [
+            {
+              "page": 5,
+              "char_start": 157,
+              "char_end": 179,
+              "quote": "LGESQL + ELECTRA♥ 75.1"
+            },
+            {
+              "page": 5,
+              "char_start": 2639,
+              "char_end": 2670,
+              "quote": "LGESQL + ELECTRA 64.6 48.4 69.2"
+            },
+            {
+              "page": 5,
+              "char_start": 1468,
+              "char_end": 1872,
+              "quote": "Our model are compared mainly to mainstream strong baseline models such as GNNSQL (Bogin, Berant, and Gardner 2019), RATSQL (Wang et al. 2020a), GAZP (Zhong et al. 2020), BRIDEGE (Chen et al. 2020b), SMBOP (Rubin and Berant 2021), NatSQL (Gan et al. 2021b), LGESQL (Cao et al. 2021), S2SQL (Hui et al. 2022) and T5+PICARD (Scholak, Schucher, and Bahdanau 2021) across the disparate datasets and settings."
+            }
+          ]
+        },
+        {
+          "object": "LGESQL's graph-based relation modelling (schema-question relations) as methodological inspiration",
+          "operation": "inspired_by",
+          "purpose": "conceptual_or_methodological_inspiration",
+          "modification": "not_applicable",
+          "evaluation": {
+            "polarity": "none",
+            "target": "joint_cited_works",
+            "basis": "LGESQL is grouped with several other works (RATSQL, SDSQL, S2SQL) as a general category of graph-based encoders; no standalone evaluative wording is directed at LGESQL."
+          },
+          "scope": "Section 3.1 Graph Construction (relation enumeration) and Section 5 Related Works",
+          "statement_zh": "该论文在构建问题-模式异构图时，明确说明受包括 LGESQL (Cao et al. 2021) 在内的先前工作启发，枚举了一组预定义关系来连接节点；并在相关工作部分将 LGESQL 归为通过建模 schema 与 question 之间关系来增强结构推理的图编码器方法之一。",
+          "grounded_quotes": [
+            {
+              "page": 3,
+              "char_start": 1634,
+              "char_end": 1782,
+              "quote": "Inspired by (Wang et al. 2020a; Cao et al. 2021; Qin et al. 2022b; Hui et al. 2022), we enumerated a list of pre-defined relations to connect nodes."
+            },
+            {
+              "page": 7,
+              "char_start": 3332,
+              "char_end": 3530,
+              "quote": "RATSQL (Wang et al. 2020a), SDSQL (Hui et al. 2021b), LGESQL (Cao et al. 2021), S2SQL (Hui et al. 2022) further improve structural reasoning through modelling relations between schema and questions."
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Experiments on SPIDER dev (Table 1) and SYN/DK/REALISTIC (Table 2)",
+              "statement_zh": "该论文将 LGESQL (Cao et al. 2021) 作为对比基线方法，在 SPIDER 开发集（Table 1，LGESQL+ELECTRA 的 EM 为 75.1）以及 SYN、DK、REALISTIC 基准（Table 2，LGESQL+ELECTRA 分别为 64.6/48.4/69.2）上报告其成绩，并与 GRAPHIX-T5 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "inspired_by",
+              "purpose": "conceptual_or_methodological_inspiration",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.1 Graph Construction (relation enumeration) and Section 5 Related Works",
+              "statement_zh": "该论文在构建问题-模式异构图时，明确说明受包括 LGESQL (Cao et al. 2021) 在内的先前工作启发，枚举了一组预定义关系来连接节点；并在相关工作部分将 LGESQL 归为通过建模 schema 与 question 之间关系来增强结构推理的图编码器方法之一。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Experiments on SPIDER dev (Table 1) and SYN/DK/REALISTIC (Table 2)",
+              "statement_zh": "该论文将 LGESQL (Cao et al. 2021) 作为对比基线方法，在 SPIDER 开发集（Table 1，LGESQL+ELECTRA 的 EM 为 75.1）以及 SYN、DK、REALISTIC 基准（Table 2，LGESQL+ELECTRA 分别为 64.6/48.4/69.2）上报告其成绩，并与 GRAPHIX-T5 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "inspired_by",
+              "purpose": "conceptual_or_methodological_inspiration",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.1 Graph Construction (relation enumeration) and Section 5 Related Works",
+              "statement_zh": "该论文在构建问题-模式异构图时，明确说明受包括 LGESQL (Cao et al. 2021) 在内的先前工作启发，枚举了一组预定义关系来连接节点；并在相关工作部分将 LGESQL 归为通过建模 schema 与 question 之间关系来增强结构推理的图编码器方法之一。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "compare",
+              "operation": "compare",
+              "purpose": "experimental_baseline",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Experiments on SPIDER dev (Table 1) and SYN/DK/REALISTIC (Table 2)",
+              "statement_zh": "该论文将 LGESQL (Cao et al. 2021) 作为对比基线方法，在 SPIDER 开发集（Table 1，LGESQL+ELECTRA 的 EM 为 75.1）以及 SYN、DK、REALISTIC 基准（Table 2，LGESQL+ELECTRA 分别为 64.6/48.4/69.2）上报告其成绩，并与 GRAPHIX-T5 进行对比。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "inspired_by",
+              "purpose": "conceptual_or_methodological_inspiration",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.1 Graph Construction (relation enumeration) and Section 5 Related Works",
+              "statement_zh": "该论文在构建问题-模式异构图时，明确说明受包括 LGESQL (Cao et al. 2021) 在内的先前工作启发，枚举了一组预定义关系来连接节点；并在相关工作部分将 LGESQL 归为通过建模 schema 与 question 之间关系来增强结构推理的图编码器方法之一。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    },
+    {
+      "group": "extended_high_risk_regression",
+      "risk_tag": "survey_high_risk_background_and_eval",
+      "boundary_note": "",
+      "edge_id": "edge:W2115101920<-W2944069152",
+      "target_work_id": "W2115101920",
+      "target_title": "The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management",
+      "citing_work_id": "W2944069152",
+      "citing_title": "Survey on evaluation methods for dialogue systems",
+      "explorer_stop_reason": "submitted_grounded_findings",
+      "explorer_rounds": 1,
+      "explorer_prompt_tokens": 37833,
+      "explorer_completion_tokens": 1836,
+      "frozen_candidate_count": 2,
+      "frozen_candidates": [
+        {
+          "object": "Lab-based human evaluation experiment",
+          "operation": "discuss",
+          "purpose": "literature_context",
+          "modification": "not_applicable",
+          "evaluation": null,
+          "scope": "Section 2.2, Human Evaluation",
+          "statement_zh": "该论文在综述人类评估方法时，引用 Young et al. (2010) 作为实验室环境用户研究的典型案例，描述了其招募36名受试者并设置场景的评估流程。",
+          "grounded_quotes": [
+            {
+              "page": 5,
+              "char_start": 1036,
+              "char_end": 1232,
+              "quote": "For instance, Young et al. (2010) recruited 36 subjects, which were given instructions and presented with various scenarios. The subjects were asked to solve a task using a spoken dialogue system."
+            }
+          ]
+        },
+        {
+          "object": "Dialogue act definitions",
+          "operation": "discuss",
+          "purpose": "literature_context",
+          "modification": "not_applicable",
+          "evaluation": null,
+          "scope": "Section 3.2, Dialogue Structure",
+          "statement_zh": "该论文在介绍任务导向对话系统的策略结构时，指出表3中的对话行为（如hello, inform, request等）是由 Young et al. (2010) 提出的。",
+          "grounded_quotes": [
+            {
+              "page": 8,
+              "char_start": 820,
+              "char_end": 884,
+              "quote": "Table 3 shows the dialogue acts proposed by Young et al. (2010)."
+            }
+          ]
+        }
+      ],
+      "arms": {
+        "no_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 2.2, Human Evaluation",
+              "statement_zh": "该论文在综述人类评估方法时，引用 Young et al. (2010) 作为实验室环境用户研究的典型案例，描述了其招募36名受试者并设置场景的评估流程。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.2, Dialogue Structure",
+              "statement_zh": "该论文在介绍任务导向对话系统的策略结构时，指出表3中的对话行为（如hello, inform, request等）是由 Young et al. (2010) 提出的。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "legacy_prompt_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 2.2, Human Evaluation",
+              "statement_zh": "该论文在综述人类评估方法时，引用 Young et al. (2010) 作为实验室环境用户研究的典型案例，描述了其招募36名受试者并设置场景的评估流程。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.2, Dialogue Structure",
+              "statement_zh": "该论文在介绍任务导向对话系统的策略结构时，指出表3中的对话行为（如hello, inform, request等）是由 Young et al. (2010) 提出的。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "blind_gated_l4": {
+          "claims": [
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 2.2, Human Evaluation",
+              "statement_zh": "该论文在综述人类评估方法时，引用 Young et al. (2010) 作为实验室环境用户研究的典型案例，描述了其招募36名受试者并设置场景的评估流程。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            },
+            {
+              "approved": true,
+              "action": "background",
+              "operation": "discuss",
+              "purpose": "literature_context",
+              "modification": "not_applicable",
+              "sentiment": "neutral",
+              "sentiment_target": null,
+              "evaluation": null,
+              "scope": "Section 3.2, Dialogue Structure",
+              "statement_zh": "该论文在介绍任务导向对话系统的策略结构时，指出表3中的对话行为（如hello, inform, request等）是由 Young et al. (2010) 提出的。",
+              "l4_checked": false,
+              "l4_verdict": null,
+              "l4_reason": "",
+              "l4_revision_applied": false,
+              "l4_model_name": null,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "evaluation_gate_action": null,
+              "evaluation_gate_reason": null
+            }
+          ],
+          "approved_count": 2,
+          "rejected_count": 0,
+          "approved_positive_target_eval_count": 0,
+          "approved_negative_or_mixed_count": 0,
+          "l4_checked_count": 0,
+          "l4_prompt_tokens": 0,
+          "l4_completion_tokens": 0,
+          "l4_elapsed_ms": 0
+        },
+        "heterogeneous_blind_l4": {
+          "status": "skipped",
+          "reason": "single_model_environment_no_secondary_l4_model_configured"
+        }
+      }
+    }
+  ],
+  "dev_isolation_overlap_reasons": {
+    "W4415540898": "mandatory_dev_exclusion:DEV_T8_PALLE_SELF_CITE:Inspected PALLE self-citation isolation + duration formula adoption + comparison in T8.",
+    "W7164819714": "mandatory_dev_exclusion:DEV_CASE_CAPSPEECH:F5-TTS development regression case DEV-CAP (modified NAR baseline & IEEE Fellow co-author attribution).",
+    "W4416526676": "mandatory_dev_exclusion:DEV_T8_F5R_TTS:Inspected F5R-TTS backbone adaptation + baseline comparison dual role in T8.",
+    "W2944069152": "historical_dev_run_exclusion:sjtu_yukai_20261215:W2944069152"
+  }
+}

@@ -1,0 +1,636 @@
+{
+  "study_id": "sjtu_yukai_20261219_final_complete",
+  "snapshot_id": "snap_20261219T025416Z",
+  "metrics_schema_version": "metrics_v2_unified_tier12",
+  "per_representative_work": [
+    {
+      "target_work_id": "W4412945617",
+      "target_title": "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching",
+      "funnel": {
+        "upstream_index_total": 730,
+        "recalled_candidates": 100,
+        "deduplicated_pool": 91,
+        "selected_initial": 12,
+        "selected_supplement": 3,
+        "selected_total_denominator": 15,
+        "fulltext_accessible": 14,
+        "parsed_readable": 14,
+        "reference_bound": 14,
+        "adjudicable_with_claims": 14,
+        "substantive_positive_citing_works": 6,
+        "notable_scholar_positive_citing_works": 2
+      },
+      "supplement_decision": "supplemented_3_pairs:uninvestigated_high_value_contribution_leads+uninvestigated_high_value_honor_leads",
+      "strata_fallback_disclosure": null,
+      "dev_contact_disclosed_citing_works": [
+        "W7166804802",
+        "W7164819714",
+        "W4416526676",
+        "W4415540898"
+      ],
+      "access_and_failure_breakdown": {
+        "ok": 14,
+        "download_failed": 1
+      },
+      "review_status_breakdown": {
+        "completed": 14,
+        "abstained": 1
+      },
+      "chronology_breakdown": {
+        "strict_post_publication": 10,
+        "post_preprint_only": 5
+      },
+      "author_overlap_breakdown": {
+        "no_overlap_found": 12,
+        "coauthor_overlap": 2,
+        "self_citation": 1
+      },
+      "identity_verification": {
+        "readable_citing_works_checked_denominator": 14,
+        "byline_author_slots_scanned_denominator": 178,
+        "edges_with_verified_notable_author": 4,
+        "total_byline_author_slots": 178,
+        "checked_non_target_author_slots": 177,
+        "candidate_matched_count": 5,
+        "pdf_byline_located_count": 157,
+        "verified_identity_count": 5,
+        "verified_honor_count": 5,
+        "homonym_or_affiliation_ambiguities": [],
+        "verified_sources_and_dates": [
+          {
+            "person_name": "Jinyu Li",
+            "honor": "IEEE Fellow",
+            "awarded_at": "2025",
+            "temporal_relation": "prior_or_concurrent",
+            "source_url": "https://www.microsoft.com/en-us/research/people/jinyli/",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Haizhou Li",
+            "honor": "ISCA Fellow",
+            "awarded_at": "2018",
+            "temporal_relation": "prior_or_concurrent",
+            "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Shrikanth Narayanan",
+            "honor": "ISCA Fellow",
+            "awarded_at": "2016",
+            "temporal_relation": "prior_or_concurrent",
+            "source_url": "https://isca-speech.org/ISCA-Fellow-Program",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Jinyu Li",
+            "honor": "IEEE Fellow",
+            "awarded_at": "2025",
+            "temporal_relation": "prior_or_concurrent",
+            "source_url": "https://www.microsoft.com/en-us/research/people/jinyli/",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Jinyu Li",
+            "honor": "IEEE Fellow",
+            "awarded_at": "2025",
+            "temporal_relation": "prior_or_concurrent",
+            "source_url": "https://www.microsoft.com/en-us/research/people/jinyli/",
+            "checked_at": "2026-12-18"
+          }
+        ],
+        "uncovered_scope_notes": [
+          "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable.",
+          "1 metadata author(s) were not matched verbatim on PDF page 1.",
+          "18 metadata author(s) were not matched verbatim on PDF page 1."
+        ]
+      },
+      "stratified_summary": {
+        "total_citation_edges": 15,
+        "deduplicated_citing_works": 15,
+        "readable_fulltext_edges": 14,
+        "readable_fulltext_works": 14,
+        "reference_bound_edges": 14,
+        "reference_bound_works": 14,
+        "strict_post_publication_edges": 10,
+        "post_preprint_only_edges": 5,
+        "undetermined_chronology_edges": 0,
+        "invalid_order_edges": 0,
+        "no_overlap_found_edges": 12,
+        "self_citation_edges": 1,
+        "coauthor_overlap_edges": 2,
+        "unknown_overlap_edges": 0,
+        "strict_post_pub_and_no_overlap_edges": 8,
+        "strict_post_pub_and_no_overlap_works": 8,
+        "post_preprint_only_and_no_overlap_edges": 4,
+        "substantive_usage_edges": 4,
+        "substantive_usage_works": 4,
+        "resource_reuse_edges": 2,
+        "resource_reuse_works": 2,
+        "substantive_usage_or_reuse_edges": 6,
+        "substantive_usage_or_reuse_works": 6,
+        "strict_post_pub_substantive_usage_or_reuse_works": 4,
+        "strict_post_pub_substantive_usage_or_reuse_with_verified_honor_works": 2,
+        "baseline_comparison_edges": 9,
+        "baseline_comparison_works": 9,
+        "explicit_positive_evaluation_edges": 3,
+        "explicit_positive_evaluation_works": 3,
+        "critique_or_limitation_edges": 3,
+        "critique_or_limitation_works": 3,
+        "background_or_mention_only_edges": 3,
+        "background_or_mention_only_works": 3,
+        "verified_notable_coauthor_edges": 4,
+        "verified_notable_coauthor_works": 4,
+        "notable_coauthor_with_substantive_positive_works": 2,
+        "subsequent_honor_disclosure_edges": 0,
+        "subsequent_honor_disclosure_works": 0
+      },
+      "candidate_feature_hit_counts": {
+        "honor_leads": 10,
+        "contribution_leads": 18,
+        "dual_honor_and_contribution_leads": 1,
+        "alias_matches": 17,
+        "abstract_available": 91,
+        "open_source_available": 89,
+        "no_author_overlap": 83
+      },
+      "abstract_enrichment_audit": {
+        "mode": "online_budgeted",
+        "total_candidates": 100,
+        "upstream_present_count": 0,
+        "cache_hit_count": 100,
+        "newly_fetched_count": 0,
+        "missing_after_enrichment_count": 0,
+        "external_queries_used": 0,
+        "budget_exhausted": false,
+        "notes": [],
+        "llm_semantic_leads_selected": [
+          "W4416526676",
+          "W7163894534",
+          "W4416416061",
+          "W4415085369",
+          "W7148430036",
+          "W4415035377",
+          "W4416037241",
+          "W4407245277"
+        ],
+        "locked_blind_excluded_count": 9
+      }
+    },
+    {
+      "target_work_id": "W2115101920",
+      "target_title": "The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management",
+      "funnel": {
+        "upstream_index_total": 540,
+        "recalled_candidates": 100,
+        "deduplicated_pool": 87,
+        "selected_initial": 12,
+        "selected_supplement": 3,
+        "selected_total_denominator": 15,
+        "fulltext_accessible": 9,
+        "parsed_readable": 9,
+        "reference_bound": 9,
+        "adjudicable_with_claims": 9,
+        "substantive_positive_citing_works": 0,
+        "notable_scholar_positive_citing_works": 0
+      },
+      "supplement_decision": "supplemented_3_pairs:uninvestigated_high_value_contribution_leads+uninvestigated_high_value_honor_leads",
+      "strata_fallback_disclosure": null,
+      "dev_contact_disclosed_citing_works": [
+        "W2432549722"
+      ],
+      "access_and_failure_breakdown": {
+        "ok": 9,
+        "no_link": 4,
+        "unsupported_source": 2
+      },
+      "review_status_breakdown": {
+        "completed": 9,
+        "abstained": 6
+      },
+      "chronology_breakdown": {
+        "strict_post_publication": 15
+      },
+      "author_overlap_breakdown": {
+        "no_overlap_found": 8,
+        "coauthor_overlap": 7
+      },
+      "identity_verification": {
+        "readable_citing_works_checked_denominator": 9,
+        "byline_author_slots_scanned_denominator": 42,
+        "edges_with_verified_notable_author": 0,
+        "total_byline_author_slots": 42,
+        "checked_non_target_author_slots": 42,
+        "candidate_matched_count": 7,
+        "pdf_byline_located_count": 40,
+        "verified_identity_count": 5,
+        "verified_honor_count": 5,
+        "homonym_or_affiliation_ambiguities": [
+          {
+            "author_name": "S.J. Young",
+            "reason": "metadata_name_matched_roster_but_absent_from_pdf_page1_byline",
+            "candidate_honors": [
+              "ISCA Fellow"
+            ],
+            "expected_affiliations": [
+              "cambridge"
+            ]
+          },
+          {
+            "author_name": "S.J. Young",
+            "reason": "metadata_name_matched_roster_but_absent_from_pdf_page1_byline",
+            "candidate_honors": [
+              "ISCA Fellow"
+            ],
+            "expected_affiliations": [
+              "cambridge"
+            ]
+          }
+        ],
+        "verified_sources_and_dates": [
+          {
+            "person_name": "Dan Jurafsky",
+            "honor": "ACL Fellow",
+            "awarded_at": "2020",
+            "temporal_relation": "subsequent_to_version",
+            "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Jianfeng Gao",
+            "honor": "ACL Fellow",
+            "awarded_at": "2024",
+            "temporal_relation": "subsequent_to_version",
+            "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Yejin Choi",
+            "honor": "ACL Fellow",
+            "awarded_at": "2022",
+            "temporal_relation": "subsequent_to_version",
+            "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Jianfeng Gao",
+            "honor": "ACL Fellow",
+            "awarded_at": "2024",
+            "temporal_relation": "subsequent_to_version",
+            "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Jianfeng Gao",
+            "honor": "ACL Fellow",
+            "awarded_at": "2024",
+            "temporal_relation": "subsequent_to_version",
+            "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+            "checked_at": "2026-12-18"
+          }
+        ],
+        "uncovered_scope_notes": [
+          "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable.",
+          "1 metadata author(s) were not matched verbatim on PDF page 1."
+        ]
+      },
+      "stratified_summary": {
+        "total_citation_edges": 15,
+        "deduplicated_citing_works": 15,
+        "readable_fulltext_edges": 9,
+        "readable_fulltext_works": 9,
+        "reference_bound_edges": 9,
+        "reference_bound_works": 9,
+        "strict_post_publication_edges": 15,
+        "post_preprint_only_edges": 0,
+        "undetermined_chronology_edges": 0,
+        "invalid_order_edges": 0,
+        "no_overlap_found_edges": 8,
+        "self_citation_edges": 0,
+        "coauthor_overlap_edges": 7,
+        "unknown_overlap_edges": 0,
+        "strict_post_pub_and_no_overlap_edges": 8,
+        "strict_post_pub_and_no_overlap_works": 8,
+        "post_preprint_only_and_no_overlap_edges": 0,
+        "substantive_usage_edges": 0,
+        "substantive_usage_works": 0,
+        "resource_reuse_edges": 0,
+        "resource_reuse_works": 0,
+        "substantive_usage_or_reuse_edges": 0,
+        "substantive_usage_or_reuse_works": 0,
+        "strict_post_pub_substantive_usage_or_reuse_works": 0,
+        "strict_post_pub_substantive_usage_or_reuse_with_verified_honor_works": 0,
+        "baseline_comparison_edges": 0,
+        "baseline_comparison_works": 0,
+        "explicit_positive_evaluation_edges": 0,
+        "explicit_positive_evaluation_works": 0,
+        "critique_or_limitation_edges": 2,
+        "critique_or_limitation_works": 2,
+        "background_or_mention_only_edges": 9,
+        "background_or_mention_only_works": 9,
+        "verified_notable_coauthor_edges": 0,
+        "verified_notable_coauthor_works": 0,
+        "notable_coauthor_with_substantive_positive_works": 0,
+        "subsequent_honor_disclosure_edges": 3,
+        "subsequent_honor_disclosure_works": 3
+      },
+      "candidate_feature_hit_counts": {
+        "honor_leads": 27,
+        "contribution_leads": 10,
+        "dual_honor_and_contribution_leads": 7,
+        "alias_matches": 2,
+        "abstract_available": 78,
+        "open_source_available": 37,
+        "no_author_overlap": 59
+      },
+      "abstract_enrichment_audit": {
+        "mode": "online_budgeted",
+        "total_candidates": 100,
+        "upstream_present_count": 0,
+        "cache_hit_count": 100,
+        "newly_fetched_count": 0,
+        "missing_after_enrichment_count": 10,
+        "external_queries_used": 0,
+        "budget_exhausted": false,
+        "notes": [],
+        "llm_semantic_leads_selected": [
+          "W1975244201",
+          "W2432549722",
+          "W2468710617",
+          "W2250297846",
+          "W2047335008",
+          "W2252011326",
+          "W2944069152",
+          "W2108806737"
+        ],
+        "locked_blind_excluded_count": 9
+      }
+    },
+    {
+      "target_work_id": "W3175488485",
+      "target_title": "LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations",
+      "funnel": {
+        "upstream_index_total": 266,
+        "recalled_candidates": 100,
+        "deduplicated_pool": 91,
+        "selected_initial": 12,
+        "selected_supplement": 3,
+        "selected_total_denominator": 15,
+        "fulltext_accessible": 13,
+        "parsed_readable": 13,
+        "reference_bound": 13,
+        "adjudicable_with_claims": 13,
+        "substantive_positive_citing_works": 0,
+        "notable_scholar_positive_citing_works": 0
+      },
+      "supplement_decision": "supplemented_3_pairs:uninvestigated_high_value_contribution_leads",
+      "strata_fallback_disclosure": null,
+      "dev_contact_disclosed_citing_works": [
+        "W4385574242",
+        "W4399175046"
+      ],
+      "access_and_failure_breakdown": {
+        "ok": 13,
+        "no_link": 2
+      },
+      "review_status_breakdown": {
+        "completed": 13,
+        "abstained": 2
+      },
+      "chronology_breakdown": {
+        "strict_post_publication": 15
+      },
+      "author_overlap_breakdown": {
+        "no_overlap_found": 15
+      },
+      "identity_verification": {
+        "readable_citing_works_checked_denominator": 13,
+        "byline_author_slots_scanned_denominator": 87,
+        "edges_with_verified_notable_author": 3,
+        "total_byline_author_slots": 87,
+        "checked_non_target_author_slots": 87,
+        "candidate_matched_count": 3,
+        "pdf_byline_located_count": 86,
+        "verified_identity_count": 3,
+        "verified_honor_count": 3,
+        "homonym_or_affiliation_ambiguities": [],
+        "verified_sources_and_dates": [
+          {
+            "person_name": "Xiaodong He",
+            "honor": "IEEE Fellow",
+            "awarded_at": "2019",
+            "temporal_relation": "prior_or_concurrent",
+            "source_url": "https://www.tsinghua.org.cn/info/1014/12544.htm",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Dan Roth",
+            "honor": "ACL Fellow",
+            "awarded_at": "2012",
+            "temporal_relation": "prior_or_concurrent",
+            "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+            "checked_at": "2026-12-18"
+          },
+          {
+            "person_name": "Guoliang Li",
+            "honor": "IEEE Fellow",
+            "awarded_at": "2026",
+            "temporal_relation": "prior_or_concurrent",
+            "source_url": "https://arxiv.org/pdf/2408.05109",
+            "checked_at": "in_paper_byline"
+          }
+        ],
+        "uncovered_scope_notes": [
+          "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable.",
+          "1 metadata author(s) were not matched verbatim on PDF page 1."
+        ]
+      },
+      "stratified_summary": {
+        "total_citation_edges": 15,
+        "deduplicated_citing_works": 15,
+        "readable_fulltext_edges": 13,
+        "readable_fulltext_works": 13,
+        "reference_bound_edges": 13,
+        "reference_bound_works": 13,
+        "strict_post_publication_edges": 15,
+        "post_preprint_only_edges": 0,
+        "undetermined_chronology_edges": 0,
+        "invalid_order_edges": 0,
+        "no_overlap_found_edges": 15,
+        "self_citation_edges": 0,
+        "coauthor_overlap_edges": 0,
+        "unknown_overlap_edges": 0,
+        "strict_post_pub_and_no_overlap_edges": 15,
+        "strict_post_pub_and_no_overlap_works": 15,
+        "post_preprint_only_and_no_overlap_edges": 0,
+        "substantive_usage_edges": 0,
+        "substantive_usage_works": 0,
+        "resource_reuse_edges": 0,
+        "resource_reuse_works": 0,
+        "substantive_usage_or_reuse_edges": 0,
+        "substantive_usage_or_reuse_works": 0,
+        "strict_post_pub_substantive_usage_or_reuse_works": 0,
+        "strict_post_pub_substantive_usage_or_reuse_with_verified_honor_works": 0,
+        "baseline_comparison_edges": 5,
+        "baseline_comparison_works": 5,
+        "explicit_positive_evaluation_edges": 0,
+        "explicit_positive_evaluation_works": 0,
+        "critique_or_limitation_edges": 5,
+        "critique_or_limitation_works": 5,
+        "background_or_mention_only_edges": 8,
+        "background_or_mention_only_works": 8,
+        "verified_notable_coauthor_edges": 3,
+        "verified_notable_coauthor_works": 3,
+        "notable_coauthor_with_substantive_positive_works": 0,
+        "subsequent_honor_disclosure_edges": 0,
+        "subsequent_honor_disclosure_works": 0
+      },
+      "candidate_feature_hit_counts": {
+        "honor_leads": 2,
+        "contribution_leads": 18,
+        "dual_honor_and_contribution_leads": 0,
+        "alias_matches": 17,
+        "abstract_available": 84,
+        "open_source_available": 75,
+        "no_author_overlap": 84
+      },
+      "abstract_enrichment_audit": {
+        "mode": "online_budgeted",
+        "total_candidates": 100,
+        "upstream_present_count": 0,
+        "cache_hit_count": 100,
+        "newly_fetched_count": 0,
+        "missing_after_enrichment_count": 9,
+        "external_queries_used": 0,
+        "budget_exhausted": false,
+        "notes": [],
+        "llm_semantic_leads_selected": [
+          "W4389495228",
+          "W4412623423",
+          "W4221161254",
+          "W4382202531",
+          "W4399115971",
+          "W4382202695",
+          "W4361019453",
+          "W4384615768"
+        ],
+        "locked_blind_excluded_count": 9
+      }
+    }
+  ],
+  "global_summary": {
+    "representative_works_count": 3,
+    "total_citation_edges": 45,
+    "independent_citing_works_total": 45,
+    "independent_initial_citing_works": 36,
+    "independent_supplement_citing_works": 9,
+    "independent_fulltext_accessible_works": 36,
+    "independent_substantive_positive_citing_works": 6,
+    "independent_notable_scholar_positive_citing_works": 2,
+    "published_claims_total": 52,
+    "published_attributions_total": 13,
+    "published_report_items_total": 68,
+    "edge_access_breakdown": {
+      "ok": 36,
+      "download_failed": 1,
+      "no_link": 6,
+      "unsupported_source": 2
+    },
+    "edge_chronology_breakdown": {
+      "strict_post_publication": 40,
+      "post_preprint_only": 5
+    },
+    "edge_overlap_breakdown": {
+      "no_overlap_found": 35,
+      "coauthor_overlap": 9,
+      "self_citation": 1
+    }
+  },
+  "identity_catalog_audit": {
+    "checked_catalogs": [
+      {
+        "catalog": "ACL Fellows official wiki & roster (2011–2025)",
+        "url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+        "checked_at": "2026-12-18",
+        "known_gap": "Requires page-1 affiliation corroboration and unmodified verbatim official quote; unindexed authors are never labeled non-notable"
+      },
+      {
+        "catalog": "ISCA Fellows official program roster",
+        "url": "https://isca-speech.org/ISCA-Fellow-Program",
+        "checked_at": "2026-12-18",
+        "known_gap": "Requires matching speech-domain institution and unmodified verbatim official listing; post-cutoff announcements not extrapolated"
+      },
+      {
+        "catalog": "Institutional faculty pages & official announcements (HKUST, CUHK, Microsoft Research, Tsinghua Alumni Association)",
+        "url": "https://www.ieee.org/membership/fellows/index.html",
+        "checked_at": "2026-12-18",
+        "known_gap": "Entries whose official society pages return HTTP 403/WAF blocks without a publicly reachable verbatim quote are held as candidate_lead_only"
+      }
+    ],
+    "policy_note": "同名未核实机构不挂头衔；未命中名录绝不标注为‘不知名’；共同署名不自动代表个人背书。"
+  },
+  "stratified_fact_summary": {
+    "total_citation_edges": 45,
+    "deduplicated_citing_works": 45,
+    "readable_fulltext_edges": 36,
+    "readable_fulltext_works": 36,
+    "reference_bound_edges": 36,
+    "reference_bound_works": 36,
+    "strict_post_publication_edges": 40,
+    "post_preprint_only_edges": 5,
+    "undetermined_chronology_edges": 0,
+    "invalid_order_edges": 0,
+    "no_overlap_found_edges": 35,
+    "self_citation_edges": 1,
+    "coauthor_overlap_edges": 9,
+    "unknown_overlap_edges": 0,
+    "strict_post_pub_and_no_overlap_edges": 31,
+    "strict_post_pub_and_no_overlap_works": 31,
+    "post_preprint_only_and_no_overlap_edges": 4,
+    "substantive_usage_edges": 4,
+    "substantive_usage_works": 4,
+    "resource_reuse_edges": 2,
+    "resource_reuse_works": 2,
+    "substantive_usage_or_reuse_edges": 6,
+    "substantive_usage_or_reuse_works": 6,
+    "strict_post_pub_substantive_usage_or_reuse_works": 4,
+    "strict_post_pub_substantive_usage_or_reuse_with_verified_honor_works": 2,
+    "baseline_comparison_edges": 14,
+    "baseline_comparison_works": 14,
+    "explicit_positive_evaluation_edges": 3,
+    "explicit_positive_evaluation_works": 3,
+    "critique_or_limitation_edges": 10,
+    "critique_or_limitation_works": 10,
+    "background_or_mention_only_edges": 20,
+    "background_or_mention_only_works": 20,
+    "verified_notable_coauthor_edges": 7,
+    "verified_notable_coauthor_works": 7,
+    "notable_coauthor_with_substantive_positive_works": 2,
+    "subsequent_honor_disclosure_edges": 3,
+    "subsequent_honor_disclosure_works": 3
+  },
+  "honor_temporal_summary": {
+    "contemporaneous_attributions_total": 8,
+    "contemporaneous_unique_scholars": 6,
+    "subsequent_or_undated_disclosures_total": 5,
+    "subsequent_or_undated_unique_scholars": 3
+  },
+  "event_breakdown": {
+    "total_events": 150,
+    "model_exploration_actions": 56,
+    "model_submissions": 40,
+    "model_semantic_reviews": 9,
+    "rule_actions": 36,
+    "external_material_fetches": 9,
+    "failures_and_stops": 0,
+    "terminal_stop_events": 9,
+    "by_action": {
+      "rule:bind_target_reference": 36,
+      "model:search_paper": 39,
+      "model:read_pages": 13,
+      "model:submit_findings": 40,
+      "model:l4_falsification": 9,
+      "model:online_honor_verification": 4,
+      "rule:acquire_unavailable": 9
+    }
+  }
+}
