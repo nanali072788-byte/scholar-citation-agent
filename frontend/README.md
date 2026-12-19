@@ -1,29 +1,56 @@
 # CiteAtlas · 俞凯学术引用图谱
 
-## 本地运行
+## 离线查看
 
-在仓库根目录使用 Python 3.9 或更高版本，不需要安装依赖。
+在仓库根目录使用 Python 3.9+ 运行，不需要安装前端依赖或配置模型密钥。
 
 ```sh
 python3 frontend/build.py
+python3 frontend/serve.py
 ```
 
-生成后双击 [outputs/CiteAtlas.html](../outputs/CiteAtlas.html)，用 Chrome、Edge 或 Safari 打开。默认输出目录由 Git 忽略，组员同步代码后需自行生成。可加 `--out 其他路径.html` 指定文件。数据、样式、脚本和字体均嵌入同一个 HTML 文件，可离线查看。打开外部论文、教师主页或 DOI 需要网络。使用新版共享数据时需重新生成。
+打开 [调研总览](http://127.0.0.1:8765/) 或直接双击 `outputs/CiteAtlas.html`。服务只监听本机，按 Ctrl+C 退出。重新生成原页图片后，重启服务以更新允许访问的文件列表。基础版可查看原文摘录、引用关系和调查过程。外部论文链接需要网络。
 
-## 演示步骤
+“阅读报告”和“导出报告”直接使用 [B 层交付的 v2](../docs/report-handoff.md)。构建程序校验快照中的 `report.html` 和 `report.pdf`，保留原文件。侧栏下方的“导出数据”按所在页面及筛选条件导出。
 
-1. 在调研总览中点击外围节点查看某篇论文的摘录，点击中心附近的彩色代表作进入该作品的文献列表。大图可缩放，放大后可拖动空白区域。切换到时间轴后，点柱子查看该年论文。
-2. 在文献库搜索 Qwen2.5-Omni，打开论文，比较第 13 页保留的两处 2024c 和第 7、9 页排除的七处标记。点击页码回查相应 PDF。浏览器的 PDF 插件可能忽略页码，在线论文版本可能变化。
-3. 核查记录页汇总按书目规则保留、待核或排除的标记。导出按钮在该页导出含排除记录的文献，在总览和文献库导出所有匹配筛选的记录（不限于当前分页）。CSV 用于统计，JSON 保留原文、页码与排除记录。
+## 演示与核验
 
-## 数据口径与边界
+| 入口 | 交互与数据范围 |
+| --- | --- |
+| [代表作探索](http://127.0.0.1:8765/outputs/CiteAtlas.html#works) | 对照按研究方向选文与被引量前三两种规则。点击论文名打开原论文，点击统计数字查看相关施引论文。 |
+| [调研总览](http://127.0.0.1:8765/outputs/CiteAtlas.html#formal) | 引用用途按 52 条主张统计，全文覆盖按 45 篇论文去重。点击图中连线、标签或表格中的数量筛选。引用实例可切换 36 篇已核实论文。 |
+| [学者关系](http://127.0.0.1:8765/outputs/CiteAtlas.html#formal/network) | 6 位 Fellow 参与 7 篇施引论文，其中 2 篇涉及实质使用。排除自引与论文版本发表后获授的荣誉。点击学者可查署名、版本日期及荣誉来源。 |
+| [证据阅读](http://127.0.0.1:8765/outputs/CiteAtlas.html#reader/E113) | 查 CapSpeech 第 7 页 E113，切换 E231 查参考文献、E133 查署名、E184 查荣誉。用“模拟撤证”分别移除正文与荣誉，比较各自影响。 |
+| [Agent 过程](http://127.0.0.1:8765/outputs/CiteAtlas.html#agent/W4416037241) | 查看第 135–138 步。综述 E082 的评价对象为一类流模型，复核后对单篇作品的评价降为中性。 |
+| [实验评测](http://127.0.0.1:8765/outputs/CiteAtlas.html#lab) | 分别查看原文检索对照、评价归属、撤证检查、人工审计及开源线索。各项实验使用各自的样本。 |
 
-[构建程序](build.py) 仅读取 [共享数据](../data/shared) 中对应 F5-TTS、HIS、LGESQL 的三个 JSON，按 `contexts[].citing_id` 与 `citing[].id` 关联。图谱位置用于排版，颜色对应被引代表作，外围节点大小对应可关联片段数。未定位包括无公开链接、未支持来源、引用关系存疑等。按被引作品统计，当前三份文件的施引论文 ID 没有交叉。
+[抽样与候选池](http://127.0.0.1:8765/outputs/CiteAtlas.html#pool) 展示 269 篇候选中的 45 篇正式样本和 224 篇未抽取论文。后者有 [36 篇补充材料](http://127.0.0.1:8765/outputs/CiteAtlas.html#pool/preview) 可查 77 段原文，均不计入正式结论。
 
-2026-12-18 复核样本有 75 篇候选文献，其中 64 篇定位到 149 处正文。共排除 53 处标记，待核 0 处。书目匹配不能直接判定正向影响、个人背书或方法采用。该实例展示数据层规则，正式 Agent 决策需另取 B 的运行快照。禁止把 B 的分层抽样统计与本页样本合并。详见 [A 的核查说明](../docs/audit.md)。
+侧栏“数据来源与口径”可打开候选图谱、文库和书目核查。它们读取 [共享样本](../data/shared/) 中的 75 篇论文，64 篇定位到 149 处正文，另排除 53 处标记。该样本与正式调查分开统计。详见 [数据核查说明](../docs/audit.md)。
+
+## 本地 PDF 原页高亮
+
+使用 Python 3.12 与 [Agent 依赖](../agent/README.md)。已有相符 PDF 缓存时跳过下载步骤。
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt -r agent/requirements.txt
+# 可选，联网请求快照和共享样本记录的公开 PDF，需要 curl
+.venv/bin/python frontend/cache_sources.py --candidates
+.venv/bin/python frontend/build.py --pages
+.venv/bin/python frontend/serve.py
+```
+
+[缓存脚本](cache_sources.py) 仅接受文件哈希与记录一致的 PDF。去掉 `--candidates` 可仅下载正式样本。正式证据会校验文件、页文本及字符区间，候选文库只做文件匹配。黄色定位在表格和分栏处可能有偏差。离线演示时保留 `outputs/CiteAtlas-pages/`、`data/cache/` 和正式快照的相对路径，勿提交本机缓存。
+
+## 可选功能
+
+- 在 Agent 环境执行 `python -m evaluation.retry_fulltext` 只复查缓存。加 `--download` 只重试正式清单中下载失败且符合项目规则的原链接。日志另存为 `outputs/evaluation/retry-*.json`，重建看板后显示，不改写正式结论。
+- 如需核对本地审计稿，可执行 `python frontend/build.py --pages --review "/path/to/review.html"`。脚本读取项目格式的审计稿和锁定 PDF，只嵌入文件、页码、摘录匹配与判断分布的汇总。审计稿留在仓库外，匹配率不作为独立语义准确率。
+- “本机 Agent”可在已安装依赖的服务端复验输入与所选论文。仅在配置模型后使用 `python frontend/serve.py --allow-live` 启用新调查。页面再次确认后才会联网和消耗额度。新结果保存在独立的 `atlas_` 目录。
 
 ## 维护
 
-- [template.html](template.html)、[style.css](style.css) 和 [app.js](app.js) 为可编辑源文件。无需修改生成的 HTML。
-- 核对当前数据版本用 `python3 -m unittest discover -s frontend -p 'test_*.py'`。更新样本后先人工确认指标，再更新测试基准。
-- 英文字体 Instrument Sans 随附 [SIL Open Font License](assets/OFL.txt)，中文用系统字体。三张代表作图案为生成的 SVG 插图，不是论文原版封面。设计参考 [Taste Skill](https://github.com/Leonxlnx/taste-skill) 的工作台布局和交互检查流程。
+[build.py](build.py) 按 `STYLES` 和 `SCRIPTS` 的顺序将各模块嵌入 [template.html](template.html)。修改源文件后重新构建。运行 `python3 -m unittest discover -s frontend` 验证看板，统计与依赖检查见 [离线评测](../evaluation/README.md)。
+
+英文字体 Instrument Sans 随附 [SIL Open Font License](assets/OFL.txt)，中文采用系统字体。代表作图案为 SVG 插图。界面设计参考 [Taste Skill](https://github.com/Leonxlnx/taste-skill) 和 UI/UX Pro Max。

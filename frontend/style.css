@@ -1281,3 +1281,72 @@ mark {
     justify-content: center;
   }
 }
+
+/* Evidence tables, decision traces and withdrawal dialogs */
+.f-pad {
+  padding: 24px;
+}
+.f-buttons,
+.f-loss {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.f-buttons {
+  margin: 9px 0;
+}
+.f-used {
+  color: var(--green);
+}
+.f-scroll {
+  overflow: auto;
+  margin: 18px 0;
+}
+.f-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  text-align: right;
+}
+.f-scroll td,
+.f-scroll th {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.f-scroll th {
+  background: var(--soft);
+  font-size: 13px;
+}
+.f-scroll :is(td, th):first-child {
+  text-align: left;
+}
+.f-trace,
+.f-loss {
+  background: var(--mint);
+  padding: 14px;
+  border-radius: 10px;
+  margin: 18px 0;
+}
+.f-trace summary {
+  color: var(--green);
+  font-weight: 600;
+}
+.f-trace b {
+  color: var(--ink);
+}
+.f-loss {
+  justify-content: space-evenly;
+  color: var(--green);
+}
+@media (max-width: 780px) {
+  .f-pad {
+    padding: 18px;
+  }
+  .f-pad h2 {
+    font-size: 16px;
+  }
+  .f-buttons {
+    gap: 8px;
+  }
+}

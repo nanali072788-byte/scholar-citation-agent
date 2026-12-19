@@ -10,6 +10,17 @@
 
 本次运行围绕三篇代表作抽样 45 篇施引文献，取得 36 篇可读全文。报告汇总 52 条已发布主张，附录可按编号核对 234 条原子证据。报告由冻结快照离线生成，打开成品无需模型密钥。下文保留采集服务与开发样例说明。
 
+## 打开交互看板
+
+在仓库根目录使用 Python 3.9 或更高版本运行以下命令。基础版读取随仓库提供的正式快照和共享样本，无需模型密钥、额外依赖或联网。
+
+```sh
+python3 frontend/build.py
+python3 frontend/serve.py
+```
+
+打开 [调研总览](http://127.0.0.1:8765/) 或直接双击生成的 `outputs/CiteAtlas.html`。在“学者关系”中选择 CapSpeech，可定位 E113 的原文摘录。PDF 原页高亮需要另备版本一致的缓存，详见 [看板构建与演示](frontend/README.md)。运行 `python3 evaluation/analyze.py` 可复算覆盖统计与证据依赖，详见 [评测说明](evaluation/README.md)。
+
 ## 直接取样例
 
 **第二版联调入口** · [共享数据和 Python 调用方法](docs/shared.md) · [50 条候选作品](data/shared/candidates.json) · [三篇正式代表作与两组开发样例引用数据](data/shared/)
@@ -22,7 +33,7 @@
 | --- | --- |
 | [backend/](backend/) | A 的采集命令、PDF 工具、数据校验与本机查询接口 |
 | [agent/](agent/) | B 的调查、证据核验、报告渲染与离线复验 |
-| [frontend/](frontend/) 和 [evaluation/](evaluation/) | C 的工作区，具体实现由 C 决定 |
+| [frontend/](frontend/) 和 [evaluation/](evaluation/) | C 的交互看板、原文定位、抽样统计和离线评测 |
 | [config/](config/) · [examples/](examples/) · [docs/](docs/) | 研究对象、共享样例和交接说明 |
 | data/cache/ · outputs/ | 本机缓存和按 UTC 编号保存的快照，正式交付文件单独跟踪 |
 

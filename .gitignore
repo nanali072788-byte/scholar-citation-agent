@@ -1,16 +1,23 @@
+# Local environment and credentials
 .env*
 !.env.example
 .venv/
+
+# Python and frontend build artifacts
 __pycache__/
 *.pyc
-runs/
-*.pdf
-*.sqlite*
-.idea/
-.vscode/
-outputs/
-data/cache/
-.env.local
+.pytest_cache/
 node_modules/
 dist/
-.pytest_cache/
+
+# Local runs and paper cache (the published snapshot is already tracked)
+runs/
+outputs/
+data/cache/
+*.pdf
+*.sqlite*
+
+# Editor and system files
+.idea/
+.vscode/
+.DS_Store

@@ -4,26 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f7f8">
 <title>CiteAtlas · 俞凯学术引用图谱</title>
 <!--LICENSE-->
-<style>/*FONT*/
-/*STYLE*/</style>
+<style>/*STYLES*/</style>
 </head>
 <body>
-<header id="overview"><span id="library"></span><span id="audit"></span><div class="wrap top">
-<a href="#overview" class="brand" aria-label="CiteAtlas 首页"><svg viewBox="0 0 36 36" width="35" height="35" fill="none" aria-hidden="true">
-<path d="M2 23 18 15 34 23 18 31Z" fill="#0b7264"/>
-<path d="M2 17 18 9 34 17 18 25Z" fill="#12a78e"/>
-<path d="M2 11 18 3 34 11 18 19Z" fill="#4dd5b4"/>
-<path d="M18 3 34 11 18 19Z" fill="#13b498"/></svg>CiteAtlas</a>
-<nav aria-label="主要页面"></nav>
-<div class="actions"><button id="theme" class="iconBtn"></button><button class="primary ts-button" id="export"></button></div>
-</div></header>
-<main class="wrap" id="main"></main>
-<footer class="wrap"><span>上海交通大学 · 自然语言处理课程设计</span><button class="quiet" id="sources">数据来源与统计口径</button></footer>
+<a class="skip" href="#main" id="skip">跳转到内容</a>
+<header id="rail">
+<a href="#formal" class="brand" translate="no" aria-label="CiteAtlas 首页">
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+ <path fill="#0A937E" d="M2 5.5 15.5 11v20L2 25.5z"/><path fill="#11B29A" d="M18 10 33 3v20l-15 7z"/>
+ <path d="M5 11q4 1.5 8 4M5 16q4 1.5 8 4M5 21q4 1.5 8 4M21 14l9-5M21 19l9-5M21 24l9-5" stroke="#fff" stroke-width="1.65"/>
+</svg>CiteAtlas</a>
+<nav aria-label="主导航" id="navigation"></nav>
+<div class="rail-end">
+<div id="resources"></div>
+<button id="sources">数据来源与口径</button>
+</div>
+</header>
+<div class="canvas">
+<div class="mast"><div class="wrap">
+<button id="menuToggle" aria-expanded="false" aria-controls="rail" aria-label="展开导航"></button>
+<div id="current"></div><div class="actions"><button id="theme" class="iconBtn"></button><span id="openReport"></span><button class="primary ts-button" id="export"></button></div>
+</div></div>
+<button id="dimmer" aria-label="收起导航" tabindex="-1" hidden></button>
+<main class="wrap" id="main" tabindex="-1"></main>
+</div>
 <dialog id="detail" aria-labelledby="detailTitle"></dialog>
 <div id="tip" role="tooltip" hidden></div>
 <script type="application/json" id="dataset"><!--DATA--></script>
-<script>/*APP*/</script>
+<script type="application/json" id="formalData"><!--RESULTS--></script>
+<script>/*SCRIPTS*/
+route();</script>
 </body>
 </html>

@@ -41,7 +41,7 @@ function link(url, text, cls = '') {
     : '';
 }
 const groups = JSON.parse($('#dataset').textContent);
-const colors = ['#079d89', '#8271df', '#ea8942'];
+const colors = ['#079C86', '#5987D7', '#EC9949'];
 
 const statusName = {
   matched: '已定位',
@@ -66,7 +66,23 @@ const date = groups
   .map((g) => g.date)
   .sort()
   .at(-1);
-const tabs = { overview: '调研总览', library: '文献库', audit: '核查记录' };
+paths.formal = paths.file;
+paths.lab = paths.time;
+paths.overview = paths.graph;
+paths.reader = paths.library;
+paths.agent = paths.graph;
+const tabs = {
+  formal: '调研总览',
+  works: '代表作探索',
+  pool: '抽样与候选池',
+  reader: '证据阅读',
+  scholars: '知名学者署名',
+  agent: 'Agent 过程',
+  lab: '实验评测',
+  overview: '候选图谱',
+  library: '候选文库',
+  audit: '书目核查',
+};
 const modes = ['关系图', '时间轴'];
 let tab = 'overview',
   view = 0,
@@ -82,6 +98,7 @@ const field = (label, key, items) =>
     .join('')}</select>${icon('chevron', 15)}</label>`;
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'night' : 'day';
+  $('meta[name=theme-color]').content = dark ? '#10181d' : '#f6f7f8';
   const name = dark ? '切换浅色模式' : '切换深色模式';
   $('#theme').innerHTML = icon(dark ? 'sun' : 'moon', 19);
   $('#theme').title = name;
@@ -96,13 +113,12 @@ try {
 } catch {}
 setTheme(night);
 $('#theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'day');
-$('#export').innerHTML = icon('down', 17) + '导出数据';
 
 // Original miniatures for the three research areas. These are illustrations, not publication covers.
 function cover(k) {
   const pair = [
     ['#053f46', '#3ac4a1'],
-    ['#302970', '#a9a0fc'],
+    ['#2856a4', '#86b2fb'],
     ['#a84321', '#ffbc69'],
   ][k];
   let lines = '';
@@ -141,7 +157,7 @@ function overview() {
    .join('')}</section></div>`;
 }
 function tools() {
-  return `<div class="tools"><label class="search">${icon('search', 17)}<input id="q" type="search" aria-label="搜索论文标题、作者或原文" placeholder="搜索论文、作者或原文" value="${esc(filters.q)}"></label>
+  return `<div class="tools"><label class="search">${icon('search', 17)}<input id="q" type="search" aria-label="搜索论文标题、作者或原文" name="candidate" autocomplete="off" placeholder="搜索论文、作者或原文…" value="${esc(filters.q)}"></label>
  ${field('代表作', 'k', { '': '全部代表作', ...Object.fromEntries(groups.map((g, k) => [k, g.name])) })}
  ${field('核查状态', 'status', { '': '全部状态', hit: '已定位', miss: '未定位', excluded: '含排除记录' })}
  ${field('排序', 'order', { '': '默认排序', year: '年份从新到旧', count: '片段数从多到少' })}</div>`;
@@ -413,12 +429,13 @@ function audit() {
  ${excluded.map((p) => btn(`${label(p.k)}<b>${esc(p.title)}</b><span>保留 ${p.snippets.length} 处</span><span>排除 ${p.excluded.length} 处</span>${icon('right')}`, 'paper', p.i, 'auditRow')).join('')}</section>`;
 }
 function render() {
-  $('nav').innerHTML = Object.entries(tabs)
-    .map(
-      ([id, name]) =>
-        `<a href="#${id}" ${tab === id ? 'aria-current="page"' : ''}>${icon(id, 17)}${name}</a>`,
-    )
-    .join('');
+  shell();
+  if (tab === 'works') return worksPage();
+  if (tab === 'pool') return poolPage();
+  if (tab === 'scholars') return peoplePage(location.hash.split('/')[1]);
+  if (tab === 'reader') return readerPage();
+  if (tab === 'agent') return agentPage();
+  if (tab === 'formal' || tab === 'lab') return showFormal();
   $('#main').innerHTML =
     tab === 'audit'
       ? audit()
@@ -437,9 +454,28 @@ function render() {
 }
 function route() {
   if (detail.open) detail.close();
-  tab = Object.hasOwn(tabs, location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+  const [to, focus, drill] = location.hash.slice(1).split('/');
+  tab = Object.hasOwn(tabs, to) ? to : 'formal';
+  if (to === 'pool')
+    Object.assign(journal, { stage: focus === 'preview' ? 'preview' : '', seed: '', search: '' });
+  if (to === 'formal' && !discovery.actual.ids.includes(focus))
+    Object.assign(state, { target: '', kind: '', query: '' });
+  if (to === 'formal' && ['claims', 'papers', 'network'].includes(focus)) flowMode = focus;
+  if (to === 'formal' && discovery.actual.ids.includes(focus)) {
+    const k = groups.findIndex((g) => g.seed.id === focus);
+    const kind = ['used', 'positive', 'notable'].includes(drill) ? drill : 'bound';
+    Object.assign(state, { target: groups[k].name, kind, query: '' });
+    activeKey = paperKey(papersMatching()[0] || portfolios[k][0]);
+  }
+  if (to === 'reader' && keysByCode.has(focus)) selectCode(focus);
+  if (to === 'agent' && studies.some((r) => r.wid === focus)) agentWid = focus;
   render();
   window.scrollTo(0, 0);
+  $('#main').focus({ preventScroll: true });
+  if (tab === 'formal' && drill && discovery.actual.ids.includes(focus))
+    $('#formal-list').scrollIntoView({ block: 'start' });
+  if (tab === 'pool' && focus === 'preview') $('.catalog').scrollIntoView({ block: 'start' });
+  if (tab === 'scholars' && focus) $('.credit.chosen')?.scrollIntoView({ block: 'center' });
 }
 window.onhashchange = route;
 function modal(title, html) {
@@ -452,10 +488,11 @@ function modal(title, html) {
 function showSources() {
   modal(
     '数据来源与统计口径',
-    `<h3>俞凯 · 代表作被引调研</h3><p>数据来自组内 OpenAlex 和 Semantic Scholar 采集记录。三篇代表作各取 25 条候选关系，最近复核日期为 ${date}。</p>
- <h4>怎样读图？</h4><p>中心是作者，三个彩色大节点是代表作。外围每个节点代表一篇候选施引论文，论文引用对应的代表作。空间距离仅用于排版。点击彩色大节点查看代表作，点击小节点查看原文。</p>
+    `<h3>俞凯 · 代表作被引调研</h3><p>调研结果取自 snap_20261219T025416Z。按施引作品去重，采用、扩展或复用资源记为实质使用。每篇可有多条主张。统计知名学者参与时排除自引，仅承认同期或更早的荣誉。</p><h4>引用分布</h4><p>色带宽度代表数量，颜色对应被引代表作。引用用途按主张计数，全文覆盖按施引论文去重。点色带、分类或表中数字可以筛选下方论文。未获全文的论文保留在分母内，用途未知。</p><h4>正式抽样与补充文库</h4><p>正式选文取自审查的 50 条记录，其中 47 篇已确认归属。三篇代表作共召回 300 条施引记录，去重和排除盲测后剩 269 篇，抽取 45 篇。另有 36 篇未抽取的论文在补充文库中有原文片段。</p><p>数据来自 OpenAlex 和 Semantic Scholar 采集记录。三篇代表作各取 25 条候选关系，最近复核日期为 ${date}。</p>
+ <div class="links"><a href="#overview">候选图谱</a><a href="#library">候选文库</a><a href="#audit">书目核查</a></div>
+ <h4>怎样读候选图谱？</h4><p>中心是作者，三个彩色大节点是代表作。外围每个节点代表一篇候选施引论文，论文引用对应的代表作。空间距离仅用于排版。点击彩色大节点查看代表作，点击小节点查看原文。</p>
  <h4>怎样统计？</h4><p>实心表示已按书目信息定位到正文，空心表示未定位。节点大小表示保留的引用片段数。一篇论文可有多个片段。时间轴按施引论文发表年份统计。</p>
- <h4>证据边界</h4><p>当前使用 data/shared 中的截短片段。定位到引用不能证明方法采用、正面评价或个人背书。页面未包含智能体正式运行结果。外部论文链接需要网络，在线版本的页码可能变化。</p>
+ <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用这份样本。调研结果和实验评测另取 12 月 19 日正式快照及实验记录，45 篇与 75 篇不得合并统计。外部论文链接需要网络，在线版本的页码可能变化。</p>
  ${link(scholar.profile, '上海交通大学教师主页')}`,
   );
 }
@@ -480,11 +517,12 @@ function openPaper(p) {
       ) => `<article><div class="pair"><b>${s.binding === 'title_year' ? '作者与年份' : '参考文献编号'}</b>${pdf(s.page)}</div>
  <blockquote lang="en">${highlight(s)}</blockquote>
  <small>${esc(s.id)}</small>
+ ${s.view ? '<details class="inline-preview"><summary>查看本机原页与定位</summary>' + pagePreview(s.view) + '</details>' : ''}
  <div class="ref">参考文献 ${esc(s.reference_label || s.reference_numbers?.map((n) => '[' + n + ']').join('、'))} ${(s.reference_page ? [s.reference_page] : s.title_pages || []).map(pdf).join(' ')}</div></article>`,
     )
     .join('');
   modal(
-    '文献详情',
+    '补充文库 · 文献详情',
     `<div class="meta">${label(p.k)}${p.year} 年 · ${esc(p.id)}</div>
  <h3>${esc(p.title)}</h3><p>${esc(p.authors.join(', '))}</p>
  <div class="links">${link(p.checked_url || p.pdf_url, '论文 PDF', 'primary')}${link(p.source, 'OpenAlex')}${link(p.doi, 'DOI')}</div>
@@ -517,13 +555,17 @@ function openYear(y, k) {
   );
 }
 function showExport() {
+  if (tab === 'works' || tab === 'pool') return exportScope();
+  if (tab === 'scholars') return downloadPeople();
+  if (tab === 'reader' || tab === 'agent') return deskExport();
+  if (['formal', 'lab'].includes(tab)) return exportFormal();
   const list = tab === 'audit' ? excluded : selected();
   modal(
     '导出数据',
     `<h3>${tab === 'audit' ? '含排除记录的文献' : '当前筛选结果'}</h3><p>${list.length} 篇论文 · ${total(list, 'snippets')} 处正文片段 · ${total(list, 'excluded')} 条排除记录</p>${list.length ? '<button class="primary" data-save="json">下载含片段的 JSON</button> <button class="outline" data-save="csv">下载文献表 CSV</button>' : '<p>当前没有可导出的数据，请调整筛选条件。</p>'}`,
   );
 }
-$('#export').onclick = showExport;
+
 function save(type) {
   const list = tab === 'audit' ? excluded : selected();
   const csvCell = (v) =>
@@ -586,6 +628,8 @@ document.addEventListener('keydown', (e) => {
   }
 });
 document.addEventListener('click', (e) => {
+  const same = e.target.closest('dialog a[href^="#"]');
+  if (same && same.hash === location.hash) detail.close();
   const t = e.target.closest('button,.node');
   if (!t) return;
   const d = t.dataset;
@@ -618,4 +662,3 @@ document.addEventListener('click', (e) => {
   }
   if ('save' in d) save(d.save);
 });
-route();

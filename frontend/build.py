@@ -1,9 +1,19 @@
 """Build a portable, offline citation browser from the shared sample (Python 3.9+)."""
-from pathlib import Path
 import argparse
 import json
+import sys
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from evaluation.analyze import OUT, ROOT, TARGETS, audit, read
+from evaluation.scope import selection_summary
+from frontend.reader import add_pages, enrich
+
+# Preserve the cascade and the order of the dashboard's shared JavaScript bindings.
+STYLES = ("assets/font.css", "style.css", "desk.css", "atlas.css", "scope.css")
+SCRIPTS = ("app.js", "formal.js", "desk.js", "atlas.js", "scope.js")
+
 WORKS = [
     ("W4412945617", "F5-TTS", "语音合成"),
     ("W2115101920", "HIS", "口语对话系统"),
@@ -32,14 +42,29 @@ def read_bundle(folder):
     return groups
 
 
-def build(output):
+def bundle(files):
+    return "\n".join((HERE / name).read_text(encoding="utf-8") for name in files)
+
+
+def build(output, pages=False, review=None):
     data = read_bundle(HERE.parent / "data/shared")
+    results = audit()
+    results["exploration"] = selection_summary(results["rows"])
+    if review:
+        from evaluation.review_summary import summarize
+        lock = read(OUT / "p2_semantics/blind_material_lock_27.json")
+        results["stats"]["review"] = summarize(review, lock, ROOT)
+    raw = enrich(results, output)
+    if pages:
+        add_pages(output, raw, results, data)
     page = (HERE / "template.html").read_text(encoding="utf-8")
-    for marker, file in (("/*FONT*/", "assets/font.css"), ("/*STYLE*/", "style.css"),
-                         ("/*APP*/", "app.js")):
-        page = page.replace(marker, (HERE / file).read_text(encoding="utf-8"))
+    page = page.replace("/*STYLES*/", bundle(STYLES))
+    page = page.replace("/*SCRIPTS*/", bundle(SCRIPTS))
     page = page.replace("<!--LICENSE-->", "<!--\n" + (HERE / "assets/OFL.txt").read_text(encoding="utf-8") + "\n-->")
     page = page.replace("<!--DATA-->", json.dumps(data, ensure_ascii=False).replace("<", r"\u003c"))
+    if list(TARGETS) != [w[0] for w in WORKS]:
+        raise ValueError("Dashboard works must match the formal snapshot order")
+    page = page.replace("<!--RESULTS-->", json.dumps(results, ensure_ascii=False).replace("<", r"\u003c"))
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(page, encoding="utf-8")
     print(output)
@@ -48,4 +73,7 @@ def build(output):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--out", type=Path, default=HERE.parent / "outputs/CiteAtlas.html")
-    build(cli.parse_args().out)
+    cli.add_argument("--pages", action="store_true", help="Verify PDF slices and create local page images")
+    cli.add_argument("--review", type=Path, help="Local review HTML. Embed aggregate checks only.")
+    args = cli.parse_args()
+    build(args.out, args.pages, args.review)
