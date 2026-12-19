@@ -8,6 +8,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
@@ -16,11 +17,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from evaluation.analyze import SNAP, OUT, read, integrity
 from frontend.cache_sources import index
+from frontend import studio
 
 HOME = OUT / "CiteAtlas.html"
-CONFIG = "agent/config/sjtu.json"
+ASSETS = {"/studio": "studio.html", "/studio.css": "studio.css", "/studio.js": "studio.js"}
 LOCK = threading.Lock()
-STATE = dict(atlas=True, live=False, busy=False, message="", report=None)
+STATE = dict(atlas=True, studio=True, live=False, busy=False, message="", report=None)
 
 
 def verify(wid):
@@ -45,35 +47,55 @@ def verify(wid):
     return f"{wid} 文件及文字区间校验通过，共 {len(items)} 处。仅检查 PDF 字符定位，不评估语义。"
 
 
-def execute_job(action, wid):
-    report = None
+
+def run_cli(args, offline):
+    env = os.environ.copy()
+    if offline:
+        env["AGENT_OFFLINE_ONLY"] = "1"
+    proc = subprocess.run([sys.executable, "-m", "agent", *args], cwd=ROOT, env=env,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5400)
+    if proc.returncode:
+        raise RuntimeError("Agent failed")
+
+
+def execute_job(action, payload, study):
+    result = None
     try:
         if action == "verify":
-            msg = verify(wid)
+            msg = verify(payload)
+        elif action == "replay":
+            folder = dict(studio.catalog())[payload]
+            studio.summary(payload, folder)
+            run_cli(["replay", "--study", folder.parent.parent.name, "--snapshot", folder.name,
+                     "--output-root", str(OUT), "--offline"], True)
+            result = payload
+            msg = "离线复验通过。文件清单与覆盖统计均匹配原记录。"
         else:
-            new = "atlas_" + secrets.token_hex(8)
-            args = [sys.executable, "-m", "agent", "run", "--config", CONFIG]
-            env = os.environ.copy()
-            if action == "validate":
-                args.append("--validate-input-only")
-                env["AGENT_OFFLINE_ONLY"] = "1"
-            elif action == "live":
-                args.extend(["--study", new, "--output-root", str(OUT)])
-            else:
-                raise ValueError("Unsupported action")
-            proc = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, timeout=5400)
-            if proc.returncode:
-                msg = "运行失败。请在终端检查 Agent 依赖、模型配置或本机网络。"
-            elif action == "validate":
-                msg = "Agent 已通过本机 sjtu.json 输入配置校验。此步骤没有调用模型。"
-            else:
-                path = next((OUT / new / "agent").glob("*/report.html"))
-                report = "/" + path.relative_to(ROOT).as_posix()
-                msg = f"调研完成，研究编号 {new}。历史看板保持原快照。"
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "config.json"
+                path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf8")
+                base = ["run", "--config", str(path)]
+                run_cli([*base, "--validate-input-only"], True)
+                msg = ("学者线索格式已通过校验，身份核验将在联网调研时进行。" if "preset_kind" in payload
+                       else "调研配置通过 Agent 校验。未调用模型。")
+                if action == "live":
+                    with LOCK:
+                        STATE["message"] = "Agent 正在调研"
+                    run_cli([*base, "--study", study, "--output-root", str(OUT)], False)
+                    key, folder = next((k, p) for k, p in studio.catalog() if p.parent.parent.name == study)
+                    studio.detail(key, folder)
+                    result = key
+                    msg = "调研完成，结果已加入历史记录。"
+        ok = True
     except Exception as exc:
-        msg = "核查未完成，请检查运行环境或快照文件。错误类型 " + type(exc).__name__
+        ok = False
+        msg = {"replay": "复验未通过，请核对快照文件和 Agent 依赖。",
+               "live": f"调研未完成，请检查模型配置、网络和本机记录 {study}。",
+               "validate": "配置校验失败，请检查参数和 Agent 依赖。",
+               "verify": "复验失败，请检查原文缓存和 Agent 依赖。"}[action]
+        print(action, type(exc).__name__, flush=True)
     with LOCK:
-        STATE.update(message=msg, report=report, busy=False)
+        STATE.update(message=msg, result=result, busy=False, ok=ok)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -81,38 +103,63 @@ class Handler(BaseHTTPRequestHandler):
         host = "127.0.0.1:" + str(self.server.server_port)
         return self.headers.get("Host") == host and self.headers.get("Origin", "http://" + host) == "http://" + host
 
-    def status(self):
-        with LOCK:
-            body = json.dumps(STATE).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+    def respond(self, data, code=200):
+        body = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
+    def status(self):
+        with LOCK:
+            state = STATE.copy()
+        if state.get("study") and state["busy"]:
+            state["progress"] = studio.progress(state["study"])
+        self.respond(state)
+
     def do_POST(self):
-        if not self.allowed() or self.headers.get("X-Atlas-Request") != "1" or self.headers.get_content_type() != "application/json":
+        if (not self.allowed() or self.headers.get("X-Atlas-Request") != "1"
+                or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
-        if self.path not in ("/api/validate", "/api/verify", "/api/live"):
+        if self.path not in ("/api/validate", "/api/verify", "/api/live", "/api/replay"):
             return self.send_error(404)
         action = self.path[5:]
-        if action == "live" and not STATE["live"]:
-            return self.send_error(403)
+        study = None
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 128:
+            if not 0 < size <= 4096:
                 raise ValueError
-            wid = json.loads(self.rfile.read(size))["wid"]
-            if wid not in self.server.papers:
+            data = json.loads(self.rfile.read(size))
+            if not isinstance(data, dict):
                 raise ValueError
-        except (TypeError, KeyError, ValueError):
-            return self.send_error(400)
+            if action == "verify":
+                payload = data["wid"]
+                if payload not in self.server.papers:
+                    raise ValueError
+            elif action == "replay":
+                payload = data["id"]
+                if payload not in dict(studio.catalog()):
+                    raise ValueError
+            else:
+                if action == "live":
+                    if not STATE["live"] or data.get("confirmed") is not True:
+                        return self.send_error(403)
+                    study = "atlas_" + secrets.token_hex(8)
+                if action == "validate" and data.get("wid") in self.server.papers:
+                    payload = studio.configuration(studio.defaults())
+                else:
+                    payload = studio.configuration(data["config"])
+        except studio.INVALID:
+            return self.respond({"error": "请检查调研范围、学者信息和请求参数。"}, 400)
         with LOCK:
             if STATE["busy"]:
-                return self.send_error(409)
-            STATE.update(busy=True, message="Agent 正在执行任务 · " + wid, report=None)
-        threading.Thread(target=execute_job, args=(action, wid), daemon=False).start()
+                return self.respond({"error": "已有任务运行中，请稍后重试。"}, 409)
+            STATE.update(busy=True, ok=None, action=action, study=study, result=None,
+                         message={"verify": "正在复验本篇 PDF", "replay": "正在离线复验原始记录",
+                                  "live": "正在校验调研输入", "validate": "正在校验调研输入"}[action])
+        threading.Thread(target=execute_job, args=(action, payload, study), daemon=False).start()
         self.status()
 
     def do_GET(self):
@@ -121,14 +168,32 @@ class Handler(BaseHTTPRequestHandler):
         url = unquote(urlsplit(self.path).path)
         if url == "/api/status":
             return self.status()
+        if url == "/api/runs":
+            return self.respond(studio.history())
         if url == "/":
             self.send_response(302)
             self.send_header("Location", "/outputs/CiteAtlas.html#formal")
             self.end_headers()
             return
-        if url not in self.server.allowed_files and url != STATE["report"]:
+        if url.startswith("/api/runs/"):
+            key, _, fname = url[10:].partition("/")
+            folder = dict(studio.catalog()).get(key)
+            if not folder:
+                return self.send_error(404)
+            try:
+                if not fname:
+                    return self.respond(studio.detail(key, folder))
+                if fname not in studio.summary(key, folder)["files"]:
+                    return self.send_error(404)
+                path = folder / fname
+            except studio.INVALID:
+                return self.respond({"error": "记录校验失败或版本不兼容。"}, 422)
+        elif url in ASSETS:
+            path = ROOT / "frontend" / ASSETS[url]
+        elif url in self.server.allowed_files:
+            path = ROOT / url[1:]
+        else:
             return self.send_error(404)
-        path = ROOT / url[1:]
         if path.resolve() != path or not path.is_file():
             return self.send_error(404)
         self.send_response(200)
@@ -137,22 +202,33 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
-        if path.suffix == ".html" and path != HOME:
+        self.send_header("Cache-Control", "no-store")
+        if url == "/studio":
+            self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'")
+        elif path.suffix == ".html" and path != HOME:
             self.send_header("Content-Security-Policy", "sandbox allow-popups; default-src 'none'; style-src 'unsafe-inline'; img-src data:")
         self.end_headers()
         with path.open("rb") as src:
             shutil.copyfileobj(src, self.wfile)
 
 
+def live_ready():
+    from dotenv import dotenv_values
+    env = {**dotenv_values(ROOT / ".env", interpolate=False), **os.environ}
+    return env.get("AGENT_OFFLINE_ONLY") != "1" and all(
+        bool((env.get(k) or "").strip()) for k in ("LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY"))
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--allow-live", action="store_true", help="Offer a fresh online Agent run with explicit confirmation")
+    cli.add_argument("--port", type=int, default=8765)
     args = cli.parse_args()
     if not HOME.exists():
         cli.error("Build outputs/CiteAtlas.html first")
     integrity(SNAP)
-    STATE["live"] = args.allow_live
-    server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
+    STATE["live"] = args.allow_live and live_ready()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.papers = {e["citing_work_id"] for e in read(SNAP / "evidence.json")["edges"]}
     files = [HOME, *[SNAP / name for name in ("report.html", "report.pdf", "input.json", "evidence.json", "selection.json",
              "coverage.json", "events.json", "manifest.json", "evidence_table.csv")],
@@ -162,7 +238,7 @@ def main():
     for rel in re.findall(r'"pdf":\s*"\.\./(data/cache/[a-zA-Z0-9/_-]+\.pdf)"', HOME.read_text(encoding="utf8")):
         files.append(ROOT / rel)
     server.allowed_files = {"/" + p.relative_to(ROOT).as_posix() for p in files}
-    print("http://127.0.0.1:8765/", flush=True)
+    print(f"http://127.0.0.1:{server.server_port}/", flush=True)
     server.serve_forever()
 
 

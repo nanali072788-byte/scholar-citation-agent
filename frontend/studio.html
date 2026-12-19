@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>调研工作台 · CiteAtlas</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script defer src="/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a href="/" class="brand" aria-label="返回 CiteAtlas 俞凯图谱"
+          ><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
+            <path fill="#0A937E" d="M2 5.5 15.5 11v20L2 25.5z" />
+            <path fill="#11B29A" d="M18 10 33 3v20l-15 7z" />
+            <path
+              d="M5 11q4 1.5 8 4M5 16q4 1.5 8 4M5 21q4 1.5 8 4M21 14l9-5M21 19l9-5M21 24l9-5"
+              fill="none"
+              stroke="#fff"
+              stroke-width="1.65"
+            /></svg
+          >CiteAtlas</a
+        >
+        <nav><a href="#history">调研记录</a><a href="#new">新建调研</a></nav>
+        <a class="back" href="/">返回图谱</a>
+      </div>
+    </header>
+    <div class="wrap">
+      <section id="notice" role="status" hidden></section>
+      <main tabindex="-1">正在读取本机记录…</main>
+    </div>
+    <dialog aria-labelledby="source">
+      <form method="dialog"><button aria-label="关闭">关闭</button></form>
+      <div id="excerpt"></div>
+    </dialog>
+  </body>
+</html>

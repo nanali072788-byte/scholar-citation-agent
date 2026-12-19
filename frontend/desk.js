@@ -347,8 +347,8 @@ async function executionPanel() {
     if (!status.atlas) return;
     node.innerHTML = `<p>${esc(studies.find((r) => r.wid === agentWid).title)}</p><p>已连接本机 Python。配置检查和原文复验不调用模型。运行结果单独展示，不改动正式快照。</p>
  <div class="f-buttons">${btn('检查输入配置', 'task', 'validate', 'outline')}${btn('复验本篇 PDF', 'task', 'verify', 'primary')}
- ${status.live ? btn('新建俞凯调研', 'task', 'live', 'outline') : ''}</div><div id="task-result" role="status"></div>`;
-    if (status.busy || status.message) showStatus(status);
+ <a class="outline" href="/studio#new">新建调研</a></div><div id="task-result" role="status"></div>`;
+    if (status.busy) showStatus(status);
   } catch {}
 }
 function showStatus(status) {
@@ -369,11 +369,6 @@ function showStatus(status) {
 }
 async function requestTask(task) {
   if (taskBusy) return;
-  if (
-    task === 'live' &&
-    !confirm('将按 agent/config/sjtu.json 启动新调查，可能消耗模型额度并访问网络。确认继续？')
-  )
-    return;
   try {
     const response = await fetch('/api/' + task, {
       method: 'POST',
@@ -426,3 +421,9 @@ document.addEventListener('click', (e) => {
     }
   }
 });
+
+if (location.protocol === 'http:' && location.hostname === '127.0.0.1') {
+  fetch('/api/status').then(r => r.json()).then(s => {
+    if (s.atlas && s.studio) document.querySelector('.studio-link').hidden = false;
+  }).catch(() => {});
+}
