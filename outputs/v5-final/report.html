@@ -782,20 +782,43 @@
 
 .paper5 a { color: var(--accent-mid); text-decoration: none; }
 .paper5 .cite {
-  font-size: 7.4pt;
+  font-size: 7.3pt;
   vertical-align: super;
   line-height: 0;
   white-space: nowrap;
   margin-left: 1pt;
   color: var(--accent);
+  font-weight: 600;
 }
 .paper5 .ev {
-  font-size: 7.1pt;
-  vertical-align: super;
-  line-height: 0;
+  display: inline-block;
+  vertical-align: 1.2pt;
+  line-height: 1.05;
   white-space: nowrap;
-  margin-left: 1pt;
-  color: #475569;
+  margin-left: 1.6pt;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 6.4pt;
+  text-indent: 0;
+}
+.paper5 .cite + .ev { margin-left: 2.2pt; }
+.paper5 .ev a,
+.paper5 .ev > span {
+  display: inline-block;
+  padding: 0.35pt 2.1pt;
+  border-radius: 2pt;
+  text-decoration: none;
+}
+.paper5 .ev-core {
+  background: #eef3f8;
+  border: 0.45pt solid #b8c9dc;
+  color: var(--accent);
+  font-weight: 600;
+}
+.paper5 .ev-muted {
+  background: #f8fafc;
+  border: 0.45pt solid #dce3ec;
+  color: #64748b;
+  font-weight: 400;
 }
 
 .paper5 blockquote {
@@ -863,9 +886,9 @@
 .paper5 td small { color: var(--muted); font-size: 7.7pt; }
 
 .paper5 .entry {
-  font-size: 8.4pt;
-  line-height: 1.38;
-  margin: 0 0 2.6pt 2.1em;
+  font-size: 8.35pt;
+  line-height: 1.36;
+  margin: 0 0 2.0pt 2.1em;
   text-indent: -2.1em;
   text-align: left;
   break-inside: avoid;
@@ -879,12 +902,91 @@
   font-weight: 600;
 }
 
-.paper5 .printonly { display: none; }
+.paper5 .printonly,
+.paper5 .ev .printonly { display: none; }
 
+/* Print-only Core Evidence Quick-Reference Appendix (hidden on screen to avoid duplication with #records) */
+.paper5 .core-ev-appendix { display: none; }
+.paper5 .core-ev-appendix h2 { margin-top: 0; }
+.paper5 .core-ev-appendix h3 {
+  margin: 7pt 0 3pt;
+  font-size: 9.4pt;
+  color: var(--accent);
+  display: block;
+}
+.paper5 .core-ev-table {
+  font-size: 7.45pt;
+  line-height: 1.33;
+  margin-bottom: 6pt;
+}
+.paper5 .core-ev-table th {
+  font-size: 7.5pt;
+  padding: 2.4pt 3.4pt;
+}
+.paper5 .core-ev-table td {
+  padding: 2.2pt 3.4pt;
+  vertical-align: top;
+  text-align: left;
+}
+.paper5 .core-ev-table tr { break-inside: avoid; }
+.paper5 .core-ev-id {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.paper5 .core-ev-quote {
+  font-family: "Times New Roman", "Songti SC", serif;
+  color: #1e293b;
+}
+.paper5 .core-ev-src {
+  margin-left: 3pt;
+  font: 500 6.9pt/1.2 var(--font-sans);
+  color: var(--accent-mid);
+  white-space: nowrap;
+}
+.paper5 .core-ev-meta {
+  color: var(--muted);
+  font-size: 6.9pt;
+  line-height: 1.25;
+}
+
+/* Zero-JS screen hover preview card for [E###] badges */
 @media screen {
-  #records :target, .paper5 :target { background: #f7f4e4; scroll-margin-top: 12pt; }
+  #records :target, .paper5 :target { background: #f7f4e4; scroll-margin-top: 14pt; }
   #records nav { line-height: 2; }
   #records nav a { margin-right: 1em; }
+  #records .back-to-body {
+    display: inline-block;
+    margin-top: 2pt;
+    font: 500 7.4pt/1.25 var(--font-sans);
+    color: #1b365d;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  #records .back-to-body:hover { text-decoration: underline; }
+  .paper5 .ev { position: relative; }
+  .paper5 a.webonly[data-tip]:hover::after,
+  .paper5 a.webonly[data-tip]:focus-visible::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 5pt);
+    transform: translateX(-50%);
+    width: 245pt;
+    max-width: 72vw;
+    padding: 5.5pt 7.5pt;
+    border: 0.6pt solid #334155;
+    border-radius: 4pt;
+    background: #0f172a;
+    color: #f8fafc;
+    font: 400 8pt/1.44 var(--font-sans);
+    text-align: left;
+    white-space: normal;
+    box-shadow: 0 6pt 16pt rgba(15, 23, 42, 0.24);
+    z-index: 40;
+    pointer-events: none;
+  }
 }
 @media screen and (max-width: 680px) {
   .paper5, #records { margin: 0; padding: 18px 14px; }
@@ -892,11 +994,16 @@
   .paper5 figure { overflow-x: auto; }
 }
 @media print {
-  #records, .paper5 .webonly { display: none !important; }
+  #records, .paper5 .webonly, .paper5 .ev .webonly { display: none !important; }
   .paper5 { width: auto; margin: 0; padding: 0; color: #111; }
   .paper5 .printonly { display: inline; }
+  .paper5 .ev .printonly { display: inline-block; }
+  .paper5 .core-ev-appendix { display: block; break-before: page; }
   .paper5 a { color: #111; }
   .paper5 .cite { color: var(--accent); }
+  .paper5 .ev-core { color: var(--accent) !important; background: #eef3f8 !important; border-color: #b8c9dc !important; }
+  .paper5 .ev-muted { color: #64748b !important; background: #f8fafc !important; border-color: #dce3ec !important; }
+  .paper5 .core-ev-src { color: var(--accent-mid) !important; }
 }
 </style>
 
@@ -1051,7 +1158,7 @@
         </tr>
       </tbody>
     </table>
-    <p class="note">注：同一施引文献多处引用同一代表作仅计一次；缺少公开全文者（共 9 篇：本轮未找到可用的开放全文链接 6 篇、出版源受付费墙或访问权限限制 3 篇）保留于抽样分母，引用用途记为未知。另行独立探索的 9 篇候补文献不参与本表统计。正文中数字方括号指向文末参考文献，带 E 编号可回查原文证据。<a class="webonly" href="#records">查阅完整调查过程与原文证据附录</a></p>
+    <p class="note">注：同一施引文献多处引用同一代表作仅计一次；缺少公开全文者（共 9 篇：本轮未找到可用的开放全文链接 6 篇、出版源受付费墙或访问权限限制 3 篇）保留于抽样分母，引用用途记为未知。另行独立探索的 9 篇候补文献不参与本表统计。正文中数字方括号指向文末参考文献，[E###] 证据徽章与同源 report.html、evidence_table.csv 一一对应（核心蓝底徽章可点按直达文末速查附录）。<a class="webonly" href="#records">查阅完整调查过程与原文证据附录</a></p>
   </figure>
 
   <!-- ==================== 3. 代表作引用语境与学术影响分析 ==================== -->
@@ -1062,67 +1169,67 @@
   </h3>
   <p>F5-TTS 于 2025 年提出，以 Flow Matching 与 Diffusion Transformer 构建非自回归语音合成骨干，并引入 Sway Sampling 推理策略，被引规模达 768 次。本次抽样 15 篇，全文可读 15 篇，无缺全文情况，正向纳入 8 篇。分析显示其影响集中于骨干架构改造、推理策略采纳与评测协议扩散三个层面。</p>
   <h4>骨干架构的改造与再工程化</h4>
-  <p>F5-TTS 的骨干架构在后续工作中展现出较强的可塑性，研究者针对不同任务目标对其进行了结构性改造。CapSpeech 将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，并移除 audio-prompt masking 组件，改用 cross-attention 注入基于 caption 的风格条件，同时引入 &lt;B&gt;、&lt;/B&gt;、&lt;I&gt;、&lt;/I&gt; 特殊 token 以支持背景与插入式声音事件，并使用 LAION-CLAP 嵌入替代直接标签以增强泛化。这一改造体现了 F5-TTS 在风格化语音合成中的模块化适配能力。<a class="cite" href="#bib-4">[4]</a><span class="ev"><a class="webonly" href="#ev-E113">[E113]</a><a class="printonly" href="https://arxiv.org/pdf/2506.02863v2#page=7">[E113]</a></span><span class="ev"><a class="webonly" href="#ev-E114">[E114]</a><a class="printonly" href="https://arxiv.org/pdf/2506.02863v2#page=7">[E114]</a></span><span class="ev"><a class="webonly" href="#ev-E115">[E115]</a><a class="printonly" href="https://arxiv.org/pdf/2506.02863v2#page=8">[E115]</a></span></p>
+  <p>F5-TTS 的骨干架构在后续工作中展现出较强的可塑性，研究者针对不同任务目标对其进行了结构性改造。CapSpeech 将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，并移除 audio-prompt masking 组件，改用 cross-attention 注入基于 caption 的风格条件，同时引入 &lt;B&gt;、&lt;/B&gt;、&lt;I&gt;、&lt;/I&gt; 特殊 token 以支持背景与插入式声音事件，并使用 LAION-CLAP 嵌入替代直接标签以增强泛化。这一改造体现了 F5-TTS 在风格化语音合成中的模块化适配能力。<a class="cite" href="#bib-4">[4]</a><span class="ev" id="ref-ev-E113"><a class="webonly ev-core" href="#ev-E113" title="CapSpeech · 第 7 页 · arXiv:2506.02863v2（2025-09-26）｜CapSpeech-NAR: In addition, we adopt F5-TTS [8], a state-of-the-art NAR method based on flow matching with a Diffusion…" data-tip="CapSpeech · 第 7 页 · arXiv:2506.02863v2（2025-09-26）｜CapSpeech-NAR: In addition, we adopt F5-TTS [8], a state-of-the-art NAR method based on flow matching with a Diffusion…">[E113]</a><a class="printonly ev-core" href="#core-ev-E113">[E113]</a></span><span class="ev" id="ref-ev-E114"><a class="webonly ev-core" href="#ev-E114" title="CapSpeech · 第 7 页 · arXiv:2506.02863v2（2025-09-26）｜Transcriptions are processed using graphemeto-phoneme conversion (g2p) 13, and we insert special tokens &lt;B&gt;, &lt;/B&gt;, &lt;I&gt;, and &lt;/I&gt;…" data-tip="CapSpeech · 第 7 页 · arXiv:2506.02863v2（2025-09-26）｜Transcriptions are processed using graphemeto-phoneme conversion (g2p) 13, and we insert special tokens &lt;B&gt;, &lt;/B&gt;, &lt;I&gt;, and &lt;/I&gt;…">[E114]</a><a class="printonly ev-core" href="#core-ev-E114">[E114]</a></span><span class="ev" id="ref-ev-E115"><a class="webonly ev-core" href="#ev-E115" title="CapSpeech · 第 8 页 · arXiv:2506.02863v2（2025-09-26）｜For the NAR model, following [8], we use the default CFG strength of 2 and a Sway Sampling coefficient of −1." data-tip="CapSpeech · 第 8 页 · arXiv:2506.02863v2（2025-09-26）｜For the NAR model, following [8], we use the default CFG strength of 2 and a Sway Sampling coefficient of −1.">[E115]</a><a class="printonly ev-core" href="#core-ev-E115">[E115]</a></span></p>
   <blockquote lang="en">
     <p class="qtext">“CapSpeech-NAR: In addition, we adopt F5-TTS [8], a state-of-the-art NAR method based on flow matching with a Diffusion Transformer. In our adaptation, we remove the audio-prompt masking component and instead use cross-attention to incorporate caption-based style conditioning.”</p>
-    <div class="qmeta">文献 [4]，第 7 页 · arXiv:2506.02863v2（2025-09-26） <span class="ev"><a class="webonly" href="#ev-E113">[E113]</a><a class="printonly" href="https://arxiv.org/pdf/2506.02863v2#page=7">[E113]</a></span></div>
+    <div class="qmeta">文献 [4]，第 7 页 · arXiv:2506.02863v2（2025-09-26） <span class="ev"><a class="webonly ev-core" href="#ev-E113" title="CapSpeech · 第 7 页 · arXiv:2506.02863v2（2025-09-26）｜CapSpeech-NAR: In addition, we adopt F5-TTS [8], a state-of-the-art NAR method based on flow matching with a Diffusion…" data-tip="CapSpeech · 第 7 页 · arXiv:2506.02863v2（2025-09-26）｜CapSpeech-NAR: In addition, we adopt F5-TTS [8], a state-of-the-art NAR method based on flow matching with a Diffusion…">[E113]</a><a class="printonly ev-core" href="#core-ev-E113">[E113]</a></span></div>
   </blockquote>
-  <p>另一项工作 F5R-TTS 则展示了 F5-TTS 在强化学习框架下的轻量级适配路径。该研究主要沿用 F5-TTS 的架构与配置，仅修改最后的输出层，使其预测高斯分布的均值与方差，从而将确定性输出重构为概率表示以适配 GRPO 优化。这种仅改动输出层的做法，凸显了 F5-TTS 作为流匹配骨干在支持不同训练范式时的边界清晰性，也说明其架构在保持主干不变的前提下可被高效再工程化。<a class="cite" href="#bib-5">[5]</a><span class="ev"><a class="webonly" href="#ev-E094">[E094]</a><a class="printonly" href="https://arxiv.org/pdf/2504.02407v3#page=2">[E094]</a></span><span class="ev"><a class="webonly" href="#ev-E095">[E095]</a><a class="printonly" href="https://arxiv.org/pdf/2504.02407v3#page=2">[E095]</a></span><span class="ev"><a class="webonly" href="#ev-E096">[E096]</a><a class="printonly" href="https://arxiv.org/pdf/2504.02407v3#page=5">[E096]</a></span></p>
+  <p>另一项工作 F5R-TTS 则展示了 F5-TTS 在强化学习框架下的轻量级适配路径。该研究主要沿用 F5-TTS 的架构与配置，仅修改最后的输出层，使其预测高斯分布的均值与方差，从而将确定性输出重构为概率表示以适配 GRPO 优化。这种仅改动输出层的做法，凸显了 F5-TTS 作为流匹配骨干在支持不同训练范式时的边界清晰性，也说明其架构在保持主干不变的前提下可被高效再工程化。<a class="cite" href="#bib-5">[5]</a><span class="ev" id="ref-ev-E094"><a class="webonly ev-core" href="#ev-E094" title="F5R-TTS · 第 2 页 · arXiv:2504.02407v3（2025-04-22）｜where F5-TTS [7] is adopted as the backbone for our modifications." data-tip="F5R-TTS · 第 2 页 · arXiv:2504.02407v3（2025-04-22）｜where F5-TTS [7] is adopted as the backbone for our modifications.">[E094]</a><a class="printonly ev-core" href="#core-ev-E094">[E094]</a></span><span class="ev" id="ref-ev-E095"><a class="webonly ev-core" href="#ev-E095" title="F5R-TTS · 第 2 页 · arXiv:2504.02407v3（2025-04-22）｜Our model is designed mainly following F5-TTS [7], which is a novel flow-matching based TTS model with zero-shot ability." data-tip="F5R-TTS · 第 2 页 · arXiv:2504.02407v3（2025-04-22）｜Our model is designed mainly following F5-TTS [7], which is a novel flow-matching based TTS model with zero-shot ability.">[E095]</a><a class="printonly ev-core" href="#core-ev-E095">[E095]</a></span><span class="ev" id="ref-ev-E096"><a class="webonly ev-core" href="#ev-E096" title="F5R-TTS · 第 5 页 · arXiv:2504.02407v3（2025-04-22）｜Our model architecture was built mainly following the configuration described in the F5-TTS paper, with modifications applied…" data-tip="F5R-TTS · 第 5 页 · arXiv:2504.02407v3（2025-04-22）｜Our model architecture was built mainly following the configuration described in the F5-TTS paper, with modifications applied…">[E096]</a><a class="printonly ev-core" href="#core-ev-E096">[E096]</a></span></p>
   <blockquote lang="en">
     <p class="qtext">“Our model architecture was built mainly following the configuration described in the F5-TTS paper, with modifications applied only to the last output layer.”</p>
-    <div class="qmeta">文献 [5]，第 5 页 · arXiv:2504.02407v3（2025-04-22） <span class="ev"><a class="webonly" href="#ev-E096">[E096]</a><a class="printonly" href="https://arxiv.org/pdf/2504.02407v3#page=5">[E096]</a></span></div>
+    <div class="qmeta">文献 [5]，第 5 页 · arXiv:2504.02407v3（2025-04-22） <span class="ev"><a class="webonly ev-core" href="#ev-E096" title="F5R-TTS · 第 5 页 · arXiv:2504.02407v3（2025-04-22）｜Our model architecture was built mainly following the configuration described in the F5-TTS paper, with modifications applied…" data-tip="F5R-TTS · 第 5 页 · arXiv:2504.02407v3（2025-04-22）｜Our model architecture was built mainly following the configuration described in the F5-TTS paper, with modifications applied…">[E096]</a><a class="printonly ev-core" href="#core-ev-E096">[E096]</a></span></div>
   </blockquote>
   <h4>推理策略与评测协议的跨系统采纳</h4>
-  <p>F5-TTS 提出的 Sway Sampling 推理策略被后续系统直接采纳为默认组件。VoxCPM2 在其推理流程中应用 Sway Sampling 以将更多求解器步数分配到高噪声区间，并与 CFG-Zero* 一同默认启用，且不引入额外可学习参数。这一采纳表明 Sway Sampling 作为推理加速与质量提升手段，已超越 F5-TTS 自身，成为流匹配语音合成系统中的通用技术选项。<a class="cite" href="#bib-6">[6]</a><span class="ev"><a class="webonly" href="#ev-E112">[E112]</a><a class="printonly" href="https://arxiv.org/pdf/2606.06928v1#page=12">[E112]</a></span></p>
+  <p>F5-TTS 提出的 Sway Sampling 推理策略被后续系统直接采纳为默认组件。VoxCPM2 在其推理流程中应用 Sway Sampling 以将更多求解器步数分配到高噪声区间，并与 CFG-Zero* 一同默认启用，且不引入额外可学习参数。这一采纳表明 Sway Sampling 作为推理加速与质量提升手段，已超越 F5-TTS 自身，成为流匹配语音合成系统中的通用技术选项。<a class="cite" href="#bib-6">[6]</a><span class="ev" id="ref-ev-E112"><a class="webonly ev-core" href="#ev-E112" title="VoxCPM2 Technical Report · 第 12 页 · arXiv:2606.06928v1（2026-06-05）｜We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025)…" data-tip="VoxCPM2 Technical Report · 第 12 页 · arXiv:2606.06928v1（2026-06-05）｜We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025)…">[E112]</a><a class="printonly ev-core" href="#core-ev-E112">[E112]</a></span></p>
   <blockquote lang="en">
     <p class="qtext">“We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025) to reduce early-step artifacts. Both techniques are enabled by default and introduce no additional learnable parameters.”</p>
-    <div class="qmeta">文献 [6]，第 12 页 · arXiv:2606.06928v1（2026-06-05） <span class="ev"><a class="webonly" href="#ev-E112">[E112]</a><a class="printonly" href="https://arxiv.org/pdf/2606.06928v1#page=12">[E112]</a></span></div>
+    <div class="qmeta">文献 [6]，第 12 页 · arXiv:2606.06928v1（2026-06-05） <span class="ev"><a class="webonly ev-core" href="#ev-E112" title="VoxCPM2 Technical Report · 第 12 页 · arXiv:2606.06928v1（2026-06-05）｜We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025)…" data-tip="VoxCPM2 Technical Report · 第 12 页 · arXiv:2606.06928v1（2026-06-05）｜We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025)…">[E112]</a><a class="printonly ev-core" href="#core-ev-E112">[E112]</a></span></div>
   </blockquote>
-  <p>JoyVoice 在流匹配组件中采用 F5-TTS 的 DiT 架构。Streaming Sequence-to-Sequence Learning 沿用其评测流程，包括文本规范化、ASR 模型和相似度计算代码。MegaTTS 3 则明确沿用了 LibriSpeech-PC 测试集。<a class="cite" href="#bib-7">[7]</a><a class="cite" href="#bib-8">[8]</a><a class="cite" href="#bib-9">[9]</a><span class="ev"><a class="webonly" href="#ev-E104">[E104]</a><a class="printonly" href="https://arxiv.org/pdf/2512.19090v1#page=10">[E104]</a></span><span class="ev"><a class="webonly" href="#ev-E072">[E072]</a><a class="printonly" href="https://arxiv.org/pdf/2509.08753v2#page=23">[E072]</a></span><span class="ev"><a class="webonly" href="#ev-E073">[E073]</a><a class="printonly" href="https://arxiv.org/pdf/2509.08753v2#page=23">[E073]</a></span><span class="ev"><a class="webonly" href="#ev-E090">[E090]</a><a class="printonly" href="https://arxiv.org/pdf/2502.18924v4#page=5">[E090]</a></span><span class="ev"><a class="webonly" href="#ev-E091">[E091]</a><a class="printonly" href="https://arxiv.org/pdf/2502.18924v4#page=6">[E091]</a></span></p>
-  <p>SpeechLLM-as-Judges 在构建 SpeechEval 数据集时，将 F5-TTS 列为用于生成合成语音的开源语音生成系统之一，与 CosyVoice、AnyGPT、Vall-E、Tacotron 等系统并列。该工作利用 F5-TTS 生成的合成语音样本，纳入数据集以支持语音质量评估、比较、改进建议和深度伪造检测等任务。这一数据构建复用体现了 F5-TTS 作为开源工具在语音处理研究中的实用价值，其生成的语音数据为后续评估任务提供了基础资源。<a class="cite" href="#bib-10">[10]</a><span class="ev"><a class="webonly" href="#ev-E116">[E116]</a><a class="printonly" href="https://aclanthology.org/2026.acl-long.349.pdf#page=4">[E116]</a></span><span class="ev"><a class="webonly" href="#ev-E117">[E117]</a><a class="printonly" href="https://aclanthology.org/2026.acl-long.349.pdf#page=4">[E117]</a></span></p>
+  <p>JoyVoice 在流匹配组件中采用 F5-TTS 的 DiT 架构<a class="cite" href="#bib-7">[7]</a><span class="ev" id="ref-ev-E104"><a class="webonly ev-core" href="#ev-E104" title="JoyVoice · 第 10 页 · arXiv:2512.19090v1（2025-12-22）｜For the Flow Matching component, we employ the Diffusion Transformer (DiT) architecture from F5-TTS [3], comprising approximately…" data-tip="JoyVoice · 第 10 页 · arXiv:2512.19090v1（2025-12-22）｜For the Flow Matching component, we employ the Diffusion Transformer (DiT) architecture from F5-TTS [3], comprising approximately…">[E104]</a><a class="printonly ev-core" href="#core-ev-E104">[E104]</a></span>。Streaming Sequence-to-Sequence Learning 沿用其评测流程，包括文本规范化、ASR 模型和相似度计算代码<a class="cite" href="#bib-8">[8]</a><span class="ev" id="ref-ev-E072"><a class="webonly ev-core" href="#ev-E072" title="Streaming Sequence-to-Sequence Learning · 第 23 页 · arXiv:2509.08753v2（2025-09-29）｜We evaluate our approach on LibriSpeech test clean, with punctuation, following the same protocol as Chen et al. (2024b) (F5-TTS)." data-tip="Streaming Sequence-to-Sequence Learning · 第 23 页 · arXiv:2509.08753v2（2025-09-29）｜We evaluate our approach on LibriSpeech test clean, with punctuation, following the same protocol as Chen et al. (2024b) (F5-TTS).">[E072]</a><a class="printonly ev-core" href="#core-ev-E072">[E072]</a></span><span class="ev" id="ref-ev-E073"><a class="webonly ev-core" href="#ev-E073" title="Streaming Sequence-to-Sequence Learning · 第 23 页 · arXiv:2509.08753v2（2025-09-29）｜We use the exact same evaluation set as F5-TTS, along with the same text normalization, ASR model (whisper-large-v3), and reuse…" data-tip="Streaming Sequence-to-Sequence Learning · 第 23 页 · arXiv:2509.08753v2（2025-09-29）｜We use the exact same evaluation set as F5-TTS, along with the same text normalization, ASR model (whisper-large-v3), and reuse…">[E073]</a><a class="printonly ev-core" href="#core-ev-E073">[E073]</a></span>。MegaTTS 3 则明确沿用了 LibriSpeech-PC 测试集<a class="cite" href="#bib-9">[9]</a><span class="ev" id="ref-ev-E090"><a class="webonly ev-core" href="#ev-E090" title="MegaTTS 3 · 第 5 页 · arXiv:2502.18924v4（2025-03-28）｜2) the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b) for zero-shot TTS evaluation;" data-tip="MegaTTS 3 · 第 5 页 · arXiv:2502.18924v4（2025-03-28）｜2) the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b) for zero-shot TTS evaluation;">[E090]</a><a class="printonly ev-core" href="#core-ev-E090">[E090]</a></span><span class="ev" id="ref-ev-E091"><a class="webonly ev-core" href="#ev-E091" title="MegaTTS 3 · 第 6 页 · arXiv:2502.18924v4（2025-03-28）｜Table 2: Zero-shot TTS results on the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b)." data-tip="MegaTTS 3 · 第 6 页 · arXiv:2502.18924v4（2025-03-28）｜Table 2: Zero-shot TTS results on the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b).">[E091]</a><a class="printonly ev-core" href="#core-ev-E091">[E091]</a></span>。</p>
+  <p>SpeechLLM-as-Judges 在构建 SpeechEval 数据集时，将 F5-TTS 列为用于生成合成语音的开源语音生成系统之一，与 CosyVoice、AnyGPT、Vall-E、Tacotron 等系统并列。该工作利用 F5-TTS 生成的合成语音样本，纳入数据集以支持语音质量评估、比较、改进建议和深度伪造检测等任务。这一数据构建复用体现了 F5-TTS 作为开源工具在语音处理研究中的实用价值，其生成的语音数据为后续评估任务提供了基础资源。<a class="cite" href="#bib-10">[10]</a><span class="ev" id="ref-ev-E116"><a class="webonly ev-core" href="#ev-E116" title="SpeechLLM-as-Judges · 第 4 页 · 正式版 2026｜along with synthetic speech generated using open-source speech generation systems (Li et al., 2019; Kim et al., 2021; Wang et…" data-tip="SpeechLLM-as-Judges · 第 4 页 · 正式版 2026｜along with synthetic speech generated using open-source speech generation systems (Li et al., 2019; Kim et al., 2021; Wang et…">[E116]</a><a class="printonly ev-core" href="#core-ev-E116">[E116]</a></span><span class="ev" id="ref-ev-E117"><a class="webonly ev-core" href="#ev-E117" title="SpeechLLM-as-Judges · 第 4 页 · 正式版 2026｜F5-TTS" data-tip="SpeechLLM-as-Judges · 第 4 页 · 正式版 2026｜F5-TTS">[E117]</a><a class="printonly ev-core" href="#core-ev-E117">[E117]</a></span></p>
   <h4>实质采用、扩展与资源复用</h4>
-  <p>MegaTTS 3 在困难句子实验中调用了 F5-TTS 的官方检查点及 E2-TTS 推理接口，生成对照结果。这与沿用测试集属于同一篇施引论文，统计时只计一次。<a class="cite" href="#bib-9">[9]</a><span class="ev"><a class="webonly" href="#ev-E092">[E092]</a><a class="printonly" href="https://arxiv.org/pdf/2502.18924v4#page=19">[E092]</a></span><span class="ev"><a class="webonly" href="#ev-E093">[E093]</a><a class="printonly" href="https://arxiv.org/pdf/2502.18924v4#page=19">[E093]</a></span></p>
+  <p>MegaTTS 3 在困难句子实验中调用了 F5-TTS 的官方检查点及 E2-TTS 推理接口，生成对照结果。这与沿用测试集属于同一篇施引论文，统计时只计一次。<a class="cite" href="#bib-9">[9]</a><span class="ev" id="ref-ev-E092"><a class="webonly ev-core" href="#ev-E092" title="MegaTTS 3 · 第 19 页 · arXiv:2502.18924v4（2025-03-28）｜For this evaluation, we used the official checkpoint of F5-TTS (Chen et al., 2024b) and the E2-TTS (Eskimez et al., 2024)…" data-tip="MegaTTS 3 · 第 19 页 · arXiv:2502.18924v4（2025-03-28）｜For this evaluation, we used the official checkpoint of F5-TTS (Chen et al., 2024b) and the E2-TTS (Eskimez et al., 2024)…">[E092]</a><a class="printonly ev-core" href="#core-ev-E092">[E092]</a></span><span class="ev" id="ref-ev-E093"><a class="webonly ev-core" href="#ev-E093" title="MegaTTS 3 · 第 19 页 · arXiv:2502.18924v4（2025-03-28）｜Table 11: Comparisons with hard sentences. The results of the baselines are infered from offical checkpoints." data-tip="MegaTTS 3 · 第 19 页 · arXiv:2502.18924v4（2025-03-28）｜Table 11: Comparisons with hard sentences. The results of the baselines are infered from offical checkpoints.">[E093]</a><a class="printonly ev-core" href="#core-ev-E093">[E093]</a></span></p>
   <h4>团队后续研究中的评价与对比</h4>
-  <p>团队自引论文 PALLE 称 F5-TTS 经过高度优化。作者同时报告 PALLE 在鲁棒性相当的情况下语音相似度更高、推理速度更快。这里纳入的是对 F5-TTS 优化程度的明确肯定，基线对比本身不计作方法采用。<a class="cite" href="#bib-11">[11]</a><span class="ev"><a class="webonly" href="#ev-E080">[E080]</a><a class="printonly" href="https://arxiv.org/pdf/2504.10352v3#page=7">[E080]</a></span><span class="ev"><a class="webonly" href="#ev-E081">[E081]</a><a class="printonly" href="https://arxiv.org/pdf/2504.10352v3#page=6">[E081]</a></span><span class="ev"><a class="webonly" href="#ev-E082">[E082]</a><a class="printonly" href="https://arxiv.org/pdf/2504.10352v3#page=7">[E082]</a></span></p>
+  <p>团队自引论文 PALLE 称 F5-TTS 经过高度优化。作者同时报告 PALLE 在鲁棒性相当的情况下语音相似度更高、推理速度更快。这里纳入的是对 F5-TTS 优化程度的明确肯定，基线对比本身不计作方法采用。<a class="cite" href="#bib-11">[11]</a><span class="ev" id="ref-ev-E080"><a class="webonly ev-core" href="#ev-E080" title="Pseudo-Autoregressive Neural Codec Language · 第 7 页 · arXiv:2504.10352v3（2025-08-05）｜E2 TTS [20] &amp; F5-TTS [11]: Fully NAR flow-matching systems with 333M and 336M parameters." data-tip="Pseudo-Autoregressive Neural Codec Language · 第 7 页 · arXiv:2504.10352v3（2025-08-05）｜E2 TTS [20] &amp; F5-TTS [11]: Fully NAR flow-matching systems with 333M and 336M parameters.">[E080]</a><a class="printonly ev-core" href="#core-ev-E080">[E080]</a></span><span class="ev" id="ref-ev-E081"><a class="webonly ev-core" href="#ev-E081" title="Pseudo-Autoregressive Neural Codec Language · 第 6 页 · arXiv:2504.10352v3（2025-08-05）｜F5-TTS (32 NFE)∗ - Emilia (EN + ZH) - - - 2.25 2.77 0.705 0.15" data-tip="Pseudo-Autoregressive Neural Codec Language · 第 6 页 · arXiv:2504.10352v3（2025-08-05）｜F5-TTS (32 NFE)∗ - Emilia (EN + ZH) - - - 2.25 2.77 0.705 0.15">[E081]</a><a class="printonly ev-core" href="#core-ev-E081">[E081]</a></span><span class="ev" id="ref-ev-E082"><a class="webonly ev-core" href="#ev-E082" title="Pseudo-Autoregressive Neural Codec Language · 第 7 页 · arXiv:2504.10352v3（2025-08-05）｜Compared to the highly optimized F5-TTS, PALLE matches its robustness, surpasses it in similarity, and is 2× faster in inference…" data-tip="Pseudo-Autoregressive Neural Codec Language · 第 7 页 · arXiv:2504.10352v3（2025-08-05）｜Compared to the highly optimized F5-TTS, PALLE matches its robustness, surpasses it in similarity, and is 2× faster in inference…">[E082]</a><a class="printonly ev-core" href="#core-ev-E082">[E082]</a></span></p>
   <h4>作为对比基线的性能锚点与适用边界<span class="scope-badge">不计入正向影响统计</span></h4>
-  <p>F5-TTS 在零样本语音合成评测中已成为重要的性能锚点。VoxCPM2 在 Seed-TTS-Eval 基准上将 F5-TTS（0.3B）作为开源基线之一，报告其 test-EN WER 2.00/SIM 67.0、test-ZH CER 1.53/SIM 76.0 等指标；JoyVoice 同样在 SEED 测试集上将 F5-TTS（32 NFE）作为单说话人基线，记录其 test-zh CER 1.56、test-en WER 1.83 等结果。这些数据为后续模型提供了可比较的参照系。<a class="cite" href="#bib-6">[6]</a><a class="cite" href="#bib-7">[7]</a><span class="ev"><a class="webonly" href="#ev-E110">[E110]</a><a class="printonly" href="https://arxiv.org/pdf/2606.06928v1#page=13">[E110]</a></span><span class="ev"><a class="webonly" href="#ev-E111">[E111]</a><a class="printonly" href="https://arxiv.org/pdf/2606.06928v1#page=13">[E111]</a></span><span class="ev"><a class="webonly" href="#ev-E105">[E105]</a><a class="printonly" href="https://arxiv.org/pdf/2512.19090v1#page=12">[E105]</a></span><span class="ev"><a class="webonly" href="#ev-E106">[E106]</a><a class="printonly" href="https://arxiv.org/pdf/2512.19090v1#page=12">[E106]</a></span></p>
-  <p>Streaming Sequence-to-Sequence Learning 和 Continuous Audio Language Models 在 LibriSpeech 测试中列出 F5-TTS 的对照结果。这里只记录实验比较，评测资源的使用另按具体证据判断。<a class="cite" href="#bib-8">[8]</a><a class="cite" href="#bib-12">[12]</a><span class="ev"><a class="webonly" href="#ev-E067">[E067]</a><a class="printonly" href="https://arxiv.org/pdf/2509.08753v2#page=11">[E067]</a></span><span class="ev"><a class="webonly" href="#ev-E068">[E068]</a><a class="printonly" href="https://arxiv.org/pdf/2509.08753v2#page=11">[E068]</a></span><span class="ev"><a class="webonly" href="#ev-E069">[E069]</a><a class="printonly" href="https://arxiv.org/pdf/2509.08753v2#page=12">[E069]</a></span><span class="ev"><a class="webonly" href="#ev-E062">[E062]</a><a class="printonly" href="https://arxiv.org/pdf/2509.06926v3#page=9">[E062]</a></span><span class="ev"><a class="webonly" href="#ev-E063">[E063]</a><a class="printonly" href="https://arxiv.org/pdf/2509.06926v3#page=9">[E063]</a></span></p>
-  <p>与此同时，F5-TTS 的适用边界也被后续工作明确指认。Streaming Sequence-to-Sequence Learning 指出，F5-TTS 虽能快速生成单个脚本，但其非因果特性要求一次性生成整个音频，导致较高延迟，这限制了其在流式场景中的应用。Continuous Audio Language Models 在 Pocket TTS 实验中报告 F5-TTS 的 WER 为 2.21，并指出其模型规模较大。这些批评性对比共同勾勒出 F5-TTS 在效率与架构灵活性方面的局限。<a class="cite" href="#bib-8">[8]</a><a class="cite" href="#bib-12">[12]</a><span class="ev"><a class="webonly" href="#ev-E074">[E074]</a><a class="printonly" href="https://arxiv.org/pdf/2509.08753v2#page=24">[E074]</a></span><span class="ev"><a class="webonly" href="#ev-E064">[E064]</a><a class="printonly" href="https://arxiv.org/pdf/2509.06926v3#page=20">[E064]</a></span><span class="ev"><a class="webonly" href="#ev-E065">[E065]</a><a class="printonly" href="https://arxiv.org/pdf/2509.06926v3#page=20">[E065]</a></span><span class="ev"><a class="webonly" href="#ev-E066">[E066]</a><a class="printonly" href="https://arxiv.org/pdf/2509.06926v3#page=20">[E066]</a></span></p>
-  <p class="exp-note"><b>独立探索附注（不计入正式统计）　</b>QualiSpeech 的生成模型名单仍需复核。MovieBench 在音频定制实验中将 F5-TTS 用作基线。两篇均属独立探索。 <span class="ev"><a class="webonly" href="#ev-X009">[X009]</a><span class="printonly">[X009]</span></span><span class="ev"><a class="webonly" href="#ev-X010">[X010]</a><span class="printonly">[X010]</span></span><span class="ev"><a class="webonly" href="#ev-X011">[X011]</a><span class="printonly">[X011]</span></span><span class="ev"><a class="webonly" href="#ev-X017">[X017]</a><span class="printonly">[X017]</span></span><span class="ev"><a class="webonly" href="#ev-X018">[X018]</a><span class="printonly">[X018]</span></span><span class="ev"><a class="webonly" href="#ev-X019">[X019]</a><span class="printonly">[X019]</span></span><span class="ev"><a class="webonly" href="#ev-X020">[X020]</a><span class="printonly">[X020]</span></span></p>
+  <p>F5-TTS 在零样本语音合成评测中已成为重要的性能锚点。VoxCPM2 在 Seed-TTS-Eval 基准上将 F5-TTS（0.3B）作为开源基线之一，报告其 test-EN WER 2.00/SIM 67.0、test-ZH CER 1.53/SIM 76.0 等指标<a class="cite" href="#bib-6">[6]</a><span class="ev" id="ref-ev-E110"><a class="webonly ev-muted" href="#ev-E110" title="VoxCPM2 Technical Report · 第 13 页 · arXiv:2606.06928v1（2026-06-05）｜F5-TTS (Chen et al., 2025b) 0.3B ✓ 2.00 67.0 1.53 76.0 8.67 71.3" data-tip="VoxCPM2 Technical Report · 第 13 页 · arXiv:2606.06928v1（2026-06-05）｜F5-TTS (Chen et al., 2025b) 0.3B ✓ 2.00 67.0 1.53 76.0 8.67 71.3">[E110]</a><span class="printonly ev-muted">[E110]</span></span><span class="ev" id="ref-ev-E111"><a class="webonly ev-muted" href="#ev-E111" title="VoxCPM2 Technical Report · 第 13 页 · arXiv:2606.06928v1（2026-06-05）｜We compare V oxCPM2 against a diverse set of representative systems, including strong open-source baselines and recent…" data-tip="VoxCPM2 Technical Report · 第 13 页 · arXiv:2606.06928v1（2026-06-05）｜We compare V oxCPM2 against a diverse set of representative systems, including strong open-source baselines and recent…">[E111]</a><span class="printonly ev-muted">[E111]</span></span>；JoyVoice 同样在 SEED 测试集上将 F5-TTS（32 NFE）作为单说话人基线，记录其 test-zh CER 1.56、test-en WER 1.83 等结果<a class="cite" href="#bib-7">[7]</a><span class="ev" id="ref-ev-E105"><a class="webonly ev-muted" href="#ev-E105" title="JoyVoice · 第 12 页 · arXiv:2512.19090v1（2025-12-22）｜F5-TTS (32 NFE)[3] 1.56 0.741 (0.794) 1.83 0.647 (0.742) 8.67 0.713 (0.762)" data-tip="JoyVoice · 第 12 页 · arXiv:2512.19090v1（2025-12-22）｜F5-TTS (32 NFE)[3] 1.56 0.741 (0.794) 1.83 0.647 (0.742) 8.67 0.713 (0.762)">[E105]</a><span class="printonly ev-muted">[E105]</span></span><span class="ev" id="ref-ev-E106"><a class="webonly ev-muted" href="#ev-E106" title="JoyVoice · 第 12 页 · arXiv:2512.19090v1（2025-12-22）｜Table 3 presents the TTS performance of JoyV oice and several recent models across the SEED test sets." data-tip="JoyVoice · 第 12 页 · arXiv:2512.19090v1（2025-12-22）｜Table 3 presents the TTS performance of JoyV oice and several recent models across the SEED test sets.">[E106]</a><span class="printonly ev-muted">[E106]</span></span>。这些数据为后续模型提供了可比较的参照系。</p>
+  <p>Streaming Sequence-to-Sequence Learning 和 Continuous Audio Language Models 在 LibriSpeech 测试中列出 F5-TTS 的对照结果<a class="cite" href="#bib-8">[8]</a><a class="cite" href="#bib-12">[12]</a><span class="ev" id="ref-ev-E067"><a class="webonly ev-muted" href="#ev-E067" title="Streaming Sequence-to-Sequence Learning · 第 11 页 · arXiv:2509.08753v2（2025-09-29）｜We provide the results in Tables 7 and 8, with comparisons to F5-TTS (Chen et al., 2024b) and CosyV oice3-1.5B (RL) (Du et al.…" data-tip="Streaming Sequence-to-Sequence Learning · 第 11 页 · arXiv:2509.08753v2（2025-09-29）｜We provide the results in Tables 7 and 8, with comparisons to F5-TTS (Chen et al., 2024b) and CosyV oice3-1.5B (RL) (Du et al.…">[E067]</a><span class="printonly ev-muted">[E067]</span></span><span class="ev" id="ref-ev-E068"><a class="webonly ev-muted" href="#ev-E068" title="Streaming Sequence-to-Sequence Learning · 第 11 页 · arXiv:2509.08753v2（2025-09-29）｜Table 7:Results of DSM-TTS trained on public datasets, evaluated on LibriSpeech test-clean." data-tip="Streaming Sequence-to-Sequence Learning · 第 11 页 · arXiv:2509.08753v2（2025-09-29）｜Table 7:Results of DSM-TTS trained on public datasets, evaluated on LibriSpeech test-clean.">[E068]</a><span class="printonly ev-muted">[E068]</span></span><span class="ev" id="ref-ev-E069"><a class="webonly ev-muted" href="#ev-E069" title="Streaming Sequence-to-Sequence Learning · 第 12 页 · arXiv:2509.08753v2（2025-09-29）｜F5-TTS (Chen et al., 2024b) 1.830.71" data-tip="Streaming Sequence-to-Sequence Learning · 第 12 页 · arXiv:2509.08753v2（2025-09-29）｜F5-TTS (Chen et al., 2024b) 1.830.71">[E069]</a><span class="printonly ev-muted">[E069]</span></span><span class="ev" id="ref-ev-E062"><a class="webonly ev-muted" href="#ev-E062" title="Continuous Audio Language Models · 第 9 页 · arXiv:2509.06926v3（2026-01-13）｜We evaluate on the Librispeech test-clean set using the same protocol as F5-TTS (Chen et al., 2025)." data-tip="Continuous Audio Language Models · 第 9 页 · arXiv:2509.06926v3（2026-01-13）｜We evaluate on the Librispeech test-clean set using the same protocol as F5-TTS (Chen et al., 2025).">[E062]</a><span class="printonly ev-muted">[E062]</span></span><span class="ev" id="ref-ev-E063"><a class="webonly ev-muted" href="#ev-E063" title="Continuous Audio Language Models · 第 9 页 · arXiv:2509.06926v3（2026-01-13）｜F5 TTS (NFE=32) (CHEN ET AL., 2025) 336M 2.42 – 0.66 54.7±2.8 2032±18" data-tip="Continuous Audio Language Models · 第 9 页 · arXiv:2509.06926v3（2026-01-13）｜F5 TTS (NFE=32) (CHEN ET AL., 2025) 336M 2.42 – 0.66 54.7±2.8 2032±18">[E063]</a><span class="printonly ev-muted">[E063]</span></span>。这里只记录实验比较，评测资源的使用另按具体证据判断。</p>
+  <p>与此同时，F5-TTS 的适用边界也被后续工作明确指认。Streaming Sequence-to-Sequence Learning 指出，F5-TTS 虽能快速生成单个脚本，但其非因果特性要求一次性生成整个音频，导致较高延迟，这限制了其在流式场景中的应用<a class="cite" href="#bib-8">[8]</a><span class="ev" id="ref-ev-E074"><a class="webonly ev-muted" href="#ev-E074" title="Streaming Sequence-to-Sequence Learning · 第 24 页 · arXiv:2509.08753v2（2025-09-29）｜While the diffusion based approach F5-TTS can generate faster a single script, it suffers from a higher latency, due to its non…" data-tip="Streaming Sequence-to-Sequence Learning · 第 24 页 · arXiv:2509.08753v2（2025-09-29）｜While the diffusion based approach F5-TTS can generate faster a single script, it suffers from a higher latency, due to its non…">[E074]</a><span class="printonly ev-muted">[E074]</span></span>。Continuous Audio Language Models 在 Pocket TTS 实验中报告 F5-TTS 的 WER 为 2.21，并指出其模型规模较大<a class="cite" href="#bib-12">[12]</a><span class="ev" id="ref-ev-E064"><a class="webonly ev-muted" href="#ev-E064" title="Continuous Audio Language Models · 第 20 页 · arXiv:2509.06926v3（2026-01-13）｜We evaluate Pocket TTS on the Librispeech test-clean set following the same protocol as F5-TTS (Chen et al., 2025), with the…" data-tip="Continuous Audio Language Models · 第 20 页 · arXiv:2509.06926v3（2026-01-13）｜We evaluate Pocket TTS on the Librispeech test-clean set following the same protocol as F5-TTS (Chen et al., 2025), with the…">[E064]</a><span class="printonly ev-muted">[E064]</span></span><span class="ev" id="ref-ev-E065"><a class="webonly ev-muted" href="#ev-E065" title="Continuous Audio Language Models · 第 20 页 · arXiv:2509.06926v3（2026-01-13）｜We compare against three baselines: F5-TTS (Chen et al., 2025), DSM (Zeghidour et al., 2025), Chatterbox Turbo3 and Kokoro TTS" data-tip="Continuous Audio Language Models · 第 20 页 · arXiv:2509.06926v3（2026-01-13）｜We compare against three baselines: F5-TTS (Chen et al., 2025), DSM (Zeghidour et al., 2025), Chatterbox Turbo3 and Kokoro TTS">[E065]</a><span class="printonly ev-muted">[E065]</span></span><span class="ev" id="ref-ev-E066"><a class="webonly ev-muted" href="#ev-E066" title="Continuous Audio Language Models · 第 20 页 · arXiv:2509.06926v3（2026-01-13）｜F5-TTS (CHEN ET AL., 2025) 336M 2.211949±27 1946±26" data-tip="Continuous Audio Language Models · 第 20 页 · arXiv:2509.06926v3（2026-01-13）｜F5-TTS (CHEN ET AL., 2025) 336M 2.211949±27 1946±26">[E066]</a><span class="printonly ev-muted">[E066]</span></span>。这些批评性对比共同勾勒出 F5-TTS 在效率与架构灵活性方面的局限。</p>
+  <p class="exp-note"><b>独立探索附注（不计入正式统计）　</b>QualiSpeech 的生成模型名单仍需复核。MovieBench 在音频定制实验中将 F5-TTS 用作基线。两篇均属独立探索。 <span class="ev"><a class="webonly ev-muted" href="#ev-X009">[X009]</a><span class="printonly ev-muted">[X009]</span></span><span class="ev"><a class="webonly ev-muted" href="#ev-X010">[X010]</a><span class="printonly ev-muted">[X010]</span></span><span class="ev"><a class="webonly ev-muted" href="#ev-X011">[X011]</a><span class="printonly ev-muted">[X011]</span></span><span class="ev"><a class="webonly ev-muted" href="#ev-X017">[X017]</a><span class="printonly ev-muted">[X017]</span></span><span class="ev"><a class="webonly ev-muted" href="#ev-X018">[X018]</a><span class="printonly ev-muted">[X018]</span></span><span class="ev"><a class="webonly ev-muted" href="#ev-X019">[X019]</a><span class="printonly ev-muted">[X019]</span></span><span class="ev"><a class="webonly ev-muted" href="#ev-X020">[X020]</a><span class="printonly ev-muted">[X020]</span></span></p>
   <h3 id="work-2">
     <span>2.2　The Hidden Information State model<a class="cite" href="#bib-2">[2]</a>（2009）</span>
     <span class="dir-tag">口语对话系统</span>
   </h3>
   <p>该代表作提出 Hidden Information State 模型，为基于 POMDP 的口语对话管理提供了实用框架，发表于 2009 年，属于口语对话系统方向，被引 567 次。本次抽样 15 篇，全文可读 9 篇，缺全文 6 篇（2011–2020 年，受付费墙或开放获取限制），正向纳入 0 篇，尚未检出明确的方法采用或扩展。</p>
   <h4>概率对话状态跟踪的范式奠基<span class="scope-badge">不计入正向影响统计</span></h4>
-  <p>HIS 模型被后续研究广泛视为概率对话状态跟踪（belief tracking）的奠基性工作。Mrkšić 等在 Neural Belief Tracker 中将其与 Williams 和 Young 的工作并列，作为 belief state 概念的定义来源，强调该状态是系统对对话状态的内部表示，并以概率分布形式供下游对话管理器决策使用。这一引用确立了 HIS 模型在概率跟踪范式中的历史坐标。<a class="cite" href="#bib-13">[13]</a><span class="ev"><a class="webonly" href="#ev-E004">[E004]</a><a class="printonly" href="https://aclanthology.org/P17-1163.pdf#page=1">[E004]</a></span><span class="ev"><a class="webonly" href="#ev-E005">[E005]</a><a class="printonly" href="https://aclanthology.org/P17-1163.pdf#page=2">[E005]</a></span></p>
+  <p>HIS 模型被后续研究广泛视为概率对话状态跟踪（belief tracking）的奠基性工作。Mrkšić 等在 Neural Belief Tracker 中将其与 Williams 和 Young 的工作并列，作为 belief state 概念的定义来源，强调该状态是系统对对话状态的内部表示，并以概率分布形式供下游对话管理器决策使用。这一引用确立了 HIS 模型在概率跟踪范式中的历史坐标。<a class="cite" href="#bib-13">[13]</a><span class="ev" id="ref-ev-E004"><a class="webonly ev-core" href="#ev-E004" title="Neural Belief Tracker · 第 1 页 · 正式版 2017｜The dialogue state tracking (DST) component of an SDS serves to interpret user input and update the belief state, which is the…" data-tip="Neural Belief Tracker · 第 1 页 · 正式版 2017｜The dialogue state tracking (DST) component of an SDS serves to interpret user input and update the belief state, which is the…">[E004]</a><a class="printonly ev-core" href="#core-ev-E004">[E004]</a></span><span class="ev" id="ref-ev-E005"><a class="webonly ev-muted" href="#ev-E005" title="Neural Belief Tracker · 第 2 页 · 正式版 2017｜Models for probabilistic dialogue state tracking, or belief tracking, were introduced as components of spoken dialogue systems in…" data-tip="Neural Belief Tracker · 第 2 页 · 正式版 2017｜Models for probabilistic dialogue state tracking, or belief tracking, were introduced as components of spoken dialogue systems in…">[E005]</a><span class="printonly ev-muted">[E005]</span></span></p>
   <blockquote lang="en">
     <p class="qtext">“The dialogue state tracking (DST) component of an SDS serves to interpret user input and update the belief state, which is the system’s internal representation of the state of the conversation (Young et al., 2010).”</p>
-    <div class="qmeta">文献 [13]，第 1 页 · 正式版 2017 <span class="ev"><a class="webonly" href="#ev-E004">[E004]</a><a class="printonly" href="https://aclanthology.org/P17-1163.pdf#page=1">[E004]</a></span></div>
+    <div class="qmeta">文献 [13]，第 1 页 · 正式版 2017 <span class="ev"><a class="webonly ev-core" href="#ev-E004" title="Neural Belief Tracker · 第 1 页 · 正式版 2017｜The dialogue state tracking (DST) component of an SDS serves to interpret user input and update the belief state, which is the…" data-tip="Neural Belief Tracker · 第 1 页 · 正式版 2017｜The dialogue state tracking (DST) component of an SDS serves to interpret user input and update the belief state, which is the…">[E004]</a><a class="printonly ev-core" href="#core-ev-E004">[E004]</a></span></div>
   </blockquote>
-  <p>在技术细节层面，Gašić 等在 Gaussian Processes for POMDP-Based Dialogue 中回顾了 HIS 系统的信念空间压缩策略：将信念状态启发式映射至更小的摘要空间并离散化为网格，以支持蒙特卡洛控制策略优化。该文同时指出，此优化需要极高的交互样本开销，仍难以直接与人类交互，且摘要空间的强制使用引发最优性问题。这一评价既承认 HIS 的工程可行性，也揭示了其扩展性局限。<a class="cite" href="#bib-14">[14]</a><span class="ev"><a class="webonly" href="#ev-E001">[E001]</a><a class="printonly" href="https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content#page=1">[E001]</a></span><span class="ev"><a class="webonly" href="#ev-E002">[E002]</a><a class="printonly" href="https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content#page=2">[E002]</a></span><span class="ev"><a class="webonly" href="#ev-E190">[E190]</a><a class="printonly" href="https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content#page=2">[E190]</a></span></p>
-  <p>在深度学习方法兴起后，HIS 模型仍作为历史参照被广泛引用。Ni 等在系统综述中将统计方法（含 HIS）与早期规则方法并列，指出其在噪声条件和歧义下表现不佳；Chao 等在 BERT-DST 中引用 HIS 说明 DST 预测的对话状态如何被下游组件用于 API 调用和回复生成；Dušek 等在 E2E NLG 挑战中则将其作为任务导向对话系统属性-值表示和对话行为形式的来源。这些引用均属背景性提及，不计入正向纳入统计。<a class="cite" href="#bib-15">[15]</a><a class="cite" href="#bib-16">[16]</a><a class="cite" href="#bib-17">[17]</a><span class="ev"><a class="webonly" href="#ev-E015">[E015]</a><a class="printonly" href="https://arxiv.org/pdf/2105.04387v5#page=29">[E015]</a></span><span class="ev"><a class="webonly" href="#ev-E016">[E016]</a><a class="printonly" href="https://arxiv.org/pdf/2105.04387v5#page=78">[E016]</a></span><span class="ev"><a class="webonly" href="#ev-E013">[E013]</a><a class="printonly" href="https://arxiv.org/pdf/1907.03040v1#page=1">[E013]</a></span><span class="ev"><a class="webonly" href="#ev-E006">[E006]</a><a class="printonly" href="https://arxiv.org/pdf/1901.07931v3#page=5">[E006]</a></span><span class="ev"><a class="webonly" href="#ev-E007">[E007]</a><a class="printonly" href="https://arxiv.org/pdf/1901.07931v3#page=5">[E007]</a></span></p>
-  <p>HIS 模型还被用于界定传统对话系统的技术边界。Li 等在 Diversity-Promoting Objective Function 中将其列为模板或启发式驱动系统的代表，用以对比数据驱动端到端方法的差异；在 Deep Reinforcement Learning for Dialogue 中则将其作为 POMDP 模型的典型实例，说明该方向广泛采用强化学习训练策略。这些引用共同勾勒出 HIS 模型在概率对话管理发展脉络中的奠基性位置。<a class="cite" href="#bib-18">[18]</a><a class="cite" href="#bib-19">[19]</a><span class="ev"><a class="webonly" href="#ev-E012">[E012]</a><a class="printonly" href="https://aclanthology.org/N16-1014.pdf#page=2">[E012]</a></span><span class="ev"><a class="webonly" href="#ev-E010">[E010]</a><a class="printonly" href="https://aclanthology.org/D16-1127.pdf#page=3">[E010]</a></span><span class="ev"><a class="webonly" href="#ev-E011">[E011]</a><a class="printonly" href="https://aclanthology.org/D16-1127.pdf#page=3">[E011]</a></span></p>
+  <p>在技术细节层面，Gašić 等在 Gaussian Processes for POMDP-Based Dialogue 中回顾了 HIS 系统的信念空间压缩策略：将信念状态启发式映射至更小的摘要空间并离散化为网格，以支持蒙特卡洛控制策略优化。该文同时指出，此优化需要极高的交互样本开销，仍难以直接与人类交互，且摘要空间的强制使用引发最优性问题。这一评价既承认 HIS 的工程可行性，也揭示了其扩展性局限。<a class="cite" href="#bib-14">[14]</a><span class="ev" id="ref-ev-E001"><a class="webonly ev-muted" href="#ev-E001" title="Gaussian Processes for POMDP-Based Dialogue · 第 1 页 · 正式版 2013｜These include the Hidden Information State (HIS) system [6] and the Bayesian Update of Dialogue State (BUDS) system [5]." data-tip="Gaussian Processes for POMDP-Based Dialogue · 第 1 页 · 正式版 2013｜These include the Hidden Information State (HIS) system [6] and the Bayesian Update of Dialogue State (BUDS) system [5].">[E001]</a><span class="printonly ev-muted">[E001]</span></span><span class="ev" id="ref-ev-E002"><a class="webonly ev-muted" href="#ev-E002" title="Gaussian Processes for POMDP-Based Dialogue · 第 2 页 · 正式版 2013｜In the HIS system [6], the belief space is heuristically mapped into a much smaller summary space, which is then discretised into…" data-tip="Gaussian Processes for POMDP-Based Dialogue · 第 2 页 · 正式版 2013｜In the HIS system [6], the belief space is heuristically mapped into a much smaller summary space, which is then discretised into…">[E002]</a><span class="printonly ev-muted">[E002]</span></span><span class="ev" id="ref-ev-E190"><a class="webonly ev-muted" href="#ev-E190" title="Gaussian Processes for POMDP-Based Dialogue · 第 2 页 · 正式版 2013｜This optimisation requires 105 dialogues, which is still too large for the policy to be optimised in direct interaction with…" data-tip="Gaussian Processes for POMDP-Based Dialogue · 第 2 页 · 正式版 2013｜This optimisation requires 105 dialogues, which is still too large for the policy to be optimised in direct interaction with…">[E190]</a><span class="printonly ev-muted">[E190]</span></span></p>
+  <p>在深度学习方法兴起后，HIS 模型仍作为历史参照被广泛引用。Ni 等在系统综述中将统计方法（含 HIS）与早期规则方法并列，指出其在噪声条件和歧义下表现不佳<a class="cite" href="#bib-15">[15]</a><span class="ev" id="ref-ev-E015"><a class="webonly ev-muted" href="#ev-E015" title="Recent advances in deep learning based · 第 29 页 · arXiv:2105.04387v5（2022-03-30）｜Statistical methods (Lee, 2013; Lee and Eskenazi, 2013; Ren et al., 2013; Williams, 2013, 2014) also suffer from noisy conditions…" data-tip="Recent advances in deep learning based · 第 29 页 · arXiv:2105.04387v5（2022-03-30）｜Statistical methods (Lee, 2013; Lee and Eskenazi, 2013; Ren et al., 2013; Williams, 2013, 2014) also suffer from noisy conditions…">[E015]</a><span class="printonly ev-muted">[E015]</span></span><span class="ev" id="ref-ev-E016"><a class="webonly ev-muted" href="#ev-E016" title="Recent advances in deep learning based · 第 78 页 · arXiv:2105.04387v5（2022-03-30）｜Young S, Gaši´c M, Keizer S, Mairesse F, Schatzmann J, Thomson B, Yu K (2010) The hidden information state model: A practical…" data-tip="Recent advances in deep learning based · 第 78 页 · arXiv:2105.04387v5（2022-03-30）｜Young S, Gaši´c M, Keizer S, Mairesse F, Schatzmann J, Thomson B, Yu K (2010) The hidden information state model: A practical…">[E016]</a><span class="printonly ev-muted">[E016]</span></span>；Chao 等在 BERT-DST 中引用 HIS 说明 DST 预测的对话状态如何被下游组件用于 API 调用和回复生成<a class="cite" href="#bib-16">[16]</a><span class="ev" id="ref-ev-E013"><a class="webonly ev-muted" href="#ev-E013" title="BERT-DST · 第 1 页 · arXiv:1907.03040v1（2019-07-05）｜The dialogue states predicted by DST are used by the downstream dialogue management component to produce API calls to a backend…" data-tip="BERT-DST · 第 1 页 · arXiv:1907.03040v1（2019-07-05）｜The dialogue states predicted by DST are used by the downstream dialogue management component to produce API calls to a backend…">[E013]</a><span class="printonly ev-muted">[E013]</span></span>；Dušek 等在 E2E NLG 挑战中则将其作为任务导向对话系统属性-值表示和对话行为形式的来源<a class="cite" href="#bib-17">[17]</a><span class="ev" id="ref-ev-E006"><a class="webonly ev-muted" href="#ev-E006" title="Evaluating the state-of-the-art of End-to-End · 第 5 页 · arXiv:1901.07931v3（2019-07-24）｜restaurant recommendations in our experiments, which, previously, have been widely explored in dialogue systems research, e.g.…" data-tip="Evaluating the state-of-the-art of End-to-End · 第 5 页 · arXiv:1901.07931v3（2019-07-24）｜restaurant recommendations in our experiments, which, previously, have been widely explored in dialogue systems research, e.g.…">[E006]</a><span class="printonly ev-muted">[E006]</span></span><span class="ev" id="ref-ev-E007"><a class="webonly ev-muted" href="#ev-E007" title="Evaluating the state-of-the-art of End-to-End · 第 5 页 · arXiv:1901.07931v3（2019-07-24）｜domain-specific spoken dialogue systems – unordered sets ofattributes (slots) and their values, e.g. (Mairesse et al., 2010…" data-tip="Evaluating the state-of-the-art of End-to-End · 第 5 页 · arXiv:1901.07931v3（2019-07-24）｜domain-specific spoken dialogue systems – unordered sets ofattributes (slots) and their values, e.g. (Mairesse et al., 2010…">[E007]</a><span class="printonly ev-muted">[E007]</span></span>。这些引用均属背景性提及，不计入正向纳入统计。</p>
+  <p>HIS 模型还被用于界定传统对话系统的技术边界。Li 等在 Diversity-Promoting Objective Function 中将其列为模板或启发式驱动系统的代表，用以对比数据驱动端到端方法的差异<a class="cite" href="#bib-18">[18]</a><span class="ev" id="ref-ev-E012"><a class="webonly ev-muted" href="#ev-E012" title="A Diversity-Promoting Objective Function · 第 2 页 · 正式版 2016｜The approach we take here is data-driven and end-to-end. This stands in contrast to conventional dialog systems, which typically…" data-tip="A Diversity-Promoting Objective Function · 第 2 页 · 正式版 2016｜The approach we take here is data-driven and end-to-end. This stands in contrast to conventional dialog systems, which typically…">[E012]</a><span class="printonly ev-muted">[E012]</span></span>；在 Deep Reinforcement Learning for Dialogue 中则将其作为 POMDP 模型的典型实例，说明该方向广泛采用强化学习训练策略<a class="cite" href="#bib-19">[19]</a><span class="ev" id="ref-ev-E010"><a class="webonly ev-muted" href="#ev-E010" title="Deep Reinforcement Learning for Dialogue · 第 3 页 · 正式版 2016｜Efforts include statistical models such as Markov Decision Processes (MDPs) (Levin et al., 1997; Levin et al., 2000; Walker et…" data-tip="Deep Reinforcement Learning for Dialogue · 第 3 页 · 正式版 2016｜Efforts include statistical models such as Markov Decision Processes (MDPs) (Levin et al., 1997; Levin et al., 2000; Walker et…">[E010]</a><span class="printonly ev-muted">[E010]</span></span><span class="ev" id="ref-ev-E011"><a class="webonly ev-muted" href="#ev-E011" title="Deep Reinforcement Learning for Dialogue · 第 3 页 · 正式版 2016｜This dialogue literature thus widely applies reinforcement learning (Walker, 2000; Schatzmann et al., 2006; Gasic et al., 2013b…" data-tip="Deep Reinforcement Learning for Dialogue · 第 3 页 · 正式版 2016｜This dialogue literature thus widely applies reinforcement learning (Walker, 2000; Schatzmann et al., 2006; Gasic et al., 2013b…">[E011]</a><span class="printonly ev-muted">[E011]</span></span>。这些引用共同勾勒出 HIS 模型在概率对话管理发展脉络中的奠基性位置。</p>
   <h3 id="work-3">
     <span>2.3　LGESQL<a class="cite" href="#bib-3">[3]</a>（2021）</span>
     <span class="dir-tag">自然语言理解与评测</span>
   </h3>
   <p>LGESQL（2021）提出线图增强的文本到 SQL 解析模型，通过混合局部与非局部关系改进图编码器，是自然语言理解与评测方向的重要方法，被引 277 次。本次抽样 15 篇，全文可读 12 篇，缺全文 3 篇（2023–2024 年，受开放获取限制），正向纳入 2 篇。其余 10 篇可读全文因仅作背景引用或基线比较而未计入正向纳入。</p>
   <h4>图编码器范式的组件级复用</h4>
-  <p>STAR 以表现优异为由选用 LGESQL 作为基础模型，将历史与当前话语拼接后输入，以处理多轮对话。原文能够确认输入方式的调整，无法据此断定图编码器经过改造。<a class="cite" href="#bib-20">[20]</a><span class="ev"><a class="webonly" href="#ev-E043">[E043]</a><a class="printonly" href="https://aclanthology.org/2022.findings-emnlp.89.pdf#page=7">[E043]</a></span><span class="ev"><a class="webonly" href="#ev-E044">[E044]</a><a class="printonly" href="https://aclanthology.org/2022.findings-emnlp.89.pdf#page=12">[E044]</a></span><span class="ev"><a class="webonly" href="#ev-E045">[E045]</a><a class="printonly" href="https://aclanthology.org/2022.findings-emnlp.89.pdf#page=12">[E045]</a></span></p>
+  <p>STAR 以表现优异为由选用 LGESQL 作为基础模型，将历史与当前话语拼接后输入，以处理多轮对话。原文能够确认输入方式的调整，无法据此断定图编码器经过改造。<a class="cite" href="#bib-20">[20]</a><span class="ev" id="ref-ev-E043"><a class="webonly ev-core" href="#ev-E043" title="STAR · 第 7 页 · 正式版 2022｜In the experiments, we choose LGESQL (Cao et al., 2021) as our base model given its superior performance." data-tip="STAR · 第 7 页 · 正式版 2022｜In the experiments, we choose LGESQL (Cao et al., 2021) as our base model given its superior performance.">[E043]</a><a class="printonly ev-core" href="#core-ev-E043">[E043]</a></span><span class="ev" id="ref-ev-E044"><a class="webonly ev-core" href="#ev-E044" title="STAR · 第 12 页 · 正式版 2022｜We use LGESQL as our downstream model. For a fair comparison, all LGESQL experiments are trained for 100 epoch." data-tip="STAR · 第 12 页 · 正式版 2022｜We use LGESQL as our downstream model. For a fair comparison, all LGESQL experiments are trained for 100 epoch.">[E044]</a><a class="printonly ev-core" href="#core-ev-E044">[E044]</a></span><span class="ev" id="ref-ev-E045"><a class="webonly ev-core" href="#ev-E045" title="STAR · 第 12 页 · 正式版 2022｜Other hyperparameters are the same as in (Cao et al., 2021)." data-tip="STAR · 第 12 页 · 正式版 2022｜Other hyperparameters are the same as in (Cao et al., 2021).">[E045]</a><a class="printonly ev-core" href="#core-ev-E045">[E045]</a></span></p>
   <blockquote lang="en">
     <p class="qtext">“In the experiments, we choose LGESQL (Cao et al., 2021) as our base model given its superior performance. Since LGESQL is originally developed for single-turn setting, we extend LGESQL to contextdependent setting by taking as input the concatenation of historical and current utterances.”</p>
-    <div class="qmeta">文献 [20]，第 7 页 · 正式版 2022 <span class="ev"><a class="webonly" href="#ev-E043">[E043]</a><a class="printonly" href="https://aclanthology.org/2022.findings-emnlp.89.pdf#page=7">[E043]</a></span></div>
+    <div class="qmeta">文献 [20]，第 7 页 · 正式版 2022 <span class="ev"><a class="webonly ev-core" href="#ev-E043" title="STAR · 第 7 页 · 正式版 2022｜In the experiments, we choose LGESQL (Cao et al., 2021) as our base model given its superior performance." data-tip="STAR · 第 7 页 · 正式版 2022｜In the experiments, we choose LGESQL (Cao et al., 2021) as our base model given its superior performance.">[E043]</a><a class="printonly ev-core" href="#core-ev-E043">[E043]</a></span></div>
   </blockquote>
-  <p>除架构复用外，LGESQL 的超参数配置也被后续工作直接沿用。Semantic Enhanced Text-to-SQL Parsing 在设置解码器时，参照 LGESQL 将隐藏状态、动作嵌入和节点类型嵌入的维度分别设为 512、128 和 128。这种配置层面的沿用表明 LGESQL 不仅作为方法被采纳，其工程细节也构成了后续研究的默认设定，但仅参照超参数或维度配置，尚不足以确认完整模型采用。<a class="cite" href="#bib-21">[21]</a><span class="ev"><a class="webonly" href="#ev-E034">[E034]</a><a class="printonly" href="https://arxiv.org/pdf/2208.03903v1#page=5">[E034]</a></span></p>
+  <p>除架构复用外，LGESQL 的超参数配置也被后续工作直接沿用。Semantic Enhanced Text-to-SQL Parsing 在设置解码器时，参照 LGESQL 将隐藏状态、动作嵌入和节点类型嵌入的维度分别设为 512、128 和 128。这种配置层面的沿用表明 LGESQL 不仅作为方法被采纳，其工程细节也构成了后续研究的默认设定，但仅参照超参数或维度配置，尚不足以确认完整模型采用。<a class="cite" href="#bib-21">[21]</a><span class="ev" id="ref-ev-E034"><a class="webonly ev-core" href="#ev-E034" title="Semantic Enhanced Text-to-SQL Parsing · 第 5 页 · arXiv:2208.03903v1（2022-08-08）｜the decoder part, following the previous work [4], the dimension of hidden state, action embedding, and node type embedding size…" data-tip="Semantic Enhanced Text-to-SQL Parsing · 第 5 页 · arXiv:2208.03903v1（2022-08-08）｜the decoder part, following the previous work [4], the dimension of hidden state, action embedding, and node type embedding size…">[E034]</a><a class="printonly ev-core" href="#core-ev-E034">[E034]</a></span></p>
   <blockquote lang="en">
     <p class="qtext">“the decoder part, following the previous work [4], the dimension of hidden state, action embedding, and node type embedding size is set to 512, 128, and 128 respectively.”</p>
-    <div class="qmeta">文献 [21]，第 5 页 · arXiv:2208.03903v1（2022-08-08） <span class="ev"><a class="webonly" href="#ev-E034">[E034]</a><a class="printonly" href="https://arxiv.org/pdf/2208.03903v1#page=5">[E034]</a></span></div>
+    <div class="qmeta">文献 [21]，第 5 页 · arXiv:2208.03903v1（2022-08-08） <span class="ev"><a class="webonly ev-core" href="#ev-E034" title="Semantic Enhanced Text-to-SQL Parsing · 第 5 页 · arXiv:2208.03903v1（2022-08-08）｜the decoder part, following the previous work [4], the dimension of hidden state, action embedding, and node type embedding size…" data-tip="Semantic Enhanced Text-to-SQL Parsing · 第 5 页 · arXiv:2208.03903v1（2022-08-08）｜the decoder part, following the previous work [4], the dimension of hidden state, action embedding, and node type embedding size…">[E034]</a><a class="printonly ev-core" href="#core-ev-E034">[E034]</a></span></div>
   </blockquote>
   <h4>评测基准中的基线固化与适用性讨论<span class="scope-badge">不计入正向影响统计</span></h4>
-  <p>在 Spider 系列基准中，LGESQL 已成为衡量新方法的固定基线。RESDSQL 在 Spider 开发集与测试集，以及 Spider-DK、Spider-Syn、Spider-Realistic 等鲁棒性变体上，均将 LGESQL + ELECTRA 作为非 seq2seq 基线进行对比，并额外纳入 LGESQL + ELECTRA + SUN 的组合。S2SQL 同样将 LGESQL + ELECTRA 作为基线，报告其开发集准确率 75.1%、隐藏测试集 72.0%，并指出 LGESQL 是 Spider 排行榜上的先前 SOTA。这些引用均基于已发表结果，未对 LGESQL 进行复现或修改，体现了其作为评测基准的固化角色。<a class="cite" href="#bib-22">[22]</a><a class="cite" href="#bib-23">[23]</a><span class="ev"><a class="webonly" href="#ev-E037">[E037]</a><a class="printonly" href="https://arxiv.org/pdf/2302.05965v3#page=6">[E037]</a></span><span class="ev"><a class="webonly" href="#ev-E038">[E038]</a><a class="printonly" href="https://arxiv.org/pdf/2302.05965v3#page=7">[E038]</a></span><span class="ev"><a class="webonly" href="#ev-E039">[E039]</a><a class="printonly" href="https://arxiv.org/pdf/2302.05965v3#page=7">[E039]</a></span><span class="ev"><a class="webonly" href="#ev-E018">[E018]</a><a class="printonly" href="https://aclanthology.org/2022.findings-acl.99.pdf#page=4">[E018]</a></span><span class="ev"><a class="webonly" href="#ev-E019">[E019]</a><a class="printonly" href="https://aclanthology.org/2022.findings-acl.99.pdf#page=4">[E019]</a></span><span class="ev"><a class="webonly" href="#ev-E020">[E020]</a><a class="printonly" href="https://aclanthology.org/2022.findings-acl.99.pdf#page=4">[E020]</a></span></p>
-  <p>除数值对比外，LGESQL 还被用于定性分析。S2SQL 在案例研究中将自身生成的 SQL 与 LGESQL 输出逐例比较，指出在依赖句法结构的问题理解上，S2SQL 表现更优。这种定性对比进一步强化了 LGESQL 作为参照系的地位，但其适用性也受到质疑：A comprehensive evaluation of ChatGPT&#39;s 因采用执行准确率评估，明确排除 LGESQL 等仅生成 SQL 骨架而不生成具体值的模型，凸显了 LGESQL 在评估范式转变中的局限。<a class="cite" href="#bib-23">[23]</a><a class="cite" href="#bib-24">[24]</a><span class="ev"><a class="webonly" href="#ev-E021">[E021]</a><a class="printonly" href="https://aclanthology.org/2022.findings-acl.99.pdf#page=5">[E021]</a></span><span class="ev"><a class="webonly" href="#ev-E022">[E022]</a><a class="printonly" href="https://aclanthology.org/2022.findings-acl.99.pdf#page=5">[E022]</a></span><span class="ev"><a class="webonly" href="#ev-E035">[E035]</a><a class="printonly" href="https://arxiv.org/pdf/2303.13547v1#page=3">[E035]</a></span></p>
-  <p>这些段落仅作背景介绍或基线比较。STAR 的基础模型采用及 Semantic Enhanced Text-to-SQL Parsing 的配置沿用另有原文支持，两篇仍按各自的使用证据纳入。<a class="cite" href="#bib-21">[21]</a><a class="cite" href="#bib-25">[25]</a><a class="cite" href="#bib-23">[23]</a><a class="cite" href="#bib-20">[20]</a><a class="cite" href="#bib-22">[22]</a><a class="cite" href="#bib-24">[24]</a><a class="cite" href="#bib-26">[26]</a><a class="cite" href="#bib-27">[27]</a><a class="cite" href="#bib-28">[28]</a><span class="ev"><a class="webonly" href="#ev-E028">[E028]</a><a class="printonly" href="https://arxiv.org/pdf/2208.03903v1#page=5">[E028]</a></span><span class="ev"><a class="webonly" href="#ev-E026">[E026]</a><a class="printonly" href="https://aclanthology.org/2022.findings-acl.236.pdf#page=2">[E026]</a></span><span class="ev"><a class="webonly" href="#ev-E017">[E017]</a><a class="printonly" href="https://aclanthology.org/2022.findings-acl.99.pdf#page=1">[E017]</a></span><span class="ev"><a class="webonly" href="#ev-E023">[E023]</a><a class="printonly" href="https://aclanthology.org/2022.findings-acl.99.pdf#page=5">[E023]</a></span><span class="ev"><a class="webonly" href="#ev-E046">[E046]</a><a class="printonly" href="https://aclanthology.org/2022.findings-emnlp.89.pdf#page=6">[E046]</a></span><span class="ev"><a class="webonly" href="#ev-E049">[E049]</a><a class="printonly" href="https://aclanthology.org/2022.findings-emnlp.89.pdf#page=9">[E049]</a></span><span class="ev"><a class="webonly" href="#ev-E040">[E040]</a><a class="printonly" href="https://arxiv.org/pdf/2302.05965v3#page=6">[E040]</a></span><span class="ev"><a class="webonly" href="#ev-E036">[E036]</a><a class="printonly" href="https://arxiv.org/pdf/2303.13547v1#page=5">[E036]</a></span></p>
+  <p>在 Spider 系列基准中，LGESQL 已成为衡量新方法的固定基线。RESDSQL 在 Spider 开发集与测试集，以及 Spider-DK、Spider-Syn、Spider-Realistic 等鲁棒性变体上，均将 LGESQL + ELECTRA 作为非 seq2seq 基线进行对比，并额外纳入 LGESQL + ELECTRA + SUN 的组合<a class="cite" href="#bib-22">[22]</a><span class="ev" id="ref-ev-E037"><a class="webonly ev-muted" href="#ev-E037" title="RESDSQL · 第 6 页 · arXiv:2302.05965v3（2023-04-10）｜LGESQL + ELECTRA (Cao et al. 2021) 75.1 - 72.0" data-tip="RESDSQL · 第 6 页 · arXiv:2302.05965v3（2023-04-10）｜LGESQL + ELECTRA (Cao et al. 2021) 75.1 - 72.0">[E037]</a><span class="printonly ev-muted">[E037]</span></span><span class="ev" id="ref-ev-E038"><a class="webonly ev-muted" href="#ev-E038" title="RESDSQL · 第 7 页 · arXiv:2302.05965v3（2023-04-10）｜LGESQL + ELECTRA (Cao et al. 2021) 48.4 - 64.6 - 69.2" data-tip="RESDSQL · 第 7 页 · arXiv:2302.05965v3（2023-04-10）｜LGESQL + ELECTRA (Cao et al. 2021) 48.4 - 64.6 - 69.2">[E038]</a><span class="printonly ev-muted">[E038]</span></span><span class="ev" id="ref-ev-E039"><a class="webonly ev-muted" href="#ev-E039" title="RESDSQL · 第 7 页 · arXiv:2302.05965v3（2023-04-10）｜LGESQL + ELECTRA + SUN (Qin et al. 2022) 52.7 - 66.9 - 70.9" data-tip="RESDSQL · 第 7 页 · arXiv:2302.05965v3（2023-04-10）｜LGESQL + ELECTRA + SUN (Qin et al. 2022) 52.7 - 66.9 - 70.9">[E039]</a><span class="printonly ev-muted">[E039]</span></span>。S2SQL 同样将 LGESQL + ELECTRA 作为基线，报告其开发集准确率 75.1%、隐藏测试集 72.0%，并指出 LGESQL 是 Spider 排行榜上的先前 SOTA<a class="cite" href="#bib-23">[23]</a><span class="ev" id="ref-ev-E018"><a class="webonly ev-muted" href="#ev-E018" title="S2SQL · 第 4 页 · 正式版 2022｜hanced Text-to-SQL model to mine the under-lying relational features without constructing metapaths." data-tip="S2SQL · 第 4 页 · 正式版 2022｜hanced Text-to-SQL model to mine the under-lying relational features without constructing metapaths.">[E018]</a><span class="printonly ev-muted">[E018]</span></span><span class="ev" id="ref-ev-E019"><a class="webonly ev-muted" href="#ev-E019" title="S2SQL · 第 4 页 · 正式版 2022｜LGESQL + ELECTRA (Cao et al., 2021) 75.1 72.0" data-tip="S2SQL · 第 4 页 · 正式版 2022｜LGESQL + ELECTRA (Cao et al., 2021) 75.1 72.0">[E019]</a><span class="printonly ev-muted">[E019]</span></span><span class="ev" id="ref-ev-E020"><a class="webonly ev-core" href="#ev-E020" title="S2SQL · 第 4 页 · 正式版 2022｜the accuracy of the SOTA model LGESQL + ELECTRA is 72.0% on the hidden test set, and 75.1% on the development set, while S 2SQL +…" data-tip="S2SQL · 第 4 页 · 正式版 2022｜the accuracy of the SOTA model LGESQL + ELECTRA is 72.0% on the hidden test set, and 75.1% on the development set, while S 2SQL +…">[E020]</a><a class="printonly ev-core" href="#core-ev-E020">[E020]</a></span>。这些引用均基于已发表结果，未对 LGESQL 进行复现或修改，体现了其作为评测基准的固化角色。</p>
+  <p>除数值对比外，LGESQL 还被用于定性分析。S2SQL 在案例研究中将自身生成的 SQL 与 LGESQL 输出逐例比较，指出在依赖句法结构的问题理解上，S2SQL 表现更优<a class="cite" href="#bib-23">[23]</a><span class="ev" id="ref-ev-E021"><a class="webonly ev-muted" href="#ev-E021" title="S2SQL · 第 5 页 · 正式版 2022｜In Table 4, we compare the SQL queries generated by our S 2SQL model with those created by the baseline model LGESQL." data-tip="S2SQL · 第 5 页 · 正式版 2022｜In Table 4, we compare the SQL queries generated by our S 2SQL model with those created by the baseline model LGESQL.">[E021]</a><span class="printonly ev-muted">[E021]</span></span><span class="ev" id="ref-ev-E022"><a class="webonly ev-muted" href="#ev-E022" title="S2SQL · 第 5 页 · 正式版 2022｜Table 4: Case study: some comparisons with baseline (LGESQL) show that S 2SQL can generate more accurate SQL, where syntax column…" data-tip="S2SQL · 第 5 页 · 正式版 2022｜Table 4: Case study: some comparisons with baseline (LGESQL) show that S 2SQL can generate more accurate SQL, where syntax column…">[E022]</a><span class="printonly ev-muted">[E022]</span></span>。这种定性对比进一步强化了 LGESQL 作为参照系的地位，但其适用性也受到质疑：A comprehensive evaluation of ChatGPT&#39;s 因采用执行准确率评估，明确排除 LGESQL 等仅生成 SQL 骨架而不生成具体值的模型，凸显了 LGESQL 在评估范式转变中的局限<a class="cite" href="#bib-24">[24]</a><span class="ev" id="ref-ev-E035"><a class="webonly ev-muted" href="#ev-E035" title="A comprehensive evaluation of ChatGPT&#39;s · 第 3 页 · arXiv:2303.13547v1（2023-03-12）｜Due to our exclusive reliance on execution-based evaluation, we did not employ baselines such as RatSQL (Wang et al., 2019) and…" data-tip="A comprehensive evaluation of ChatGPT&#39;s · 第 3 页 · arXiv:2303.13547v1（2023-03-12）｜Due to our exclusive reliance on execution-based evaluation, we did not employ baselines such as RatSQL (Wang et al., 2019) and…">[E035]</a><span class="printonly ev-muted">[E035]</span></span>。</p>
+  <p>这些段落仅作背景介绍或基线比较。STAR 的基础模型采用及 Semantic Enhanced Text-to-SQL Parsing 的配置沿用另有原文支持，两篇仍按各自的使用证据纳入<a class="cite" href="#bib-21">[21]</a><a class="cite" href="#bib-20">[20]</a><span class="ev" id="ref-ev-E028"><a class="webonly ev-muted" href="#ev-E028" title="Semantic Enhanced Text-to-SQL Parsing · 第 5 页 · arXiv:2208.03903v1（2022-08-08）｜LGESQL + GloVe [4] 67.6 39.2 40.5" data-tip="Semantic Enhanced Text-to-SQL Parsing · 第 5 页 · arXiv:2208.03903v1（2022-08-08）｜LGESQL + GloVe [4] 67.6 39.2 40.5">[E028]</a><span class="printonly ev-muted">[E028]</span></span><span class="ev" id="ref-ev-E046"><a class="webonly ev-muted" href="#ev-E046" title="STAR · 第 6 页 · 正式版 2022｜LGESQL 52.4 - 31.3 - 41.2 - 15.0" data-tip="STAR · 第 6 页 · 正式版 2022｜LGESQL 52.4 - 31.3 - 41.2 - 15.0">[E046]</a><span class="printonly ev-muted">[E046]</span></span><span class="ev" id="ref-ev-E049"><a class="webonly ev-muted" href="#ev-E049" title="STAR · 第 9 页 · 正式版 2022｜based parser, e.g., RAT-SQL (Wang et al., 2020), LGESQL (Cao et al., 2021), S 2SQL (Hui et al., 2022), and the T5-based parser…" data-tip="STAR · 第 9 页 · 正式版 2022｜based parser, e.g., RAT-SQL (Wang et al., 2020), LGESQL (Cao et al., 2021), S 2SQL (Hui et al., 2022), and the T5-based parser…">[E049]</a><span class="printonly ev-muted">[E049]</span></span>。<a class="cite" href="#bib-25">[25]</a><a class="cite" href="#bib-23">[23]</a><a class="cite" href="#bib-22">[22]</a><a class="cite" href="#bib-24">[24]</a><a class="cite" href="#bib-26">[26]</a><a class="cite" href="#bib-27">[27]</a><a class="cite" href="#bib-28">[28]</a><span class="ev" id="ref-ev-E026"><a class="webonly ev-muted" href="#ev-E026" title="HIE-SQL · 第 2 页 · 正式版 2022｜Cao et al. (2021) further integrate non-local and local features via taking advantage of both schema-linking graph and its…" data-tip="HIE-SQL · 第 2 页 · 正式版 2022｜Cao et al. (2021) further integrate non-local and local features via taking advantage of both schema-linking graph and its…">[E026]</a><span class="printonly ev-muted">[E026]</span></span><span class="ev" id="ref-ev-E017"><a class="webonly ev-muted" href="#ev-E017" title="S2SQL · 第 1 页 · 正式版 2022｜many state-of-the-art models have been further de-veloped (Chen et al., 2021; Cao et al., 2021)." data-tip="S2SQL · 第 1 页 · 正式版 2022｜many state-of-the-art models have been further de-veloped (Chen et al., 2021; Cao et al., 2021).">[E017]</a><span class="printonly ev-muted">[E017]</span></span><span class="ev" id="ref-ev-E023"><a class="webonly ev-muted" href="#ev-E023" title="S2SQL · 第 5 页 · 正式版 2022｜The most recent approaches (Wang et al., 2020; Cao et al., 2021) achieved the best performance through relation-aware transformer." data-tip="S2SQL · 第 5 页 · 正式版 2022｜The most recent approaches (Wang et al., 2020; Cao et al., 2021) achieved the best performance through relation-aware transformer.">[E023]</a><span class="printonly ev-muted">[E023]</span></span><span class="ev" id="ref-ev-E040"><a class="webonly ev-muted" href="#ev-E040" title="RESDSQL · 第 6 页 · arXiv:2302.05965v3（2023-04-10）｜The input is one or more heterogeneous graphs (Wang et al. 2020a; Hui et al. 2022; Cao et al. 2021; Cai et al. 2021), where a…" data-tip="RESDSQL · 第 6 页 · arXiv:2302.05965v3（2023-04-10）｜The input is one or more heterogeneous graphs (Wang et al. 2020a; Hui et al. 2022; Cao et al. 2021; Cai et al. 2021), where a…">[E040]</a><span class="printonly ev-muted">[E040]</span></span><span class="ev" id="ref-ev-E036"><a class="webonly ev-muted" href="#ev-E036" title="A comprehensive evaluation of ChatGPT&#39;s · 第 5 页 · arXiv:2303.13547v1（2023-03-12）｜On the classic Spider dataset (Yu et al., 2018), many classic works such as RatSQL (Wang et al., 2019) and LGESQL (Cao et al.…" data-tip="A comprehensive evaluation of ChatGPT&#39;s · 第 5 页 · arXiv:2303.13547v1（2023-03-12）｜On the classic Spider dataset (Yu et al., 2018), many classic works such as RatSQL (Wang et al., 2019) and LGESQL (Cao et al.…">[E036]</a><span class="printonly ev-muted">[E036]</span></span></p>
 
   <!-- ==================== 4. 知名学者共同署名与开源生态传播 ==================== -->
   <h2>3　知名学者共同署名与开源生态传播</h2>
@@ -1134,10 +1241,10 @@
     <table>
       <thead>
         <tr>
-          <th style="width:31%">施引论文及实读版本</th>
-          <th style="width:17%">关联代表作</th>
-          <th style="width:18%">共同作者</th>
-          <th style="width:20%">当期学术荣誉</th>
+          <th style="width:29%">施引论文及实读版本</th>
+          <th style="width:16%">关联代表作</th>
+          <th style="width:17%">共同作者</th>
+          <th style="width:24%">当期学术荣誉</th>
           <th style="width:14%">引用行为</th>
         </tr>
       </thead>
@@ -1146,14 +1253,14 @@
           <td>SpeechLLM-as-Judges<a class="cite" href="#bib-10">[10]</a><br><small>正式版 2026</small></td>
           <td>F5-TTS</td>
           <td>Jinyu Li</td>
-          <td>IEEE Fellow（2025）<br><span class="ev"><a class="webonly" href="#ev-E133">[E133]</a><a class="printonly" href="https://aclanthology.org/2026.acl-long.349.pdf#page=1">[E133]</a></span><span class="ev"><a class="webonly" href="#ev-E172">[E172]</a><a class="printonly" href="https://aclanthology.org/2026.acl-long.349.pdf">[E172]</a></span><span class="ev"><a class="webonly" href="#ev-E188">[E188]</a><a class="printonly" href="https://www.microsoft.com/en-us/research/people/jinyli/">[E188]</a></span></td>
+          <td>IEEE Fellow（2025）<br><span class="ev" id="ref-ev-E133"><a class="webonly ev-core" href="#ev-E133" title="Jinyu Li · SpeechLLM-as-Judges [10] · 首页署名核验（第 1 页）｜Zhang1 Shiwan Zhao1 Jinyu Li2† Jiaming Zhou1 Haoqin Sun1 Yan Lu2 Yong Qin1† 1College of Computer Science, Nankai…" data-tip="Jinyu Li · SpeechLLM-as-Judges [10] · 首页署名核验（第 1 页）｜Zhang1 Shiwan Zhao1 Jinyu Li2† Jiaming Zhou1 Haoqin Sun1 Yan Lu2 Yong Qin1† 1College of Computer Science, Nankai…">[E133]</a><a class="printonly ev-core" href="#core-ev-E133">[E133]</a></span><span class="ev" id="ref-ev-E172"><a class="webonly ev-core" href="#ev-E172" title="Jinyu Li · SpeechLLM-as-Judges [10] · 版本日期核验（arXiv:2510.14664）｜version=ver:W7166804802:2026 date_range=2026-07-02..2026-07-07 basis=proceedings_month" data-tip="Jinyu Li · SpeechLLM-as-Judges [10] · 版本日期核验（arXiv:2510.14664）｜version=ver:W7166804802:2026 date_range=2026-07-02..2026-07-07 basis=proceedings_month">[E172]</a><a class="printonly ev-core" href="#core-ev-E172">[E172]</a></span><span class="ev" id="ref-ev-E188"><a class="webonly ev-core" href="#ev-E188" title="Jinyu Li · SpeechLLM-as-Judges [10] · 权威名录核源（microsoft.com）｜Dr. Li is an IEEE Fellow, for contributions to deep-learning-based speech technology innovation and commercialization." data-tip="Jinyu Li · SpeechLLM-as-Judges [10] · 权威名录核源（microsoft.com）｜Dr. Li is an IEEE Fellow, for contributions to deep-learning-based speech technology innovation and commercialization.">[E188]</a><a class="printonly ev-core" href="#core-ev-E188">[E188]</a></span></td>
           <td>数据构建复用</td>
         </tr>
         <tr>
           <td>CapSpeech<a class="cite" href="#bib-4">[4]</a><br><small>arXiv:2506.02863v2（2025-09-26）</small></td>
           <td>F5-TTS</td>
           <td>Shrikanth Narayanan</td>
-          <td>ISCA Fellow（2016）<br><span class="ev"><a class="webonly" href="#ev-E132">[E132]</a><a class="printonly" href="https://arxiv.org/pdf/2506.02863v2#page=1">[E132]</a></span><span class="ev"><a class="webonly" href="#ev-E171">[E171]</a><a class="printonly" href="https://arxiv.org/pdf/2506.02863v2">[E171]</a></span><span class="ev"><a class="webonly" href="#ev-E187">[E187]</a><a class="printonly" href="https://isca-speech.org/ISCA-Fellow-Program">[E187]</a></span></td>
+          <td>ISCA Fellow（2016）<br><span class="ev" id="ref-ev-E132"><a class="webonly ev-core" href="#ev-E132" title="Shrikanth Narayanan · CapSpeech [4] · 首页署名核验（第 1 页）｜llalba, Zengyi Qin, Shrikanth Narayanan,Fellow, IEEE, Mounya Elhiali,Senior Member, IEEEand Najim Dehak,Senior Member…" data-tip="Shrikanth Narayanan · CapSpeech [4] · 首页署名核验（第 1 页）｜llalba, Zengyi Qin, Shrikanth Narayanan,Fellow, IEEE, Mounya Elhiali,Senior Member, IEEEand Najim Dehak,Senior Member…">[E132]</a><a class="printonly ev-core" href="#core-ev-E132">[E132]</a></span><span class="ev" id="ref-ev-E171"><a class="webonly ev-core" href="#ev-E171" title="Shrikanth Narayanan · CapSpeech [4] · 版本日期核验（arXiv:2506.02863）｜version=arXiv:2506.02863v2 date_range=2025-09-26..2025-09-26 basis=submission_history" data-tip="Shrikanth Narayanan · CapSpeech [4] · 版本日期核验（arXiv:2506.02863）｜version=arXiv:2506.02863v2 date_range=2025-09-26..2025-09-26 basis=submission_history">[E171]</a><a class="printonly ev-core" href="#core-ev-E171">[E171]</a></span><span class="ev" id="ref-ev-E187"><a class="webonly ev-core" href="#ev-E187" title="Shrikanth Narayanan · CapSpeech [4] · 权威名录核源（isca-speech.org）｜Narayanan Shrikanth 2016 For contributions to speech communication science and technologies and their human-centered…" data-tip="Shrikanth Narayanan · CapSpeech [4] · 权威名录核源（isca-speech.org）｜Narayanan Shrikanth 2016 For contributions to speech communication science and technologies and their human-centered…">[E187]</a><a class="printonly ev-core" href="#core-ev-E187">[E187]</a></span></td>
           <td>架构扩展</td>
         </tr>
       </tbody>
@@ -1278,7 +1385,7 @@
         </tr>
         <tr>
           <td><b>评价对象与角色盲审纠偏</b></td>
-          <td class="left">在《S2SQL》中核查“the SOTA model LGESQL + ELECTRA”的精确语法主语，确认其指向 LGESQL + ELECTRA</td>
+          <td class="left">在《S2SQL》中核查“the SOTA model LGESQL + ELECTRA”的精确语法主语，确认其指向 LGESQL + ELECTRA <span class="ev"><a class="webonly ev-core" href="#ev-E020" title="S2SQL · 第 4 页 · 正式版 2022｜the accuracy of the SOTA model LGESQL + ELECTRA is 72.0% on the hidden test set, and 75.1% on the development set, while S 2SQL +…" data-tip="S2SQL · 第 4 页 · 正式版 2022｜the accuracy of the SOTA model LGESQL + ELECTRA is 72.0% on the hidden test set, and 75.1% on the development set, while S 2SQL +…">[E020]</a><a class="printonly ev-core" href="#core-ev-E020">[E020]</a></span></td>
           <td class="left">共对 16 条关键主张执行去偏复核并校正 6 条，将该条收束为“基线对比 / 中性陈述”</td>
         </tr>
         <tr>
@@ -1333,7 +1440,382 @@
   <p class="entry" id="bib-26"><span>[26]</span>Tengjun Jin, Yuxuan Zhu, Daniel D. Kang. ELT-Bench: An End-to-End Benchmark for Evaluating AI Agents on ELT Pipelines. 2025. <a href="https://doi.org/10.14778/3773749.3773750">DOI 10.14778/3773749.3773750</a></p>
   <p class="entry" id="bib-27"><span>[27]</span>Jinqing Lian, Xinyi Liu, Yingxia Shao, et al. ChatBI: Towards Natural Language to Complex Business Intelligence SQL. 2024. <a href="https://doi.org/10.48550/arxiv.2405.00527">DOI 10.48550/arxiv.2405.00527</a></p>
   <p class="entry" id="bib-28"><span>[28]</span>Yongwei Zhou, Junwei Bao, Chaoqun Duan, et al. UniRPG: Unified Discrete Reasoning over Table and Text as Program Generation. 2022. <a href="https://doi.org/10.18653/v1/2022.emnlp-main.508">DOI 10.18653/v1/2022.emnlp-main.508</a></p>
-  <p class="note">资料说明：参考文献年份依据学术索引收录记录，正文英文引文页码与版本依据实际核读全文。分档归类与统计计数严格沿用冻结实验裁决结果。<a class="webonly" href="#records">查阅完整调查记录与原文证据索引</a></p>
+  <p class="note">资料说明：参考文献年份依据学术索引收录记录，正文英文引文页码与版本依据实际核读全文；正文 [E###] 编号与同源 report.html、evidence_table.csv 严格一一对应（核心证据可于本 PDF 文末速查附录离线跳转查阅，完整 233 条原子证据见同源 HTML 与 CSV）。分档归类与统计计数严格沿用冻结实验裁决结果。<a class="webonly" href="#records">查阅完整调查记录与原文证据索引</a></p>
+
+  <!-- ==================== 7. 打印专用：核心证据速查附录（PDF 内部锚点跳转目标） ==================== -->
+  <section class="core-ev-appendix" id="core-evidence-appendix">
+    <h2>附录　正文正向与学者核心证据速查</h2>
+    <p class="note">本速查表收录正文正向纳入文献、原文块引、表 4 当期知名学者署名及表 7 复核纠偏所涉核心证据共 31 条（供 PDF 离线即时跳转核验）；其余背景/基线记录与完整 233 条原子证据及哈希指纹请查阅同源 report.html 与 evidence_table.csv。</p>
+
+    <h3>一、正向纳入核心原文证据（24 条）</h3>
+    <table class="core-ev-table">
+      <thead>
+        <tr>
+          <th style="width:8%">编号</th>
+          <th class="left" style="width:25%">代表作与施引文献（页码/版本）</th>
+          <th class="left" style="width:15%">角色与核验要点</th>
+          <th class="left" style="width:52%">清洗后原文短引与来源</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr id="core-ev-E113">
+          <td class="core-ev-id">[E113]</td>
+          <td>
+            <b>CapSpeech</b> [4]
+            <div class="core-ev-meta">→ F5-TTS · p.7 · arXiv:2506.02863v2（2025-09-26）</div>
+          </td>
+          <td>架构扩展 · 显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">CapSpeech-NAR: In addition, we adopt F5-TTS [8], a state-of-the-art NAR method based on flow matching with a Diffusion Transformer.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2506.02863">[arXiv:2506.02863]</a>          </td>
+        </tr>
+        <tr id="core-ev-E114">
+          <td class="core-ev-id">[E114]</td>
+          <td>
+            <b>CapSpeech</b> [4]
+            <div class="core-ev-meta">→ F5-TTS · p.7 · arXiv:2506.02863v2（2025-09-26）</div>
+          </td>
+          <td>架构扩展 · 显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">Transcriptions are processed using graphemeto-phoneme conversion (g2p) 13, and we insert special tokens &lt;B&gt;, &lt;/B&gt;, &lt;I&gt;, and &lt;/I&gt; to indicate background and insertion-based sound events.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2506.02863">[arXiv:2506.02863]</a>          </td>
+        </tr>
+        <tr id="core-ev-E115">
+          <td class="core-ev-id">[E115]</td>
+          <td>
+            <b>CapSpeech</b> [4]
+            <div class="core-ev-meta">→ F5-TTS · p.8 · arXiv:2506.02863v2（2025-09-26）</div>
+          </td>
+          <td>架构扩展 · 显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">For the NAR model, following [8], we use the default CFG strength of 2 and a Sway Sampling coefficient of −1.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2506.02863">[arXiv:2506.02863]</a>          </td>
+        </tr>
+        <tr id="core-ev-E094">
+          <td class="core-ev-id">[E094]</td>
+          <td>
+            <b>F5R-TTS</b> [5]
+            <div class="core-ev-meta">→ F5-TTS · p.2 · arXiv:2504.02407v3（2025-04-22）</div>
+          </td>
+          <td>方法扩展</td>
+          <td>
+            <span class="core-ev-quote" lang="en">where F5-TTS [7] is adopted as the backbone for our modifications.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2504.02407">[arXiv:2504.02407]</a>          </td>
+        </tr>
+        <tr id="core-ev-E095">
+          <td class="core-ev-id">[E095]</td>
+          <td>
+            <b>F5R-TTS</b> [5]
+            <div class="core-ev-meta">→ F5-TTS · p.2 · arXiv:2504.02407v3（2025-04-22）</div>
+          </td>
+          <td>方法扩展</td>
+          <td>
+            <span class="core-ev-quote" lang="en">Our model is designed mainly following F5-TTS [7], which is a novel flow-matching based TTS model with zero-shot ability.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2504.02407">[arXiv:2504.02407]</a>          </td>
+        </tr>
+        <tr id="core-ev-E096">
+          <td class="core-ev-id">[E096]</td>
+          <td>
+            <b>F5R-TTS</b> [5]
+            <div class="core-ev-meta">→ F5-TTS · p.5 · arXiv:2504.02407v3（2025-04-22）</div>
+          </td>
+          <td>方法扩展</td>
+          <td>
+            <span class="core-ev-quote" lang="en">Our model architecture was built mainly following the configuration described in the F5-TTS paper, with modifications applied only to the last output layer.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2504.02407">[arXiv:2504.02407]</a>          </td>
+        </tr>
+        <tr id="core-ev-E112">
+          <td class="core-ev-id">[E112]</td>
+          <td>
+            <b>VoxCPM2 Technical Report</b> [6]
+            <div class="core-ev-meta">→ F5-TTS · p.12 · arXiv:2606.06928v1（2026-06-05）</div>
+          </td>
+          <td>方法/组件采用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">We apply sway sampling (Chen et al., 2025b) to allocate more solver steps to high-noise regimes and CFG-Zero* (Fan et al., 2025) to reduce early-step artifacts.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2606.06928">[arXiv:2606.06928]</a>          </td>
+        </tr>
+        <tr id="core-ev-E104">
+          <td class="core-ev-id">[E104]</td>
+          <td>
+            <b>JoyVoice</b> [7]
+            <div class="core-ev-meta">→ F5-TTS · p.10 · arXiv:2512.19090v1（2025-12-22）</div>
+          </td>
+          <td>方法/组件采用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">For the Flow Matching component, we employ the Diffusion Transformer (DiT) architecture from F5-TTS [3], comprising approximately 300 million parameters.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2512.19090">[arXiv:2512.19090]</a>          </td>
+        </tr>
+        <tr id="core-ev-E072">
+          <td class="core-ev-id">[E072]</td>
+          <td>
+            <b>Streaming Sequence-to-Sequence Learning</b> [8]
+            <div class="core-ev-meta">→ F5-TTS · p.23 · arXiv:2509.08753v2（2025-09-29）</div>
+          </td>
+          <td>评测协议复用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">We evaluate our approach on LibriSpeech test clean, with punctuation, following the same protocol as Chen et al. (2024b) (F5-TTS).</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2509.08753">[arXiv:2509.08753]</a>          </td>
+        </tr>
+        <tr id="core-ev-E073">
+          <td class="core-ev-id">[E073]</td>
+          <td>
+            <b>Streaming Sequence-to-Sequence Learning</b> [8]
+            <div class="core-ev-meta">→ F5-TTS · p.23 · arXiv:2509.08753v2（2025-09-29）</div>
+          </td>
+          <td>评测协议复用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">We use the exact same evaluation set as F5-TTS, along with the same text normalization, ASR model (whisper-large-v3), and reuse their code for evaluating the speaker similarity to the…</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2509.08753">[arXiv:2509.08753]</a>          </td>
+        </tr>
+        <tr id="core-ev-E090">
+          <td class="core-ev-id">[E090]</td>
+          <td>
+            <b>MegaTTS 3</b> [9]
+            <div class="core-ev-meta">→ F5-TTS · p.5 · arXiv:2502.18924v4（2025-03-28）</div>
+          </td>
+          <td>评测协议复用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">2) the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b) for zero-shot TTS evaluation;</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2502.18924">[arXiv:2502.18924]</a>          </td>
+        </tr>
+        <tr id="core-ev-E091">
+          <td class="core-ev-id">[E091]</td>
+          <td>
+            <b>MegaTTS 3</b> [9]
+            <div class="core-ev-meta">→ F5-TTS · p.6 · arXiv:2502.18924v4（2025-03-28）</div>
+          </td>
+          <td>评测协议复用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">Table 2: Zero-shot TTS results on the LibriSpeech-PC test-clean set following F5-TTS (Chen et al., 2024b).</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2502.18924">[arXiv:2502.18924]</a>          </td>
+        </tr>
+        <tr id="core-ev-E116">
+          <td class="core-ev-id">[E116]</td>
+          <td>
+            <b>SpeechLLM-as-Judges</b> [10]
+            <div class="core-ev-meta">→ F5-TTS · p.4 · 正式版 2026</div>
+          </td>
+          <td>数据构建复用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">along with synthetic speech generated using open-source speech generation systems (Li et al., 2019; Kim et al., 2021; Wang et al., 2017; Chien et al., 2021; Zhan et al., 2024; Zhang et…</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2510.14664">[arXiv:2510.14664]</a>          </td>
+        </tr>
+        <tr id="core-ev-E117">
+          <td class="core-ev-id">[E117]</td>
+          <td>
+            <b>SpeechLLM-as-Judges</b> [10]
+            <div class="core-ev-meta">→ F5-TTS · p.4 · 正式版 2026</div>
+          </td>
+          <td>数据构建复用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">F5-TTS</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2510.14664">[arXiv:2510.14664]</a>          </td>
+        </tr>
+        <tr id="core-ev-E092">
+          <td class="core-ev-id">[E092]</td>
+          <td>
+            <b>MegaTTS 3</b> [9]
+            <div class="core-ev-meta">→ F5-TTS · p.19 · arXiv:2502.18924v4（2025-03-28）</div>
+          </td>
+          <td>权重/资源复用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">For this evaluation, we used the official checkpoint of F5-TTS (Chen et al., 2024b) and the E2-TTS (Eskimez et al., 2024) inference API provided on F5-TTS’s Hugging Face page.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2502.18924">[arXiv:2502.18924]</a>          </td>
+        </tr>
+        <tr id="core-ev-E093">
+          <td class="core-ev-id">[E093]</td>
+          <td>
+            <b>MegaTTS 3</b> [9]
+            <div class="core-ev-meta">→ F5-TTS · p.19 · arXiv:2502.18924v4（2025-03-28）</div>
+          </td>
+          <td>权重/资源复用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">Table 11: Comparisons with hard sentences. The results of the baselines are infered from offical checkpoints.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2502.18924">[arXiv:2502.18924]</a>          </td>
+        </tr>
+        <tr id="core-ev-E080">
+          <td class="core-ev-id">[E080]</td>
+          <td>
+            <b>Pseudo-Autoregressive Neural Codec Language</b> [11]
+            <div class="core-ev-meta">→ F5-TTS · p.7 · arXiv:2504.10352v3（2025-08-05）</div>
+          </td>
+          <td>团队自引 · 基线比较中的显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">E2 TTS [20] &amp; F5-TTS [11]: Fully NAR flow-matching systems with 333M and 336M parameters. We evaluate open-source checkpoints89 trained on 100K hours of bilingual Emilia [27].</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2504.10352">[arXiv:2504.10352]</a>          </td>
+        </tr>
+        <tr id="core-ev-E081">
+          <td class="core-ev-id">[E081]</td>
+          <td>
+            <b>Pseudo-Autoregressive Neural Codec Language</b> [11]
+            <div class="core-ev-meta">→ F5-TTS · p.6 · arXiv:2504.10352v3（2025-08-05）</div>
+          </td>
+          <td>团队自引 · 基线比较中的显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">F5-TTS (32 NFE)∗ - Emilia (EN + ZH) - - - 2.25 2.77 0.705 0.15</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2504.10352">[arXiv:2504.10352]</a>          </td>
+        </tr>
+        <tr id="core-ev-E082">
+          <td class="core-ev-id">[E082]</td>
+          <td>
+            <b>Pseudo-Autoregressive Neural Codec Language</b> [11]
+            <div class="core-ev-meta">→ F5-TTS · p.7 · arXiv:2504.10352v3（2025-08-05）</div>
+          </td>
+          <td>团队自引 · 基线比较中的显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">Compared to the highly optimized F5-TTS, PALLE matches its robustness, surpasses it in similarity, and is 2× faster in inference speed.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2504.10352">[arXiv:2504.10352]</a>          </td>
+        </tr>
+        <tr id="core-ev-E004">
+          <td class="core-ev-id">[E004]</td>
+          <td>
+            <b>Neural Belief Tracker</b> [13]
+            <div class="core-ev-meta">→ The Hidden Information State model · p.1 · 正式版 2017</div>
+          </td>
+          <td>背景综述</td>
+          <td>
+            <span class="core-ev-quote" lang="en">The dialogue state tracking (DST) component of an SDS serves to interpret user input and update the belief state, which is the system’s internal representation of the state of the…</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/1606.03777">[arXiv:1606.03777]</a>          </td>
+        </tr>
+        <tr id="core-ev-E043">
+          <td class="core-ev-id">[E043]</td>
+          <td>
+            <b>STAR</b> [20]
+            <div class="core-ev-meta">→ LGESQL · p.7 · 正式版 2022</div>
+          </td>
+          <td>采用与扩展 · 显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">In the experiments, we choose LGESQL (Cao et al., 2021) as our base model given its superior performance.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2210.11888">[arXiv:2210.11888]</a>          </td>
+        </tr>
+        <tr id="core-ev-E044">
+          <td class="core-ev-id">[E044]</td>
+          <td>
+            <b>STAR</b> [20]
+            <div class="core-ev-meta">→ LGESQL · p.12 · 正式版 2022</div>
+          </td>
+          <td>采用与扩展 · 显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">We use LGESQL as our downstream model. For a fair comparison, all LGESQL experiments are trained for 100 epoch.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2210.11888">[arXiv:2210.11888]</a>          </td>
+        </tr>
+        <tr id="core-ev-E045">
+          <td class="core-ev-id">[E045]</td>
+          <td>
+            <b>STAR</b> [20]
+            <div class="core-ev-meta">→ LGESQL · p.12 · 正式版 2022</div>
+          </td>
+          <td>采用与扩展 · 显式正评</td>
+          <td>
+            <span class="core-ev-quote" lang="en">Other hyperparameters are the same as in (Cao et al., 2021).</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2210.11888">[arXiv:2210.11888]</a>          </td>
+        </tr>
+        <tr id="core-ev-E034">
+          <td class="core-ev-id">[E034]</td>
+          <td>
+            <b>Semantic Enhanced Text-to-SQL Parsing</b> [21]
+            <div class="core-ev-meta">→ LGESQL · p.5 · arXiv:2208.03903v1（2022-08-08）</div>
+          </td>
+          <td>超参数/配置沿用</td>
+          <td>
+            <span class="core-ev-quote" lang="en">the decoder part, following the previous work [4], the dimension of hidden state, action embedding, and node type embedding size is set to 512, 128, and 128 respectively.</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2208.03903">[arXiv:2208.03903]</a>          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>二、当期知名学者署名与核验纠偏证据（7 条）</h3>
+    <table class="core-ev-table">
+      <thead>
+        <tr>
+          <th style="width:8%">编号</th>
+          <th class="left" style="width:25%">涉及对象与文献</th>
+          <th class="left" style="width:14%">证据类别</th>
+          <th class="left" style="width:53%">核验摘要、定位与来源</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr id="core-ev-E133">
+          <td class="core-ev-id">[E133]</td>
+          <td>
+            <b>Jinyu Li · SpeechLLM-as-Judges [10]</b>
+            <div class="core-ev-meta">第 1 页</div>
+          </td>
+          <td>首页署名核验</td>
+          <td>
+            <span class="core-ev-quote">Zhang1 Shiwan Zhao1 Jinyu Li2† Jiaming Zhou1 Haoqin Sun1 Yan Lu2 Yong Qin1† 1College of Computer Science, Nankai University 2Mic</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2510.14664">[arXiv:2510.14664]</a>          </td>
+        </tr>
+        <tr id="core-ev-E172">
+          <td class="core-ev-id">[E172]</td>
+          <td>
+            <b>Jinyu Li · SpeechLLM-as-Judges [10]</b>
+            <div class="core-ev-meta">arXiv:2510.14664</div>
+          </td>
+          <td>版本日期核验</td>
+          <td>
+            <span class="core-ev-quote">version=ver:W7166804802:2026 date_range=2026-07-02..2026-07-07 basis=proceedings_month</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2510.14664">[arXiv:2510.14664]</a>          </td>
+        </tr>
+        <tr id="core-ev-E188">
+          <td class="core-ev-id">[E188]</td>
+          <td>
+            <b>Jinyu Li · SpeechLLM-as-Judges [10]</b>
+            <div class="core-ev-meta">microsoft.com</div>
+          </td>
+          <td>权威名录核源</td>
+          <td>
+            <span class="core-ev-quote">Dr. Li is an IEEE Fellow, for contributions to deep-learning-based speech technology innovation and commercialization.</span>
+<a class="core-ev-src" href="https://www.microsoft.com/en-us/research/people/jinyli/">[microsoft.com]</a>          </td>
+        </tr>
+        <tr id="core-ev-E132">
+          <td class="core-ev-id">[E132]</td>
+          <td>
+            <b>Shrikanth Narayanan · CapSpeech [4]</b>
+            <div class="core-ev-meta">第 1 页</div>
+          </td>
+          <td>首页署名核验</td>
+          <td>
+            <span class="core-ev-quote">llalba, Zengyi Qin, Shrikanth Narayanan,Fellow, IEEE, Mounya Elhiali,Senior Member, IEEEand Najim Dehak,Senior Member, IEEE Abstract—Recent</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2506.02863">[arXiv:2506.02863]</a>          </td>
+        </tr>
+        <tr id="core-ev-E171">
+          <td class="core-ev-id">[E171]</td>
+          <td>
+            <b>Shrikanth Narayanan · CapSpeech [4]</b>
+            <div class="core-ev-meta">arXiv:2506.02863</div>
+          </td>
+          <td>版本日期核验</td>
+          <td>
+            <span class="core-ev-quote">version=arXiv:2506.02863v2 date_range=2025-09-26..2025-09-26 basis=submission_history</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2506.02863">[arXiv:2506.02863]</a>          </td>
+        </tr>
+        <tr id="core-ev-E187">
+          <td class="core-ev-id">[E187]</td>
+          <td>
+            <b>Shrikanth Narayanan · CapSpeech [4]</b>
+            <div class="core-ev-meta">isca-speech.org</div>
+          </td>
+          <td>权威名录核源</td>
+          <td>
+            <span class="core-ev-quote">Narayanan Shrikanth 2016 For contributions to speech communication science and technologies and their human-centered engineering applications</span>
+<a class="core-ev-src" href="https://isca-speech.org/ISCA-Fellow-Program">[isca-speech.org]</a>          </td>
+        </tr>
+        <tr id="core-ev-E020">
+          <td class="core-ev-id">[E020]</td>
+          <td>
+            <b>S2SQL [23] · LGESQL</b>
+            <div class="core-ev-meta">第 4 页</div>
+          </td>
+          <td>语义复核纠偏</td>
+          <td>
+            <span class="core-ev-quote">the accuracy of the SOTA model LGESQL + ELECTRA is 72.0% on the hidden test set, and 75.1% on the development set, while S 2SQL + ELECTRA can reach 72.1% test and 76.4…</span>
+<a class="core-ev-src" href="https://arxiv.org/abs/2203.06958">[arXiv:2203.06958]</a>          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
 </main><div class="page-sheet" id="records">
 
   <header class="doc-header">
@@ -2891,7 +3373,7 @@
         </thead>
         <tbody>
           <tr id="ev-E113">
-            <td class="ev-id-cell">[E113]</td>
+            <td class="ev-id-cell">[E113]<div><a class="back-to-body" href="#ref-ev-E113">↩ 返回正文</a></div></td>
             <td>
               <div><strong>CapSpeech（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 7 页 [3351, 3719)</div>
@@ -2904,7 +3386,7 @@
             </td>
           </tr>
           <tr id="ev-E114">
-            <td class="ev-id-cell">[E114]</td>
+            <td class="ev-id-cell">[E114]<div><a class="back-to-body" href="#ref-ev-E114">↩ 返回正文</a></div></td>
             <td>
               <div><strong>CapSpeech（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 7 页 [3720, 4114)</div>
@@ -2917,7 +3399,7 @@
             </td>
           </tr>
           <tr id="ev-E115">
-            <td class="ev-id-cell">[E115]</td>
+            <td class="ev-id-cell">[E115]<div><a class="back-to-body" href="#ref-ev-E115">↩ 返回正文</a></div></td>
             <td>
               <div><strong>CapSpeech（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 8 页 [3025, 3134)</div>
@@ -2930,7 +3412,7 @@
             </td>
           </tr>
           <tr id="ev-E094">
-            <td class="ev-id-cell">[E094]</td>
+            <td class="ev-id-cell">[E094]<div><a class="back-to-body" href="#ref-ev-E094">↩ 返回正文</a></div></td>
             <td>
               <div><strong>F5R-TTS（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 2 页 [2145, 2211)</div>
@@ -2943,7 +3425,7 @@
             </td>
           </tr>
           <tr id="ev-E095">
-            <td class="ev-id-cell">[E095]</td>
+            <td class="ev-id-cell">[E095]<div><a class="back-to-body" href="#ref-ev-E095">↩ 返回正文</a></div></td>
             <td>
               <div><strong>F5R-TTS（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 2 页 [3755, 3877)</div>
@@ -2969,7 +3451,7 @@
             </td>
           </tr>
           <tr id="ev-E096">
-            <td class="ev-id-cell">[E096]</td>
+            <td class="ev-id-cell">[E096]<div><a class="back-to-body" href="#ref-ev-E096">↩ 返回正文</a></div></td>
             <td>
               <div><strong>F5R-TTS（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [1713, 1869)</div>
@@ -2982,7 +3464,7 @@
             </td>
           </tr>
           <tr id="ev-E104">
-            <td class="ev-id-cell">[E104]</td>
+            <td class="ev-id-cell">[E104]<div><a class="back-to-body" href="#ref-ev-E104">↩ 返回正文</a></div></td>
             <td>
               <div><strong>JoyVoice（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 10 页 [1667, 1820)</div>
@@ -2995,7 +3477,7 @@
             </td>
           </tr>
           <tr id="ev-E081">
-            <td class="ev-id-cell">[E081]</td>
+            <td class="ev-id-cell">[E081]<div><a class="back-to-body" href="#ref-ev-E081">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Pseudo-Autoregressive Neural Codec Language…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 6 页 [1078, 1140)</div>
@@ -3021,7 +3503,7 @@
             </td>
           </tr>
           <tr id="ev-E080">
-            <td class="ev-id-cell">[E080]</td>
+            <td class="ev-id-cell">[E080]<div><a class="back-to-body" href="#ref-ev-E080">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Pseudo-Autoregressive Neural Codec Language…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 7 页 [1692, 1867)</div>
@@ -3034,7 +3516,7 @@
             </td>
           </tr>
           <tr id="ev-E082">
-            <td class="ev-id-cell">[E082]</td>
+            <td class="ev-id-cell">[E082]<div><a class="back-to-body" href="#ref-ev-E082">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Pseudo-Autoregressive Neural Codec Language…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 7 页 [3010, 3261)</div>
@@ -3047,7 +3529,7 @@
             </td>
           </tr>
           <tr id="ev-E112">
-            <td class="ev-id-cell">[E112]</td>
+            <td class="ev-id-cell">[E112]<div><a class="back-to-body" href="#ref-ev-E112">↩ 返回正文</a></div></td>
             <td>
               <div><strong>VoxCPM2 Technical Report（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 12 页 [571, 820)</div>
@@ -3060,7 +3542,7 @@
             </td>
           </tr>
           <tr id="ev-E090">
-            <td class="ev-id-cell">[E090]</td>
+            <td class="ev-id-cell">[E090]<div><a class="back-to-body" href="#ref-ev-E090">↩ 返回正文</a></div></td>
             <td>
               <div><strong>MegaTTS 3（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [2282, 2386)</div>
@@ -3073,7 +3555,7 @@
             </td>
           </tr>
           <tr id="ev-E091">
-            <td class="ev-id-cell">[E091]</td>
+            <td class="ev-id-cell">[E091]<div><a class="back-to-body" href="#ref-ev-E091">↩ 返回正文</a></div></td>
             <td>
               <div><strong>MegaTTS 3（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 6 页 [1058, 1164)</div>
@@ -3086,7 +3568,7 @@
             </td>
           </tr>
           <tr id="ev-E093">
-            <td class="ev-id-cell">[E093]</td>
+            <td class="ev-id-cell">[E093]<div><a class="back-to-body" href="#ref-ev-E093">↩ 返回正文</a></div></td>
             <td>
               <div><strong>MegaTTS 3（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 19 页 [142, 251)</div>
@@ -3099,7 +3581,7 @@
             </td>
           </tr>
           <tr id="ev-E092">
-            <td class="ev-id-cell">[E092]</td>
+            <td class="ev-id-cell">[E092]<div><a class="back-to-body" href="#ref-ev-E092">↩ 返回正文</a></div></td>
             <td>
               <div><strong>MegaTTS 3（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 19 页 [557, 732)</div>
@@ -3112,7 +3594,7 @@
             </td>
           </tr>
           <tr id="ev-E117">
-            <td class="ev-id-cell">[E117]</td>
+            <td class="ev-id-cell">[E117]<div><a class="back-to-body" href="#ref-ev-E117">↩ 返回正文</a></div></td>
             <td>
               <div><strong>SpeechLLM-as-Judges（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 4 页 [706, 712)</div>
@@ -3125,7 +3607,7 @@
             </td>
           </tr>
           <tr id="ev-E116">
-            <td class="ev-id-cell">[E116]</td>
+            <td class="ev-id-cell">[E116]<div><a class="back-to-body" href="#ref-ev-E116">↩ 返回正文</a></div></td>
             <td>
               <div><strong>SpeechLLM-as-Judges（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 4 页 [2018, 2317)</div>
@@ -3138,7 +3620,7 @@
             </td>
           </tr>
           <tr id="ev-E072">
-            <td class="ev-id-cell">[E072]</td>
+            <td class="ev-id-cell">[E072]<div><a class="back-to-body" href="#ref-ev-E072">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Streaming Sequence-to-Sequence Learning…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 23 页 [3353, 3483)</div>
@@ -3151,7 +3633,7 @@
             </td>
           </tr>
           <tr id="ev-E073">
-            <td class="ev-id-cell">[E073]</td>
+            <td class="ev-id-cell">[E073]<div><a class="back-to-body" href="#ref-ev-E073">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Streaming Sequence-to-Sequence Learning…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 23 页 [3592, 3804)</div>
@@ -3216,7 +3698,7 @@
             </td>
           </tr>
           <tr id="ev-E062">
-            <td class="ev-id-cell">[E062]</td>
+            <td class="ev-id-cell">[E062]<div><a class="back-to-body" href="#ref-ev-E062">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Continuous Audio Language Models（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 9 页 [2132, 2386)</div>
@@ -3229,7 +3711,7 @@
             </td>
           </tr>
           <tr id="ev-E063">
-            <td class="ev-id-cell">[E063]</td>
+            <td class="ev-id-cell">[E063]<div><a class="back-to-body" href="#ref-ev-E063">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Continuous Audio Language Models（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 9 页 [3064, 3133)</div>
@@ -3242,7 +3724,7 @@
             </td>
           </tr>
           <tr id="ev-E064">
-            <td class="ev-id-cell">[E064]</td>
+            <td class="ev-id-cell">[E064]<div><a class="back-to-body" href="#ref-ev-E064">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Continuous Audio Language Models（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 20 页 [1667, 1898)</div>
@@ -3255,7 +3737,7 @@
             </td>
           </tr>
           <tr id="ev-E065">
-            <td class="ev-id-cell">[E065]</td>
+            <td class="ev-id-cell">[E065]<div><a class="back-to-body" href="#ref-ev-E065">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Continuous Audio Language Models（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 20 页 [1953, 2079)</div>
@@ -3268,7 +3750,7 @@
             </td>
           </tr>
           <tr id="ev-E066">
-            <td class="ev-id-cell">[E066]</td>
+            <td class="ev-id-cell">[E066]<div><a class="back-to-body" href="#ref-ev-E066">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Continuous Audio Language Models（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 20 页 [2700, 2751)</div>
@@ -3372,7 +3854,7 @@
             </td>
           </tr>
           <tr id="ev-E105">
-            <td class="ev-id-cell">[E105]</td>
+            <td class="ev-id-cell">[E105]<div><a class="back-to-body" href="#ref-ev-E105">↩ 返回正文</a></div></td>
             <td>
               <div><strong>JoyVoice（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 12 页 [505, 580)</div>
@@ -3385,7 +3867,7 @@
             </td>
           </tr>
           <tr id="ev-E106">
-            <td class="ev-id-cell">[E106]</td>
+            <td class="ev-id-cell">[E106]<div><a class="back-to-body" href="#ref-ev-E106">↩ 返回正文</a></div></td>
             <td>
               <div><strong>JoyVoice（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 12 页 [2069, 2171)</div>
@@ -3581,7 +4063,7 @@
             </td>
           </tr>
           <tr id="ev-E068">
-            <td class="ev-id-cell">[E068]</td>
+            <td class="ev-id-cell">[E068]<div><a class="back-to-body" href="#ref-ev-E068">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Streaming Sequence-to-Sequence Learning…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 11 页 [496, 729)</div>
@@ -3594,7 +4076,7 @@
             </td>
           </tr>
           <tr id="ev-E067">
-            <td class="ev-id-cell">[E067]</td>
+            <td class="ev-id-cell">[E067]<div><a class="back-to-body" href="#ref-ev-E067">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Streaming Sequence-to-Sequence Learning…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 11 页 [1873, 2007)</div>
@@ -3607,7 +4089,7 @@
             </td>
           </tr>
           <tr id="ev-E069">
-            <td class="ev-id-cell">[E069]</td>
+            <td class="ev-id-cell">[E069]<div><a class="back-to-body" href="#ref-ev-E069">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Streaming Sequence-to-Sequence Learning…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 12 页 [129, 165)</div>
@@ -3633,7 +4115,7 @@
             </td>
           </tr>
           <tr id="ev-E074">
-            <td class="ev-id-cell">[E074]</td>
+            <td class="ev-id-cell">[E074]<div><a class="back-to-body" href="#ref-ev-E074">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Streaming Sequence-to-Sequence Learning…（2025）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 24 页 [975, 1168)</div>
@@ -3698,7 +4180,7 @@
             </td>
           </tr>
           <tr id="ev-E110">
-            <td class="ev-id-cell">[E110]</td>
+            <td class="ev-id-cell">[E110]<div><a class="back-to-body" href="#ref-ev-E110">↩ 返回正文</a></div></td>
             <td>
               <div><strong>VoxCPM2 Technical Report（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 13 页 [792, 856)</div>
@@ -3711,7 +4193,7 @@
             </td>
           </tr>
           <tr id="ev-E111">
-            <td class="ev-id-cell">[E111]</td>
+            <td class="ev-id-cell">[E111]<div><a class="back-to-body" href="#ref-ev-E111">↩ 返回正文</a></div></td>
             <td>
               <div><strong>VoxCPM2 Technical Report（2026）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 13 页 [2245, 2654)</div>
@@ -3742,7 +4224,7 @@
         </thead>
         <tbody>
           <tr id="ev-E132">
-            <td class="ev-id-cell">[E132]</td>
+            <td class="ev-id-cell">[E132]<div><a class="back-to-body" href="#ref-ev-E132">↩ 返回正文</a></div></td>
             <td>
               <div><strong>CapSpeech（2026）</strong></div>
               <div class="cell-subnote">首页署名 · 第 1 页 [227, 366)</div>
@@ -3833,7 +4315,7 @@
             </td>
           </tr>
           <tr id="ev-E188">
-            <td class="ev-id-cell">[E188]</td>
+            <td class="ev-id-cell">[E188]<div><a class="back-to-body" href="#ref-ev-E188">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Jinyu Li（IEEE Fellow）</strong></div>
               <div class="cell-subnote">头衔核源 · 网页快照核源</div>
@@ -3872,7 +4354,7 @@
             </td>
           </tr>
           <tr id="ev-E187">
-            <td class="ev-id-cell">[E187]</td>
+            <td class="ev-id-cell">[E187]<div><a class="back-to-body" href="#ref-ev-E187">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Shrikanth Narayanan（ISCA Fellow）</strong></div>
               <div class="cell-subnote">头衔核源 · 网页快照核源</div>
@@ -3885,7 +4367,7 @@
             </td>
           </tr>
           <tr id="ev-E133">
-            <td class="ev-id-cell">[E133]</td>
+            <td class="ev-id-cell">[E133]<div><a class="back-to-body" href="#ref-ev-E133">↩ 返回正文</a></div></td>
             <td>
               <div><strong>SpeechLLM-as-Judges（2026）</strong></div>
               <div class="cell-subnote">首页署名 · 第 1 页 [345, 473)</div>
@@ -3905,8 +4387,7 @@
         <div class="meta-ledger-item" id="ev-E231">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E231]</span>
-            <strong>参考文献条目</strong> · CapSpeech（2026）（第 10 页 [3405, 3593)）
-          </div>
+            <strong>参考文献条目</strong> · CapSpeech（2026）（第 10 页 [3405, 3593)）          </div>
           <div class="meta-ledger-quote">[8] Y . Chen, Z. Niu, Z. Ma, K. Deng, C. Wang, J. Zhao, K. Yu, and X. Chen, “F5-TTS: A fairytaler that fakes fluent and faithful speech with flow matching,”CoRR, vol. abs/2410.06885, 2024.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2506.02863v2#page=10">arXiv:2506.02863v2</a> · <a href="#work-1">返回正文</a> · pdf:16139faee3 · pg:e72284c2f1  </div>
@@ -3915,8 +4396,7 @@
         <div class="meta-ledger-item" id="ev-E171">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E171]</span>
-            <strong>版本日期</strong> · CapSpeech（2026）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · CapSpeech（2026）（元数据记录） <a class="back-to-body" href="#ref-ev-E171">↩ 返回正文</a>          </div>
           <div class="meta-ledger-quote">version=arXiv:2506.02863v2 date_range=2025-09-26..2025-09-26 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2506.02863v2">arXiv:2506.02863v2</a> · <a href="#work-1">返回正文</a>  </div>
@@ -3925,8 +4405,7 @@
         <div class="meta-ledger-item" id="ev-E226">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E226]</span>
-            <strong>参考文献条目</strong> · F5R-TTS（2025）（第 9 页 [1394, 1610)）
-          </div>
+            <strong>参考文献条目</strong> · F5R-TTS（2025）（第 9 页 [1394, 1610)）          </div>
           <div class="meta-ledger-quote">[7] Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. arXiv preprint arXiv:2410.06885, 2024.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2504.02407v3#page=9">arXiv:2504.02407v3</a> · <a href="#work-1">返回正文</a> · pdf:7870e2b140 · pg:a465223099  </div>
@@ -3935,8 +4414,7 @@
         <div class="meta-ledger-item" id="ev-E166">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E166]</span>
-            <strong>版本日期</strong> · F5R-TTS（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · F5R-TTS（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2504.02407v3 date_range=2025-04-22..2025-04-22 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2504.02407v3">arXiv:2504.02407v3</a> · <a href="#work-1">返回正文</a>  </div>
@@ -3945,8 +4423,7 @@
         <div class="meta-ledger-item" id="ev-E228">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E228]</span>
-            <strong>参考文献条目</strong> · JoyVoice（2025）（第 15 页 [2962, 3286)）
-          </div>
+            <strong>参考文献条目</strong> · JoyVoice（2025）（第 15 页 [2962, 3286)）          </div>
           <div class="meta-ledger-quote">[3] Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, JianZhao JianZhao, Kai Yu, and Xie Chen. F5-TTS: A fairytaler that fakes fluent and faithful speech with flow matching. InProceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (V olume 1: Long Papers), pages 6255–6271, 2025.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2512.19090v1#page=15">arXiv:2512.19090v1</a> · <a href="#work-1">返回正文</a> · pdf:2d71362463 · pg:892a938a3f  </div>
@@ -3955,8 +4432,7 @@
         <div class="meta-ledger-item" id="ev-E168">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E168]</span>
-            <strong>版本日期</strong> · JoyVoice（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · JoyVoice（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2512.19090v1 date_range=2025-12-22..2025-12-22 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2512.19090v1">arXiv:2512.19090v1</a> · <a href="#work-1">返回正文</a>  </div>
@@ -3965,8 +4441,7 @@
         <div class="meta-ledger-item" id="ev-E223">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E223]</span>
-            <strong>参考文献条目</strong> · Pseudo-Autoregressive Neural Codec Language…（2025）（第 9 页 [2343, 2498)）
-          </div>
+            <strong>参考文献条目</strong> · Pseudo-Autoregressive Neural Codec Language…（2025）（第 9 页 [2343, 2498)）          </div>
           <div class="meta-ledger-quote">[11] Yushen Chen, Zhikang Niu, Ziyang Ma, et al. 2025. F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching. In Proc. ACL. Vienna.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2504.10352v3#page=9">arXiv:2504.10352v3</a> · <a href="#work-1">返回正文</a> · pdf:8bdc7f5bbf · pg:0cd7ae80b2  </div>
@@ -3975,8 +4450,7 @@
         <div class="meta-ledger-item" id="ev-E163">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E163]</span>
-            <strong>版本日期</strong> · Pseudo-Autoregressive Neural Codec Language…（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Pseudo-Autoregressive Neural Codec Language…（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2504.10352v3 date_range=2025-08-05..2025-08-05 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2504.10352v3">arXiv:2504.10352v3</a> · <a href="#work-1">返回正文</a>  </div>
@@ -3985,8 +4459,7 @@
         <div class="meta-ledger-item" id="ev-E230">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E230]</span>
-            <strong>参考文献条目</strong> · VoxCPM2 Technical Report（2026）（第 21 页 [2863, 3182)）
-          </div>
+            <strong>参考文献条目</strong> · VoxCPM2 Technical Report（2026）（第 21 页 [2863, 3182)）          </div>
           <div class="meta-ledger-quote">Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, JianZhao JianZhao, Kai Yu, and Xie Chen. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. In Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers), pp. 6255–6271, 2025b.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2606.06928v1#page=21">arXiv:2606.06928v1</a> · <a href="#work-1">返回正文</a> · pdf:8810695d6e · pg:0882c07ec3  </div>
@@ -3995,8 +4468,7 @@
         <div class="meta-ledger-item" id="ev-E170">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E170]</span>
-            <strong>版本日期</strong> · VoxCPM2 Technical Report（2026）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · VoxCPM2 Technical Report（2026）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2606.06928v1 date_range=2026-06-05..2026-06-05 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2606.06928v1">arXiv:2606.06928v1</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4005,8 +4477,7 @@
         <div class="meta-ledger-item" id="ev-E137">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E137]</span>
-            <strong>代表作贡献锚点</strong> · 代表作《F5-TTS》（第 1 页 [653, 943)）
-          </div>
+            <strong>代表作贡献锚点</strong> · 代表作《F5-TTS》（第 1 页 [653, 943)）          </div>
           <div class="meta-ledger-quote">This paper introduces F5-TTS, a fully non-autoregressive text-to-speech system based on flow matching with Diffusion Transformer (DiT). Without requiring complex designs such as duration model, text encoder, and phoneme alignment, the text input is simply padded with filler tokens to the s</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2025.acl-long.313.pdf#page=1">ver:W4412945617:2025</a> · <a href="#work-1">返回正文</a> · pdf:8d71c965f5 · pg:55245e40b5  </div>
@@ -4015,8 +4486,7 @@
         <div class="meta-ledger-item" id="ev-E225">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E225]</span>
-            <strong>参考文献条目</strong> · MegaTTS 3（2025）（第 9 页 [3061, 3274)）
-          </div>
+            <strong>参考文献条目</strong> · MegaTTS 3（2025）（第 9 页 [3061, 3274)）          </div>
           <div class="meta-ledger-quote">Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. 2024b. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. arXiv preprint arXiv:2410.06885.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2502.18924v4#page=9">arXiv:2502.18924v4</a> · <a href="#work-1">返回正文</a> · pdf:ac5246c08d · pg:6c369ad854  </div>
@@ -4025,8 +4495,7 @@
         <div class="meta-ledger-item" id="ev-E165">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E165]</span>
-            <strong>版本日期</strong> · MegaTTS 3（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · MegaTTS 3（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2502.18924v4 date_range=2025-03-28..2025-03-28 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2502.18924v4">arXiv:2502.18924v4</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4035,8 +4504,7 @@
         <div class="meta-ledger-item" id="ev-E232">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E232]</span>
-            <strong>参考文献条目</strong> · SpeechLLM-as-Judges（2026）（第 9 页 [3256, 3457)）
-          </div>
+            <strong>参考文献条目</strong> · SpeechLLM-as-Judges（2026）（第 9 页 [3256, 3457)）          </div>
           <div class="meta-ledger-quote">Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. 2024. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching.ArXiv, abs/2410.06885.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2026.acl-long.349.pdf#page=9">ver:W7166804802:2026</a> · <a href="#work-1">返回正文</a> · pdf:0dc7d40485 · pg:8d634f9d63  </div>
@@ -4045,8 +4513,7 @@
         <div class="meta-ledger-item" id="ev-E172">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E172]</span>
-            <strong>版本日期</strong> · SpeechLLM-as-Judges（2026）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · SpeechLLM-as-Judges（2026）（元数据记录） <a class="back-to-body" href="#ref-ev-E172">↩ 返回正文</a>          </div>
           <div class="meta-ledger-quote">version=ver:W7166804802:2026 date_range=2026-07-02..2026-07-07 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2026.acl-long.349.pdf">ver:W7166804802:2026</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4055,8 +4522,7 @@
         <div class="meta-ledger-item" id="ev-E221">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E221]</span>
-            <strong>参考文献条目</strong> · Streaming Sequence-to-Sequence Learning…（2025）（第 14 页 [1118, 1314)）
-          </div>
+            <strong>参考文献条目</strong> · Streaming Sequence-to-Sequence Learning…（2025）（第 14 页 [1118, 1314)）          </div>
           <div class="meta-ledger-quote">Chen, Y ., Niu, Z., Ma, Z., Deng, K., Wang, C., Zhao, J., Yu, K., and Chen, X. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching.arXiv preprint arXiv:2410.06885, 2024b.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2509.08753v2#page=14">arXiv:2509.08753v2</a> · <a href="#work-1">返回正文</a> · pdf:ca9352bb60 · pg:dc99c99edb  </div>
@@ -4065,8 +4531,7 @@
         <div class="meta-ledger-item" id="ev-E161">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E161]</span>
-            <strong>版本日期</strong> · Streaming Sequence-to-Sequence Learning…（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Streaming Sequence-to-Sequence Learning…（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2509.08753v2 date_range=2025-09-29..2025-09-29 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2509.08753v2">arXiv:2509.08753v2</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4075,8 +4540,7 @@
         <div class="meta-ledger-item" id="ev-E219">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E219]</span>
-            <strong>参考文献条目</strong> · CoVoMix2（2025）（第 12 页 [2231, 2428)）
-          </div>
+            <strong>参考文献条目</strong> · CoVoMix2（2025）（第 12 页 [2231, 2428)）          </div>
           <div class="meta-ledger-quote">[27] Y . Chen, Z. Niu, Z. Ma, K. Deng, C. Wang, J. Zhao, K. Yu, and X. Chen, “F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching,” arXiv preprint arXiv:2410.06885 , 2024.</div>
             <div class="ev-fingerprint">
 <a href="https://proceedings.neurips.cc/paper_files/paper/2025/file/bb71b5567ee985e0a4cee54ade19275c-Paper-Conference.pdf#page=12">ver:W4414893735:2025</a> · <a href="#work-1">返回正文</a> · pdf:708a1ee059 · pg:0d59396ddd  </div>
@@ -4085,8 +4549,7 @@
         <div class="meta-ledger-item" id="ev-E159">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E159]</span>
-            <strong>版本日期</strong> · CoVoMix2（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · CoVoMix2（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W4414893735:2025 date_range=2025-01-01..2025-12-31 basis=year_bound</div>
             <div class="ev-fingerprint">
 <a href="https://proceedings.neurips.cc/paper_files/paper/2025/file/bb71b5567ee985e0a4cee54ade19275c-Paper-Conference.pdf">ver:W4414893735:2025</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4095,8 +4558,7 @@
         <div class="meta-ledger-item" id="ev-E220">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E220]</span>
-            <strong>参考文献条目</strong> · Continuous Audio Language Models（2026）（第 12 页 [2057, 2274)）
-          </div>
+            <strong>参考文献条目</strong> · Continuous Audio Language Models（2026）（第 12 页 [2057, 2274)）          </div>
           <div class="meta-ledger-quote">Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching, 2025. URL https://arxiv.org/abs/2410.06885.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2509.06926v3#page=12">arXiv:2509.06926v3</a> · <a href="#work-1">返回正文</a> · pdf:083e95934f · pg:0aa7565a8d  </div>
@@ -4105,8 +4567,7 @@
         <div class="meta-ledger-item" id="ev-E160">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E160]</span>
-            <strong>版本日期</strong> · Continuous Audio Language Models（2026）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Continuous Audio Language Models（2026）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2509.06926v3 date_range=2026-01-13..2026-01-13 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2509.06926v3">arXiv:2509.06926v3</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4115,8 +4576,7 @@
         <div class="meta-ledger-item" id="ev-E229">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E229]</span>
-            <strong>参考文献条目</strong> · DisCa（2026）（第 9 页 [2036, 2254)）
-          </div>
+            <strong>参考文献条目</strong> · DisCa（2026）（第 9 页 [2036, 2254)）          </div>
           <div class="meta-ledger-quote">[8] Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. arXiv preprint arXiv:2410.06885, 2024. 1</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2602.05449v3#page=9">arXiv:2602.05449v3</a> · <a href="#work-1">返回正文</a> · pdf:232aa903e7 · pg:cd7d546249  </div>
@@ -4125,8 +4585,7 @@
         <div class="meta-ledger-item" id="ev-E169">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E169]</span>
-            <strong>版本日期</strong> · DisCa（2026）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · DisCa（2026）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2602.05449v3 date_range=2026-04-20..2026-04-20 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2602.05449v3">arXiv:2602.05449v3</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4135,8 +4594,7 @@
         <div class="meta-ledger-item" id="ev-E222">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E222]</span>
-            <strong>参考文献条目</strong> · FELLE（2025）（第 9 页 [2189, 2412)）
-          </div>
+            <strong>参考文献条目</strong> · FELLE（2025）（第 9 页 [2189, 2412)）          </div>
           <div class="meta-ledger-quote">[8] Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. 2024. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. arXiv preprint arXiv:2410.06885 (2024).</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2502.11128v2#page=9">arXiv:2502.11128v2</a> · <a href="#work-1">返回正文</a> · pdf:bf5109d7f6 · pg:f8833c9b87  </div>
@@ -4145,8 +4603,7 @@
         <div class="meta-ledger-item" id="ev-E162">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E162]</span>
-            <strong>版本日期</strong> · FELLE（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · FELLE（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2502.11128v2 date_range=2025-09-03..2025-09-03 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2502.11128v2">arXiv:2502.11128v2</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4155,8 +4612,7 @@
         <div class="meta-ledger-item" id="ev-E224">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E224]</span>
-            <strong>参考文献条目</strong> · Ming-UniAudio（2025）（第 23 页 [3201, 3403)）
-          </div>
+            <strong>参考文献条目</strong> · Ming-UniAudio（2025）（第 23 页 [3201, 3403)）          </div>
           <div class="meta-ledger-quote">Y ushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Y u, and Xie Chen. F5-TTS: A fairytaler that fakes fluent and faithful speech with flow matching.CoRR, abs/2410.06885, 2024.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2511.05516v1#page=23">arXiv:2511.05516v1</a> · <a href="#work-1">返回正文</a> · pdf:29e9f57f9e · pg:72ba250a88  </div>
@@ -4165,8 +4621,7 @@
         <div class="meta-ledger-item" id="ev-E164">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E164]</span>
-            <strong>版本日期</strong> · Ming-UniAudio（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Ming-UniAudio（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2511.05516v1 date_range=2025-10-26..2025-10-26 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2511.05516v1">arXiv:2511.05516v1</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4175,8 +4630,7 @@
         <div class="meta-ledger-item" id="ev-E227">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E227]</span>
-            <strong>参考文献条目</strong> · Recent Advances in Discrete Speech Tokens…（2025）（第 22 页 [5757, 5913)）
-          </div>
+            <strong>参考文献条目</strong> · Recent Advances in Discrete Speech Tokens…（2025）（第 22 页 [5757, 5913)）          </div>
           <div class="meta-ledger-quote">[253] Y . Chen, Z. Niu, Z. Maet al., “F5-TTS: A fairytaler that fakes fluent and faithful speech with flow matching,” inProc. ACL, Jul. 2025, pp. 6255–6271.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2502.06490v4#page=22">arXiv:2502.06490v4</a> · <a href="#work-1">返回正文</a> · pdf:afd8c05a6b · pg:09c72c2495  </div>
@@ -4185,8 +4639,7 @@
         <div class="meta-ledger-item" id="ev-E167">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E167]</span>
-            <strong>版本日期</strong> · Recent Advances in Discrete Speech Tokens…（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Recent Advances in Discrete Speech Tokens…（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2502.06490v4 date_range=2025-12-12..2025-12-12 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2502.06490v4">arXiv:2502.06490v4</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4195,8 +4648,7 @@
         <div class="meta-ledger-item" id="ev-E233">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E233]</span>
-            <strong>参考文献条目</strong> · S2S-Arena（2026）（第 10 页 [116, 439)）
-          </div>
+            <strong>参考文献条目</strong> · S2S-Arena（2026）（第 10 页 [116, 439)）          </div>
           <div class="meta-ledger-quote">Y ushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, JianZhao JianZhao, Kai Y u, and Xie Chen. 2025. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. In Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (V olume 1: Long Papers), pages 6255–6271.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2026.acl-long.1615.pdf#page=10">ver:W7166889682:2026</a> · <a href="#work-1">返回正文</a> · pdf:081805a63c · pg:914a8db849  </div>
@@ -4205,8 +4657,7 @@
         <div class="meta-ledger-item" id="ev-E173">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E173]</span>
-            <strong>版本日期</strong> · S2S-Arena（2026）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · S2S-Arena（2026）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W7166889682:2026 date_range=2026-07-02..2026-07-07 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2026.acl-long.1615.pdf">ver:W7166889682:2026</a> · <a href="#work-1">返回正文</a>  </div>
@@ -4231,7 +4682,7 @@
         </thead>
         <tbody>
           <tr id="ev-E012">
-            <td class="ev-id-cell">[E012]</td>
+            <td class="ev-id-cell">[E012]<div><a class="back-to-body" href="#ref-ev-E012">↩ 返回正文</a></div></td>
             <td>
               <div><strong>A Diversity-Promoting Objective Function…（2016）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 2 页 [1320, 1753)</div>
@@ -4244,7 +4695,7 @@
             </td>
           </tr>
           <tr id="ev-E013">
-            <td class="ev-id-cell">[E013]</td>
+            <td class="ev-id-cell">[E013]<div><a class="back-to-body" href="#ref-ev-E013">↩ 返回正文</a></div></td>
             <td>
               <div><strong>BERT-DST（2019）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 1 页 [1849, 2025)</div>
@@ -4257,7 +4708,7 @@
             </td>
           </tr>
           <tr id="ev-E010">
-            <td class="ev-id-cell">[E010]</td>
+            <td class="ev-id-cell">[E010]<div><a class="back-to-body" href="#ref-ev-E010">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Deep Reinforcement Learning for Dialogue…（2016）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 3 页 [926, 1324)</div>
@@ -4270,7 +4721,7 @@
             </td>
           </tr>
           <tr id="ev-E011">
-            <td class="ev-id-cell">[E011]</td>
+            <td class="ev-id-cell">[E011]<div><a class="back-to-body" href="#ref-ev-E011">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Deep Reinforcement Learning for Dialogue…（2016）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 3 页 [1325, 1541)</div>
@@ -4283,7 +4734,7 @@
             </td>
           </tr>
           <tr id="ev-E006">
-            <td class="ev-id-cell">[E006]</td>
+            <td class="ev-id-cell">[E006]<div><a class="back-to-body" href="#ref-ev-E006">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Evaluating the state-of-the-art of…（2019）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [411, 601)</div>
@@ -4309,7 +4760,7 @@
             </td>
           </tr>
           <tr id="ev-E007">
-            <td class="ev-id-cell">[E007]</td>
+            <td class="ev-id-cell">[E007]<div><a class="back-to-body" href="#ref-ev-E007">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Evaluating the state-of-the-art of…（2019）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [1020, 1185)</div>
@@ -4348,7 +4799,7 @@
             </td>
           </tr>
           <tr id="ev-E001">
-            <td class="ev-id-cell">[E001]</td>
+            <td class="ev-id-cell">[E001]<div><a class="back-to-body" href="#ref-ev-E001">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Gaussian Processes for POMDP-Based Dialogue…（2013）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 1 页 [3638, 3758)</div>
@@ -4361,7 +4812,7 @@
             </td>
           </tr>
           <tr id="ev-E002">
-            <td class="ev-id-cell">[E002]</td>
+            <td class="ev-id-cell">[E002]<div><a class="back-to-body" href="#ref-ev-E002">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Gaussian Processes for POMDP-Based Dialogue…（2013）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 2 页 [293, 718)</div>
@@ -4374,7 +4825,7 @@
             </td>
           </tr>
           <tr id="ev-E190">
-            <td class="ev-id-cell">[E190]</td>
+            <td class="ev-id-cell">[E190]<div><a class="back-to-body" href="#ref-ev-E190">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Gaussian Processes for POMDP-Based Dialogue…（2013）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 2 页 [514, 718)</div>
@@ -4387,7 +4838,7 @@
             </td>
           </tr>
           <tr id="ev-E004">
-            <td class="ev-id-cell">[E004]</td>
+            <td class="ev-id-cell">[E004]<div><a class="back-to-body" href="#ref-ev-E004">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Neural Belief Tracker（2017）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 1 页 [1968, 2319)</div>
@@ -4400,7 +4851,7 @@
             </td>
           </tr>
           <tr id="ev-E005">
-            <td class="ev-id-cell">[E005]</td>
+            <td class="ev-id-cell">[E005]<div><a class="back-to-body" href="#ref-ev-E005">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Neural Belief Tracker（2017）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 2 页 [2748, 3064)</div>
@@ -4452,7 +4903,7 @@
             </td>
           </tr>
           <tr id="ev-E015">
-            <td class="ev-id-cell">[E015]</td>
+            <td class="ev-id-cell">[E015]<div><a class="back-to-body" href="#ref-ev-E015">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Recent advances in deep learning based…（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 29 页 [551, 716)</div>
@@ -4465,7 +4916,7 @@
             </td>
           </tr>
           <tr id="ev-E016">
-            <td class="ev-id-cell">[E016]</td>
+            <td class="ev-id-cell">[E016]<div><a class="back-to-body" href="#ref-ev-E016">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Recent advances in deep learning based…（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 78 页 [2970, 3190)</div>
@@ -4724,8 +5175,7 @@
         <div class="meta-ledger-item" id="ev-E203">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E203]</span>
-            <strong>参考文献条目</strong> · A Diversity-Promoting Objective Function…（2016）（第 10 页 [4843, 5105)）
-          </div>
+            <strong>参考文献条目</strong> · A Diversity-Promoting Objective Function…（2016）（第 10 页 [4843, 5105)）          </div>
           <div class="meta-ledger-quote">Steve Young, Milica Ga ˇsi´c, Simon Keizer, Fran c ¸ois Mairesse, Jost Schatzmann, Blaise Thomson, and Kai Yu. 2010. The hidden information state model: A practical framework for POMDP-based spoken dialogue management. Computer Speech &amp; Language , 24(2):150–174.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/N16-1014.pdf#page=10">ver:W2963206148:2016</a> · <a href="#work-2">返回正文</a> · pdf:af17acc315 · pg:0f4b18a60a  </div>
@@ -4734,8 +5184,7 @@
         <div class="meta-ledger-item" id="ev-E143">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E143]</span>
-            <strong>版本日期</strong> · A Diversity-Promoting Objective Function…（2016）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · A Diversity-Promoting Objective Function…（2016）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W2963206148:2016 date_range=2016-06-12..2016-06-17 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/N16-1014.pdf">ver:W2963206148:2016</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4744,8 +5193,7 @@
         <div class="meta-ledger-item" id="ev-E204">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E204]</span>
-            <strong>参考文献条目</strong> · BERT-DST（2019）（第 5 页 [14, 240)）
-          </div>
+            <strong>参考文献条目</strong> · BERT-DST（2019）（第 5 页 [14, 240)）          </div>
           <div class="meta-ledger-quote">[1] S. Young, M. Ga ˇsi´c, S. Keizer, F. Mairesse, J. Schatzmann, B. Thomson, and K. Yu, “The hidden information state model: A practical framework for pomdp-based spoken dialogue management,” Computer Speech &amp; Language, 2010.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/1907.03040v1#page=5">arXiv:1907.03040v1</a> · <a href="#work-2">返回正文</a> · pdf:e0809b15a1 · pg:fea0b413dd  </div>
@@ -4754,8 +5202,7 @@
         <div class="meta-ledger-item" id="ev-E144">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E144]</span>
-            <strong>版本日期</strong> · BERT-DST（2019）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · BERT-DST（2019）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:1907.03040v1 date_range=2019-07-05..2019-07-05 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/1907.03040v1">arXiv:1907.03040v1</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4764,8 +5211,7 @@
         <div class="meta-ledger-item" id="ev-E202">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E202]</span>
-            <strong>参考文献条目</strong> · Deep Reinforcement Learning for Dialogue…（2016）（第 11 页 [559, 821)）
-          </div>
+            <strong>参考文献条目</strong> · Deep Reinforcement Learning for Dialogue…（2016）（第 11 页 [559, 821)）          </div>
           <div class="meta-ledger-quote">Steve Young, Milica Ga ˇsi´c, Simon Keizer, Fran c ¸ois Mairesse, Jost Schatzmann, Blaise Thomson, and Kai Yu. 2010. The hidden information state model: A practical framework for pomdp-based spoken dialogue management. Computer Speech &amp; Language, 24(2):150– 174.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/D16-1127.pdf#page=11">ver:W2963167310:2016</a> · <a href="#work-2">返回正文</a> · pdf:61c3841a97 · pg:04b2e7780a  </div>
@@ -4774,8 +5220,7 @@
         <div class="meta-ledger-item" id="ev-E142">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E142]</span>
-            <strong>版本日期</strong> · Deep Reinforcement Learning for Dialogue…（2016）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Deep Reinforcement Learning for Dialogue…（2016）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W2963167310:2016 date_range=2016-11-01..2016-11-05 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/D16-1127.pdf">ver:W2963167310:2016</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4784,8 +5229,7 @@
         <div class="meta-ledger-item" id="ev-E201">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E201]</span>
-            <strong>参考文献条目</strong> · Evaluating the state-of-the-art of…（2019）（第 75 页 [1700, 1965)）
-          </div>
+            <strong>参考文献条目</strong> · Evaluating the state-of-the-art of…（2019）（第 75 页 [1700, 1965)）          </div>
           <div class="meta-ledger-quote">Young, S., Gaˇsi´c, M., Keizer, S., Mairesse, F., Schatzmann, J., Thomson, B., Yu, K., 2010. The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management. Computer Speech &amp; Language 24, 150–174. doi:10.1016/j.csl.2009.04.001.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/1901.07931v3#page=75">arXiv:1901.07931v3</a> · <a href="#work-2">返回正文</a> · pdf:96dd280cc1 · pg:f44b128808  </div>
@@ -4794,8 +5238,7 @@
         <div class="meta-ledger-item" id="ev-E141">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E141]</span>
-            <strong>版本日期</strong> · Evaluating the state-of-the-art of…（2019）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Evaluating the state-of-the-art of…（2019）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:1901.07931v3 date_range=2019-07-24..2019-07-24 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/1901.07931v3">arXiv:1901.07931v3</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4804,8 +5247,7 @@
         <div class="meta-ledger-item" id="ev-E198">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E198]</span>
-            <strong>参考文献条目</strong> · Gaussian Processes for POMDP-Based Dialogue…（2013）（第 12 页 [4919, 5175)）
-          </div>
+            <strong>参考文献条目</strong> · Gaussian Processes for POMDP-Based Dialogue…（2013）（第 12 页 [4919, 5175)）          </div>
           <div class="meta-ledger-quote">[6] S. Young, M. Ga ˇsi´c, S. Keizer, F. Mairesse, J. Schatzmann, B. Thomson, and K. Yu, “The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management,”Computer Speech and Language, vol. 24, no. 2, pp. 150–174, 2010.</div>
             <div class="ev-fingerprint">
 <a href="https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content#page=12">ver:W2047335008:2013</a> · <a href="#work-2">返回正文</a> · pdf:fc5170792a · pg:d534e36406  </div>
@@ -4814,8 +5256,7 @@
         <div class="meta-ledger-item" id="ev-E138">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E138]</span>
-            <strong>版本日期</strong> · Gaussian Processes for POMDP-Based Dialogue…（2013）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Gaussian Processes for POMDP-Based Dialogue…（2013）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W2047335008:2013 date_range=2013-01-01..2013-12-31 basis=year_bound</div>
             <div class="ev-fingerprint">
 <a href="https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content">ver:W2047335008:2013</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4824,8 +5265,7 @@
         <div class="meta-ledger-item" id="ev-E200">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E200]</span>
-            <strong>参考文献条目</strong> · Neural Belief Tracker（2017）（第 12 页 [752, 1010)）
-          </div>
+            <strong>参考文献条目</strong> · Neural Belief Tracker（2017）（第 12 页 [752, 1010)）          </div>
           <div class="meta-ledger-quote">Steve Young, Milica Ga ˇsi´c, Simon Keizer, Franc ¸ois Mairesse, Jost Schatzmann, Blaise Thomson, and Kai Yu. 2010. The hidden information state model: A practical framework for POMDP-based spoken dialogue management. Computer Speech and Language 24:150–174.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/P17-1163.pdf#page=12">ver:W2432549722:2017</a> · <a href="#work-2">返回正文</a> · pdf:57e5cc2fbb · pg:9ba4a4c0f8  </div>
@@ -4834,8 +5274,7 @@
         <div class="meta-ledger-item" id="ev-E140">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E140]</span>
-            <strong>版本日期</strong> · Neural Belief Tracker（2017）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Neural Belief Tracker（2017）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W2432549722:2017 date_range=2017-07-30..2017-08-04 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/P17-1163.pdf">ver:W2432549722:2017</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4844,8 +5283,7 @@
         <div class="meta-ledger-item" id="ev-E205">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E205]</span>
-            <strong>参考文献条目</strong> · PlotMachines（2020）（第 11 页 [2375, 2631)）
-          </div>
+            <strong>参考文献条目</strong> · PlotMachines（2020）（第 11 页 [2375, 2631)）          </div>
           <div class="meta-ledger-quote">Steve Young, Milica Gasic, Simon Keizer, Francois Mairesse, Jost Schatzmann, Blaise Thomson, and Kai Yu. 2010. The hidden information state model: A practical framework for pomdp-based spoken dialogue management. Computer Speech and Language, 24(2):150174.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2020.emnlp-main.349.pdf#page=11">ver:W3101652466:2020</a> · <a href="#work-2">返回正文</a> · pdf:4a62d1a295 · pg:4c3b314687  </div>
@@ -4854,8 +5292,7 @@
         <div class="meta-ledger-item" id="ev-E145">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E145]</span>
-            <strong>版本日期</strong> · PlotMachines（2020）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · PlotMachines（2020）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W3101652466:2020 date_range=2020-11-16..2020-11-20 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2020.emnlp-main.349.pdf">ver:W3101652466:2020</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4864,8 +5301,7 @@
         <div class="meta-ledger-item" id="ev-E206">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E206]</span>
-            <strong>参考文献条目</strong> · Recent advances in deep learning based…（2022）（第 78 页 [2970, 3190)）
-          </div>
+            <strong>参考文献条目</strong> · Recent advances in deep learning based…（2022）（第 78 页 [2970, 3190)）          </div>
           <div class="meta-ledger-quote">Young S, Gaši´c M, Keizer S, Mairesse F, Schatzmann J, Thomson B, Yu K (2010) The hidden information state model: A practical framework for pomdp-based spoken dialogue management. Computer Speech &amp; Language 24(2):150–174</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2105.04387v5#page=78">arXiv:2105.04387v5</a> · <a href="#work-2">返回正文</a> · pdf:fb53d97dd2 · pg:ac57e35f31  </div>
@@ -4874,8 +5310,7 @@
         <div class="meta-ledger-item" id="ev-E146">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E146]</span>
-            <strong>版本日期</strong> · Recent advances in deep learning based…（2022）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Recent advances in deep learning based…（2022）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2105.04387v5 date_range=2022-03-30..2022-03-30 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2105.04387v5">arXiv:2105.04387v5</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4884,8 +5319,7 @@
         <div class="meta-ledger-item" id="ev-E199">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E199]</span>
-            <strong>参考文献条目</strong> · Word-Based Dialog State Tracking with…（2014）（第 8 页 [1705, 1950)）
-          </div>
+            <strong>参考文献条目</strong> · Word-Based Dialog State Tracking with…（2014）（第 8 页 [1705, 1950)）          </div>
           <div class="meta-ledger-quote">Steve Young, Milica Ga ˇsi´c, Simon Keizer, Franc ¸ois Mairesse, Jost Schatzmann, Blaise Thomson, and Kai Yu. 2009. The Hidden Information State model: A practical framework for POMDP-based spoken dialogue management. Computer Speech &amp; Language.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/W14-4340.pdf#page=8">ver:W2250297846:2014</a> · <a href="#work-2">返回正文</a> · pdf:8c859c7479 · pg:eae12928a9  </div>
@@ -4894,8 +5328,7 @@
         <div class="meta-ledger-item" id="ev-E139">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E139]</span>
-            <strong>版本日期</strong> · Word-Based Dialog State Tracking with…（2014）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Word-Based Dialog State Tracking with…（2014）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W2250297846:2014 date_range=2014-01-01..2014-12-31 basis=year_bound</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/W14-4340.pdf">ver:W2250297846:2014</a> · <a href="#work-2">返回正文</a>  </div>
@@ -4904,8 +5337,7 @@
         <div class="meta-ledger-item" id="ev-E135">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E135]</span>
-            <strong>代表作贡献锚点</strong> · 代表作《The Hidden Information State model》（第 3 页 [323, 613)）
-          </div>
+            <strong>代表作贡献锚点</strong> · 代表作《The Hidden Information State model》（第 3 页 [323, 613)）          </div>
           <div class="meta-ledger-quote">This paper explains how Partially Observable Markov Decision Processes (POMDPs) can provide a principled mathematical framework for modelling the inherent uncertainty in spoken dialogue systems. It briefly summarises the basic mathematics and explains why exact optimisation is intractable.</div>
             <div class="ev-fingerprint">
 <a href="https://hal.science/hal-00598186v1/file/PEER_stage2_10.1016%252Fj.csl.2009.04.001.pdf#page=3">ver:W2115101920:2009</a> · <a href="#work-2">返回正文</a> · pdf:effde4e6c4 · pg:b92a284027  </div>
@@ -4930,7 +5362,7 @@
         </thead>
         <tbody>
           <tr id="ev-E043">
-            <td class="ev-id-cell">[E043]</td>
+            <td class="ev-id-cell">[E043]<div><a class="back-to-body" href="#ref-ev-E043">↩ 返回正文</a></div></td>
             <td>
               <div><strong>STAR（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 7 页 [1120, 1407)</div>
@@ -4943,7 +5375,7 @@
             </td>
           </tr>
           <tr id="ev-E044">
-            <td class="ev-id-cell">[E044]</td>
+            <td class="ev-id-cell">[E044]<div><a class="back-to-body" href="#ref-ev-E044">↩ 返回正文</a></div></td>
             <td>
               <div><strong>STAR（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 12 页 [1295, 1406)</div>
@@ -4956,7 +5388,7 @@
             </td>
           </tr>
           <tr id="ev-E045">
-            <td class="ev-id-cell">[E045]</td>
+            <td class="ev-id-cell">[E045]<div><a class="back-to-body" href="#ref-ev-E045">↩ 返回正文</a></div></td>
             <td>
               <div><strong>STAR（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 12 页 [1628, 1688)</div>
@@ -4969,7 +5401,7 @@
             </td>
           </tr>
           <tr id="ev-E034">
-            <td class="ev-id-cell">[E034]</td>
+            <td class="ev-id-cell">[E034]<div><a class="back-to-body" href="#ref-ev-E034">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Semantic Enhanced Text-to-SQL Parsing via…（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [4493, 4663)</div>
@@ -4982,7 +5414,7 @@
             </td>
           </tr>
           <tr id="ev-E035">
-            <td class="ev-id-cell">[E035]</td>
+            <td class="ev-id-cell">[E035]<div><a class="back-to-body" href="#ref-ev-E035">↩ 返回正文</a></div></td>
             <td>
               <div><strong>A comprehensive evaluation of ChatGPT&#39;s…（2023）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 3 页 [2518, 2733)</div>
@@ -4995,7 +5427,7 @@
             </td>
           </tr>
           <tr id="ev-E036">
-            <td class="ev-id-cell">[E036]</td>
+            <td class="ev-id-cell">[E036]<div><a class="back-to-body" href="#ref-ev-E036">↩ 返回正文</a></div></td>
             <td>
               <div><strong>A comprehensive evaluation of ChatGPT&#39;s…（2023）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [3668, 3833)</div>
@@ -5099,7 +5531,7 @@
             </td>
           </tr>
           <tr id="ev-E026">
-            <td class="ev-id-cell">[E026]</td>
+            <td class="ev-id-cell">[E026]<div><a class="back-to-body" href="#ref-ev-E026">↩ 返回正文</a></div></td>
             <td>
               <div><strong>HIE-SQL（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 2 页 [3833, 3981)</div>
@@ -5138,7 +5570,7 @@
             </td>
           </tr>
           <tr id="ev-E037">
-            <td class="ev-id-cell">[E037]</td>
+            <td class="ev-id-cell">[E037]<div><a class="back-to-body" href="#ref-ev-E037">↩ 返回正文</a></div></td>
             <td>
               <div><strong>RESDSQL（2023）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 6 页 [283, 329)</div>
@@ -5151,7 +5583,7 @@
             </td>
           </tr>
           <tr id="ev-E040">
-            <td class="ev-id-cell">[E040]</td>
+            <td class="ev-id-cell">[E040]<div><a class="back-to-body" href="#ref-ev-E040">↩ 返回正文</a></div></td>
             <td>
               <div><strong>RESDSQL（2023）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 6 页 [3385, 3620)</div>
@@ -5177,7 +5609,7 @@
             </td>
           </tr>
           <tr id="ev-E038">
-            <td class="ev-id-cell">[E038]</td>
+            <td class="ev-id-cell">[E038]<div><a class="back-to-body" href="#ref-ev-E038">↩ 返回正文</a></div></td>
             <td>
               <div><strong>RESDSQL（2023）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 7 页 [226, 279)</div>
@@ -5190,7 +5622,7 @@
             </td>
           </tr>
           <tr id="ev-E039">
-            <td class="ev-id-cell">[E039]</td>
+            <td class="ev-id-cell">[E039]<div><a class="back-to-body" href="#ref-ev-E039">↩ 返回正文</a></div></td>
             <td>
               <div><strong>RESDSQL（2023）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 7 页 [431, 490)</div>
@@ -5229,7 +5661,7 @@
             </td>
           </tr>
           <tr id="ev-E017">
-            <td class="ev-id-cell">[E017]</td>
+            <td class="ev-id-cell">[E017]<div><a class="back-to-body" href="#ref-ev-E017">↩ 返回正文</a></div></td>
             <td>
               <div><strong>S2SQL（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 1 页 [2934, 3201)</div>
@@ -5242,7 +5674,7 @@
             </td>
           </tr>
           <tr id="ev-E019">
-            <td class="ev-id-cell">[E019]</td>
+            <td class="ev-id-cell">[E019]<div><a class="back-to-body" href="#ref-ev-E019">↩ 返回正文</a></div></td>
             <td>
               <div><strong>S2SQL（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 4 页 [433, 478)</div>
@@ -5255,7 +5687,7 @@
             </td>
           </tr>
           <tr id="ev-E018">
-            <td class="ev-id-cell">[E018]</td>
+            <td class="ev-id-cell">[E018]<div><a class="back-to-body" href="#ref-ev-E018">↩ 返回正文</a></div></td>
             <td>
               <div><strong>S2SQL（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 4 页 [2125, 2286)</div>
@@ -5268,7 +5700,7 @@
             </td>
           </tr>
           <tr id="ev-E020">
-            <td class="ev-id-cell">[E020]</td>
+            <td class="ev-id-cell">[E020]<div><a class="back-to-body" href="#ref-ev-E020">↩ 返回正文</a></div></td>
             <td>
               <div><strong>S2SQL（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 4 页 [2628, 2817)</div>
@@ -5281,7 +5713,7 @@
             </td>
           </tr>
           <tr id="ev-E022">
-            <td class="ev-id-cell">[E022]</td>
+            <td class="ev-id-cell">[E022]<div><a class="back-to-body" href="#ref-ev-E022">↩ 返回正文</a></div></td>
             <td>
               <div><strong>S2SQL（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [1245, 1442)</div>
@@ -5294,7 +5726,7 @@
             </td>
           </tr>
           <tr id="ev-E021">
-            <td class="ev-id-cell">[E021]</td>
+            <td class="ev-id-cell">[E021]<div><a class="back-to-body" href="#ref-ev-E021">↩ 返回正文</a></div></td>
             <td>
               <div><strong>S2SQL（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [1643, 1907)</div>
@@ -5307,7 +5739,7 @@
             </td>
           </tr>
           <tr id="ev-E023">
-            <td class="ev-id-cell">[E023]</td>
+            <td class="ev-id-cell">[E023]<div><a class="back-to-body" href="#ref-ev-E023">↩ 返回正文</a></div></td>
             <td>
               <div><strong>S2SQL（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [4099, 4331)</div>
@@ -5320,7 +5752,7 @@
             </td>
           </tr>
           <tr id="ev-E046">
-            <td class="ev-id-cell">[E046]</td>
+            <td class="ev-id-cell">[E046]<div><a class="back-to-body" href="#ref-ev-E046">↩ 返回正文</a></div></td>
             <td>
               <div><strong>STAR（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 6 页 [583, 615)</div>
@@ -5359,7 +5791,7 @@
             </td>
           </tr>
           <tr id="ev-E049">
-            <td class="ev-id-cell">[E049]</td>
+            <td class="ev-id-cell">[E049]<div><a class="back-to-body" href="#ref-ev-E049">↩ 返回正文</a></div></td>
             <td>
               <div><strong>STAR（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 9 页 [0, 231)</div>
@@ -5385,7 +5817,7 @@
             </td>
           </tr>
           <tr id="ev-E028">
-            <td class="ev-id-cell">[E028]</td>
+            <td class="ev-id-cell">[E028]<div><a class="back-to-body" href="#ref-ev-E028">↩ 返回正文</a></div></td>
             <td>
               <div><strong>Semantic Enhanced Text-to-SQL Parsing via…（2022）</strong></div>
               <div class="cell-subnote">正文摘录 · 第 5 页 [3686, 3719)</div>
@@ -5553,8 +5985,7 @@
         <div class="meta-ledger-item" id="ev-E213">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E213]</span>
-            <strong>参考文献条目</strong> · STAR（2022）（第 9 页 [4129, 4547)）
-          </div>
+            <strong>参考文献条目</strong> · STAR（2022）（第 9 页 [4129, 4547)）          </div>
           <div class="meta-ledger-quote">Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: Line graph enhanced text-to-SQL model with mixed local and non-local relations. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 2541–2555, Online. Association for Computational Linguistics.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2022.findings-emnlp.89.pdf#page=9">ver:W4385573280:2022</a> · <a href="#work-3">返回正文</a> · pdf:4729d18693 · pg:101def5360  </div>
@@ -5563,8 +5994,7 @@
         <div class="meta-ledger-item" id="ev-E153">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E153]</span>
-            <strong>版本日期</strong> · STAR（2022）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · STAR（2022）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W4385573280:2022 date_range=2022-12-07..2022-12-11 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2022.findings-emnlp.89.pdf">ver:W4385573280:2022</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5573,8 +6003,7 @@
         <div class="meta-ledger-item" id="ev-E210">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E210]</span>
-            <strong>参考文献条目</strong> · Semantic Enhanced Text-to-SQL Parsing via…（2022）（第 9 页 [919, 1117)）
-          </div>
+            <strong>参考文献条目</strong> · Semantic Enhanced Text-to-SQL Parsing via…（2022）（第 9 页 [919, 1117)）          </div>
           <div class="meta-ledger-quote">[4] Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations. In Proc. of ACL-IJCNLP. 2541–2555.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2208.03903v1#page=9">arXiv:2208.03903v1</a> · <a href="#work-3">返回正文</a> · pdf:f1e4d288d7 · pg:107d294635  </div>
@@ -5583,8 +6012,7 @@
         <div class="meta-ledger-item" id="ev-E150">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E150]</span>
-            <strong>版本日期</strong> · Semantic Enhanced Text-to-SQL Parsing via…（2022）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Semantic Enhanced Text-to-SQL Parsing via…（2022）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2208.03903v1 date_range=2022-08-08..2022-08-08 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2208.03903v1">arXiv:2208.03903v1</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5593,8 +6021,7 @@
         <div class="meta-ledger-item" id="ev-E136">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E136]</span>
-            <strong>代表作贡献锚点</strong> · 代表作《LGESQL》（第 1 页 [1162, 1452)）
-          </div>
+            <strong>代表作贡献锚点</strong> · 代表作《LGESQL》（第 1 页 [1162, 1452)）          </div>
           <div class="meta-ledger-quote">we propose a Line Graph Enhanced Text-to-SQL (LGESQL) model to mine the underlying relational features without constructing metapaths. By virtue of the line graph, messages propagate more efficiently through not only connections between nodes, but also the topology of directed edges. Furth</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2021.acl-long.198.pdf#page=1">ver:W3175488485:2021</a> · <a href="#work-3">返回正文</a> · pdf:99c64ed0aa · pg:4b8b4cdaeb  </div>
@@ -5603,8 +6030,7 @@
         <div class="meta-ledger-item" id="ev-E211">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E211]</span>
-            <strong>参考文献条目</strong> · A comprehensive evaluation of ChatGPT&#39;s…（2023）（第 6 页 [3535, 3727)）
-          </div>
+            <strong>参考文献条目</strong> · A comprehensive evaluation of ChatGPT&#39;s…（2023）（第 6 页 [3535, 3727)）          </div>
           <div class="meta-ledger-quote">Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. Lgesql: line graph enhanced text-to-sql model with mixed local and non-local relations. arXiv preprint arXiv:2106.01093.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2303.13547v1#page=6">arXiv:2303.13547v1</a> · <a href="#work-3">返回正文</a> · pdf:db79ddf441 · pg:819ab966fe  </div>
@@ -5613,8 +6039,7 @@
         <div class="meta-ledger-item" id="ev-E151">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E151]</span>
-            <strong>版本日期</strong> · A comprehensive evaluation of ChatGPT&#39;s…（2023）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · A comprehensive evaluation of ChatGPT&#39;s…（2023）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2303.13547v1 date_range=2023-03-12..2023-03-12 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2303.13547v1">arXiv:2303.13547v1</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5623,8 +6048,7 @@
         <div class="meta-ledger-item" id="ev-E215">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E215]</span>
-            <strong>参考文献条目</strong> · ASTormer（2023）（第 9 页 [1559, 1977)）
-          </div>
+            <strong>参考文献条目</strong> · ASTormer（2023）（第 9 页 [1559, 1977)）          </div>
           <div class="meta-ledger-quote">Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: Line graph enhanced text-to-SQL model with mixed local and non-local relations. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 2541–2555, Online. Association for Computational Linguistics.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2310.18662v1#page=9">arXiv:2310.18662v1</a> · <a href="#work-3">返回正文</a> · pdf:f187828f5b · pg:d2091f121e  </div>
@@ -5633,8 +6057,7 @@
         <div class="meta-ledger-item" id="ev-E155">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E155]</span>
-            <strong>版本日期</strong> · ASTormer（2023）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · ASTormer（2023）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2310.18662v1 date_range=2023-10-28..2023-10-28 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2310.18662v1">arXiv:2310.18662v1</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5643,8 +6066,7 @@
         <div class="meta-ledger-item" id="ev-E216">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E216]</span>
-            <strong>参考文献条目</strong> · ChatBI（2024）（第 12 页 [664, 868)）
-          </div>
+            <strong>参考文献条目</strong> · ChatBI（2024）（第 12 页 [664, 868)）          </div>
           <div class="meta-ledger-quote">[10] Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: line graph enhanced text-to-SQL model with mixed local and non-local relations. arXiv preprint arXiv:2106.01093 (2021).</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2405.00527v1#page=12">arXiv:2405.00527v1</a> · <a href="#work-3">返回正文</a> · pdf:6c0effc5b4 · pg:b86ce51039  </div>
@@ -5653,8 +6075,7 @@
         <div class="meta-ledger-item" id="ev-E156">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E156]</span>
-            <strong>版本日期</strong> · ChatBI（2024）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · ChatBI（2024）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2405.00527v1 date_range=2024-05-01..2024-05-01 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2405.00527v1">arXiv:2405.00527v1</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5663,8 +6084,7 @@
         <div class="meta-ledger-item" id="ev-E218">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E218]</span>
-            <strong>参考文献条目</strong> · ELT-Bench（2025）（第 13 页 [276, 497)）
-          </div>
+            <strong>参考文献条目</strong> · ELT-Bench（2025）（第 13 页 [276, 497)）          </div>
           <div class="meta-ledger-quote">[4] Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations. arXiv:2106.01093 [cs.CL] https://arxiv.org/abs/2106.01093</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2504.04808v2#page=13">arXiv:2504.04808v2</a> · <a href="#work-3">返回正文</a> · pdf:4e9f1f12c7 · pg:9d84d8815e  </div>
@@ -5673,8 +6093,7 @@
         <div class="meta-ledger-item" id="ev-E158">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E158]</span>
-            <strong>版本日期</strong> · ELT-Bench（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · ELT-Bench（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2504.04808v2 date_range=2025-04-14..2025-04-14 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2504.04808v2">arXiv:2504.04808v2</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5683,8 +6102,7 @@
         <div class="meta-ledger-item" id="ev-E217">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E217]</span>
-            <strong>参考文献条目</strong> · Evaluating NL2SQL via SQL2NL（2025）（第 9 页 [2334, 2751)）
-          </div>
+            <strong>参考文献条目</strong> · Evaluating NL2SQL via SQL2NL（2025）（第 9 页 [2334, 2751)）          </div>
           <div class="meta-ledger-quote">Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: Line graph enhanced text-to-SQL model with mixed local and non-local relations. InProceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 2541–2555, Online. Association for Computational Linguistics.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2025.findings-emnlp.1031.pdf#page=9">ver:W4416034261:2025</a> · <a href="#work-3">返回正文</a> · pdf:d643e836c6 · pg:c18f5ecd91  </div>
@@ -5693,8 +6111,7 @@
         <div class="meta-ledger-item" id="ev-E157">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E157]</span>
-            <strong>版本日期</strong> · Evaluating NL2SQL via SQL2NL（2025）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Evaluating NL2SQL via SQL2NL（2025）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W4416034261:2025 date_range=2025-11-04..2025-11-09 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2025.findings-emnlp.1031.pdf">ver:W4416034261:2025</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5703,8 +6120,7 @@
         <div class="meta-ledger-item" id="ev-E209">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E209]</span>
-            <strong>参考文献条目</strong> · HIE-SQL（2022）（第 9 页 [1579, 1945)）
-          </div>
+            <strong>参考文献条目</strong> · HIE-SQL（2022）（第 9 页 [1579, 1945)）          </div>
           <div class="meta-ledger-quote">Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: line graph enhanced text-to-SQL model with mixed local and non-local relations. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (ACL/IJCNLP), volume 1, pages 2541–2555.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2022.findings-acl.236.pdf#page=9">ver:W4226490385:2022</a> · <a href="#work-3">返回正文</a> · pdf:2a98f31e1f · pg:712581a1d5  </div>
@@ -5713,8 +6129,7 @@
         <div class="meta-ledger-item" id="ev-E149">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E149]</span>
-            <strong>版本日期</strong> · HIE-SQL（2022）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · HIE-SQL（2022）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W4226490385:2022 date_range=2022-05-22..2022-05-27 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2022.findings-acl.236.pdf">ver:W4226490385:2022</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5723,8 +6138,7 @@
         <div class="meta-ledger-item" id="ev-E208">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E208]</span>
-            <strong>参考文献条目</strong> · Hierarchical Neural Data Synthesis for…（2021）（第 8 页 [237, 396)）
-          </div>
+            <strong>参考文献条目</strong> · Hierarchical Neural Data Synthesis for…（2021）（第 8 页 [237, 396)）          </div>
           <div class="meta-ledger-quote">Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. Lgesql: Line graph enhanced text-to-sql model with mixed local and non-local relations.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2112.02212v1#page=8">arXiv:2112.02212v1</a> · <a href="#work-3">返回正文</a> · pdf:5b16a6ff2a · pg:2a9968532c  </div>
@@ -5733,8 +6147,7 @@
         <div class="meta-ledger-item" id="ev-E148">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E148]</span>
-            <strong>版本日期</strong> · Hierarchical Neural Data Synthesis for…（2021）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · Hierarchical Neural Data Synthesis for…（2021）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2112.02212v1 date_range=2021-12-04..2021-12-04 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2112.02212v1">arXiv:2112.02212v1</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5743,8 +6156,7 @@
         <div class="meta-ledger-item" id="ev-E212">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E212]</span>
-            <strong>参考文献条目</strong> · RESDSQL（2023）（第 8 页 [1025, 1210)）
-          </div>
+            <strong>参考文献条目</strong> · RESDSQL（2023）（第 8 页 [1025, 1210)）          </div>
           <div class="meta-ledger-quote">Cao, R.; Chen, L.; Chen, Z.; Zhao, Y .; Zhu, S.; and Yu, K. 2021. LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations. In ACL/IJC-NLP 2021, 2541–2555.</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2302.05965v3#page=8">arXiv:2302.05965v3</a> · <a href="#work-3">返回正文</a> · pdf:0103be09f5 · pg:7114017c6e  </div>
@@ -5753,8 +6165,7 @@
         <div class="meta-ledger-item" id="ev-E152">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E152]</span>
-            <strong>版本日期</strong> · RESDSQL（2023）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · RESDSQL（2023）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=arXiv:2302.05965v3 date_range=2023-04-10..2023-04-10 basis=submission_history</div>
             <div class="ev-fingerprint">
 <a href="https://arxiv.org/pdf/2302.05965v3">arXiv:2302.05965v3</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5763,8 +6174,7 @@
         <div class="meta-ledger-item" id="ev-E207">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E207]</span>
-            <strong>参考文献条目</strong> · S2SQL（2022）（第 6 页 [406, 573)）
-          </div>
+            <strong>参考文献条目</strong> · S2SQL（2022）（第 6 页 [406, 573)）          </div>
           <div class="meta-ledger-quote">Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. Lgesql: Line graph enhanced text-to-sql model with mixed local and non-local relations. In ACL.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2022.findings-acl.99.pdf#page=6">ver:W4221161254:2022</a> · <a href="#work-3">返回正文</a> · pdf:bf254f4a95 · pg:c8fdfcf096  </div>
@@ -5773,8 +6183,7 @@
         <div class="meta-ledger-item" id="ev-E147">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E147]</span>
-            <strong>版本日期</strong> · S2SQL（2022）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · S2SQL（2022）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W4221161254:2022 date_range=2022-05-22..2022-05-27 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2022.findings-acl.99.pdf">ver:W4221161254:2022</a> · <a href="#work-3">返回正文</a>  </div>
@@ -5783,8 +6192,7 @@
         <div class="meta-ledger-item" id="ev-E214">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E214]</span>
-            <strong>参考文献条目</strong> · UniRPG（2022）（第 10 页 [1086, 1429)）
-          </div>
+            <strong>参考文献条目</strong> · UniRPG（2022）（第 10 页 [1086, 1429)）          </div>
           <div class="meta-ledger-quote">Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. Lgesql: Line graph enhanced text-to-sql model with mixed local and non-local relations. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing, pages 2541–2555.</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2022.emnlp-main.508.pdf#page=10">ver:W4385574242:2022</a> · <a href="#work-3">返回正文</a> · pdf:2b998c4cba · pg:a7257f02c9  </div>
@@ -5793,8 +6201,7 @@
         <div class="meta-ledger-item" id="ev-E154">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">[E154]</span>
-            <strong>版本日期</strong> · UniRPG（2022）（元数据记录）
-          </div>
+            <strong>版本日期</strong> · UniRPG（2022）（元数据记录）          </div>
           <div class="meta-ledger-quote">version=ver:W4385574242:2022 date_range=2022-12-07..2022-12-11 basis=proceedings_month</div>
             <div class="ev-fingerprint">
 <a href="https://aclanthology.org/2022.emnlp-main.508.pdf">ver:W4385574242:2022</a> · <a href="#work-3">返回正文</a>  </div>
