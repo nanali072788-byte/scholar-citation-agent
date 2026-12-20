@@ -57,6 +57,16 @@ AUTHORIZED_OPEN_PDF_HOSTS: frozenset[str] = frozenset(
         "proceedings.iclr.cc",
         "api.repository.cam.ac.uk",
         "eprints.gla.ac.uk",
+        "zenodo.org",
+        "ojs.aaai.org",
+        "jmlr.org",
+        "www.jair.org",
+        "direct.mit.edu",
+        "pmc.ncbi.nlm.nih.gov",
+        "europepmc.org",
+        "core.ac.uk",
+        "escholarship.org",
+        "spiral.imperial.ac.uk",
     }
 )
 
@@ -1724,5 +1734,168 @@ def fetch_bibliographic_open_urls(title: str, year: int | None, *, allow_network
             for u, stage, note in map_doi_to_authorized_open_urls(info.get("doi")):
                 seen[u] = (u, stage, note)
         return list(seen.values())[:3], 200, f"authorized_matches={len(seen)}"
+    except Exception as exc:
+        return [], None, type(exc).__name__
+
+
+def _compact_title(s: str) -> str:
+    return "".join(c for c in s.casefold() if c.isalnum())
+
+
+def fetch_unpaywall_open_pdf_by_doi(
+    raw_doi: str,
+    *,
+    allow_network: bool = False,
+    http_get: Callable[..., Any] | None = None,
+) -> tuple[list[tuple[str, Literal["published", "preprint", "unknown"], str]], int | None, str]:
+    """Query Unpaywall (legal green/gold OA by DOI) and resolve authorized repository PDF URLs."""
+    doi = normalize_doi(raw_doi)
+    if not allow_network or is_offline_enforced() or not doi:
+        return [], None, "blocked_or_empty_doi"
+    email = (
+        os.getenv("UNPAYWALL_EMAIL")
+        or os.getenv("OPENALEX_EMAIL")
+        or "scholar-citation-audit@example.org"
+    )
+    try:
+        resp = _paced_get(
+            f"https://api.unpaywall.org/v2/{doi}",
+            params={"email": email},
+            headers={"User-Agent": USER_AGENT},
+            timeout=12,
+            http_get=http_get,
+        )
+        status = getattr(resp, "status_code", 0)
+        if status != 200:
+            return [], status, f"unpaywall_http_{status}"
+        payload = resp.json()
+        locs: list[dict[str, Any]] = []
+        best = payload.get("best_oa_location")
+        if isinstance(best, dict):
+            locs.append(best)
+        for loc in payload.get("oa_locations") or []:
+            if isinstance(loc, dict):
+                locs.append(loc)
+        seen: dict[str, tuple[str, Literal["published", "preprint", "unknown"], str]] = {}
+        for loc in locs:
+            for key in ("url_for_pdf", "url"):
+                raw_u = loc.get(key)
+                if not isinstance(raw_u, str) or not raw_u.strip():
+                    continue
+                if key == "url" and "zenodo.org/record" in raw_u:
+                    m_z = re.search(r"zenodo\.org/records?/(\d+)", raw_u)
+                    if m_z:
+                        try:
+                            zresp = _paced_get(
+                                f"https://zenodo.org/api/records/{m_z.group(1)}",
+                                headers={"User-Agent": USER_AGENT},
+                                timeout=10,
+                                http_get=http_get,
+                            )
+                            if getattr(zresp, "status_code", 0) == 200:
+                                for fobj in (zresp.json().get("files") or []):
+                                    fname = str(fobj.get("key") or "")
+                                    flink = (fobj.get("links") or {}).get("self")
+                                    if fname.lower().endswith(".pdf") and isinstance(flink, str):
+                                        if u := resolve_authorized_open_pdf_url(flink):
+                                            seen[u] = (u, "preprint", "unpaywall_zenodo_pdf")
+                        except Exception:
+                            pass
+                    continue
+                if key == "url" and not raw_u.lower().endswith(".pdf") and "/bitstreams/" not in raw_u and "/download" not in raw_u:
+                    continue
+                if u := resolve_authorized_open_pdf_url(raw_u):
+                    stg: Literal["published", "preprint", "unknown"] = (
+                        "published"
+                        if str(loc.get("version") or "").lower() == "publishedversion"
+                        else infer_stage_from_url(u, default="preprint")
+                    )
+                    seen[u] = (u, stg, f"unpaywall:{loc.get('host_type') or 'oa'}")
+        return list(seen.values())[:4], 200, f"authorized_matches={len(seen)}"
+    except Exception as exc:
+        return [], None, type(exc).__name__
+
+
+def fetch_arxiv_open_pdf_by_title(
+    title: str,
+    year: int | None,
+    *,
+    allow_network: bool = False,
+    http_get: Callable[..., Any] | None = None,
+) -> tuple[list[tuple[str, Literal["published", "preprint", "unknown"], str]], int | None, str]:
+    """Query arXiv Atom API by exact normalized title (strict title + year guard)."""
+    clean_title = " ".join(title.split()).strip()
+    if not allow_network or is_offline_enforced() or len(clean_title) < 16:
+        return [], None, "blocked_or_short_title"
+    target_key = _compact_title(clean_title)
+    try:
+        q = clean_title.replace('"', " ")[:180]
+        resp = _paced_get(
+            "https://export.arxiv.org/api/query",
+            params={"search_query": f'ti:"{q}"', "max_results": 4},
+            headers={"User-Agent": USER_AGENT},
+            timeout=12,
+            http_get=http_get,
+        )
+        status = getattr(resp, "status_code", 0)
+        if status != 200:
+            return [], status, f"arxiv_http_{status}"
+        xml_text = getattr(resp, "text", "") or ""
+        entries = re.findall(r"<entry>(.*?)</entry>", xml_text, flags=re.DOTALL)
+        seen: dict[str, tuple[str, Literal["published", "preprint", "unknown"], str]] = {}
+        for entry in entries:
+            m_t = re.search(r"<title>(.*?)</title>", entry, flags=re.DOTALL)
+            m_id = re.search(r"<id>(https?://arxiv\.org/abs/([^<\s]+))</id>", entry)
+            m_pub = re.search(r"<published>(\d{4})-", entry)
+            if not m_t or not m_id:
+                continue
+            if _compact_title(m_t.group(1)) != target_key:
+                continue
+            if year and m_pub and abs(int(m_pub.group(1)) - year) > 2:
+                continue
+            if u := resolve_authorized_open_pdf_url(m_id.group(1)):
+                seen[u] = (u, "preprint", "arxiv_title_match")
+        return list(seen.values())[:2], 200, f"authorized_matches={len(seen)}"
+    except Exception as exc:
+        return [], None, type(exc).__name__
+
+
+def fetch_openreview_open_pdf_by_title(
+    title: str,
+    year: int | None,
+    *,
+    allow_network: bool = False,
+    http_get: Callable[..., Any] | None = None,
+) -> tuple[list[tuple[str, Literal["published", "preprint", "unknown"], str]], int | None, str]:
+    """Query OpenReview API2 by exact normalized title and return authorized PDF URL."""
+    clean_title = " ".join(title.split()).strip()
+    if not allow_network or is_offline_enforced() or len(clean_title) < 16:
+        return [], None, "blocked_or_short_title"
+    target_key = _compact_title(clean_title)
+    try:
+        resp = _paced_get(
+            "https://api2.openreview.net/notes/search",
+            params={"term": clean_title[:200], "limit": 5},
+            headers={"User-Agent": USER_AGENT},
+            timeout=12,
+            http_get=http_get,
+        )
+        status = getattr(resp, "status_code", 0)
+        if status != 200:
+            return [], status, f"openreview_http_{status}"
+        notes = (resp.json() or {}).get("notes") or []
+        seen: dict[str, tuple[str, Literal["published", "preprint", "unknown"], str]] = {}
+        for note in notes[:5]:
+            content = note.get("content") or {}
+            raw_t = content.get("title")
+            ntitle = raw_t.get("value") if isinstance(raw_t, dict) else raw_t
+            if not isinstance(ntitle, str) or _compact_title(ntitle) != target_key:
+                continue
+            nid = note.get("id")
+            if not isinstance(nid, str) or not nid.strip():
+                continue
+            if u := resolve_authorized_open_pdf_url(f"https://openreview.net/pdf?id={nid.strip()}"):
+                seen[u] = (u, "published", "openreview_title_match")
+        return list(seen.values())[:2], 200, f"authorized_matches={len(seen)}"
     except Exception as exc:
         return [], None, type(exc).__name__

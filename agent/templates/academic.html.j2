@@ -171,20 +171,43 @@
 
 .paper5 a { color: var(--accent-mid); text-decoration: none; }
 .paper5 .cite {
-  font-size: 7.4pt;
+  font-size: 7.3pt;
   vertical-align: super;
   line-height: 0;
   white-space: nowrap;
   margin-left: 1pt;
   color: var(--accent);
+  font-weight: 600;
 }
 .paper5 .ev {
-  font-size: 7.1pt;
-  vertical-align: super;
-  line-height: 0;
+  display: inline-block;
+  vertical-align: 1.2pt;
+  line-height: 1.05;
   white-space: nowrap;
-  margin-left: 1pt;
-  color: #475569;
+  margin-left: 1.6pt;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 6.4pt;
+  text-indent: 0;
+}
+.paper5 .cite + .ev { margin-left: 2.2pt; }
+.paper5 .ev a,
+.paper5 .ev > span {
+  display: inline-block;
+  padding: 0.35pt 2.1pt;
+  border-radius: 2pt;
+  text-decoration: none;
+}
+.paper5 .ev-core {
+  background: #eef3f8;
+  border: 0.45pt solid #b8c9dc;
+  color: var(--accent);
+  font-weight: 600;
+}
+.paper5 .ev-muted {
+  background: #f8fafc;
+  border: 0.45pt solid #dce3ec;
+  color: #64748b;
+  font-weight: 400;
 }
 
 .paper5 blockquote {
@@ -252,9 +275,9 @@
 .paper5 td small { color: var(--muted); font-size: 7.7pt; }
 
 .paper5 .entry {
-  font-size: 8.4pt;
-  line-height: 1.38;
-  margin: 0 0 2.6pt 2.1em;
+  font-size: 8.35pt;
+  line-height: 1.36;
+  margin: 0 0 2.0pt 2.1em;
   text-indent: -2.1em;
   text-align: left;
   break-inside: avoid;
@@ -268,12 +291,91 @@
   font-weight: 600;
 }
 
-.paper5 .printonly { display: none; }
+.paper5 .printonly,
+.paper5 .ev .printonly { display: none; }
 
+/* Print-only Core Evidence Quick-Reference Appendix (hidden on screen to avoid duplication with #records) */
+.paper5 .core-ev-appendix { display: none; }
+.paper5 .core-ev-appendix h2 { margin-top: 0; }
+.paper5 .core-ev-appendix h3 {
+  margin: 7pt 0 3pt;
+  font-size: 9.4pt;
+  color: var(--accent);
+  display: block;
+}
+.paper5 .core-ev-table {
+  font-size: 7.45pt;
+  line-height: 1.33;
+  margin-bottom: 6pt;
+}
+.paper5 .core-ev-table th {
+  font-size: 7.5pt;
+  padding: 2.4pt 3.4pt;
+}
+.paper5 .core-ev-table td {
+  padding: 2.2pt 3.4pt;
+  vertical-align: top;
+  text-align: left;
+}
+.paper5 .core-ev-table tr { break-inside: avoid; }
+.paper5 .core-ev-id {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.paper5 .core-ev-quote {
+  font-family: "Times New Roman", "Songti SC", serif;
+  color: #1e293b;
+}
+.paper5 .core-ev-src {
+  margin-left: 3pt;
+  font: 500 6.9pt/1.2 var(--font-sans);
+  color: var(--accent-mid);
+  white-space: nowrap;
+}
+.paper5 .core-ev-meta {
+  color: var(--muted);
+  font-size: 6.9pt;
+  line-height: 1.25;
+}
+
+/* Zero-JS screen hover preview card for [E###] badges */
 @media screen {
-  #records :target, .paper5 :target { background: #f7f4e4; scroll-margin-top: 12pt; }
+  #records :target, .paper5 :target { background: #f7f4e4; scroll-margin-top: 14pt; }
   #records nav { line-height: 2; }
   #records nav a { margin-right: 1em; }
+  #records .back-to-body {
+    display: inline-block;
+    margin-top: 2pt;
+    font: 500 7.4pt/1.25 var(--font-sans);
+    color: #1b365d;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  #records .back-to-body:hover { text-decoration: underline; }
+  .paper5 .ev { position: relative; }
+  .paper5 a.webonly[data-tip]:hover::after,
+  .paper5 a.webonly[data-tip]:focus-visible::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 5pt);
+    transform: translateX(-50%);
+    width: 245pt;
+    max-width: 72vw;
+    padding: 5.5pt 7.5pt;
+    border: 0.6pt solid #334155;
+    border-radius: 4pt;
+    background: #0f172a;
+    color: #f8fafc;
+    font: 400 8pt/1.44 var(--font-sans);
+    text-align: left;
+    white-space: normal;
+    box-shadow: 0 6pt 16pt rgba(15, 23, 42, 0.24);
+    z-index: 40;
+    pointer-events: none;
+  }
 }
 @media screen and (max-width: 680px) {
   .paper5, #records { margin: 0; padding: 18px 14px; }
@@ -281,18 +383,23 @@
   .paper5 figure { overflow-x: auto; }
 }
 @media print {
-  #records, .paper5 .webonly { display: none !important; }
+  #records, .paper5 .webonly, .paper5 .ev .webonly { display: none !important; }
   .paper5 { width: auto; margin: 0; padding: 0; color: #111; }
   .paper5 .printonly { display: inline; }
+  .paper5 .ev .printonly { display: inline-block; }
+  .paper5 .core-ev-appendix { display: block; break-before: page; }
   .paper5 a { color: #111; }
   .paper5 .cite { color: var(--accent); }
+  .paper5 .ev-core { color: var(--accent) !important; background: #eef3f8 !important; border-color: #b8c9dc !important; }
+  .paper5 .ev-muted { color: #64748b !important; background: #f8fafc !important; border-color: #dce3ec !important; }
+  .paper5 .core-ev-src { color: var(--accent-mid) !important; }
 }
 </style>
 
 {% macro cite_one(n) %}<a class="cite" href="#bib-{{ n }}">[{{ n }}]</a>{% endmacro %}
 {% macro cite_list(nums) %}{% for n in nums %}<a class="cite" href="#bib-{{ n }}">[{{ n }}]</a>{% endfor %}{% endmacro %}
-{% macro refs(es) %}{% for e in es %}<span class="ev"><a class="webonly" href="#ev-{{ e.anchor }}">{{ e.display_id }}</a><a class="printonly" {% if reader_links.get(e.display_id) %}href="{{ reader_links[e.display_id] }}"{% endif %}>{{ e.display_id }}</a></span>{% endfor %}{% endmacro %}
-{% macro xrefs(anchors) %}{% for a in anchors %}<span class="ev"><a class="webonly" href="#ev-{{ a }}">[{{ a }}]</a><span class="printonly">[{{ a }}]</span></span>{% endfor %}{% endmacro %}
+{% macro refs(es) %}{% for e in es %}<span class="ev"{% if e.first_ref %} id="ref-ev-{{ e.anchor }}"{% endif %}><a class="webonly {{ 'ev-core' if e.is_core else 'ev-muted' }}" href="#ev-{{ e.anchor }}"{% if e.tip %} title="{{ e.tip }}" data-tip="{{ e.tip }}"{% endif %}>{{ e.display_id }}</a>{% if e.is_core %}<a class="printonly ev-core" href="#core-ev-{{ e.anchor }}">{{ e.display_id }}</a>{% else %}<span class="printonly ev-muted">{{ e.display_id }}</span>{% endif %}</span>{% endfor %}{% endmacro %}
+{% macro xrefs(anchors) %}{% for a in anchors %}<span class="ev"><a class="webonly ev-muted" href="#ev-{{ a }}">[{{ a }}]</a><span class="printonly ev-muted">[{{ a }}]</span></span>{% endfor %}{% endmacro %}
 
 <main class="paper5" id="article">
   <!-- ==================== 1. 学术题头、执行摘要与全景总览 ==================== -->
@@ -410,7 +517,7 @@
         {% endfor %}
       </tbody>
     </table>
-    <p class="note">注：同一施引文献多处引用同一代表作仅计一次；缺少公开全文者（共 {{ paper.global_summary.missing_fulltext }} 篇：{{ paper.global_summary.stop_summary_text }}）保留于抽样分母，引用用途记为未知。{% if paper.global_summary.exploratory_works %}另行独立探索的 {{ paper.global_summary.exploratory_works }} 篇候补文献不参与本表统计。{% endif %}正文中数字方括号指向文末参考文献，带 E 编号可回查原文证据。<a class="webonly" href="#records">查阅完整调查过程与原文证据附录</a></p>
+    <p class="note">注：同一施引文献多处引用同一代表作仅计一次；缺少公开全文者（共 {{ paper.global_summary.missing_fulltext }} 篇：{{ paper.global_summary.stop_summary_text }}）保留于抽样分母，引用用途记为未知。{% if paper.global_summary.exploratory_works %}另行独立探索的 {{ paper.global_summary.exploratory_works }} 篇候补文献不参与本表统计。{% endif %}正文中数字方括号指向文末参考文献，[E###] 证据徽章与同源 report.html、evidence_table.csv 一一对应（核心蓝底徽章可点按直达文末速查附录）。<a class="webonly" href="#records">查阅完整调查过程与原文证据附录</a></p>
   </figure>
 
   <!-- ==================== 3. 代表作引用语境与学术影响分析 ==================== -->
@@ -424,11 +531,11 @@
   {% for sub in w.subsections %}
   <h4>{{ sub.title }}{% if sub.excluded_from_positive_stats %}<span class="scope-badge">不计入正向影响统计</span>{% endif %}</h4>
   {% for u in sub.units %}
-  <p>{{ u.text }}{{ cite_list(u.cite_nums) }}{{ refs(u.ev_badges) }}</p>
+  <p>{% for seg in u.segments %}{{ seg.body }}{% if not seg.after_punct %}{{ cite_list(seg.cite_nums) }}{{ refs(seg.ev_badges) }}{% endif %}{{ seg.punct }}{% if seg.after_punct %}{{ cite_list(seg.cite_nums) }}{{ refs(seg.ev_badges) }}{% endif %}{% if seg.trailing_cite_nums or seg.trailing_ev_badges %}{{ cite_list(seg.trailing_cite_nums) }}{{ refs(seg.trailing_ev_badges) }}{% endif %}{% endfor %}</p>
   {% if u.quote %}
   <blockquote lang="en">
     <p class="qtext">“{{ u.quote.text }}”</p>
-    <div class="qmeta">文献 [{{ u.quote.bib_num }}]{% if u.quote.page %}，第 {{ u.quote.page }} 页{% endif %} · {{ u.quote.read_version }} {{ refs([u.quote]) }}</div>
+    <div class="qmeta">文献 [{{ u.quote.bib_num }}]{% if u.quote.page %}，第 {{ u.quote.page }} 页{% endif %} · {{ u.quote.read_version }} {{ refs([u.quote.badge]) }}</div>
   </blockquote>
   {% endif %}
   {% endfor %}
@@ -449,10 +556,10 @@
     <table>
       <thead>
         <tr>
-          <th style="width:31%">施引论文及实读版本</th>
-          <th style="width:17%">关联代表作</th>
-          <th style="width:18%">共同作者</th>
-          <th style="width:20%">当期学术荣誉</th>
+          <th style="width:29%">施引论文及实读版本</th>
+          <th style="width:16%">关联代表作</th>
+          <th style="width:17%">共同作者</th>
+          <th style="width:24%">当期学术荣誉</th>
           <th style="width:14%">引用行为</th>
         </tr>
       </thead>
@@ -554,7 +661,7 @@
         {% for vc in paper.discussion.verification_cases %}
         <tr>
           <td><b>{{ vc.stage }}</b></td>
-          <td class="left">{{ vc.trigger }}</td>
+          <td class="left">{{ vc.trigger }}{% if vc.badges %} {{ refs(vc.badges) }}{% endif %}</td>
           <td class="left">{{ vc.decision }}</td>
         </tr>
         {% endfor %}
@@ -571,5 +678,73 @@
   {% for w in paper.entries %}
   <p class="entry" id="bib-{{ w.num }}"><span>[{{ w.num }}]</span>{% if w.authors %}{{ w.authors }}. {% endif %}{{ w.title }}. {{ w.year or '年份待核' }}.{% if w.url %} <a href="{{ w.url }}">{{ 'DOI ' ~ w.doi if w.doi else '文献链接' }}</a>{% endif %}</p>
   {% endfor %}
-  <p class="note">资料说明：参考文献年份依据学术索引收录记录，正文英文引文页码与版本依据实际核读全文。分档归类与统计计数严格沿用冻结实验裁决结果。<a class="webonly" href="#records">查阅完整调查记录与原文证据索引</a></p>
+  <p class="note">资料说明：参考文献年份依据学术索引收录记录，正文英文引文页码与版本依据实际核读全文；正文 [E###] 编号与同源 report.html、evidence_table.csv 严格一一对应（核心证据可于本 PDF 文末速查附录离线跳转查阅，完整 {{ evidence_total_count }} 条原子证据见同源 HTML 与 CSV）。分档归类与统计计数严格沿用冻结实验裁决结果。<a class="webonly" href="#records">查阅完整调查记录与原文证据索引</a></p>
+
+  <!-- ==================== 7. 打印专用：核心证据速查附录（PDF 内部锚点跳转目标） ==================== -->
+  {% if paper.core_appendix.total_count %}
+  <section class="core-ev-appendix" id="core-evidence-appendix">
+    <h2>附录　正文正向与学者核心证据速查</h2>
+    <p class="note">本速查表收录正文正向纳入文献、原文块引、表 4 当期知名学者署名及表 7 复核纠偏所涉核心证据共 {{ paper.core_appendix.total_count }} 条（供 PDF 离线即时跳转核验）；其余背景/基线记录与完整 {{ evidence_total_count }} 条原子证据及哈希指纹请查阅同源 report.html 与 evidence_table.csv。</p>
+
+    {% if paper.core_appendix.positive_items %}
+    <h3>一、正向纳入核心原文证据（{{ paper.core_appendix.positive_items | length }} 条）</h3>
+    <table class="core-ev-table">
+      <thead>
+        <tr>
+          <th style="width:8%">编号</th>
+          <th class="left" style="width:25%">代表作与施引文献（页码/版本）</th>
+          <th class="left" style="width:15%">角色与核验要点</th>
+          <th class="left" style="width:52%">清洗后原文短引与来源</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in paper.core_appendix.positive_items %}
+        <tr id="core-ev-{{ item.anchor }}">
+          <td class="core-ev-id">{{ item.display_id }}</td>
+          <td>
+            <b>{{ item.citing_short }}</b> [{{ item.bib_num }}]
+            <div class="core-ev-meta">→ {{ item.target_short }}{% if item.page %} · p.{{ item.page }}{% endif %} · {{ item.read_version }}</div>
+          </td>
+          <td>{{ item.role_label }}</td>
+          <td>
+            <span class="core-ev-quote" lang="en">{{ item.quote }}</span>
+            {% if item.source_url %}<a class="core-ev-src" href="{{ item.source_url }}">[{{ item.source_label }}]</a>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    {% if paper.core_appendix.scholar_audit_items %}
+    <h3>二、当期知名学者署名与核验纠偏证据（{{ paper.core_appendix.scholar_audit_items | length }} 条）</h3>
+    <table class="core-ev-table">
+      <thead>
+        <tr>
+          <th style="width:8%">编号</th>
+          <th class="left" style="width:25%">涉及对象与文献</th>
+          <th class="left" style="width:14%">证据类别</th>
+          <th class="left" style="width:53%">核验摘要、定位与来源</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in paper.core_appendix.scholar_audit_items %}
+        <tr id="core-ev-{{ item.anchor }}">
+          <td class="core-ev-id">{{ item.display_id }}</td>
+          <td>
+            <b>{{ item.subject_label }}</b>
+            <div class="core-ev-meta">{{ item.locator_label }}</div>
+          </td>
+          <td>{{ item.kind_label }}</td>
+          <td>
+            <span class="core-ev-quote">{{ item.summary }}</span>
+            {% if item.source_url %}<a class="core-ev-src" href="{{ item.source_url }}">[{{ item.source_label }}]</a>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+  {% endif %}
 </main>

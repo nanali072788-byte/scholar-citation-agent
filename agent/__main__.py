@@ -70,6 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="对照实验模式（默认 full_agent；实验组自动隔离至 outputs/experiments/）",
     )
     run_p.add_argument("--equal-budget-tokens", type=int, default=None, help="equal_budget_window 模式静态 Token 预算上限")
+    run_p.add_argument("--no-academic-report", action="store_true", help="跳过冻结快照后的 V5 精简学术版报告生成与渲染")
     run_p.add_argument("--output-root", type=Path, default=None, help="可选自定义输出根目录（默认 outputs/）")
 
     resume_p = sub.add_parser("resume", help="从已落盘的 SQLite 状态恢复中断运行")
@@ -215,12 +216,14 @@ def main(argv: list[str] | None = None) -> int:
             equal_budget_tokens=args.equal_budget_tokens,
             zero_config_seed=zero_seed,
             explore_per_target=args.explore_per_target,
+            generate_academic_report=not args.no_academic_report,
         )
+        acad_sfx = f" academic_pdf={summary.academic_report_pdf}" if summary.academic_report_pdf else ""
         print(
             f"study_id={summary.study_id} snapshot_id={summary.snapshot_id} "
             f"path={summary.snapshot_dir} edges={summary.total_edges} "
             f"published_claims={summary.published_claims} "
-            f"published_attributions={summary.published_attributions}"
+            f"published_attributions={summary.published_attributions}{acad_sfx}"
         )
         return 0
 

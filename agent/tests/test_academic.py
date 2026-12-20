@@ -10,16 +10,19 @@ from agent.academic import (
     OutlinePlan,
     SubsectionPlan,
     WorkPlan,
+    anchor_unit_sentences,
     build_dossier,
     canonical_dossier_for_digest,
     check_unit_programmatic,
     clean_quote,
+    compose,
     detect_ocr_superscript_warning,
     digest,
     editorial_text,
     normalize_plan,
     prompts_digest,
     sanitize_claim_fallback,
+    truncate_clean,
     validate_v5_cache,
 )
 from agent.report import (
@@ -366,6 +369,112 @@ class AcademicV5Tests(unittest.TestCase):
     def test_editorial_text_preserves_qualifications(self) -> None:
         text = "方法应用于输入编码" * 16 + "；仅限验证集，未用于训练。"
         self.assertEqual(editorial_text(text), text)
+
+    def test_truncate_clean_respects_boundaries(self) -> None:
+        raw = (
+            "Compared to the highly optimized BaselineA, MethodX matches its robustness "
+            "7https://example.org/footer and achieves faster inference across multiple benchmarks "
+            "while maintaining strong generalization on unseen speakers in zero-shot evaluation."
+        )
+        short = truncate_clean(raw, 110)
+        self.assertNotIn("http", short)
+        self.assertTrue(short.endswith("…"))
+        self.assertLessEqual(len(short), 112)
+        # Ensure we did not cut mid-word right before the ellipsis
+        word_before = short[:-1].rstrip(" ,;:-").split()[-1]
+        self.assertIn(word_before, clean_quote(raw).split())
+
+    def test_anchor_unit_sentences_lossless_and_accurate(self) -> None:
+        text = (
+            "AlphaNet 将基础骨干扩展为双向流匹配架构并引入流式缓存；"
+            "BetaSpeech 复用公开数据集构建多说话人评估基准。"
+            "其余研究则补充了跨语种验证。"
+        )
+        groups = [
+            {
+                "bib_num": 5,
+                "ev_badges": [{"display_id": "[E010]", "anchor": "E010"}],
+                "aliases": ["AlphaNet"],
+            },
+            {
+                "bib_num": 8,
+                "ev_badges": [{"display_id": "[E020]", "anchor": "E020"}],
+                "aliases": ["BetaSpeech"],
+            },
+            {
+                "bib_num": 12,
+                "ev_badges": [{"display_id": "[E030]", "anchor": "E030"}],
+                "aliases": ["GammaUnmentioned"],
+            },
+        ]
+        segs = anchor_unit_sentences(text, groups)
+        # Prose must be reconstructed verbatim with zero mutation
+        self.assertEqual("".join(s["body"] + s["punct"] for s in segs), text)
+        self.assertEqual(len(segs), 3)
+        # Clause 0 gets AlphaNet [5]/[E010] before '；'
+        self.assertEqual(segs[0]["cite_nums"], [5])
+        self.assertEqual([b["anchor"] for b in segs[0]["ev_badges"]], ["E010"])
+        self.assertFalse(segs[0]["after_punct"])
+        # Clause 1 gets BetaSpeech [8]/[E020] before '。'
+        self.assertEqual(segs[1]["cite_nums"], [8])
+        self.assertEqual([b["anchor"] for b in segs[1]["ev_badges"]], ["E020"])
+        # Clause 2 has no direct match, so unmatched GammaUnmentioned falls back to trailing
+        self.assertEqual(segs[2]["cite_nums"], [])
+        self.assertEqual(segs[2]["trailing_cite_nums"], [12])
+        self.assertEqual([b["anchor"] for b in segs[2]["trailing_ev_badges"]], ["E030"])
+
+        # All bib numbers & badges preserved exactly once
+        all_bibs = [n for s in segs for n in (*s["cite_nums"], *s.get("trailing_cite_nums", []))]
+        all_anchors = [
+            b["anchor"] for s in segs for b in (*s["ev_badges"], *s.get("trailing_ev_badges", []))
+        ]
+        self.assertEqual(sorted(all_bibs), [5, 8, 12])
+        self.assertEqual(sorted(all_anchors), ["E010", "E020", "E030"])
+
+    def test_v51_core_appendix_anchors_and_zero_body_pdf_links(self) -> None:
+        source = ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        view, _ = load_report_view_from_snapshot(source)
+        ctx = _report_context(view, include_reader_links=True)
+        paper = compose(ctx, view, {})
+        page = render_report_view_html(view, academic={})
+
+        # Global ID uniqueness, zero dangling # hrefs, zero <script>
+        ids = re.findall(r'\sid="([^"]+)"', page)
+        self.assertEqual(len(ids), len(set(ids)))
+        href_anchors = set(re.findall(r'href="#([^"]+)"', page))
+        self.assertFalse(href_anchors - set(ids))
+        self.assertNotIn("<script", page)
+
+        # Core appendix items exist and have distinct core-ev-* IDs that never collide with ev-*
+        core_ids = {i for i in ids if i.startswith("core-ev-")}
+        rec_ev_ids = {i for i in ids if i.startswith("ev-")}
+        ref_ev_ids = {i for i in ids if i.startswith("ref-ev-")}
+        self.assertEqual(len(core_ids), paper["core_appendix"]["total_count"])
+        self.assertGreater(len(core_ids), 0)
+        self.assertTrue(core_ids.isdisjoint(rec_ev_ids))
+        self.assertEqual(
+            {i.removeprefix("core-ev-") for i in core_ids},
+            set(paper["core_anchors"]),
+        )
+        self.assertEqual(
+            {i.removeprefix("ref-ev-") for i in ref_ev_ids},
+            set(paper["body_ref_anchors"]),
+        )
+
+        # Back-to-body links in #records appear ONLY for anchors actually referenced in the body
+        back_targets = set(re.findall(r'class="back-to-body"\s+href="#ref-ev-([^"]+)"', page))
+        self.assertEqual(back_targets, set(paper["body_ref_anchors"]))
+
+        # Every .printonly [E###] link inside the article body points strictly to #core-ev-*, NEVER an external .pdf
+        article_part = page.split('<section class="core-ev-appendix"', 1)[0]
+        printonly_links = re.findall(r'<a[^>]*class="printonly[^"]*"[^>]*href="([^"]+)"', article_part)
+        self.assertGreater(len(printonly_links), 0)
+        for href in printonly_links:
+            self.assertTrue(href.startswith("#core-ev-"), f"Unexpected printonly body link: {href}")
+            self.assertNotIn(".pdf", href.lower())
+
+        # Screen-only tooltips use data-tip attribute without extra text nodes
+        self.assertIn('data-tip="', article_part)
 
 
 if __name__ == "__main__":

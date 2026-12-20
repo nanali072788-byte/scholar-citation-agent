@@ -42,8 +42,11 @@ from .contracts import (
 from .grounding import fold_ascii
 from .http_clients import (
     download_authorized_open_pdf,
+    fetch_arxiv_open_pdf_by_title,
     fetch_openalex_work_locations,
+    fetch_openreview_open_pdf_by_title,
     fetch_s2_open_pdf_by_doi,
+    fetch_unpaywall_open_pdf_by_doi,
     fetch_bibliographic_open_urls,
     infer_stage_from_url,
     is_offline_enforced,
@@ -704,7 +707,11 @@ def acquire_and_register_work_material(
         if re.fullmatch(r"W\d+", work.work_id):
             queries.append(("openalex:" + work.work_id, fetch_openalex_work_locations, (work.work_id,)))
         if doi:
+            queries.append(("unpaywall:DOI:" + doi, fetch_unpaywall_open_pdf_by_doi, (doi,)))
             queries.append(("s2:DOI:" + doi, fetch_s2_open_pdf_by_doi, (doi,)))
+        if len(work.title.strip()) >= 16:
+            queries.append(("arxiv:title", fetch_arxiv_open_pdf_by_title, (work.title, work.year)))
+            queries.append(("openreview:title", fetch_openreview_open_pdf_by_title, (work.title, work.year)))
         if len(work.title.strip()) >= 12:
             queries.append(("dblp:title", fetch_bibliographic_open_urls, (work.title, work.year)))
         for provider, lookup, args in queries:

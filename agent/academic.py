@@ -2366,8 +2366,228 @@ def validate_v5_cache(cache: dict[str, Any], dossier: dict[str, Any]) -> dict[st
 
 
 # ---------------------------------------------------------------------------
-# Layer 4: Deterministic Renderer Assembly (`compose`)
+# Layer 4: Deterministic Renderer Assembly (`compose`) & V5.1 Evidence Helpers
 # ---------------------------------------------------------------------------
+
+
+def truncate_clean(text: str, max_len: int = 190) -> str:
+    """Clean and gracefully truncate verbatim evidence without cutting mid-word."""
+    q = clean_quote(text)
+    if len(q) <= max_len:
+        return q
+    min_cut = max(55, int(max_len * 0.48))
+    ends = [m.start() for m in re.finditer(r"(?<!et al)\. (?=[A-Z])", q) if min_cut <= m.start() < max_len]
+    if ends:
+        return q[: ends[-1] + 1]
+    cut = q[:max_len].rsplit(" ", 1)[0].rstrip(",;:–—-")
+    return (cut if len(cut) >= 30 else q[:max_len].rstrip()) + "…"
+
+
+def _landing_source_link(ev: Any, work: Any | None, fallback_url: str = "") -> tuple[str, str]:
+    """Prefer DOI / abstract landing pages over raw .pdf links to prevent silent download prompts."""
+    loc = getattr(ev, "locator", None)
+    if getattr(ev, "kind", "") == "honor" and loc and getattr(loc, "url", None):
+        u = str(loc.url)
+        host = re.sub(r"^https?://(?:www\.)?", "", u).split("/", 1)[0]
+        return (u, host or "官方名录")
+    if work is not None:
+        ids = getattr(work, "source_ids", None) or {}
+        arxiv = ids.get("arxiv")
+        if arxiv:
+            return (f"https://arxiv.org/abs/{arxiv}", f"arXiv:{arxiv}")
+        doi = ids.get("doi")
+        if doi:
+            return (f"https://doi.org/{doi}", f"DOI")
+        surl = ids.get("source_url") or ""
+        if surl.startswith(("https://", "http://")) and not surl.lower().split("#", 1)[0].endswith(".pdf"):
+            return (surl, "文献页")
+    if fallback_url and fallback_url.startswith(("https://", "http://")):
+        pg = getattr(loc, "page", None) if loc else None
+        if fallback_url.lower().split("#", 1)[0].endswith(".pdf"):
+            return (fallback_url, f"PDF p.{pg}" if pg else "PDF")
+        return (fallback_url, "来源页")
+    return ("", "")
+
+
+def _build_work_aliases(cl: dict[str, Any], other_claims: list[dict[str, Any]]) -> list[str]:
+    """Derive general, unambiguous surface aliases for a citing work for sentence-level anchoring."""
+    cands: list[str] = []
+    short_t = (cl.get("citing_short_title") or "").strip()
+    full_t = (cl.get("citing_title") or "").strip()
+    if len(short_t) >= 3:
+        cands.append(short_t)
+        no_art_short = re.sub(r"^(?:A|An|The)\s+", "", short_t, flags=re.I).strip()
+        if len(no_art_short) >= 6 and no_art_short != short_t:
+            cands.append(no_art_short)
+        no_rep_short = re.sub(r"\s+(?:Technical\s+Report|Report|Paper)$", "", short_t, flags=re.I).strip()
+        if len(no_rep_short) >= 4 and no_rep_short != short_t:
+            cands.append(no_rep_short)
+        first_tok = short_t.split()[0].rstrip(":,;.")
+        if len(first_tok) >= 4 and (
+            any(ch.isdigit() for ch in first_tok)
+            or "-" in first_tok
+            or (sum(1 for ch in first_tok if ch.isupper()) >= 2 and any(ch.islower() for ch in first_tok))
+        ):
+            cands.append(first_tok)
+    if ":" in full_t:
+        prefix = full_t.split(":", 1)[0].strip()
+        if 3 <= len(prefix) <= 56:
+            cands.append(prefix)
+    words = full_t.split()
+    if len(words) >= 3:
+        head = " ".join(words[:4]).rstrip(":,;.")
+        if len(head) >= 12:
+            cands.append(head)
+        if len(words) >= 4 and words[0].lower() in ("a", "an", "the"):
+            head_no_art = " ".join(words[1:5]).rstrip(":,;.")
+            if len(head_no_art) >= 12:
+                cands.append(head_no_art)
+    # Parenthetical acronyms ONLY from the citing work's own title (never from raw claim text)
+    for m in re.finditer(r"[（(]([A-Z][A-Za-z0-9\-]{2,14})[）)]", full_t):
+        cands.append(m.group(1))
+    # First-author surname ONLY when unique among sibling citing works in this paragraph
+    fa = (cl.get("citing_first_author") or "").strip()
+    if fa:
+        surname = fa.split()[-1]
+        other_surnames = {
+            (oc.get("citing_first_author") or "").strip().split()[-1].casefold()
+            for oc in other_claims
+            if (oc.get("citing_first_author") or "").strip()
+        }
+        if len(surname) >= 2 and surname.casefold() not in other_surnames:
+            cands.append(surname)
+
+    other_blobs = " ".join(
+        f"{oc.get('citing_title', '')} {oc.get('citing_short_title', '')}" for oc in other_claims
+    ).casefold()
+    uniq: list[str] = []
+    for a in dict.fromkeys(cands):
+        if len(a) < 2:
+            continue
+        # Exclude aliases that collide verbatim with another sibling work's title
+        if len(a) <= 10 and re.search(rf"(?<![A-Za-z0-9]){re.escape(a.casefold())}(?![A-Za-z0-9])", other_blobs):
+            continue
+        uniq.append(a)
+    uniq.sort(key=len, reverse=True)
+    return uniq
+
+
+def _alias_matches(alias: str, clause: str) -> bool:
+    if not alias or not clause:
+        return False
+    if alias.isascii():
+        return bool(re.search(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", clause, re.IGNORECASE))
+    return alias.casefold() in clause.casefold()
+
+
+def anchor_unit_sentences(text: str, work_groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Deterministically attach per-work `[n]` and `[E###]` badges to matching clauses without altering prose.
+
+    Invariants:
+    - Concatenating `seg['body'] + seg['punct']` reproduces `text` verbatim.
+    - Every `bib_num` and `ev_badge` in `work_groups` appears exactly once across returned segments.
+    """
+    if len(work_groups) <= 1:
+        return [
+            dict(
+                body=text,
+                punct="",
+                cite_nums=[g["bib_num"] for g in work_groups],
+                ev_badges=[b for g in work_groups for b in g["ev_badges"]],
+                after_punct=True,
+            )
+        ]
+
+    tokens = re.split(r"([。；])", text)
+    clauses: list[tuple[str, str]] = []
+    idx = 0
+    while idx < len(tokens):
+        body = tokens[idx]
+        punct = tokens[idx + 1] if idx + 1 < len(tokens) else ""
+        if body or punct:
+            clauses.append((body, punct))
+        idx += 2
+    if len(clauses) <= 1:
+        return [
+            dict(
+                body=text,
+                punct="",
+                cite_nums=[g["bib_num"] for g in work_groups],
+                ev_badges=[b for g in work_groups for b in g["ev_badges"]],
+                after_punct=True,
+            )
+        ]
+
+    attached: list[list[dict[str, Any]]] = [[] for _ in clauses]
+    unmatched: list[dict[str, Any]] = []
+    for g in work_groups:
+        aliases = g.get("aliases") or []
+        hit_idx = None
+        for ci, (cbody, _) in enumerate(clauses):
+            if any(_alias_matches(a, cbody) for a in aliases):
+                hit_idx = ci
+                break
+        if hit_idx is not None:
+            attached[hit_idx].append(g)
+        else:
+            unmatched.append(g)
+
+    # If fewer than 2 distinct clauses matched (e.g., all unmatched or single clause), keep clean paragraph-end placement
+    matched_clause_indices = [i for i, gs in enumerate(attached) if gs]
+    if not matched_clause_indices:
+        return [
+            dict(
+                body=text,
+                punct="",
+                cite_nums=[g["bib_num"] for g in work_groups],
+                ev_badges=[b for g in work_groups for b in g["ev_badges"]],
+                after_punct=True,
+            )
+        ]
+
+    segments: list[dict[str, Any]] = []
+    for ci, (cbody, cpunct) in enumerate(clauses):
+        gs = list(attached[ci])
+        trail_cites: list[int] = []
+        trail_badges: list[dict[str, Any]] = []
+        if ci == len(clauses) - 1 and unmatched:
+            trail_cites = [g["bib_num"] for g in unmatched]
+            trail_badges = [b for g in unmatched for b in g["ev_badges"]]
+        segments.append(
+            dict(
+                body=cbody,
+                punct=cpunct,
+                cite_nums=[g["bib_num"] for g in gs],
+                ev_badges=[b for g in gs for b in g["ev_badges"]],
+                after_punct=False,
+                trailing_cite_nums=trail_cites,
+                trailing_ev_badges=trail_badges,
+            )
+        )
+    return segments
+
+
+def _enrich_verification_cases(base_cases: list[dict[str, str]], ctx: dict[str, Any]) -> list[dict[str, Any]]:
+    """Attach dynamic evidence badges from decision_highlights to Table 7 rows without mutating dossier."""
+    dh = ctx.get("decision_highlights") or {}
+    l4_ints = dh.get("l4_interceptions") or []
+    subject_fix = next(
+        (c for c in l4_ints if c.get("phrase") and c.get("evaluated_subject") and c["evaluated_subject"] != c.get("target_short_title")),
+        l4_ints[0] if l4_ints else None,
+    )
+    l4_badges = [
+        dict(display_id=r["display_id"], anchor=r["anchor"])
+        for r in ((subject_fix.get("refs") or []) if subject_fix else [])
+        if r.get("display_id") and r.get("anchor")
+    ]
+    out: list[dict[str, Any]] = []
+    for vc in base_cases:
+        item: dict[str, Any] = dict(vc, badges=[])
+        if vc.get("stage") == "评价对象与角色盲审纠偏" and l4_badges:
+            item["badges"] = list(l4_badges)
+            item["_l4_meta"] = subject_fix
+        out.append(item)
+    return out
 
 
 def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dict[str, Any]:
@@ -2377,6 +2597,8 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
     claims_index = dossier["_claims_index"]
     works_by_id = {w.work_id: w for w in view.works}
     ev_by_display = {e.display_id: e for e in view.evidences if e.display_id}
+    reader_links = ctx.get("reader_links") or {}
+    target_short_by_id = {w["work_id"]: w["short_title"] for w in dossier["works"]}
 
     bib_numbers: dict[str, int] = {}
     bib_entries: list[dict[str, Any]] = []
@@ -2408,6 +2630,22 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
     executive = sections_src["executive"] if sections_src else _deterministic_executive(dossier)
     discussion = sections_src["discussion"] if sections_src else _deterministic_discussion(dossier)
 
+    # Track rich metadata per anchor for hover tooltips and the print-only core evidence appendix
+    anchor_claim_meta: dict[str, dict[str, Any]] = {}
+    core_pos_order: list[str] = []
+
+    def _register_claim_anchor(did: str, cl: dict[str, Any], *, is_positive_core: bool) -> dict[str, Any]:
+        anchor = did.strip("[]")
+        if anchor not in anchor_claim_meta:
+            anchor_claim_meta[anchor] = dict(
+                claim=cl,
+                bib_num=cite_work(cl["citing_work_id"]),
+                target_short=target_short_by_id.get(cl["work_id"], ""),
+            )
+        if is_positive_core and anchor not in core_pos_order:
+            core_pos_order.append(anchor)
+        return dict(display_id=did, anchor=anchor)
+
     rendered_works: list[dict[str, Any]] = []
     for w in dossier["works"]:
         wid = w["work_id"]
@@ -2417,29 +2655,58 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
         max_quotes = 3 if len(w["tier12_claim_ids"]) >= 5 else (2 if w["tier12_claim_ids"] else 1)
         quotes_rendered = 0
         for sub in ws["subsections"]:
+            is_pos_sub = sub["scope_kind"] == "positive_impact"
             rendered_units = []
             for u in sub["units"]:
                 cids = list(u.get("claim_ids") or [])
                 cite_nums: list[int] = []
-                ev_badges: list[dict[str, str]] = []
+                ev_badges: list[dict[str, Any]] = []
                 seen_ev: set[str] = set()
+
+                # Group evidence by unique citing_work_id for deterministic sentence-level anchoring
+                groups_by_cwid: dict[str, dict[str, Any]] = {}
+                group_order: list[str] = []
+                total_non_pos_badges = 0
+
                 for cid in cids:
                     cl = claims_index[cid]
-                    n = cite_work(cl["citing_work_id"])
+                    cwid = cl["citing_work_id"]
+                    n = cite_work(cwid)
                     if n not in cite_nums:
                         cite_nums.append(n)
-                    # Keep inline evidence anchors readable: 1 per claim on broad Tier-3 synthesis paragraphs
-                    per_claim_cap = 1 if (sub["scope_kind"] != "positive_impact" and len(cids) >= 4) else (3 if len(cids) <= 2 else 2)
+                    if cwid not in groups_by_cwid:
+                        groups_by_cwid[cwid] = dict(bib_num=n, claim=cl, ev_badges=[])
+                        group_order.append(cwid)
+
+                    per_claim_cap = 1 if (not is_pos_sub and len(cids) >= 4) else (3 if len(cids) <= 2 else 2)
                     body_dids = [q["display_id"] for q in cl["all_body_quotes"] if q["display_id"] in ev_by_display]
                     chosen_dids = body_dids[:per_claim_cap]
                     if not chosen_dids:
                         chosen_dids = [d for d in cl["display_ids"] if d in ev_by_display][:1]
                     for did in chosen_dids:
+                        if not is_pos_sub and total_non_pos_badges >= 8:
+                            break
                         if did not in seen_ev:
                             seen_ev.add(did)
-                            ev_badges.append(dict(display_id=did, anchor=did.strip("[]")))
-                if sub["scope_kind"] != "positive_impact" and len(ev_badges) > 8:
-                    ev_badges = ev_badges[:8]
+                            badge = _register_claim_anchor(did, cl, is_positive_core=is_pos_sub)
+                            ev_badges.append(badge)
+                            groups_by_cwid[cwid]["ev_badges"].append(badge)
+                            if not is_pos_sub:
+                                total_non_pos_badges += 1
+
+                # Compute unambiguous aliases across sibling citing works in this paragraph
+                work_groups: list[dict[str, Any]] = []
+                all_group_claims = [groups_by_cwid[cwid]["claim"] for cwid in group_order]
+                for idx_g, cwid in enumerate(group_order):
+                    g = groups_by_cwid[cwid]
+                    others = [oc for j, oc in enumerate(all_group_claims) if j != idx_g]
+                    work_groups.append(
+                        dict(
+                            bib_num=g["bib_num"],
+                            ev_badges=g["ev_badges"],
+                            aliases=_build_work_aliases(g["claim"], others),
+                        )
+                    )
 
                 # Deterministic cleaned English excerpt injection (budgeted per work for 7-8 page density)
                 quote_block = None
@@ -2450,6 +2717,7 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
                         used_quote_edges.add(qcl["edge_id"])
                         quotes_rendered += 1
                         bq = qcl["best_quote"]
+                        qbadge = _register_claim_anchor(bq["display_id"], qcl, is_positive_core=True)
                         quote_block = dict(
                             text=bq["text"],
                             bib_num=cite_work(qcl["citing_work_id"]),
@@ -2457,11 +2725,15 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
                             read_version=qcl["read_version"],
                             display_id=bq["display_id"],
                             anchor=bq["anchor"],
+                            badge=qbadge,
                         )
 
+                clean_para = editorial_text(u["text"])
+                segments = anchor_unit_sentences(clean_para, work_groups)
                 rendered_units.append(
                     dict(
-                        text=editorial_text(u["text"]),
+                        text=clean_para,
+                        segments=segments,
                         cite_nums=cite_nums,
                         ev_badges=ev_badges,
                         quote=quote_block,
@@ -2487,6 +2759,7 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
                         qcl = claims_index[cid]
                         if qcl["tier"] in (1, 2) and qcl["best_quote"]:
                             bq = qcl["best_quote"]
+                            qbadge = _register_claim_anchor(bq["display_id"], qcl, is_positive_core=True)
                             ru["quote"] = dict(
                                 text=bq["text"],
                                 bib_num=cite_work(qcl["citing_work_id"]),
@@ -2494,6 +2767,7 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
                                 read_version=qcl["read_version"],
                                 display_id=bq["display_id"],
                                 anchor=bq["anchor"],
+                                badge=qbadge,
                             )
                             quotes_rendered = 1
                             break
@@ -2540,12 +2814,163 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
             )
         )
 
-    # Number notable scholar citing papers in Table 4
+    # Number notable scholar citing papers in Table 4 & register their core badges
     honors_t12 = []
+    core_scholar_entries: list[dict[str, Any]] = []
+    seen_core_anchors: set[str] = set(core_pos_order)
+
+    kind_zh_map = {
+        "byline": "首页署名核验",
+        "date": "版本日期核验",
+        "honor": "权威名录核源",
+        "body": "语义复核纠偏",
+        "caption": "图表复核纠偏",
+        "footnote": "脚注复核纠偏",
+    }
+
     for h in dossier["honors"]["tier12_non_self"]:
         h_copy = dict(h)
         h_copy["bib_num"] = cite_work(h["citing_work_id"]) if h.get("citing_work_id") in works_by_id else None
+        h_badges = []
+        cwork = works_by_id.get(h.get("citing_work_id", ""))
+        for b in h.get("badges") or []:
+            did = b["display_id"]
+            anchor = b["anchor"]
+            h_badges.append(dict(display_id=did, anchor=anchor))
+            if anchor not in seen_core_anchors and did in ev_by_display:
+                seen_core_anchors.add(anchor)
+                ev = ev_by_display[did]
+                src_url, src_lbl = _landing_source_link(ev, cwork, reader_links.get(did, ""))
+                pg = ev.locator.page if ev.locator else None
+                loc_str = f"第 {pg} 页" if pg else (src_lbl or h.get("read_version") or "元数据记录")
+                core_scholar_entries.append(
+                    dict(
+                        display_id=did,
+                        anchor=anchor,
+                        subject_label=f"{h['person_name']} · {h['citing_short_title']}" + (f" [{h_copy['bib_num']}]" if h_copy["bib_num"] else ""),
+                        kind_label=kind_zh_map.get(ev.kind, "身份核验"),
+                        summary=truncate_clean(ev.quote, 155),
+                        locator_label=loc_str,
+                        source_url=src_url,
+                        source_label=src_lbl,
+                    )
+                )
+        h_copy["badges"] = h_badges
         honors_t12.append(h_copy)
+
+    # Enrich Table 7 verification cases with dynamic evidence badges & add to Part II of core appendix
+    enriched_vcases = _enrich_verification_cases(dossier["verification_cases"], ctx)
+    for vc in enriched_vcases:
+        l4_meta = vc.pop("_l4_meta", None)
+        for b in vc["badges"]:
+            did = b["display_id"]
+            anchor = b["anchor"]
+            if anchor not in seen_core_anchors and did in ev_by_display:
+                seen_core_anchors.add(anchor)
+                ev = ev_by_display[did]
+                cwork = works_by_id.get(ev.work_id or "")
+                bib_n = cite_work(ev.work_id) if (ev.work_id and ev.work_id in works_by_id) else None
+                src_url, src_lbl = _landing_source_link(ev, cwork, reader_links.get(did, ""))
+                pg = ev.locator.page if ev.locator else None
+                subj = (
+                    f"{l4_meta['citing_title']}" + (f" [{bib_n}]" if bib_n else "") + f" · {l4_meta['target_short_title']}"
+                    if l4_meta
+                    else (cwork.title[:36] if cwork else "核验纠偏")
+                )
+                core_scholar_entries.append(
+                    dict(
+                        display_id=did,
+                        anchor=anchor,
+                        subject_label=subj,
+                        kind_label="语义复核纠偏",
+                        summary=truncate_clean(ev.quote, 175),
+                        locator_label=f"第 {pg} 页" if pg else (src_lbl or "原文记录"),
+                        source_url=src_url,
+                        source_label=src_lbl,
+                    )
+                )
+
+    # Build Part I of print-only Core Evidence Quick-Reference Appendix
+    core_positive_entries: list[dict[str, Any]] = []
+    for anchor in core_pos_order:
+        did = f"[{anchor}]"
+        ev = ev_by_display.get(did)
+        meta = anchor_claim_meta.get(anchor)
+        if not ev or not meta:
+            continue
+        cl = meta["claim"]
+        cwork = works_by_id.get(cl["citing_work_id"])
+        src_url, src_lbl = _landing_source_link(ev, cwork, reader_links.get(did, ""))
+        pg = ev.locator.page if ev.locator else None
+        role_txt = cl["reading_label"]
+        if cl.get("is_self_citation"):
+            role_txt = f"团队自引 · {role_txt}"
+        elif cl.get("is_explicit_positive") and "正评" not in role_txt:
+            role_txt = f"{role_txt} · 显式正评"
+        core_positive_entries.append(
+            dict(
+                display_id=did,
+                anchor=anchor,
+                target_short=meta["target_short"],
+                citing_short=cl["citing_short_title"],
+                bib_num=meta["bib_num"],
+                page=pg,
+                read_version=cl["read_version"],
+                role_label=role_txt,
+                quote=truncate_clean(ev.quote, 185),
+                source_url=src_url,
+                source_label=src_lbl,
+            )
+        )
+
+    core_anchors: set[str] = {e["anchor"] for e in core_positive_entries} | {e["anchor"] for e in core_scholar_entries}
+
+    # Build concise HTML hover tooltip strings (zero extra DOM text; used strictly in @media screen data-tip)
+    evidence_tips: dict[str, str] = {}
+    for anchor, meta in anchor_claim_meta.items():
+        did = f"[{anchor}]"
+        ev = ev_by_display.get(did)
+        if not ev:
+            continue
+        cl = meta["claim"]
+        pg = ev.locator.page if ev.locator else None
+        pg_txt = f"第 {pg} 页" if pg else "原文记录"
+        rv = cl["read_version"]
+        snippet = truncate_clean(ev.quote, 130)
+        evidence_tips[anchor] = f"{cl['citing_short_title']} · {pg_txt} · {rv}｜{snippet}"
+    for entry in core_scholar_entries:
+        evidence_tips.setdefault(
+            entry["anchor"],
+            f"{entry['subject_label']} · {entry['kind_label']}（{entry['locator_label']}）｜{truncate_clean(entry['summary'], 120)}",
+        )
+
+    # Tag every rendered badge in document order with `is_core`, `first_ref` (for unique #ref-ev- anchor), and `tip`
+    seen_body_refs: set[str] = set()
+
+    def _decorate_badge(b: dict[str, Any]) -> None:
+        a = b["anchor"]
+        b["is_core"] = a in core_anchors
+        b["first_ref"] = a not in seen_body_refs
+        if b["first_ref"]:
+            seen_body_refs.add(a)
+        b["tip"] = evidence_tips.get(a, "")
+
+    for rw in rendered_works:
+        for rsub in rw["subsections"]:
+            for ru in rsub["units"]:
+                for seg in ru["segments"]:
+                    for b in seg["ev_badges"]:
+                        _decorate_badge(b)
+                    for b in seg.get("trailing_ev_badges") or []:
+                        _decorate_badge(b)
+                if ru.get("quote"):
+                    _decorate_badge(ru["quote"]["badge"])
+    for h in honors_t12:
+        for b in h["badges"]:
+            _decorate_badge(b)
+    for vc in enriched_vcases:
+        for b in vc["badges"]:
+            _decorate_badge(b)
 
     # Attach citations to cross-work discussion paragraphs
     cw_rendered = []
@@ -2597,9 +3022,16 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
             robustness_intro=discussion["robustness_intro"],
             robustness_rows=robustness_rows,
             has_config_only=has_config_only,
-            verification_cases=dossier["verification_cases"],
+            verification_cases=enriched_vcases,
             limitations=discussion["limitations"],
         ),
+        core_appendix=dict(
+            positive_items=core_positive_entries,
+            scholar_audit_items=core_scholar_entries,
+            total_count=len(core_positive_entries) + len(core_scholar_entries),
+        ),
+        core_anchors=core_anchors,
+        body_ref_anchors=seen_body_refs,
         entries=bib_entries,
         used_cache=bool(validated),
         audit_summary=(validated.get("audit_summary") if validated else None),

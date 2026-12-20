@@ -156,6 +156,8 @@ class StudyRunSummary(StrictModel):
     published_claims: int
     published_attributions: int
     published_report_items: int
+    academic_report_dir: str | None = None
+    academic_report_pdf: str | None = None
 
 
 class ReplayVerificationResult(StrictModel):
@@ -1203,6 +1205,7 @@ async def run_study_async(
     on_event: Callable[[AgentEvent], None] | None = None,
     is_resume: bool = False,
     explore_per_target: int = 0,
+    generate_academic_report: bool = True,
 ) -> StudyRunSummary:
     """Execute or resume a complete 4-stage citation investigation study and export frozen 7-file snapshot."""
     from .experiments import investigate_edge_external_baseline, resolve_experiment_mode_kwargs
@@ -1965,6 +1968,45 @@ async def run_study_async(
             blind_set_isolation=blind_set_isolation_audit,
         )
 
+        academic_report_dir_str: str | None = None
+        academic_report_pdf_str: str | None = None
+        from .http_clients import is_offline_enforced as _is_offline_enforced
+
+        if (
+            generate_academic_report
+            and exp_spec.formal_report_eligible
+            and source_mode != "offline"
+            and allow_pdf_network
+            and not _is_offline_enforced()
+            and gateway_client is None
+        ):
+            from .academic import generate_v5_cache
+            from .report import _report_context, load_report_view_from_snapshot, rerender_snapshot_report
+
+            acad_dir = (eff_out_root / eff_study_id / "academic" / snapshot_id).resolve()
+            acad_dir.mkdir(parents=True, exist_ok=True)
+            acad_view, _acad_manifest = load_report_view_from_snapshot(snap_dir)
+            acad_ctx = _report_context(acad_view, include_reader_links=True)
+            writer_ep = os.getenv("ACADEMIC_WRITER_ENDPOINT", "l4")
+            if writer_ep not in {"l4", "text"}:
+                writer_ep = "l4"
+            cache_obj = await generate_v5_cache(
+                acad_ctx,
+                acad_view,
+                acad_dir,
+                writer_endpoint=writer_ep,  # type: ignore[arg-type]
+            )
+            rerender_snapshot_report(
+                snap_dir,
+                academic=cache_obj,
+                output_html_path=acad_dir / "report.html",
+                export_pdf=True,
+            )
+            academic_report_dir_str = str(acad_dir)
+            acad_pdf = acad_dir / "report.pdf"
+            if acad_pdf.is_file():
+                academic_report_pdf_str = str(acad_pdf)
+
         return StudyRunSummary(
             study_id=eff_study_id,
             snapshot_id=snapshot_id,
@@ -1973,6 +2015,8 @@ async def run_study_async(
             published_claims=len(final_pub.published_claim_ids),
             published_attributions=len(final_pub.published_attribution_ids),
             published_report_items=len(final_pub.published_report_item_ids),
+            academic_report_dir=academic_report_dir_str,
+            academic_report_pdf=academic_report_pdf_str,
         )
     finally:
         if gateway is not None:

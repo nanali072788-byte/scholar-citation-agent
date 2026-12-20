@@ -1515,7 +1515,7 @@
         <tbody>
           {% for ev in grp.body_items %}
           <tr id="ev-{{ ev.anchor }}">
-            <td class="ev-id-cell">{{ ev.display_id }}</td>
+            <td class="ev-id-cell">{{ ev.display_id }}{% if paper and ev.anchor in paper.body_ref_anchors %}<div><a class="back-to-body" href="#ref-ev-{{ ev.anchor }}">↩ 返回正文</a></div>{% endif %}</td>
             <td>
               <div><strong>{{ ev.context_label }}</strong></div>
               <div class="cell-subnote">{{ ev.kind_zh }} · {{ ev.locator_compact }}</div>
@@ -1549,7 +1549,7 @@
         <tbody>
           {% for ev in grp.honor_items %}
           <tr id="ev-{{ ev.anchor }}">
-            <td class="ev-id-cell">{{ ev.display_id }}</td>
+            <td class="ev-id-cell">{{ ev.display_id }}{% if paper and ev.anchor in paper.body_ref_anchors %}<div><a class="back-to-body" href="#ref-ev-{{ ev.anchor }}">↩ 返回正文</a></div>{% endif %}</td>
             <td>
               <div><strong>{{ ev.context_label }}</strong></div>
               <div class="cell-subnote">{{ ev.kind_zh }} · {{ ev.locator_compact }}</div>
@@ -1572,7 +1572,7 @@
         <div class="meta-ledger-item" id="ev-{{ ev.anchor }}">
           <div class="meta-ledger-head">
             <span class="ev-id-cell">{{ ev.display_id }}</span>
-            <strong>{{ ev.kind_zh }}</strong> · {{ ev.context_label }}（{{ ev.locator_compact }}）
+            <strong>{{ ev.kind_zh }}</strong> · {{ ev.context_label }}（{{ ev.locator_compact }}）{% if paper and ev.anchor in paper.body_ref_anchors %} <a class="back-to-body" href="#ref-ev-{{ ev.anchor }}">↩ 返回正文</a>{% endif %}
           </div>
           <div class="meta-ledger-quote">{{ ev.quote }}</div>
           {% set fp = [] %}{% if ev.content_sha_short %}{% set _ = fp.append('pdf:' ~ ev.content_sha_short) %}{% endif %}{% if ev.page_sha_short %}{% set _ = fp.append('pg:' ~ ev.page_sha_short) %}{% endif %}

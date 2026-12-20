@@ -7,7 +7,7 @@
     "max_input_tokens": 6000000,
     "max_output_tokens": 300000,
     "max_fulltext_fetches": 84,
-    "max_external_queries": 100,
+    "max_external_queries": 180,
     "reserved_l4_review_requests": 40,
     "reserved_report_synthesis_requests": 6
   },

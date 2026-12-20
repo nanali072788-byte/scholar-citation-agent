@@ -157,14 +157,23 @@ class TestDiscovery(TestCase):
             "agent.acquisition.download_authorized_open_pdf",
             return_value=(None, {"outcome": "invalid_pdf_response"}),
         ), patch(
+            "agent.acquisition.fetch_unpaywall_open_pdf_by_doi", return_value=([], 404, "none")
+        ) as upw, patch(
             "agent.acquisition.fetch_s2_open_pdf_by_doi", return_value=([], 404, "none")
         ) as s2, patch(
+            "agent.acquisition.fetch_arxiv_open_pdf_by_title", return_value=([], 200, "none")
+        ) as arx, patch(
+            "agent.acquisition.fetch_openreview_open_pdf_by_title", return_value=([], 200, "none")
+        ) as orv, patch(
             "agent.acquisition.fetch_bibliographic_open_urls", return_value=([], 200, "none")
         ) as db:
             result = acquire_and_register_work_material(work, cache_dir=Path(tmp), allow_network=True)
-            self.assertEqual(result.external_queries_used, 3)
+            self.assertEqual(result.external_queries_used, 6)
             self.assertNotEqual(result.access_status, "ok")
+            upw.assert_called_once()
             s2.assert_called_once()
+            arx.assert_called_once()
+            orv.assert_called_once()
             db.assert_called_once()
 
     def test_same_page_marker_and_primary_reference_only(self):
@@ -714,3 +723,61 @@ class TestExplorationRetraction(TestCase):
             with patch("agent.__main__.DEFAULT_OUTPUTS_DIR", Path(tmp)):
                 cli_main(["run-retraction", "--study", "synthetic", "--snapshot", "snap", "--output-root", tmp, "--exploration"])
             self.assertEqual([p.name for p in experiments.iterdir()], ["exploration_retraction_synthetic_snap.json"])
+
+    @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
+    def test_unpaywall_arxiv_openreview_open_pdf_providers(self):
+        from agent.http_clients import (
+            fetch_arxiv_open_pdf_by_title,
+            fetch_openreview_open_pdf_by_title,
+            fetch_unpaywall_open_pdf_by_doi,
+        )
+
+        # 1. Unpaywall rewrites Cambridge Apollo legacy bitstream URL to API host
+        def fake_unpaywall(url, **kw):
+            return NS(
+                status_code=200,
+                json=lambda: {
+                    "best_oa_location": {
+                        "url_for_pdf": "https://www.repository.cam.ac.uk/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/download",
+                        "version": "acceptedVersion",
+                        "host_type": "repository",
+                    },
+                    "oa_locations": [],
+                },
+            )
+
+        urls, code, _ = fetch_unpaywall_open_pdf_by_doi(
+            "10.1109/tasl.2013.2282190", allow_network=True, http_get=fake_unpaywall
+        )
+        self.assertEqual(code, 200)
+        self.assertEqual(
+            urls[0][0],
+            "https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content",
+        )
+
+        # 2. arXiv title lookup matches exact title and rejects mismatched titles
+        xml = (
+            "<feed><entry><title>Gaussian Processes for POMDP Dialogue Management</title>"
+            "<id>http://arxiv.org/abs/1301.1234v1</id><published>2013-01-10T00:00:00Z</published></entry></feed>"
+        )
+        urls_a, code_a, _ = fetch_arxiv_open_pdf_by_title(
+            "Gaussian Processes for POMDP Dialogue Management",
+            2013,
+            allow_network=True,
+            http_get=lambda *a, **kw: NS(status_code=200, text=xml),
+        )
+        self.assertEqual(code_a, 200)
+        self.assertEqual(urls_a[0][0], "https://arxiv.org/pdf/1301.1234v1")
+
+        # 3. OpenReview title lookup matches exact title
+        urls_o, code_o, _ = fetch_openreview_open_pdf_by_title(
+            "Gaussian Processes for POMDP Dialogue Management",
+            2013,
+            allow_network=True,
+            http_get=lambda *a, **kw: NS(
+                status_code=200,
+                json=lambda: {"notes": [{"id": "abc123", "content": {"title": {"value": "Gaussian Processes for POMDP Dialogue Management"}}}]},
+            ),
+        )
+        self.assertEqual(code_o, 200)
+        self.assertEqual(urls_o[0][0], "https://openreview.net/pdf?id=abc123")
