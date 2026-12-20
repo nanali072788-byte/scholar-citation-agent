@@ -1,4 +1,4 @@
-/* Structural surfaces: persistent navigation, reading canvas, citation diagram. */
+/* Structural surfaces: navigation drawer, reading canvas, citation diagram. */
 :root {
   --bg: #f5f7f8;
   --ink: #192934;
@@ -79,15 +79,6 @@ input {
   z-index: 12;
   overflow: auto;
 }
-#rail .brand {
-  padding: 0 10px;
-  min-height: 78px;
-  font-size: 26px;
-  letter-spacing: -1px;
-  font-weight: 710;
-  color: var(--ink);
-  gap: 9px;
-}
 #navigation {
   display: grid;
   height: auto;
@@ -96,16 +87,6 @@ input {
   width: 100%;
   justify-content: stretch;
   order: 0;
-}
-#navigation > span {
-  font-size: 12px;
-  font-weight: 550;
-  padding: 20px 14px 5px;
-  color: var(--sub);
-}
-#navigation > span:not(:first-child) {
-  margin-top: 16px;
-  border-top: 1px solid var(--line);
 }
 #navigation a,
 .rail-end a,
@@ -146,21 +127,11 @@ input {
   font-size: 14px;
 }
 
-.canvas {
-  margin-left: var(--rail);
-}
 .wrap {
   width: calc(100% - var(--gutter) * 2);
   max-width: 1490px;
   margin-inline: auto;
 }
-.mast {
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-}
-.mast .wrap,
-#current,
-#current > span,
 .byline,
 .subject,
 .facts,
@@ -172,26 +143,10 @@ input {
   display: flex;
   align-items: center;
 }
-.mast .wrap {
-  height: 66px;
-  gap: 12px;
-}
-.mast .actions {
-  gap: 16px;
-}
-#current,
-#current > span {
-  gap: 10px;
-}
-#current > span,
 .byline,
 .case-label,
 .underchart {
   color: var(--muted);
-}
-#current strong {
-  font-size: 15px;
-  font-weight: 600;
 }
 #openReport a {
   color: var(--ink);
@@ -771,10 +726,6 @@ input:focus-visible {
     white-space: nowrap;
     padding-inline: 10px;
   }
-  #rail .brand {
-    font-size: 22px;
-    padding-inline: 8px;
-  }
   .spread {
     gap: 14px;
     grid-template-columns: minmax(0, 1.32fr) minmax(310px, 1fr);
@@ -865,15 +816,6 @@ input:focus-visible {
     width: 40px;
     height: 40px;
   }
-  .canvas {
-    margin-left: 0;
-  }
-  #current > span {
-    display: none;
-  }
-  .mast .wrap {
-    gap: 5px;
-  }
   .spread {
     grid-template-columns: 1fr;
   }
@@ -904,12 +846,6 @@ input:focus-visible {
 @media (max-width: 720px) {
   :root {
     --gutter: 15px;
-  }
-  .mast .wrap {
-    height: 59px;
-  }
-  .mast .actions {
-    gap: 9px;
   }
   .mast #openReport {
     display: none;
@@ -1460,17 +1396,66 @@ input:focus-visible {
 .flow-head {
   flex-wrap: wrap;
 }
+
+#flow {
+  container: citation / inline-size;
+}
+.flow-controls button {
+  justify-content: center;
+  white-space: nowrap;
+}
+.flow-controls button:focus:not(:focus-visible) {
+  outline: none;
+}
+@container citation (max-width: 520px) {
+  .flow-head h2 {
+    display: none;
+  }
+  .flow-controls {
+    width: 100%;
+    gap: 0;
+  }
+  .flow-controls [data-distribution] {
+    flex: 1;
+    padding-inline: 4px;
+    min-height: 36px;
+  }
+}
+@container citation (max-width: 335px) {
+  .flow-head .flow-controls button {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+  .flow-head .flow-controls [data-matrix] {
+    padding: 0 4px;
+  }
+}
+@container citation (max-width: 288px) {
+  .flow-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .flow-controls [data-matrix] {
+    grid-area: 1/3/3/4;
+    height: 100%;
+  }
+}
+.relations {
+  margin: 17px 0 12px;
+}
 .net-labels {
   display: grid;
-  grid-template-columns: 24% 41% 35%;
-  color: var(--muted);
+  grid-template-columns: 23% 41% 36%;
   font-size: 12px;
-  margin: 15px 0 4px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.net-labels span:nth-child(2) {
+  padding-left: 12px;
 }
 .net {
   position: relative;
-  height: 322px;
-  margin-bottom: 12px;
+  height: 340px;
 }
 .net svg {
   width: 100%;
@@ -1482,92 +1467,163 @@ input:focus-visible {
 .net path {
   fill: none;
   stroke: var(--tint);
-  stroke-width: 1.8px;
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  opacity: 0.53;
   vector-effect: non-scaling-stroke;
+  transition: opacity 0.18s;
 }
 .net :is(button, a) {
   position: absolute;
   transform: translateY(-50%);
-  display: block;
-  padding: 3px 4px;
-  font-size: 14px;
-  line-height: 1.24;
-  min-height: 38px;
-  text-align: left;
-  letter-spacing: 0;
+  display: flex;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   color: var(--ink);
-  font-weight: 600;
-  border-radius: 5px;
-}
-.net :is(button, a):is(:hover, :focus-visible) {
-  background: var(--mint);
-  color: var(--green);
+  text-align: left;
+  line-height: 1.25;
+  font-size: 14px;
+  letter-spacing: 0;
+  gap: 2px;
+  border-radius: 8px;
+  transition:
+    opacity 0.18s,
+    background 0.18s;
 }
 .net b {
+  text-wrap: balance;
   display: block;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  font-weight: 580;
+  font-weight: 610;
 }
 .net small {
-  display: block;
-  font-size: 12px;
-  margin-top: 2px;
   color: var(--muted);
-  font-weight: 440;
+  font-size: 12px;
+  font-weight: 450;
 }
 .net .net-work {
   left: 0;
-  width: 16%;
-  padding-left: 0;
+  width: calc(14% + 4px);
+  color: var(--ink);
+  font-weight: 680;
+  gap: 4px;
+}
+.net-work:after,
+.net-paper:before {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--tint);
+  border-radius: 50%;
+}
+.net-work:after {
+  right: 0;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tint) 14%, transparent);
 }
 .net .net-paper {
-  left: 24%;
+  left: 23%;
   width: 33%;
-  padding-left: 9px;
-  border-left: 3px solid var(--tint);
-  border-radius: 0 5px 5px 0;
+  padding: 2px 3px 2px 12px;
+}
+.net-paper:before {
+  left: -3px;
+  width: 6px;
+  height: 6px;
 }
 .net .net-person {
-  left: 65%;
-  width: 35%;
-  padding-left: 8px;
+  left: 64%;
+  width: 36%;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+}
+.net-person span:first-child {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: 0 0 33px;
+  aspect-ratio: 1;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--tint) 13%, var(--surface));
+  color: color-mix(in srgb, var(--tint) 45%, var(--ink));
+}
+.net-person span + span {
+  display: grid;
+  gap: 2px;
+}
+.net :is(a, button):is(:hover, :focus-visible) {
+  color: var(--green);
+  background: var(--soft);
 }
 .net .dim-edge {
-  opacity: 0.38;
+  opacity: 0.34;
 }
 .net path.dim-edge {
-  opacity: 0.14;
+  opacity: 0.12;
 }
-@media (max-width: 1150px) {
-  .net :is(button, a) {
+.net:has(.dim-edge) path:not(.dim-edge) {
+  opacity: 1;
+  stroke-width: 2.25px;
+}
+@container citation (max-width:555px) {
+  .net :is(a, button) {
     font-size: 13px;
   }
-  .net .net-person b {
-    white-space: normal;
+  .net .net-person {
+    gap: 5px;
+  }
+  .net-person span:first-child {
+    flex-basis: 27px;
+    font-size: 11px;
+  }
+  .net .net-paper {
+    padding-left: 8px;
   }
 }
-@media (max-width: 600px) {
+@container citation (max-width:485px) {
   .net {
-    height: 400px;
+    height: 406px;
+  }
+  .net .net-person span:first-child {
+    display: none;
+  }
+  .net .net-person {
+    padding-left: 6px;
+  }
+  .net .net-paper b {
+    overflow-wrap: anywhere;
+  }
+}
+@container citation (max-width:390px) {
+  .net {
+    height: 470px;
+  }
+  .net .net-work {
+    writing-mode: vertical-rl;
+    align-items: center;
+    justify-content: center;
+    width: calc(14% + 4px);
+    flex-direction: row;
+    font-size: 14px;
+  }
+  .net .net-work small {
+    display: none;
+  }
+  .net-labels span:nth-child(2) {
+    padding-left: 6px;
+  }
+  .net .net-person b {
+    overflow-wrap: anywhere;
   }
   .net :is(button, a) {
     font-size: 12px;
-    padding-inline: 1px;
-  }
-  .net .net-paper,
-  .net .net-person {
-    padding-left: 4px;
-  }
-  .net .net-paper b {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
   .net small {
-    font-size: 11px;
-  }
-  .flow-head h2 {
-    flex: 1 0 100%;
+    font-size: 12px;
   }
 }

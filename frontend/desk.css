@@ -449,3 +449,8 @@
     font-size: 13px;
   }
 }
+.mast .studio-link {font-size:14px; font-weight:600; color:var(--green); white-space:nowrap}
+.mast .studio-link:hover {text-decoration:underline}
+@media(max-width:560px) {
+  .mast .studio-link {font-size:13px}
+}

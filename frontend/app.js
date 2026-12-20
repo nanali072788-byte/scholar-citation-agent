@@ -98,7 +98,7 @@ const field = (label, key, items) =>
     .join('')}</select>${icon('chevron', 15)}</label>`;
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'night' : 'day';
-  $('meta[name=theme-color]').content = dark ? '#10181d' : '#f6f7f8';
+  $('meta[name=theme-color]').content = dark ? '#0c2225' : '#ffffff';
   const name = dark ? '切换浅色模式' : '切换深色模式';
   $('#theme').innerHTML = icon(dark ? 'sun' : 'moon', 19);
   $('#theme').title = name;
@@ -460,7 +460,7 @@ function route() {
     Object.assign(journal, { stage: focus === 'preview' ? 'preview' : '', seed: '', search: '' });
   if (to === 'formal' && !discovery.actual.ids.includes(focus))
     Object.assign(state, { target: '', kind: '', query: '' });
-  if (to === 'formal' && ['claims', 'papers', 'network'].includes(focus)) flowMode = focus;
+  if (to === 'formal' && ['claims', 'papers', 'network', 'stream'].includes(focus)) flowMode = focus;
   if (to === 'formal' && discovery.actual.ids.includes(focus)) {
     const k = groups.findIndex((g) => g.seed.id === focus);
     const kind = ['used', 'positive', 'notable'].includes(drill) ? drill : 'bound';
@@ -471,6 +471,8 @@ function route() {
   if (to === 'agent' && studies.some((r) => r.wid === focus)) agentWid = focus;
   render();
   window.scrollTo(0, 0);
+  if (tab === 'formal' && ['claims', 'papers', 'network', 'stream'].includes(focus))
+    $('#flow').scrollIntoView({ block: 'start' });
   $('#main').focus({ preventScroll: true });
   if (tab === 'formal' && drill && discovery.actual.ids.includes(focus))
     $('#formal-list').scrollIntoView({ block: 'start' });
