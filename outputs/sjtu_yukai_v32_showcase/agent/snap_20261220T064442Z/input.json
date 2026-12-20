@@ -1,0 +1,230 @@
+{
+  "study_id": "sjtu_yukai_v32_showcase",
+  "snapshot_id": "snap_20261220T064442Z",
+  "input_sha256": "57bc0a31abfe0d7e3fa2d7722fb8992acdaa5409ebe00daca06534ad6f103925",
+  "contract": {
+    "schema_version": 1,
+    "study_label": "sjtu_kai_yu_2026_fall",
+    "scholar_seed": {
+      "name": "俞凯",
+      "english_name": "Kai Yu",
+      "affiliation": "Shanghai Jiao Tong University",
+      "profile": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+      "seed_doi": "10.5087/dad.2016.303",
+      "seed_source": "https://aclanthology.org/2016.dnd-7.2.pdf",
+      "candidate_author_id": "A5043098653",
+      "identity_status": "confirmed",
+      "identity_evidence": {
+        "verified_at": "2026-12-16",
+        "orcid": "https://orcid.org/0000-0002-7102-9826",
+        "signals": [
+          {
+            "source": "https://api.openalex.org/authors/A5043098653",
+            "fact": "display_name=Kai Yu，display_name_alternatives 含 俞凯；orcid=0000-0002-7102-9826；机构时间线：University of Cambridge 2004–2012，Shanghai Jiao Tong University 2012–2026；研究领域为语音识别、自然语言处理。"
+          },
+          {
+            "source": "https://pub.orcid.org/v3.0/0000-0002-7102-9826",
+            "fact": "ORCID 公开记录：given-names=Kai，family-name=Yu；employments 均为 Shanghai Jiao Tong University，role-title=Professor，至今在职。"
+          },
+          {
+            "source": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+            "fact": "上海交通大学计算机学院教师主页：俞凯，特聘教授、博导，邮箱 kai.yu@sjtu.edu.cn；2002–2006 剑桥大学工程系博士，2012 年回国在上海交通大学创立智能语音实验室；ISCA Fellow、IEEE Fellow；研究方向涵盖语音信号处理、语音识别及合成、语言理解、对话管理。与 OpenAlex 机构时间线（剑桥 2004–2012 → 交大 2012 起）一致。"
+          }
+        ],
+        "residual_uncertainty": "OpenAlex 索引中仍可能存在同名作者的个别误挂论文；代表作与施引论文的作者归属由 agent/selection.py 的机构与时间窗规则进一步逐条审计，不以本配置代替逐篇核验。"
+      }
+    },
+    "disambiguation": {
+      "primary_name": "俞凯",
+      "english_names": [
+        "Kai Yu"
+      ],
+      "candidate_author_ids": [
+        "A5043098653"
+      ],
+      "official_homepage": "https://www.cs.sjtu.edu.cn/jiaoshiml/yukai.html",
+      "known_institutions": [
+        {
+          "institution": "Shanghai Jiao Tong University",
+          "aliases": [
+            "X-LANCE",
+            "SpeechLab",
+            "MoE Key Lab of Artificial Intelligence",
+            "Department of Computer Science and Engineering, Shanghai Jiao Tong University"
+          ],
+          "year_from": 2012,
+          "year_to": null
+        },
+        {
+          "institution": "University of Cambridge",
+          "aliases": [
+            "Cambridge University Engineering Department",
+            "Cambridge University Engineering Dept.",
+            "CUED"
+          ],
+          "year_from": 2002,
+          "year_to": 2012
+        }
+      ],
+      "require_multi_signal_when_affiliation_missing": true
+    },
+    "scope": {
+      "year_from": 2006,
+      "year_to": 2026,
+      "citation_cutoff_date": "2026-12-15",
+      "discovery_provider": "openalex",
+      "supplemental_sources": [
+        "semantic_scholar",
+        "acl_anthology",
+        "arxiv",
+        "isca_archive"
+      ]
+    },
+    "representative_selection": {
+      "per_direction_quota": 1,
+      "ranking_rule": "same_source_cited_by_desc_then_stable_id",
+      "sum_citations_across_versions": false,
+      "directions": [
+        {
+          "direction_id": "speech_processing",
+          "name": "语音处理（ASR/TTS）",
+          "description": "自动语音识别、语音合成与生成、抗噪语音建模及语音表征处理。",
+          "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向",
+          "keywords": [],
+          "keyword_weights": {
+            "text-to-speech": 6,
+            "speech synthesis": 6,
+            "speech recognition": 6,
+            "asr": 5,
+            "tts": 5,
+            "speaker verification": 5,
+            "speaker recognition": 5,
+            "spoofing detection": 5,
+            "talking face": 5,
+            "talking faces": 5,
+            "voice interaction": 5,
+            "speech tokens": 5,
+            "speech large language models": 4,
+            "acoustic feature": 4,
+            "f0 modeling": 5,
+            "audio caption": 4,
+            "audio embedding": 4,
+            "waveform": 4,
+            "speech": 2
+          },
+          "priority": 0
+        },
+        {
+          "direction_id": "spoken_dialogue_systems",
+          "name": "口语对话系统",
+          "description": "任务型口语对话系统、对话状态跟踪（DST）、对话策略管理与人机口语交互。",
+          "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向",
+          "keywords": [],
+          "keyword_weights": {
+            "spoken dialogue": 6,
+            "dialogue management": 6,
+            "dialog management": 6,
+            "dialogue state tracking": 6,
+            "dialog state tracking": 6,
+            "dialogue systems": 5,
+            "dialog systems": 5,
+            "conversational agents": 5,
+            "spoken language generation": 4,
+            "dialogue policy": 5,
+            "pomdp": 4
+          },
+          "priority": 2
+        },
+        {
+          "direction_id": "nlu_and_evaluation",
+          "name": "自然语言理解与评测",
+          "description": "口语与自然语言语义解析、结构化查询生成（如 Text-to-SQL）、跨模态语言与音频理解评测基准。",
+          "basis": "上海交通大学计算机学院俞凯教授官方主页先验研究方向",
+          "keywords": [],
+          "keyword_weights": {
+            "spoken language understanding": 6,
+            "natural language understanding": 6,
+            "semantic parsing": 6,
+            "text-to-sql": 6,
+            "sql": 5,
+            "reading comprehension": 6,
+            "question answering": 5,
+            "evaluation": 5,
+            "benchmark": 5,
+            "paper reviewing": 4,
+            "large language model": 4,
+            "large language models": 4,
+            "llms": 4,
+            "multimodal agents": 4,
+            "text-based": 3
+          },
+          "priority": 1
+        }
+      ]
+    },
+    "citation_sampling": {
+      "per_seed_query_limit": 100,
+      "initial_pairs_per_work": 12,
+      "strata_quotas": {
+        "honor_lead": 4,
+        "contribution_lead": 4,
+        "remainder_random": 4
+      },
+      "max_supplement_pairs_per_work": 3,
+      "random_seed": 20261215,
+      "replace_failed_rows": false,
+      "dev_contact_identifiers": [
+        "2506.02863",
+        "ye26b_interspeech",
+        "2026-2284",
+        "ni26_interspeech",
+        "2026-3366",
+        "1809.08267"
+      ]
+    },
+    "notable_scholar_policy": {
+      "recognized_honors": [
+        "ACL Fellow",
+        "ISCA Fellow",
+        "IEEE Fellow",
+        "ACM Fellow",
+        "中国科学院院士",
+        "中国工程院院士",
+        "Foreign Member / National Academy Fellow",
+        "ACM A.M. Turing Award"
+      ],
+      "high_citation_only_for_ranking": true,
+      "require_version_byline_verification": true,
+      "require_authoritative_honor_source": true,
+      "forbid_retroactive_honor_projection": true,
+      "forbid_coauthor_personal_endorsement_inference": true,
+      "honor_registry_path": "agent/config/honor_registry.json"
+    },
+    "budget": {
+      "concurrency": 6,
+      "soft_exploration_rounds_per_edge": 3,
+      "hard_max_rounds_per_edge": 6,
+      "max_llm_requests": 300,
+      "max_input_tokens": 6000000,
+      "max_output_tokens": 300000,
+      "max_fulltext_fetches": 84,
+      "max_external_queries": 100,
+      "reserved_l4_review_requests": 40,
+      "reserved_report_synthesis_requests": 6
+    },
+    "model": {
+      "provider": "openai_compatible",
+      "model_name": "deepseek-chat",
+      "api_key_env": "LLM_API_KEY",
+      "base_url_env": "LLM_BASE_URL",
+      "vision_model_name": null,
+      "vision_api_key_env": "VISION_LLM_API_KEY",
+      "vision_base_url_env": "VISION_LLM_BASE_URL",
+      "thinking_by_role": {},
+      "rpm_limit": null,
+      "temperature": 0.0,
+      "timeout_seconds": 240,
+      "max_format_repair_attempts": 1
+    }
+  }
+}

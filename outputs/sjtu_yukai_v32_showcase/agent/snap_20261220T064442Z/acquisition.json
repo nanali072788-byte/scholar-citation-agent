@@ -1,0 +1,972 @@
+{
+  "attempts_by_edge": {
+    "edge:W2115101920<-W1518951372": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/N15-1020.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(9/9)', 'year_consistent:2015']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W1987326241": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W1987326241",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.1109/icassp.2013.6639297",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "no_link",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2035934535": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W2035934535",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.1109/asru.2011.6163950",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "no_link",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2047335008": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content",
+          "outcome": "ok",
+          "detail": "Downloaded 696260 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=98,token_set=89)', 'byline_authors(2/2)', 'year_consistent:2013']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W2115101920<-W2122514299": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W2122514299",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.1162/coli_a_00199",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "unsupported_source",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2250297846": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/W14-4340.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(3/3)', 'year_consistent:2014']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2251355666": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/W14-4339.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(1/1)', 'year_consistent:2014']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2432549722": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/P17-1163.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(5/5)', 'doi_match:10.18653/v1/p17-1163', 'year_consistent:2017']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2468710617": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W2468710617",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.5087/dad.2016.301",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "unsupported_source",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2798434138": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/P18-2069.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(3/3)', 'year_consistent:2018']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2914397182": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/1901.07931",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(3/3)', 'year_consistent:2019']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2963167310": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/D16-1127.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(6/6)', 'year_consistent:2016']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2963206148": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/N16-1014.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(5/5)', 'year_consistent:2016']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W2972777589": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/1907.03040",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(2/2)', 'year_consistent:2019']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W3101652466": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/2020.emnlp-main.349.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=97,token_set=90)', 'byline_authors(3/4)', 'year_consistent:2020']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W3161207330": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2105.04387",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(5/5)', 'year_consistent:2022']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W4210972068": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W4210972068",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.1017/9781139061773",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "no_link",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W2115101920<-W4240195433": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W4240195433",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.5898/jhri.1.2.belpaeme",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "no_link",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W3187638065": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2108.00804",
+          "outcome": "ok",
+          "detail": "Downloaded 808126 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2108.00804",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(5/5)', 'year_consistent:2021']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W3175488485<-W4221161254": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/2022.findings-acl.99.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(8/8)', 'year_consistent:2022']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4225795377": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2112.02212",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(3/3)', 'year_consistent:2021']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4226490385": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/2022.findings-acl.236.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(5/5)', 'year_consistent:2022']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4290927888": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2208.03903",
+          "outcome": "ok",
+          "detail": "Downloaded 1231255 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2208.03903",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(4/4)', 'doi_match:10.1145/3534678.3539294', 'year_consistent:2022']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W3175488485<-W4361019453": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2303.13547",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=99,token_set=93)', 'byline_authors(4/4)', 'year_consistent:2023']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4381326864": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W4381326864",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.1145/3589292",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "unsupported_source",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4382202531": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2302.05965",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(4/4)', 'year_consistent:2023']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4385573280": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://aclanthology.org/2022.findings-emnlp.89.pdf",
+          "outcome": "ok",
+          "detail": "Downloaded 826180 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://aclanthology.org/2022.findings-emnlp.89.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(11/11)', 'year_consistent:2022']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W3175488485<-W4385574242": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/2022.emnlp-main.508.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(6/6)', 'year_consistent:2022']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4388092728": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2310.18662",
+          "outcome": "ok",
+          "detail": "Downloaded 2262785 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2310.18662",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(7/7)', 'year_consistent:2023']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W3175488485<-W4389495228": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W4389495228",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.1109/tr.2023.3336330",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "no_link",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4396625496": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2405.00527",
+          "outcome": "ok",
+          "detail": "Downloaded 873852 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2405.00527",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=99,token_set=94)', 'byline_authors(9/9)', 'year_consistent:2024']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W3175488485<-W4402281163": {
+      "attempts": [
+        {
+          "stage": "controlled_open_query",
+          "url": "openalex:W4402281163",
+          "outcome": "ok",
+          "detail": "Found 0 open candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "s2:DOI:10.3390/app14177881",
+          "outcome": "ok",
+          "detail": "Found 0 S2 candidate(s)",
+          "http_status": 200
+        },
+        {
+          "stage": "controlled_open_query",
+          "url": "dblp:title",
+          "outcome": "query_failed",
+          "detail": "provider_failed:challenge_page",
+          "http_status": 202
+        }
+      ],
+      "access": "no_link",
+      "queries": 3,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W4416034261": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/2025.findings-emnlp.1031.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(3/3)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W3175488485<-W7137814683": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2504.04808",
+          "outcome": "ok",
+          "detail": "Downloaded 1520040 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2504.04808",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(3/3)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W3175488485<-W7139106599": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2511.17190",
+          "outcome": "ok",
+          "detail": "Downloaded 1590374 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2511.17190",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(9/9)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W3175488485<-W7140105060": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://aclanthology.org/2026.findings-eacl.134.pdf",
+          "outcome": "ok",
+          "detail": "Downloaded 1404862 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://aclanthology.org/2026.findings-eacl.134.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(4/5)', 'year_consistent:2026']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W4412945617<-W4405355498": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2412.09596",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(12/12)', 'year_consistent:2024']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4412944803": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/2025.acl-long.1150.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(10/10)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4413145486": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2411.15262",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(9/9)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4414893735": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/bb71b5567ee985e0a4cee54ade19275c-Paper-Conference.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(11/11)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4415058125": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2509.06926.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(5/5)', 'year_consistent:2026']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4415337281": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2509.08753",
+          "outcome": "ok",
+          "detail": "Downloaded 1018070 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2509.08753",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(9/9)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W4412945617<-W4415536424": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2502.11128",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(12/12)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4415540898": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2504.10352",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(12/12)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4416156439": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2511.05516",
+          "outcome": "ok",
+          "detail": "Downloaded 5974073 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2511.05516",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'year_consistent:2025'], warnings=['author_overlap_absent']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W4412945617<-W4416416061": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2502.18924",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(12/12)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4416526676": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2504.02407",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(6/6)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W4417305271": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2502.06490",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(10/10)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W7117158752": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2512.19090",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'year_consistent:2025'], warnings=['author_overlap_absent']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W7127973327": {
+      "attempts": [
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2602.05449",
+          "outcome": "ok",
+          "detail": "Downloaded 2413298 bytes",
+          "http_status": 200
+        },
+        {
+          "stage": "trusted_open_url",
+          "url": "https://arxiv.org/pdf/2602.05449",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(6/6)', 'year_consistent:2026']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 1
+    },
+    "edge:W4412945617<-W7163894534": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2606.06928",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'year_consistent:2026'], warnings=['author_overlap_absent']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W7164819714": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://arxiv.org/pdf/2506.02863",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(12/12)', 'year_consistent:2025']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W7166804802": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/2026.acl-long.349.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(12/12)', 'year_consistent:2026']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    },
+    "edge:W4412945617<-W7166889682": {
+      "attempts": [
+        {
+          "stage": "local_cache",
+          "url": "https://aclanthology.org/2026.acl-long.1615.pdf",
+          "outcome": "identity_confirmed",
+          "detail": "Identity confirmed: matched=['title_strong(partial=100,token_set=100)', 'byline_authors(9/9)', 'year_consistent:2026']",
+          "http_status": null
+        }
+      ],
+      "access": "ok",
+      "queries": 0,
+      "fetches": 0
+    }
+  },
+  "study_id": "sjtu_yukai_v32_showcase",
+  "snapshot_id": "snap_20261220T064442Z"
+}

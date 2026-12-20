@@ -1,0 +1,417 @@
+{
+  "study_id": "sjtu_yukai_v32_showcase",
+  "snapshot_id": "snap_20261220T064442Z",
+  "created_at": "2026-12-20T06:45:22.321357+00:00",
+  "results_tested": 9,
+  "triggers_fired": 9,
+  "results": [
+    {
+      "target_id": "W4412945617",
+      "citing_work_id": "W4405355498",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W4412945617<-W4405355498:arXiv:2412.09596v1",
+            "ev:ref:edge:W4412945617<-W4405355498:1",
+            "ev:body:edge:W4412945617<-W4405355498:1:q1",
+            "ev:lim:edge:W4412945617<-W4405355498:1:l1"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W4412945617<-W4405355498:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    },
+    {
+      "target_id": "W2115101920",
+      "citing_work_id": "W2798434138",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W2115101920<-W2798434138:ver:W2798434138:2018",
+            "ev:ref:edge:W2115101920<-W2798434138:1",
+            "ev:body:edge:W2115101920<-W2798434138:1:q1",
+            "ev:body:edge:W2115101920<-W2798434138:1:q2"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W2115101920<-W2798434138:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    },
+    {
+      "target_id": "W3175488485",
+      "citing_work_id": "W7139106599",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W3175488485<-W7139106599:arXiv:2511.17190v1",
+            "ev:ref:edge:W3175488485<-W7139106599:1",
+            "ev:body:edge:W3175488485<-W7139106599:1:q1"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W3175488485<-W7139106599:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    },
+    {
+      "target_id": "W4412945617",
+      "citing_work_id": "W4412944803",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W4412945617<-W4412944803:ver:W4412944803:2025",
+            "ev:ref:edge:W4412945617<-W4412944803:1",
+            "ev:body:edge:W4412945617<-W4412944803:1:q1",
+            "ev:body:edge:W4412945617<-W4412944803:1:q2"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W4412945617<-W4412944803:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    },
+    {
+      "target_id": "W2115101920",
+      "citing_work_id": "W2251355666",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W2115101920<-W2251355666:ver:W2251355666:2014",
+            "ev:ref:edge:W2115101920<-W2251355666:1",
+            "ev:body:edge:W2115101920<-W2251355666:1:q1",
+            "ev:body:edge:W2115101920<-W2251355666:1:q2"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W2115101920<-W2251355666:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    },
+    {
+      "target_id": "W3175488485",
+      "citing_work_id": "W7140105060",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W3175488485<-W7140105060:ver:W7140105060:2026",
+            "ev:ref:edge:W3175488485<-W7140105060:1",
+            "ev:body:edge:W3175488485<-W7140105060:1:q1"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W3175488485<-W7140105060:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    },
+    {
+      "target_id": "W4412945617",
+      "citing_work_id": "W4413145486",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W4412945617<-W4413145486:arXiv:2411.15262v2",
+            "ev:ref:edge:W4412945617<-W4413145486:1",
+            "ev:body:edge:W4412945617<-W4413145486:1:q1",
+            "ev:body:edge:W4412945617<-W4413145486:1:q2",
+            "ev:body:edge:W4412945617<-W4413145486:1:q3",
+            "ev:lim:edge:W4412945617<-W4413145486:1:l1"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W4412945617<-W4413145486:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    },
+    {
+      "target_id": "W2115101920",
+      "citing_work_id": "W1518951372",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W2115101920<-W1518951372:ver:W1518951372:2015",
+            "ev:byline:edge:W2115101920<-W1518951372:ver_w1518951372_2015:7",
+            "ev:honor:edge:W2115101920<-W1518951372:ver_w1518951372_2015:person:jianfeng_gao",
+            "ev:ref:edge:W2115101920<-W1518951372:1",
+            "ev:body:edge:W2115101920<-W1518951372:1:q1",
+            "ev:lim:edge:W2115101920<-W1518951372:1:l1"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W2115101920<-W1518951372:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    },
+    {
+      "target_id": "W3175488485",
+      "citing_work_id": "W3187638065",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "triggers": [
+        {
+          "trigger": "parent_evidence_retraction",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: the result came from the reserve pool and has no parent evidence"
+        },
+        {
+          "trigger": "bibliographic_mismatch",
+          "removed_evidence_ids": [],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 1,
+          "withdrawn_claim_ids": [],
+          "lead_source_valid": null,
+          "formal_claims_withdrawn": [],
+          "note": "not_applicable: no reference entry links this result to a parent evidence"
+        },
+        {
+          "trigger": "first_hand_evidence_retraction",
+          "removed_evidence_ids": [
+            "ev:date:edge:W3175488485<-W3187638065:arXiv:2108.00804v1",
+            "ev:ref:edge:W3175488485<-W3187638065:1",
+            "ev:body:edge:W3175488485<-W3187638065:1:q1",
+            "ev:body:edge:W3175488485<-W3187638065:1:q2",
+            "ev:body:edge:W3175488485<-W3187638065:1:q3"
+          ],
+          "exploration_claims_before": 1,
+          "exploration_claims_after": 0,
+          "withdrawn_claim_ids": [
+            "claim:edge:W3175488485<-W3187638065:1"
+          ],
+          "lead_source_valid": true,
+          "formal_claims_withdrawn": [],
+          "note": "first-hand evidence removed; only the target's own contribution evidence remains"
+        }
+      ]
+    }
+  ]
+}
