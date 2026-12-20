@@ -1,17 +1,20 @@
 """CLI entrypoint for the scholarly citation investigation agent (`python -m agent ...`).
 
 Supported commands:
-- `python -m agent run --config agent/config/sjtu.json`
+- `python -m agent run --config STUDY.json`
 - `python -m agent resume --study STUDY_ID`
 - `python -m agent replay --study STUDY_ID --snapshot SNAPSHOT_ID --offline`
 - `python -m agent audit-snapshot --study STUDY_ID --snapshot SNAPSHOT_ID`
-- `python -m agent run-retraction --study STUDY_ID --snapshot SNAPSHOT_ID`
+- `python -m agent run-retraction --study STUDY_ID --snapshot SNAPSHOT_ID [--exploration]`
 - `python -m agent run-ablation --study STUDY_ID --snapshot SNAPSHOT_ID`
 - `python -m agent predict-locked --lock LOCK.json --study STUDY_ID`
 - `python -m agent evaluate-locked --predictions PREDS.json --gold GOLD.json`
 - `python -m agent render-report --study STUDY_ID --snapshot SNAPSHOT_ID`
+- `python -m agent handoff-stats --study STUDY_ID --snapshot SNAPSHOT_ID`
 """
 from __future__ import annotations
+
+from .defaults import DEFAULT_STUDY_CONFIG_PATH
 
 import argparse
 import asyncio
@@ -21,12 +24,13 @@ import sys
 
 from backend.storage import CACHE
 
-from .audit import PdfSliceVerificationError
+from .audit import PdfSliceVerificationError, write_handoff_stats
 from .blind_eval import compare_locked_evaluations, evaluate_locked_predictions, predict_locked_blind_set
 from .experiments import (
     EXPERIMENT_MODE_SPECS,
     load_paired_cases_from_snapshot,
     run_deterministic_retraction_experiment,
+    run_exploration_retraction_experiment,
     run_paired_ablation_experiment,
 )
 from .report import SnapshotValidationError, rerender_snapshot_report
@@ -47,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     run_p = sub.add_parser("run", help="从学者配置、预设或零配置姓名/机构启动一次调研运行")
-    run_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件或零配置预设路径")
+    run_p.add_argument("--config", type=Path, default=DEFAULT_STUDY_CONFIG_PATH, help="调查配置文件或零配置预设路径")
     run_p.add_argument("--name", default=None, help="零配置模式：目标学者姓名（与 --affiliation 配合触发 LLM 编译）")
     run_p.add_argument("--english-name", default=None, help="零配置模式：可选目标学者英文名")
     run_p.add_argument("--affiliation", default=None, help="零配置模式：目标学者当前或代表性所属机构")
@@ -55,6 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--orcid", default=None, help="零配置模式：可选 ORCID 标识")
     run_p.add_argument("--author-id", default=None, help="零配置模式：可选已知 OpenAlex Author ID (A...)")
     run_p.add_argument("--study", default=None, help="可选自定义 study_id（默认按 UTC 时间戳自动生成）")
+    run_p.add_argument("--explore-per-target", type=int, choices=range(6), default=0,
+                       help="独立探索每篇代表作额外阅读上限，单跳追踪与候补合计，不并入正式样本")
     run_p.add_argument("--offline", action="store_true", help="仅使用本地已缓存/共享材料，不发起在线检索或下载")
     run_p.add_argument("--validate-input-only", action="store_true", help="仅校验并输出输入契约摘要（纯离线自检）")
     run_p.add_argument(
@@ -93,6 +99,12 @@ def build_parser() -> argparse.ArgumentParser:
     ret_p.add_argument("--evidence-ids", nargs="*", default=None, help="可选指定待撤回的 evidence_id 或 [E01] 显示编号")
     ret_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
     ret_p.add_argument("--out-file", type=Path, default=None, help="撤证实验 JSON 输出路径")
+    ret_p.add_argument(
+        "--exploration",
+        action="store_true",
+        default=False,
+        help="改对探索队列（exploration.json）做撤证审计，结果写入独立文件，不改动正式撤证输出",
+    )
 
     abl_p = sub.add_parser("run-ablation", help="在锁定快照文献版本与模型预算条件下执行 A/B/C/D 配对消融实验")
     abl_p.add_argument("--study", required=True, help="Study ID")
@@ -106,14 +118,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=list(EXPERIMENT_MODE_SPECS.keys()),
         help="待比较的实验组（默认 A/B/C/D 全四组）",
     )
-    abl_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    abl_p.add_argument("--config", type=Path, default=DEFAULT_STUDY_CONFIG_PATH, help="调查配置文件路径")
     abl_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
     abl_p.add_argument("--out-dir", type=Path, default=None, help="消融实验输出目录")
 
     pred_p = sub.add_parser("predict-locked", help="对独立锁定的盲测材料清单执行一次性冻结预测")
     pred_p.add_argument("--lock", type=Path, required=True, help="物理锁定清单路径（如 outputs/p2_semantics/blind_material_lock_27.json）")
     pred_p.add_argument("--study", required=True, help="独立盲测预测运行 study_id")
-    pred_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    pred_p.add_argument("--config", type=Path, default=DEFAULT_STUDY_CONFIG_PATH, help="调查配置文件路径")
     pred_p.add_argument(
         "--experiment-mode",
         choices=list(EXPERIMENT_MODE_SPECS.keys()),
@@ -140,11 +152,29 @@ def build_parser() -> argparse.ArgumentParser:
     rerender_p.add_argument("--out-html", type=Path, default=None, help="可选另存 HTML 路径（设置时不修改原快照目录）")
     rerender_p.add_argument("--out-pdf", type=Path, default=None, help="可选另存 PDF 路径")
 
+    preview = sub.add_parser("preview", help="从快照生成独立离线预览、影响路径及候选线索")
+    preview.add_argument("--source", type=Path, required=True)
+    preview.add_argument("--out", type=Path, required=True)
+    preview.add_argument("--cache-dir", type=Path, default=CACHE)
+    preview.add_argument("--no-pdf", action="store_true")
+
+    stats_p = sub.add_parser(
+        "handoff-stats", help="从冻结快照的 manifest.json、coverage.json、exploration.json 生成 handoff_stats.md，逐项标注来源"
+    )
+    stats_p.add_argument("--study", required=True, help="Study ID")
+    stats_p.add_argument("--snapshot", required=True, help="Snapshot ID")
+    stats_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
+    stats_p.add_argument("--out-file", type=Path, default=None, help="输出路径（默认 outputs/handoff/handoff_stats_<study>_<snapshot>.md）")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
+    if args.command == "preview":
+        from .preview import build_preview
+        print(build_preview(args.source, args.out, cache_dir=args.cache_dir, pdf=not args.no_pdf))
+        return 0
 
     if args.command == "run":
         zero_seed: ZeroConfigScholarSeed | None = None
@@ -184,6 +214,7 @@ def main(argv: list[str] | None = None) -> int:
             experiment_mode=args.experiment_mode,
             equal_budget_tokens=args.equal_budget_tokens,
             zero_config_seed=zero_seed,
+            explore_per_target=args.explore_per_target,
         )
         print(
             f"study_id={summary.study_id} snapshot_id={summary.snapshot_id} "
@@ -277,17 +308,26 @@ def main(argv: list[str] | None = None) -> int:
             f"pdf_slices={pa.verified_pdf_evidences}/{pa.total_pdf_evidences} "
             f"by_kind={pa.verified_by_kind}"
         )
+        links = rep.exploration_reference_links
+        unverified_links = {cid: link for cid, link in links.items() if link.get("status") != "verified"}
+        if links:
+            print(
+                f"exploration_reference_links={len(links) - len(unverified_links)}/{len(links)} verified "
+                f"unverified={unverified_links}"
+            )
         if rep.coverage_diff_fields:
             print(f"coverage_diff_fields={rep.coverage_diff_fields}", file=sys.stderr)
         if (
             not rep.manifest_valid
             or not rep.coverage_matches_snapshot
             or (bool(args.strict_current_metrics) and not rep.coverage_matches_current_metrics)
+            or bool(unverified_links)
         ):
             print(
                 f"AUDIT_MISMATCH: manifest_valid={rep.manifest_valid} "
                 f"coverage_match={rep.coverage_matches_snapshot} "
-                f"current_v2_match={rep.coverage_matches_current_metrics}",
+                f"current_v2_match={rep.coverage_matches_current_metrics} "
+                f"exploration_links_unverified={len(unverified_links)}",
                 file=sys.stderr,
             )
             return 2
@@ -295,6 +335,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "run-retraction":
         snap_dir = Path(args.output_root) / args.study / "agent" / args.snapshot
+        if args.exploration:
+            if args.evidence_ids:
+                print("INVALID_ARGUMENTS: --evidence-ids applies to the formal retraction only, not to --exploration", file=sys.stderr)
+                return 2
+            out_file = args.out_file or (
+                DEFAULT_OUTPUTS_DIR / "experiments" / f"exploration_retraction_{args.study}_{args.snapshot}.json"
+            )
+            rep_exp = run_exploration_retraction_experiment(snap_dir, output_path=out_file)
+            print(
+                f"study_id={rep_exp.study_id} snapshot_id={rep_exp.snapshot_id} "
+                f"results_tested={rep_exp.results_tested} triggers_fired={rep_exp.triggers_fired} "
+                f"out_file={out_file}"
+            )
+            return 0
         out_file = args.out_file or (
             DEFAULT_OUTPUTS_DIR / "experiments" / f"retraction_{args.study}_{args.snapshot}.json"
         )
@@ -413,6 +467,17 @@ def main(argv: list[str] | None = None) -> int:
             f"pdf={res_rr['pdf_path'] or '-'} ({res_rr['pdf_size_bytes']}B) "
             f"core_files_untouched={res_rr['core_files_untouched']}"
         )
+        return 0
+
+    if args.command == "handoff-stats":
+        snap_dir = Path(args.output_root) / args.study / "agent" / args.snapshot
+        out_file = args.out_file or (DEFAULT_OUTPUTS_DIR / "handoff" / f"handoff_stats_{args.study}_{args.snapshot}.md")
+        try:
+            write_handoff_stats(snap_dir, out_file)
+        except (OSError, ValueError, KeyError) as exc:
+            print(f"HANDOFF_STATS_FAILED: {exc}", file=sys.stderr)
+            return 2
+        print(f"study_id={args.study} snapshot_id={args.snapshot} out_file={out_file}")
         return 0
 
     return 1

@@ -1,0 +1,392 @@
+{
+  "study_id": "sjtu_yukai_v32_showcase",
+  "snapshot_id": "snap_20261220T064442Z",
+  "architecture": "clean_tool_calling",
+  "metrics_schema_version": "metrics_v2_unified_tier12",
+  "created_at": "2026-12-20T06:44:49.998301+00:00",
+  "status": "completed",
+  "git_commit": "6982730",
+  "git_dirty": false,
+  "agent_source_sha256": "c6b238f4348a991ebc09a14a3c4d93d26186f47b45199a1c3ce2f767172e435f",
+  "agent_source_scope": {
+    "rule": "sorted_posix(agent/*.py + agent/config/**/*.json + agent/templates/*.j2)",
+    "excludes": [
+      "agent/tests/**",
+      "**/__pycache__/**",
+      ".DS_Store",
+      ".env*",
+      "outputs/**",
+      "data/**"
+    ]
+  },
+  "upstream_run_ids": [
+    "shared:candidates.json:sha256=65e5031ffac7",
+    "online_citations:W4412945617:retrieved_at=2026-12-20T06:27:57.391050+00:00",
+    "online_citations:W2115101920:retrieved_at=2026-12-20T06:28:47.881394+00:00",
+    "online_citations:W3175488485:retrieved_at=2026-12-20T06:29:07.141776+00:00"
+  ],
+  "input_sha256": "57bc0a31abfe0d7e3fa2d7722fb8992acdaa5409ebe00daca06534ad6f103925",
+  "config_sha256": "57bc0a31abfe0d7e3fa2d7722fb8992acdaa5409ebe00daca06534ad6f103925",
+  "config_summary": {
+    "study_label": "sjtu_kai_yu_2026_fall",
+    "scholar_author_id": "A5043098653",
+    "year_range": [
+      2006,
+      2026
+    ],
+    "citation_cutoff_date": "2026-12-15",
+    "random_seed": 20261215,
+    "initial_pairs_per_work": 12,
+    "max_supplement_pairs_per_work": 3,
+    "budget": {
+      "concurrency": 6,
+      "soft_exploration_rounds_per_edge": 3,
+      "hard_max_rounds_per_edge": 6,
+      "max_llm_requests": 300,
+      "max_input_tokens": 6000000,
+      "max_output_tokens": 300000,
+      "max_fulltext_fetches": 84,
+      "max_external_queries": 100,
+      "reserved_l4_review_requests": 40,
+      "reserved_report_synthesis_requests": 6
+    }
+  },
+  "prompt_sha256": "fec1a2d1616361fee819ef281ba368351fec3298ab99b9b6f30952ea0f5ae498",
+  "prompt_components_sha256": {
+    "explorer": "d7af0c20cd0bb707f4d58d9d248f559dc1479462a39a10c73b137d4d1623fc3f",
+    "l4_verifier": "1376dc6a7852755710046b84c1d7123f163967768698e2c8c680737f6f406978",
+    "biblio_resolver": "16aaca637c896b151a2c15dbec73c328bfdb834c3514bdada0a7e369f0edf781",
+    "contribution_extractor": "44f7e68c0e00ed578e9bd1b1ee93d1951aabfa7807bec6256089913782a2275e",
+    "report_synthesizer": "793cd17661196c93021d24125252ff4606758ab6e7275e14d15a5ba9b8eb4c7b",
+    "lead_selector": "90b388ac690f597928daa0c38e9210d8be77040542f45e3b73febee743b7b738",
+    "honor_verifier": "83c880047b8de61a0d59b1bbb4a4ebdb7b049e390e0c8a88545e35acadbbfd18",
+    "scholar_compiler": "f9e0170e13157c7fe913cf64e8fe822f2d9b231aa06b1df810fec1abaa805571",
+    "ecosystem_analyst": "3557b686d928fd2e35d5f8a246598fb8ac7f0972047dd9513f3c7b2597fb3877",
+    "vanilla_baseline": "3c24cf9d19f6b2ab9b1a87a83db9a04c77c498737ff2e627c33b98566fea9d56",
+    "bm25_rag_baseline": "c3d3203f78f05da04f38c272f5ddd0c194a1bab673e8ec87ccd10b85e3a4d7f3"
+  },
+  "dependency_versions": {
+    "python": "3.13.5",
+    "pydantic": "2.14.4",
+    "openai": "3.71.0",
+    "httpx": "0.28.1",
+    "pypdf": "6.21.4",
+    "pymupdf": "2.2",
+    "pymupdf4llm": "2.2",
+    "rapidfuzz": "3.14.7",
+    "jinja2": "3.1.6",
+    "rank-bm25": "0.2.2",
+    "aiolimiter": "1.3.0",
+    "tenacity": "9.2.1",
+    "python-dotenv": "1.2.4"
+  },
+  "model_name": "aispeech-qwen3.8-27b",
+  "declared_model_name": "deepseek-chat",
+  "effective_model_name": "aispeech-qwen3.8-27b",
+  "effective_vision_model_name": "aispeech-qwen3.8-27b",
+  "model_config_overridden": true,
+  "actual_model_usage": {
+    "total_logged_requests": 151,
+    "primary_actual_model": "aispeech-qwen3.8-27b",
+    "distinct_models": [
+      "aispeech-qwen3.8-27b",
+      "deepseek-chat"
+    ],
+    "model_request_counts": {
+      "aispeech-qwen3.8-27b": 125,
+      "deepseek-chat": 26
+    },
+    "endpoints_sanitized": [
+      "http://[REDACTED_CUSTOM_GATEWAY]/v1",
+      "https://models.sjtu.edu.cn/api/v1"
+    ],
+    "by_role": {
+      "explorer": {
+        "models": {
+          "aispeech-qwen3.8-27b": 114
+        },
+        "requests": 114,
+        "prompt_tokens": 2284548,
+        "completion_tokens": 41856,
+        "cached_tokens": 690704
+      },
+      "l4_verifier": {
+        "models": {
+          "deepseek-chat": 19
+        },
+        "requests": 19,
+        "prompt_tokens": 79009,
+        "completion_tokens": 5031,
+        "cached_tokens": 0
+      },
+      "l4_verifier_fill": {
+        "models": {
+          "deepseek-chat": 4
+        },
+        "requests": 4,
+        "prompt_tokens": 19113,
+        "completion_tokens": 573,
+        "cached_tokens": 0
+      },
+      "contribution_extractor": {
+        "models": {
+          "aispeech-qwen3.8-27b": 3
+        },
+        "requests": 3,
+        "prompt_tokens": 8823,
+        "completion_tokens": 379,
+        "cached_tokens": 0
+      },
+      "l4_verifier_rewrite": {
+        "models": {
+          "deepseek-chat": 3
+        },
+        "requests": 3,
+        "prompt_tokens": 1467,
+        "completion_tokens": 220,
+        "cached_tokens": 0
+      },
+      "lead_selector": {
+        "models": {
+          "aispeech-qwen3.8-27b": 3
+        },
+        "requests": 3,
+        "prompt_tokens": 25774,
+        "completion_tokens": 2186,
+        "cached_tokens": 0
+      },
+      "report_synthesizer": {
+        "models": {
+          "aispeech-qwen3.8-27b": 3
+        },
+        "requests": 3,
+        "prompt_tokens": 4861,
+        "completion_tokens": 261,
+        "cached_tokens": 0
+      },
+      "ecosystem_analyst": {
+        "models": {
+          "aispeech-qwen3.8-27b": 1
+        },
+        "requests": 1,
+        "prompt_tokens": 5630,
+        "completion_tokens": 2129,
+        "cached_tokens": 0
+      },
+      "honor_verifier": {
+        "models": {
+          "aispeech-qwen3.8-27b": 1
+        },
+        "requests": 1,
+        "prompt_tokens": 2242,
+        "completion_tokens": 145,
+        "cached_tokens": 0
+      }
+    }
+  },
+  "model_invocation_params": {
+    "provider": "openai_compatible",
+    "model_name": "aispeech-qwen3.8-27b",
+    "declared_model_name": "deepseek-chat",
+    "vision_model_name": "aispeech-qwen3.8-27b",
+    "temperature": 0.0,
+    "timeout_seconds": 240,
+    "thinking_by_role": {},
+    "sdk_max_retries": 0
+  },
+  "input_material_fingerprints": {
+    "selected_target_work_ids": [
+      "W4412945617",
+      "W2115101920",
+      "W3175488485"
+    ],
+    "total_edges": 45,
+    "unique_evidence_pdf_sha256_count": 39,
+    "unique_evidence_pdf_sha256s": [
+      "0103be09f523b09c1a76351829f8bf33f9b27e761482e65ca2b6b8fc521f57f4",
+      "081805a63ca2ef8fa04b1378d6aa2cda86b904d3cf9ccd5f0d496593df86a6b1",
+      "083e95934f336b816b1878b0445d297456a137c416ab421db0cd7249694a4350",
+      "0dc7d40485122a12664ea2382bc635a0656f6d654ecf2cfa5c04e6c4710186f7",
+      "16139faee3969179e230cb7c6420cfee115536c3334f05b1f002b8ea227328c5",
+      "232aa903e7c4bb9444321e05c9edba4c8a74eaf4e9fe4dbaa7b50cf768f0bc51",
+      "29e9f57f9ebdb6fb838518d4308345aafc84a510b7b49a7913029aeb9727e458",
+      "2a98f31e1f1dca98f715de41e11bf05dc951fc28e981c38d1c391c33a12cdc25",
+      "2b998c4cba71b52f47c7e285654632434fea43015e8afd027416c7e5e8790ca3",
+      "2d71362463ddcbbc596d66887c36b8ee777ed78d878a0653b521a904a0a32786",
+      "4729d18693c5f025f1d6399350463115dce5d600f61843e16ea9f0d2f1eb7344",
+      "4a62d1a295eac08f17d7b73d369c1148f56fb47ca76f54f17693869f5995d03f",
+      "4e9f1f12c7800a64e330659338d7029cf23619725e6ad54fee872640d617b8e6",
+      "57e5cc2fbb9d58a4c22423c299b6bd08846b9aec770216869dfa95718daf6012",
+      "5b16a6ff2ad43290e70f6b43f208e70d4879706d9afb81cef03945e4e1363ae5",
+      "61c3841a975c3787e09b7087f944d9963e563d1a1ddc535f79927e68bebf488c",
+      "6c0effc5b4ab4cbec133d7a5c1360cb43e7303bd9c6455a7c1d4bb9292d5f9e2",
+      "708a1ee059ba44d2c42d8379510340e9dba6df0373b3198849484f44cb75fcb5",
+      "7870e2b1406a8ead1908e4dee84f67de75a9801dc6e04838917d253cf6dbe1f2",
+      "8810695d6ec785e5fc2ca20505ed8e9b75b0b5184ea663a40012943771032461",
+      "8bdc7f5bbf120968ed5672ea4fb88a48798347877b5e71b663330b4232db7b7d",
+      "8c859c7479bed7371f8e13b35d2379bb63459177af3e5ffe4e48ad4798aac7f8",
+      "8d71c965f569231e1c9a128bc7d2addcfe89d643a76ad7d165158d520df13834",
+      "96dd280cc1960fa75c1a1ff038b4774ed3eb0e6b21bd53f2d9a5b91b337d1141",
+      "99c64ed0aaa1baeda01d68f22aade2a0b5368a89e70b8fcc20e058547339bfc9",
+      "ac5246c08d78184c69f671147d182e2e4aa03c4f3bacaf0b311b7fb6e681ae40",
+      "af17acc315d3d5e3ed417c04b420ab826d967ee3ca561a929140295dfcfcc570",
+      "afd8c05a6bf56afd5b7560c716081cca6023953f1d89706543c463d52ba6e4a8",
+      "bf254f4a958124014c9f2e7cf1f6881bb5e6cc24d67128602bd10f0489044ccd",
+      "bf5109d7f6e584235cde93f1e32c85cf1bd83abb8c6a4ea6cdd82c96f57cb69e",
+      "ca9352bb6066aa35946365f1a8300018916ecd3fbbd6e430c7db547554ec2dca",
+      "d643e836c63fadc13349b20ede0910e3a827aee0d17d49dda84e7625f567a088",
+      "db79ddf4411915f6c129f4a707b8476912c1585734698688584ffdac8f64d11d",
+      "e0809b15a13297df9b48bba28b84d6d1827c92bec225cd6fbbca02a9869d2931",
+      "effde4e6c43953e6dfb2dc64088330d3a015d025f1769ff6e2f97730d61bbef4",
+      "f187828f5b67eca5438c5f7c2af9816876b609a26e360d75ffc9547244646241",
+      "f1e4d288d740d035aefca2ef9710837f818da4533edf7b0a303e470511a6fa72",
+      "fb53d97dd2ba5d69fcac7254f6a5d2c5c4a3bf543d3ebef3183b1bb57c7f0d16",
+      "fc5170792a243d5756790b1c7ffc58a6b26361ca7010b58035d3ed8bf860c03d"
+    ]
+  },
+  "budget_used": {
+    "used_requests": 151,
+    "used_input_tokens": 2431467,
+    "used_output_tokens": 52780,
+    "used_cached_tokens": 690704,
+    "used_fulltext_fetches": 12,
+    "used_external_queries": 67
+  },
+  "blind_set_isolation": {
+    "enabled": true,
+    "lock_source": "outputs/p2_semantics/blind_material_lock_27.json",
+    "lock_source_kind": "physical_lock",
+    "lock_manifest_sha256": "abf5a1266a40afad8a52871752e89537ed6dacb59bb05d42f575bb395f568a06",
+    "locked_citing_edges_total": 27,
+    "identity_key_hashes": [
+      "00893ed7fbc1aaae1dc8d8f0ef0e54c5dc3c8db6224fd6198d7c32cae4efe1ad",
+      "031875cf077a3c6cc5ff14bce8a7c11835302a885d05f9bf20c55a5134f8306b",
+      "087fac75ad8e00278b6aaf115ba77f37ebd01c4e9eaf0978fdc8cdb6e0b08032",
+      "08a98240fc44c7b93b5893aab8aef21f3a1e291a847dcbccd8d880c29212c0ac",
+      "0ac6f3146a6a5aaa9c01def763f877cdedafcad4facead1289d2e8d3176115b4",
+      "0ece66e24fe3988c7e1f99045308bda2a9ea34ec9bf97948429d7aca47b83c9d",
+      "15bc8a35f14458dbdc0759bd69ccde6a1ab34fd2156eb9adc31814480ed89bee",
+      "1978ee0e762d8443d59ccfcb02c5de575562061f5f4be159042ede06293ec858",
+      "20c57b9d10eb5956025bea2426f9f75df91bdcb707661cc9abc0f968d3dc6ec9",
+      "2978dc7ca07d63c77f2e2e237483bb032bd46b633601e026c250a5b16ec57bfb",
+      "2fadc0827ee405fafe3255de124e4e6484cf37acfcf63a69a0acc4aa87b5b31d",
+      "313fe75b35a2eb0b65fc9b803d16c59602872ab55db94a67939a9da483efd997",
+      "377d8fd85b7665c0796b4f5b7ebfebe129d10cc50db98e9307ab360a78498fe2",
+      "3880f5edbcd084cc50e359663f956966f2d4d8ba853c4581fef5da4f4f2387ac",
+      "3c7e39aa87e3180f9ec02047eb958388173ca87c67a4d472772e747ca03504bd",
+      "40267a040ff7cbc601416be511ac270b30070a757f5e7873a54b9fe0d914aa77",
+      "40904a43a010d2beb7ee5366e8571334534e04e8e68305ce028040381141029e",
+      "4616232810cde44f245ffe7c260c79de8cb615fb587e9ab0f5a5739c989b2842",
+      "53be1d621ab6bd93e4e98029bbfa2d439c248ff19fe65ad76eaeb2244907ddab",
+      "5d34a38dead536df4b8dff3fab412882a3160d16c7490611c5b66b50661c51a9",
+      "60dcb99a30b2836ad4bb31d6ff162f8124d7158bf3840d2addc4e86c21309a90",
+      "644df3e4b455f545b5a2b30c326b44c2530bffb33d72563b8920d6e6026c2f9e",
+      "6c2d02bf69956229bb271c8fae180b62b20097506ac873b427f012b478f661bb",
+      "6c8ac2cacb35b83106b3d3bf6a9a79ae3f03ba3c6c56ee644edbc0dfbe47432a",
+      "6e7fd4791cc3e99f9906d0f078ca83c965e53e896a76f8700cefde9d81a5cca5",
+      "7366aa60c79c7393d07a1109d975562bb9f4aef4347f55f156b268536aa874ea",
+      "7416dc5354332ee44d0c7b07f6c2724787450057ef081842f889a3e7546723fd",
+      "7525c69d8ddf078114ebf746759ed45dad7514097a0476c89d3132cbae4968f1",
+      "79067f7eae178ef7eff824ac47dbcec4baae3d600e8d1b69a8fff5a8de9a481c",
+      "7b836540e3ea063b7423d8f1bcbc6ac078a59a53437a784db528e0ad4380b6bd",
+      "7e36d15da3bdc1efec2d07557b419d5fe61edf4e607a22b62933ea584bf4dc33",
+      "8069ff65b567dd20adc8adca9b0803a60f138dc22173f0eabe92def93f9a6920",
+      "8b99404acc94745c25d2e21bfdf7b4f1a6abdf283e8817c5bcc9ce22c2bbb1cc",
+      "9975c141693ad9c5631c63a4247484acfd5a8c54e6e5feb68ddf0affe61ab3f3",
+      "9b49be80f2050209b8a84ea0d4481d754f2c60a323b83fdb743d1779341ad0a9",
+      "9bced450f1bb05ecf5842d65a7e4400c1017902412f5e06239870971cdd21e5d",
+      "a3b26e733349c18c770f075283047843566b129e145f9a80256af1c12b703ee1",
+      "a78001a59c6b92955a30ae47c47e97c2aaf601ac8bfe9a62a7bfa56e7a925d76",
+      "aa77518b6f66660986a6f8f1ce02edf952da76d4be328179e5e4c94ccfd408f4",
+      "afae71b4a06e8c6e515a8e586bd3d3929879af97e9dae67543ec2bb816c4ef01",
+      "b29cb8c9ab87a9e93503583476a4b60909da194f5167fd61e6719da6cd2c26da",
+      "be71a1c3b10a72fba44d39d839a2b7f39d4a12326a6f5be9c8a19c17d8b79cb8",
+      "c1f97faca3dc55a80bc08a4e4928902233142dc4b6886c69f3718e7a443666d2",
+      "c2bacd70187f884ca146c55d926f09249b57ca7e2d32bc2c6310a32121f51e1b",
+      "c5c2585d504955256b080a02c33446b7c29eee16a0d3d478eba3f3d712b47fa7",
+      "c72c07aff0efedde9f62f5466845e2e70502372d8d52c0b2f4f8d4e87362fcfd",
+      "c9be5c8078a4b9724064e2f45320a203fb29a7f09df14f74dbad55149b17b272",
+      "cf02e055703901897f0ea58e1b0499920973cc13f710a65d554a22ab73852606",
+      "d04bb46d1637aefc551588a5070ca0818c8d924831585073815216fbf49d83df",
+      "d8ae3a85015fb9bfb41c48433e8d879495e8f330c249d9229191382c91562a70",
+      "e4ff9ab9bfe30485a1f119791d7501e890d6450c18c0bf19a7bba6c7e9e9377b",
+      "e86c778351d69e38d605ee6ad97ecb7326d0581352278ddde05eaba86c45ed06",
+      "e8c9382b2d67dddb7040d5bdadec0595da6093167d0e783bc66bc3b2e4a6af05",
+      "e99ad97bfccf4cdd72f3afa7547cc03e3b5034a013265e430c7a246057b88f17",
+      "ec5d8b0588e16bbd9242b1274a9af7f65b971f30cbb691878754843c6a984057",
+      "f48400b01b6059e130f5cb05a6943a0a48ba6a828218ff9157e01b2f52ac20a1",
+      "f6225db94575ae2bd19c86d12edb4d8a37e85b506a7691ede0c49917a3657fd6",
+      "f7c3bc565a1863313c54dbaf272075b52068e55ccffdee023ce8d0790ecc9bec"
+    ],
+    "locked_citing_ids_by_target_counts": {
+      "W2115101920": 9,
+      "W3175488485": 9,
+      "W4412945617": 9
+    },
+    "excluded_candidates_by_target": {
+      "W4412945617": 8,
+      "W2115101920": 9,
+      "W3175488485": 8
+    },
+    "excluded_candidates_total": 25,
+    "historical_contact_disclosure": "本次正式运行依据 27 条锁定盲测引用边排除施引文献；早期版本快照在锁定清单生成前曾接触部分同源文献，正式盲测结论仅以冻结锁之后的独立 blind_eval 为准。"
+  },
+  "files": {
+    "input.json": {
+      "sha256": "e3c40a4f4d4a032bdc59df92611759df7e67b867ce380e3be168754097cd6eec",
+      "size_bytes": 8619
+    },
+    "selection.json": {
+      "sha256": "b48e3d418958e2c6f2bc8dc8ce27529087442f09092b4dfc4250aec1012ae63c",
+      "size_bytes": 459728
+    },
+    "evidence.json": {
+      "sha256": "689e558af64389b29672bfd3bd106f9721cbf4f8e290805fe18b2565762ebf12",
+      "size_bytes": 757050
+    },
+    "events.json": {
+      "sha256": "4587e24d8433c45b6a9364edee367c5530580de93faee64dafab2e37bf8a3a3e",
+      "size_bytes": 97427
+    },
+    "coverage.json": {
+      "sha256": "dbff4322d99fce055918213937c8513663a9c77c5a6272f99eec5fc9c6c9d842",
+      "size_bytes": 24910
+    },
+    "report.html": {
+      "sha256": "715f2db1c5d704f560063bd6acf86f2325e18785f521d23cfad397d6462548a4",
+      "size_bytes": 353598
+    }
+  },
+  "sidecar_files": {
+    "evidence_table.csv": {
+      "sha256": "a75445595e074c3dd3cde86b9a0514bf9fc5e0138c65128c1609f010aa7eba09",
+      "size_bytes": 148990
+    },
+    "ecosystem.json": {
+      "sha256": "0f60eb288c9348eee853e12cfc434cac60749a56c4cd43cc4d35278dcd31b875",
+      "size_bytes": 28047
+    },
+    "impact.json": {
+      "sha256": "46c97325615d483ff1878419917f061123bdf3c255eef487e4fb9b6da32e7108",
+      "size_bytes": 158133
+    },
+    "exploration.json": {
+      "sha256": "7a1ee09e4e160331163542d9052ca39029d9f032826f226f2c116ccc85aef75d",
+      "size_bytes": 148935
+    },
+    "acquisition.json": {
+      "sha256": "426839d065d2c47bd1be7892dcff987fbd00c347ee2514ff5722beac30342048",
+      "size_bytes": 31072
+    },
+    "report.pdf": {
+      "sha256": "ccbb9ddca49ea0b2cd78a92581bdc02f243a4b17512955f9882a9bde8f1ed176",
+      "size_bytes": 6424014
+    }
+  },
+  "experiment_mode": "full_agent",
+  "experiment_group_code": "D",
+  "formal_report_eligible": true,
+  "experimental_isolated": false,
+  "changed_variables_vs_full_agent": [],
+  "honor_source_policy": "independent_v1"
+}

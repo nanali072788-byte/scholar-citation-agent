@@ -1,0 +1,3488 @@
+{
+  "study_id": "sjtu_yukai_v32_showcase",
+  "snapshot_id": "snap_20261220T064442Z",
+  "events": [
+    {
+      "event_id": "evt:0001",
+      "sequence": 1,
+      "edge_id": "edge:W4412945617<-W7166804802",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p9_010"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0002",
+      "sequence": 2,
+      "edge_id": "edge:W4412945617<-W7166804802",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 30468,
+        "completion_tokens": 61,
+        "cached_tokens": 0,
+        "elapsed_ms": 15861
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "6a7e221163888f3ef3dbb7b466c32e4998c258e9"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0003",
+      "sequence": 3,
+      "edge_id": "edge:W4412945617<-W7166804802",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=2 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 33214,
+        "completion_tokens": 132,
+        "cached_tokens": 0,
+        "elapsed_ms": 8897
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "84b0c255a91f81db07c994532dfcbb94712210cc"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0004",
+      "sequence": 4,
+      "edge_id": "edge:W4412945617<-W7166804802",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 36859,
+        "completion_tokens": 651,
+        "cached_tokens": 29792,
+        "elapsed_ms": 38375
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "42a9f78c373856f5ca0b1c16b875fb37920c6653"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0005",
+      "sequence": 5,
+      "edge_id": "edge:W4412945617<-W7166804802",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W7166804802:1 verdict=SUPPORTED approved=True gate=l4_evaluation_confirmed_none",
+      "result_ids": [
+        "claim:edge:W4412945617<-W7166804802:1"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 3679,
+        "completion_tokens": 259,
+        "elapsed_ms": 10148
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "4ac9c78c87ceac1f76cc7e94fbe488647ab8c1e3"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0006",
+      "sequence": 6,
+      "edge_id": "edge:W4412945617<-W7166804802",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "online_honor_verification",
+      "reason": "queries=3 verified_new_honors=0",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0007",
+      "sequence": 7,
+      "edge_id": "edge:W4412945617<-W7166889682",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p10_001"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0008",
+      "sequence": 8,
+      "edge_id": "edge:W4412945617<-W7166889682",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 20706,
+        "completion_tokens": 73,
+        "cached_tokens": 0,
+        "elapsed_ms": 13293
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "940066e3481f31bfaabb819609a6dabc7dbf4ba2"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0009",
+      "sequence": 9,
+      "edge_id": "edge:W4412945617<-W7166889682",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=2 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 24353,
+        "completion_tokens": 72,
+        "cached_tokens": 0,
+        "elapsed_ms": 9999
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "b92b760656ea305cca26c7cfb5de5592a802bd8c"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0010",
+      "sequence": 10,
+      "edge_id": "edge:W4412945617<-W7166889682",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 25569,
+        "completion_tokens": 564,
+        "cached_tokens": 0,
+        "elapsed_ms": 20437
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "d65533a55bfb54dcf9c299c925e891363eb2b7c0"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0011",
+      "sequence": 11,
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_8"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0012",
+      "sequence": 12,
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 19570,
+        "completion_tokens": 45,
+        "cached_tokens": 0,
+        "elapsed_ms": 5192
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "2923932ba54d049da6de7463c8830f151a4b5119"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0013",
+      "sequence": 13,
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 21554,
+        "completion_tokens": 708,
+        "cached_tokens": 0,
+        "elapsed_ms": 40727
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "b884e2a09dec1a0dc9c3dab4beef8e427e8b10ba"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0014",
+      "sequence": 14,
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W7164819714:1 verdict=SUPPORTED approved=True gate=l4_evaluation_approved",
+      "result_ids": [
+        "claim:edge:W4412945617<-W7164819714:1"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 4574,
+        "completion_tokens": 223,
+        "elapsed_ms": 9908
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "eac93995ad93554eb0a8c3a3dd764e828d3cdcac"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0015",
+      "sequence": 15,
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "online_honor_verification",
+      "reason": "queries=3 verified_new_honors=0",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0016",
+      "sequence": 16,
+      "edge_id": "edge:W4412945617<-W4415536424",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_8"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0017",
+      "sequence": 17,
+      "edge_id": "edge:W4412945617<-W4415536424",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 17294,
+        "completion_tokens": 67,
+        "cached_tokens": 0,
+        "elapsed_ms": 8123
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "d9a002837a081e98f3756ff45e2b2fdf1a0b3afd"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0018",
+      "sequence": 18,
+      "edge_id": "edge:W4412945617<-W4415536424",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=2 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 19856,
+        "completion_tokens": 55,
+        "cached_tokens": 3136,
+        "elapsed_ms": 13053
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "2f492fc29e1dc5b9e85833c7dc735499b8550d76"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0019",
+      "sequence": 19,
+      "edge_id": "edge:W4412945617<-W4415536424",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 23299,
+        "completion_tokens": 746,
+        "cached_tokens": 0,
+        "elapsed_ms": 29192
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "6ef2a7dd78bbfec71212b43b9a06225c71bb3234"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0020",
+      "sequence": 20,
+      "edge_id": "edge:W4412945617<-W4416526676",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_7"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0021",
+      "sequence": 21,
+      "edge_id": "edge:W4412945617<-W4416526676",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 10797,
+        "completion_tokens": 67,
+        "cached_tokens": 0,
+        "elapsed_ms": 8467
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "78682ae387e1c92060990a0a8d3d1402101cf442"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0022",
+      "sequence": 22,
+      "edge_id": "edge:W4412945617<-W4416526676",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 12765,
+        "completion_tokens": 667,
+        "cached_tokens": 0,
+        "elapsed_ms": 39871
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "e488442cb3bd86b5a46d469090b5cf11920e791e"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0023",
+      "sequence": 23,
+      "edge_id": "edge:W4412945617<-W4416526676",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W4416526676:1 verdict=SUPPORTED approved=True gate=l4_evaluation_confirmed_none",
+      "result_ids": [
+        "claim:edge:W4412945617<-W4416526676:1"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 5003,
+        "completion_tokens": 246,
+        "elapsed_ms": 14552
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "f3c658203c125b0b6917fdfc0c029ce9cfe73815"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0024",
+      "sequence": 24,
+      "edge_id": "edge:W4412945617<-W4416526676",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "online_honor_verification",
+      "reason": "queries=2 verified_new_honors=0",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0025",
+      "sequence": 25,
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p21_012"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0026",
+      "sequence": 26,
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 27913,
+        "completion_tokens": 54,
+        "cached_tokens": 2352,
+        "elapsed_ms": 11169
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "138e865c40e125e05d78ee6daadcd3c8660cc3fd"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0027",
+      "sequence": 27,
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=2 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 32130,
+        "completion_tokens": 72,
+        "cached_tokens": 27440,
+        "elapsed_ms": 9373
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "7c58519717b6c25b204efac4565e7f86157ef257"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0028",
+      "sequence": 28,
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 33191,
+        "completion_tokens": 1318,
+        "cached_tokens": 32144,
+        "elapsed_ms": 98898
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "957af384bb310dadb03951fbd604c10f8b203da8"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0029",
+      "sequence": 29,
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W7163894534:3 verdict=SUPPORTED approved=True gate=l4_evaluation_confirmed_none",
+      "result_ids": [
+        "claim:edge:W4412945617<-W7163894534:3"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 3464,
+        "completion_tokens": 233,
+        "elapsed_ms": 9846
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "2514e526cc9af018b16fa2da2512b03d9f1b9600"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0030",
+      "sequence": 30,
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p14_005"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0031",
+      "sequence": 31,
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 27750,
+        "completion_tokens": 71,
+        "cached_tokens": 0,
+        "elapsed_ms": 12350
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "a27c05db7ba237a4ec0aeee599891f245555bcd1"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0032",
+      "sequence": 32,
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 30758,
+        "completion_tokens": 1218,
+        "cached_tokens": 0,
+        "elapsed_ms": 84503
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "635e2d9404f1e8b9345ca58df704fc3822a17876"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0033",
+      "sequence": 33,
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W4415337281:1 verdict=RESTRICT_SCOPE approved=True gate=l4_evaluation_approved",
+      "result_ids": [
+        "claim:edge:W4412945617<-W4415337281:1"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 10742,
+        "completion_tokens": 403,
+        "elapsed_ms": 12825
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "d63cc28071b475c58b95a0061c807f1e8e2bd004"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0034",
+      "sequence": 34,
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W4415337281:2 verdict=SUPPORTED approved=True gate=l4_evaluation_confirmed_none",
+      "result_ids": [
+        "claim:edge:W4412945617<-W4415337281:2"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 3748,
+        "completion_tokens": 184,
+        "elapsed_ms": 13579
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "49586b5dcc48ab25e87386b65e0e29af2685756e"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0035",
+      "sequence": 35,
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W4415337281:3 verdict=SUPPORTED approved=True gate=l4_evaluation_approved",
+      "result_ids": [
+        "claim:edge:W4412945617<-W4415337281:3"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 3431,
+        "completion_tokens": 197,
+        "elapsed_ms": 9626
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "39a06b0810d782f8c94e4701a542ed11401150c8"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0036",
+      "sequence": 36,
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "online_honor_verification",
+      "reason": "queries=2 verified_new_honors=0",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0037",
+      "sequence": 37,
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p9_011"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0038",
+      "sequence": 38,
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 22359,
+        "completion_tokens": 286,
+        "cached_tokens": 0,
+        "elapsed_ms": 46150
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "2afc0f822c20d1b8e13d5bd42978353172043fc7"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0039",
+      "sequence": 39,
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 24736,
+        "completion_tokens": 1196,
+        "cached_tokens": 3136,
+        "elapsed_ms": 61315
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "20a48968067a574f60969be8df4661385f5db16e"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0040",
+      "sequence": 40,
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W4416416061:2 verdict=RESTRICT_SCOPE approved=True gate=l4_evaluation_confirmed_none",
+      "result_ids": [
+        "claim:edge:W4412945617<-W4416416061:2"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 5314,
+        "completion_tokens": 502,
+        "elapsed_ms": 18810
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "ea9d6b65640ccfd3ad0fec98ba9198bbe3de3c61"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0041",
+      "sequence": 41,
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W4416416061:3 verdict=SUPPORTED approved=True gate=l4_evaluation_confirmed_none",
+      "result_ids": [
+        "claim:edge:W4412945617<-W4416416061:3"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 3476,
+        "completion_tokens": 280,
+        "elapsed_ms": 17087
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "6bf0dc0a586540d128e860e85af8f94d05828f92"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0042",
+      "sequence": 42,
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "online_honor_verification",
+      "reason": "queries=2 verified_new_honors=0",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0043",
+      "sequence": 43,
+      "edge_id": "edge:W4412945617<-W4415058125",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p12_010"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0044",
+      "sequence": 44,
+      "edge_id": "edge:W4412945617<-W4415058125",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 26943,
+        "completion_tokens": 69,
+        "cached_tokens": 1568,
+        "elapsed_ms": 11843
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "4cc99a4f13f76f2a2b35c3887ca54b09bcce66c4"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0045",
+      "sequence": 45,
+      "edge_id": "edge:W4412945617<-W4415058125",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 30440,
+        "completion_tokens": 1466,
+        "cached_tokens": 3136,
+        "elapsed_ms": 84665
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "86824db2b74c4b7481a8dd4f961c3cbab1572397"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0046",
+      "sequence": 46,
+      "edge_id": "edge:W4412945617<-W4416156439",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p23_007"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0047",
+      "sequence": 47,
+      "edge_id": "edge:W4412945617<-W4416156439",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 23576,
+        "completion_tokens": 73,
+        "cached_tokens": 3136,
+        "elapsed_ms": 14473
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "9c444f5a30d78fd11326cd8d46c3b3fb5fd36c45"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0048",
+      "sequence": 48,
+      "edge_id": "edge:W4412945617<-W4416156439",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=2 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 27100,
+        "completion_tokens": 113,
+        "cached_tokens": 23520,
+        "elapsed_ms": 4629
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "91096bafa05a73bf2c0ad168345405ed7f9f4924"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0049",
+      "sequence": 49,
+      "edge_id": "edge:W4412945617<-W4416156439",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 36788,
+        "completion_tokens": 573,
+        "cached_tokens": 26656,
+        "elapsed_ms": 25851
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "7d7d03c3502fb63056b7036b2399e4eeea70a399"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0050",
+      "sequence": 50,
+      "edge_id": "edge:W4412945617<-W4417305271",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_253"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0051",
+      "sequence": 51,
+      "edge_id": "edge:W4412945617<-W4417305271",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 36290,
+        "completion_tokens": 65,
+        "cached_tokens": 3136,
+        "elapsed_ms": 5278
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "2f534937353759d462ffad71a0c6dc9ba412e61d"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0052",
+      "sequence": 52,
+      "edge_id": "edge:W4412945617<-W4417305271",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=2 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 39176,
+        "completion_tokens": 90,
+        "cached_tokens": 0,
+        "elapsed_ms": 12519
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "21155c011fe5a71ffe30b04080211ab8210cdd1c"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0053",
+      "sequence": 53,
+      "edge_id": "edge:W4412945617<-W4417305271",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 40742,
+        "completion_tokens": 759,
+        "cached_tokens": 39200,
+        "elapsed_ms": 36581
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "a883037214b6a7de6ad25882e4d7c1d59ec7378b"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0054",
+      "sequence": 54,
+      "edge_id": "edge:W4412945617<-W7127973327",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_8"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0055",
+      "sequence": 55,
+      "edge_id": "edge:W4412945617<-W7127973327",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 25634,
+        "completion_tokens": 62,
+        "cached_tokens": 3136,
+        "elapsed_ms": 5457
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "b07da4339e286ba40b3ec76c2236c7590e7269f1"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0056",
+      "sequence": 56,
+      "edge_id": "edge:W4412945617<-W7127973327",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=2 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 27504,
+        "completion_tokens": 113,
+        "cached_tokens": 3136,
+        "elapsed_ms": 5726
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "3d5e27cb8d0c986fc8e81027455978c134238af9"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0057",
+      "sequence": 57,
+      "edge_id": "edge:W4412945617<-W7127973327",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 28306,
+        "completion_tokens": 493,
+        "cached_tokens": 27440,
+        "elapsed_ms": 31955
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "e0c61aa6b8463e966099c7afefa3c9308d2ca988"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0058",
+      "sequence": 58,
+      "edge_id": "edge:W2115101920<-W2963167310",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p11_004"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0059",
+      "sequence": 59,
+      "edge_id": "edge:W2115101920<-W2963167310",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 12765,
+        "completion_tokens": 46,
+        "cached_tokens": 3136,
+        "elapsed_ms": 6365
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "e89b942397732eaa195f091143f99bc53250bfaf"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0060",
+      "sequence": 60,
+      "edge_id": "edge:W2115101920<-W2963167310",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 14319,
+        "completion_tokens": 460,
+        "cached_tokens": 784,
+        "elapsed_ms": 18821
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "baf7ddaf386c2d9ef6311d63385918e9c20a7e85"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0061",
+      "sequence": 61,
+      "edge_id": "edge:W2115101920<-W2963167310",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=3 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 14843,
+        "completion_tokens": 28,
+        "cached_tokens": 0,
+        "elapsed_ms": 12372
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "d966100e5c50429658ddcdf8e9d9b1a1aa4ae99e"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0062",
+      "sequence": 62,
+      "edge_id": "edge:W2115101920<-W2963167310",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=4 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 15952,
+        "completion_tokens": 490,
+        "cached_tokens": 12544,
+        "elapsed_ms": 21991
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "7d5ab8fa4262ba8c79ba87f9b54231ac6f43d354"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0063",
+      "sequence": 63,
+      "edge_id": "edge:W2115101920<-W4210972068",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "no_authorized_open_pdf_link",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "no_authorized_open_pdf_link",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0064",
+      "sequence": 64,
+      "edge_id": "edge:W2115101920<-W3101652466",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p11_009"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0065",
+      "sequence": 65,
+      "edge_id": "edge:W2115101920<-W3101652466",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 29918,
+        "completion_tokens": 57,
+        "cached_tokens": 0,
+        "elapsed_ms": 13365
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "4119ecb6d774c4eea579c9a6ba51774ff63545dd"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0066",
+      "sequence": 66,
+      "edge_id": "edge:W2115101920<-W3101652466",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 33678,
+        "completion_tokens": 982,
+        "cached_tokens": 0,
+        "elapsed_ms": 46035
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "ffb7f2dd292f3d85d6387bc44c0bdc1b513d837f"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0067",
+      "sequence": 67,
+      "edge_id": "edge:W2115101920<-W2963206148",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p10_025"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0068",
+      "sequence": 68,
+      "edge_id": "edge:W2115101920<-W2963206148",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 14435,
+        "completion_tokens": 57,
+        "cached_tokens": 0,
+        "elapsed_ms": 11499
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "a9e8e836d83d28a48b9ed1afe093241586acb009"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0069",
+      "sequence": 69,
+      "edge_id": "edge:W2115101920<-W2963206148",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 16127,
+        "completion_tokens": 836,
+        "cached_tokens": 0,
+        "elapsed_ms": 40733
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "5d610043c9ba191ee0e8b6ff0a02d0fd1fa08808"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0070",
+      "sequence": 70,
+      "edge_id": "edge:W2115101920<-W2047335008",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_6"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0071",
+      "sequence": 71,
+      "edge_id": "edge:W2115101920<-W2047335008",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 23451,
+        "completion_tokens": 50,
+        "cached_tokens": 3136,
+        "elapsed_ms": 6162
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "37b7c2db8cec1f4c15cf3d5f7efcbcdd7dc002c2"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0072",
+      "sequence": 72,
+      "edge_id": "edge:W2115101920<-W2047335008",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 25019,
+        "completion_tokens": 765,
+        "cached_tokens": 22736,
+        "elapsed_ms": 44079
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "7dae84c94f237c20f6729856f7328c077f958755"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0073",
+      "sequence": 73,
+      "edge_id": "edge:W2115101920<-W2047335008",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W2115101920<-W2047335008:1 verdict=SUPPORTED approved=True gate=l4_evaluation_gate_downgrade",
+      "result_ids": [
+        "claim:edge:W2115101920<-W2047335008:1"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 4168,
+        "completion_tokens": 344,
+        "elapsed_ms": 16503
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "e3cf72bdb3b9a234edf79e1b1033127d61bcf2c1"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0074",
+      "sequence": 74,
+      "edge_id": "edge:W2115101920<-W1987326241",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "no_authorized_open_pdf_link",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "no_authorized_open_pdf_link",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0075",
+      "sequence": 75,
+      "edge_id": "edge:W2115101920<-W2122514299",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "non_open_or_paywalled_source_url",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "non_open_or_paywalled_source_url",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0076",
+      "sequence": 76,
+      "edge_id": "edge:W2115101920<-W2972777589",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_1"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0077",
+      "sequence": 77,
+      "edge_id": "edge:W2115101920<-W2972777589",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 11446,
+        "completion_tokens": 44,
+        "cached_tokens": 0,
+        "elapsed_ms": 10931
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "bf3ef872210ba919b561f286eaf6a1de7f0df7be"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0078",
+      "sequence": 78,
+      "edge_id": "edge:W2115101920<-W2972777589",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=2 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 12700,
+        "completion_tokens": 86,
+        "cached_tokens": 3136,
+        "elapsed_ms": 4621
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "c4380d2452cf13b4f9cc07c7de269025550c3930"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0079",
+      "sequence": 79,
+      "edge_id": "edge:W2115101920<-W2972777589",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 14298,
+        "completion_tokens": 455,
+        "cached_tokens": 0,
+        "elapsed_ms": 26747
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "eefd7b78dc79544e418f1892144b0c7038d8454a"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0080",
+      "sequence": 80,
+      "edge_id": "edge:W2115101920<-W2468710617",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "non_open_or_paywalled_source_url",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "non_open_or_paywalled_source_url",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0081",
+      "sequence": 81,
+      "edge_id": "edge:W2115101920<-W4240195433",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "no_authorized_open_pdf_link",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "no_authorized_open_pdf_link",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0082",
+      "sequence": 82,
+      "edge_id": "edge:W2115101920<-W2914397182",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p75_007"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0083",
+      "sequence": 83,
+      "edge_id": "edge:W2115101920<-W2914397182",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=long_doc turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 4972,
+        "completion_tokens": 70,
+        "cached_tokens": 3136,
+        "elapsed_ms": 3311
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "f6ed49b3817acf1a8aef8112f1382e76e62a7d8e"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0084",
+      "sequence": 84,
+      "edge_id": "edge:W2115101920<-W2914397182",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=long_doc turn=2 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 6521,
+        "completion_tokens": 28,
+        "cached_tokens": 3136,
+        "elapsed_ms": 2651
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "e65f5860f9a715a6dcf9953cb887fdf8c763889d"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0085",
+      "sequence": 85,
+      "edge_id": "edge:W2115101920<-W2914397182",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=long_doc turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 7062,
+        "completion_tokens": 714,
+        "cached_tokens": 6272,
+        "elapsed_ms": 30702
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "c0f37a4833fa5c99186c0a98953887cad6a22f63"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0086",
+      "sequence": 86,
+      "edge_id": "edge:W2115101920<-W3161207330",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p78_018"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0087",
+      "sequence": 87,
+      "edge_id": "edge:W2115101920<-W3161207330",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=long_doc turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 4424,
+        "completion_tokens": 70,
+        "cached_tokens": 3136,
+        "elapsed_ms": 6083
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "bbca31ed1a6b60279e4c7ea6c7d163ee046f681a"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0088",
+      "sequence": 88,
+      "edge_id": "edge:W2115101920<-W3161207330",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=long_doc turn=2 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 7358,
+        "completion_tokens": 50,
+        "cached_tokens": 3920,
+        "elapsed_ms": 3133
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "2ddec51971ec6c323374623e0ca63eb4848faf5e"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0089",
+      "sequence": 89,
+      "edge_id": "edge:W2115101920<-W3161207330",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=long_doc turn=3 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 8961,
+        "completion_tokens": 29,
+        "cached_tokens": 7056,
+        "elapsed_ms": 1086
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "3cacc369932f072c6f4e13796fffeec8c686215d"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0090",
+      "sequence": 90,
+      "edge_id": "edge:W2115101920<-W3161207330",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=long_doc turn=4 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 9335,
+        "completion_tokens": 653,
+        "cached_tokens": 3136,
+        "elapsed_ms": 27595
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "d77c795ba3f9f6f692bb648dcc61340c8a0a0c34"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0091",
+      "sequence": 91,
+      "edge_id": "edge:W3175488485<-W4385574242",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p10_005"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0092",
+      "sequence": 92,
+      "edge_id": "edge:W3175488485<-W4385574242",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 20159,
+        "completion_tokens": 59,
+        "cached_tokens": 3136,
+        "elapsed_ms": 3245
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "98618c76861d7049946b039770c39ce551f2cebf"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0093",
+      "sequence": 93,
+      "edge_id": "edge:W3175488485<-W4385574242",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 23394,
+        "completion_tokens": 578,
+        "cached_tokens": 3136,
+        "elapsed_ms": 34924
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "c328d24be0d026399a4751dfdb045044f8a8d063"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0094",
+      "sequence": 94,
+      "edge_id": "edge:W3175488485<-W4416034261",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p9_001"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0095",
+      "sequence": 95,
+      "edge_id": "edge:W3175488485<-W4416034261",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 17362,
+        "completion_tokens": 61,
+        "cached_tokens": 3136,
+        "elapsed_ms": 12255
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "4fd7e99f816b4fb486287c1cb246fe39fa258702"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0096",
+      "sequence": 96,
+      "edge_id": "edge:W3175488485<-W4416034261",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 19310,
+        "completion_tokens": 498,
+        "cached_tokens": 0,
+        "elapsed_ms": 21381
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "6560c7f74a570f9f76e0d33c6b666f93372e9888"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0097",
+      "sequence": 97,
+      "edge_id": "edge:W3175488485<-W4389495228",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "no_authorized_open_pdf_link",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "no_authorized_open_pdf_link",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0098",
+      "sequence": 98,
+      "edge_id": "edge:W3175488485<-W4385573280",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p9_002"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0099",
+      "sequence": 99,
+      "edge_id": "edge:W3175488485<-W4385573280",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=1 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 19331,
+        "completion_tokens": 1438,
+        "cached_tokens": 3136,
+        "elapsed_ms": 60287
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "1ce10ab59622cafc2fc6effb0a66788439c90044"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0100",
+      "sequence": 100,
+      "edge_id": "edge:W3175488485<-W4385573280",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W3175488485<-W4385573280:1 verdict=RESTRICT_SCOPE approved=True gate=l4_evaluation_approved",
+      "result_ids": [
+        "claim:edge:W3175488485<-W4385573280:1"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 10553,
+        "completion_tokens": 475,
+        "elapsed_ms": 23432
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "34a327250d2b06ff6827807da63b5d64f3f584c2"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0101",
+      "sequence": 101,
+      "edge_id": "edge:W3175488485<-W4290927888",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_4"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0102",
+      "sequence": 102,
+      "edge_id": "edge:W3175488485<-W4290927888",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=1 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 19681,
+        "completion_tokens": 1150,
+        "cached_tokens": 3136,
+        "elapsed_ms": 53228
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "9f2bc05dc0f710699f63413068c385c08c100571"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0103",
+      "sequence": 103,
+      "edge_id": "edge:W3175488485<-W4290927888",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W3175488485<-W4290927888:1 verdict=SUPPORTED approved=True gate=l4_evaluation_gate_downgrade",
+      "result_ids": [
+        "claim:edge:W3175488485<-W4290927888:1"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 5149,
+        "completion_tokens": 242,
+        "elapsed_ms": 14702
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "09e1126d787178490e05a39ae1fcbe6070ffa98c"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0104",
+      "sequence": 104,
+      "edge_id": "edge:W3175488485<-W4290927888",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W3175488485<-W4290927888:3 verdict=RESTRICT_SCOPE approved=True gate=l4_evaluation_confirmed_none",
+      "result_ids": [
+        "claim:edge:W3175488485<-W4290927888:3"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 6885,
+        "completion_tokens": 399,
+        "elapsed_ms": 19166
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "a7acbc998a05b4032ec21f3fdb2cf4e6b578ca4c"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0105",
+      "sequence": 105,
+      "edge_id": "edge:W3175488485<-W4382202531",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p8_004"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0106",
+      "sequence": 106,
+      "edge_id": "edge:W3175488485<-W4382202531",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=1 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 15259,
+        "completion_tokens": 1205,
+        "cached_tokens": 3136,
+        "elapsed_ms": 54731
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "247cb40872d6fd97cfd9bab2a615cb01f4129bb2"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0107",
+      "sequence": 107,
+      "edge_id": "edge:W3175488485<-W4388092728",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p9_004"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0108",
+      "sequence": 108,
+      "edge_id": "edge:W3175488485<-W4388092728",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 26305,
+        "completion_tokens": 58,
+        "cached_tokens": 3136,
+        "elapsed_ms": 11483
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "da8a7d7f5f0525d4be9cb1a9811b832983b944ba"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0109",
+      "sequence": 109,
+      "edge_id": "edge:W3175488485<-W4388092728",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 28789,
+        "completion_tokens": 533,
+        "cached_tokens": 3136,
+        "elapsed_ms": 25364
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "ee85bd70bd016741eb8129072bc65f81a8ad84b1"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0110",
+      "sequence": 110,
+      "edge_id": "edge:W3175488485<-W4226490385",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p9_005"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0111",
+      "sequence": 111,
+      "edge_id": "edge:W3175488485<-W4226490385",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 13596,
+        "completion_tokens": 58,
+        "cached_tokens": 3136,
+        "elapsed_ms": 3063
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "315033c66abf0b2e90e1c586f4dfb949eecadcda"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0112",
+      "sequence": 112,
+      "edge_id": "edge:W3175488485<-W4226490385",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 15530,
+        "completion_tokens": 594,
+        "cached_tokens": 3136,
+        "elapsed_ms": 29409
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "1845982936faa4f315d4edc35312313c7486acf0"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0113",
+      "sequence": 113,
+      "edge_id": "edge:W3175488485<-W4402281163",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "no_authorized_open_pdf_link",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "no_authorized_open_pdf_link",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0114",
+      "sequence": 114,
+      "edge_id": "edge:W3175488485<-W4396625496",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_10"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0115",
+      "sequence": 115,
+      "edge_id": "edge:W3175488485<-W4396625496",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 22910,
+        "completion_tokens": 57,
+        "cached_tokens": 3136,
+        "elapsed_ms": 10879
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "d0a1f9c105f9a1c2c0306abf2a2bc6d1d00c11ba"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0116",
+      "sequence": 116,
+      "edge_id": "edge:W3175488485<-W4396625496",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=2 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 25510,
+        "completion_tokens": 158,
+        "cached_tokens": 3136,
+        "elapsed_ms": 8142
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "ee642659a50db7e9c65d0ce2ae60eec8fde135d9"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0117",
+      "sequence": 117,
+      "edge_id": "edge:W3175488485<-W4396625496",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 27953,
+        "completion_tokens": 799,
+        "cached_tokens": 3136,
+        "elapsed_ms": 28516
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "d4d8e05dd12f97424fc345aa5bf5c958c9aeb19d"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0118",
+      "sequence": 118,
+      "edge_id": "edge:W3175488485<-W4225795377",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p8_002"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0119",
+      "sequence": 119,
+      "edge_id": "edge:W3175488485<-W4225795377",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 12961,
+        "completion_tokens": 58,
+        "cached_tokens": 3136,
+        "elapsed_ms": 8527
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "e05c4f957ae5a79180479708dc34b18b1745d784"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0120",
+      "sequence": 120,
+      "edge_id": "edge:W3175488485<-W4225795377",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 14536,
+        "completion_tokens": 561,
+        "cached_tokens": 3136,
+        "elapsed_ms": 13445
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "c80d57642009d8e0ceefa64ee125e2fe9d551d8d"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0121",
+      "sequence": 121,
+      "edge_id": "edge:W3175488485<-W7137814683",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_4"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0122",
+      "sequence": 122,
+      "edge_id": "edge:W3175488485<-W7137814683",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 20812,
+        "completion_tokens": 52,
+        "cached_tokens": 3136,
+        "elapsed_ms": 3470
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "2d17cc4cb1fc63e435155a8746306f06b54b7f89"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0123",
+      "sequence": 123,
+      "edge_id": "edge:W3175488485<-W7137814683",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 23174,
+        "completion_tokens": 514,
+        "cached_tokens": 20384,
+        "elapsed_ms": 9192
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "544aa1b9282fafd683ce788031a920c620ca0b4a"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0124",
+      "sequence": 124,
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_11"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0125",
+      "sequence": 125,
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 18436,
+        "completion_tokens": 62,
+        "cached_tokens": 3136,
+        "elapsed_ms": 7230
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "9f38b184232a1c7e651c92f1cadb3dcf8bea290b"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0126",
+      "sequence": 126,
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=2 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 20466,
+        "completion_tokens": 53,
+        "cached_tokens": 3136,
+        "elapsed_ms": 6613
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "584c76bf7882344c5a15c0e0ea90907f669c34e7"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0127",
+      "sequence": 127,
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 24963,
+        "completion_tokens": 1376,
+        "cached_tokens": 20384,
+        "elapsed_ms": 35633
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "4876711919766dc2a94550d28c0867fcf84ff5b9"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0128",
+      "sequence": 128,
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W4415540898:2 verdict=RESTRICT_SCOPE approved=True gate=l4_evaluation_approved",
+      "result_ids": [
+        "claim:edge:W4412945617<-W4415540898:2"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 5246,
+        "completion_tokens": 512,
+        "elapsed_ms": 25716
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "85e1ed4fb46ecca7b802b0d4896b6dadaf8c94b0"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0129",
+      "sequence": 129,
+      "edge_id": "edge:W4412945617<-W4414893735",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_27"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0130",
+      "sequence": 130,
+      "edge_id": "edge:W4412945617<-W4414893735",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 17265,
+        "completion_tokens": 67,
+        "cached_tokens": 3136,
+        "elapsed_ms": 4308
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "a0a84a813ce882687da520aed6a9c42b4a7eebb5"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0131",
+      "sequence": 131,
+      "edge_id": "edge:W4412945617<-W4414893735",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=2 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 19709,
+        "completion_tokens": 56,
+        "cached_tokens": 17248,
+        "elapsed_ms": 6527
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "35246fd9ba0be8e580effcfa53a17424d42754cb"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0132",
+      "sequence": 132,
+      "edge_id": "edge:W4412945617<-W4414893735",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 20819,
+        "completion_tokens": 610,
+        "cached_tokens": 19600,
+        "elapsed_ms": 15329
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "1698fdbe358fc710c9ddbe1965740eb6a48b6df6"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0133",
+      "sequence": 133,
+      "edge_id": "edge:W4412945617<-W7117158752",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_3"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0134",
+      "sequence": 134,
+      "edge_id": "edge:W4412945617<-W7117158752",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 17618,
+        "completion_tokens": 64,
+        "cached_tokens": 0,
+        "elapsed_ms": 5263
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "468ea8949ed4cca1c63e5d4e586f2bb376314b2d"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0135",
+      "sequence": 135,
+      "edge_id": "edge:W4412945617<-W7117158752",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 20616,
+        "completion_tokens": 558,
+        "cached_tokens": 3136,
+        "elapsed_ms": 19131
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "8635808f2e80297e618f798262ccd0da13daf565"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0136",
+      "sequence": 136,
+      "edge_id": "edge:W4412945617<-W7117158752",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W4412945617<-W7117158752:1 verdict=SUPPORTED approved=True gate=l4_evaluation_confirmed_none",
+      "result_ids": [
+        "claim:edge:W4412945617<-W7117158752:1"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 2969,
+        "completion_tokens": 200,
+        "elapsed_ms": 11476
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "0f1c4fd126541fd2f348ba21793d97cf860539be"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0137",
+      "sequence": 137,
+      "edge_id": "edge:W2115101920<-W2432549722",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p12_006"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0138",
+      "sequence": 138,
+      "edge_id": "edge:W2115101920<-W2432549722",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 13853,
+        "completion_tokens": 56,
+        "cached_tokens": 3136,
+        "elapsed_ms": 6317
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "7a10f2c9c99926e8ae3fd482a1741353067920bb"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0139",
+      "sequence": 139,
+      "edge_id": "edge:W2115101920<-W2432549722",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=2 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 15530,
+        "completion_tokens": 305,
+        "cached_tokens": 3136,
+        "elapsed_ms": 12659
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "c86a8ae22dcb2eda484818233d81f64aaa5d523f"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0140",
+      "sequence": 140,
+      "edge_id": "edge:W2115101920<-W2432549722",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 16912,
+        "completion_tokens": 525,
+        "cached_tokens": 15680,
+        "elapsed_ms": 12303
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "6b6a2478088e83987c29105edc6af5b96b11a44f"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0141",
+      "sequence": 141,
+      "edge_id": "edge:W2115101920<-W2250297846",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p8_011"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0142",
+      "sequence": 142,
+      "edge_id": "edge:W2115101920<-W2250297846",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 11597,
+        "completion_tokens": 57,
+        "cached_tokens": 3136,
+        "elapsed_ms": 5144
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "f941122ab5cd2c4d042b5a4e7e2f6b8c85c32cae"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0143",
+      "sequence": 143,
+      "edge_id": "edge:W2115101920<-W2250297846",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=2 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 12759,
+        "completion_tokens": 89,
+        "cached_tokens": 10976,
+        "elapsed_ms": 9697
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "e4feba41b7c933dc94531c957ca127df1966ed7d"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0144",
+      "sequence": 144,
+      "edge_id": "edge:W2115101920<-W2250297846",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 14199,
+        "completion_tokens": 325,
+        "cached_tokens": 12544,
+        "elapsed_ms": 8353
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "0cf7ce27bf94f1e7913adc6aa8c06712bfb1930e"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0145",
+      "sequence": 145,
+      "edge_id": "edge:W2115101920<-W2035934535",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "no_authorized_open_pdf_link",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "no_authorized_open_pdf_link",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0146",
+      "sequence": 146,
+      "edge_id": "edge:W3175488485<-W4361019453",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p6_003"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0147",
+      "sequence": 147,
+      "edge_id": "edge:W3175488485<-W4361019453",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 10784,
+        "completion_tokens": 55,
+        "cached_tokens": 3136,
+        "elapsed_ms": 7551
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "55c93f5b7570dd58fa45851268c72bf183a019bd"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0148",
+      "sequence": 148,
+      "edge_id": "edge:W3175488485<-W4361019453",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=2 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 12750,
+        "completion_tokens": 170,
+        "cached_tokens": 10192,
+        "elapsed_ms": 9442
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "38ca27050ffa6eb8e6484881dac1dcc44893896a"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0149",
+      "sequence": 149,
+      "edge_id": "edge:W3175488485<-W4361019453",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=3 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 13983,
+        "completion_tokens": 541,
+        "cached_tokens": 12544,
+        "elapsed_ms": 13408
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "73ab70619c843ad42ab6411fcec31b26f2bf9832"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0150",
+      "sequence": 150,
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "bind_target_reference",
+      "reason": "binding=bound (matched_by_exact_identifier)",
+      "result_ids": [
+        "REF_p6_004"
+      ],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0151",
+      "sequence": 151,
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "search_paper",
+      "reason": "tier=full_body turn=1 tools=['search_paper']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 11187,
+        "completion_tokens": 68,
+        "cached_tokens": 3136,
+        "elapsed_ms": 2318
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "1ab015ca7fd6e6a8810b4552b0cbbae82d3fefaa"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0152",
+      "sequence": 152,
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=2 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 15657,
+        "completion_tokens": 1601,
+        "cached_tokens": 3136,
+        "elapsed_ms": 35314
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "6fc4a1b3a4abde8f7370194ec4ce0644668ec8c9"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0153",
+      "sequence": 153,
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "read_pages",
+      "reason": "tier=full_body turn=3 tools=['read_pages']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 17375,
+        "completion_tokens": 28,
+        "cached_tokens": 10976,
+        "elapsed_ms": 1603
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "e22e3bcaee8591cc34f459ea74934e5152ba7910"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0154",
+      "sequence": 154,
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "submit_findings",
+      "reason": "tier=full_body turn=4 tools=['submit_findings']",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 18821,
+        "completion_tokens": 1363,
+        "cached_tokens": 17248,
+        "elapsed_ms": 22549
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "5ae48b14dbbb4c77cad7c071bc3d2b87e13d5e0d"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0155",
+      "sequence": 155,
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "source": "model",
+      "observed_ids": [],
+      "gap": "",
+      "action": "l4_falsification",
+      "reason": "claim=claim:edge:W3175488485<-W4221161254:2 verdict=SUPPORTED approved=True gate=l4_evaluation_gate_downgrade",
+      "result_ids": [
+        "claim:edge:W3175488485<-W4221161254:2"
+      ],
+      "judgment_delta": null,
+      "cost": {
+        "prompt_tokens": 4391,
+        "completion_tokens": 277,
+        "elapsed_ms": 20064
+      },
+      "stop_reason": null,
+      "raw_output_ref": null,
+      "source_request_ids": [
+        "f29aa5ddeb730504668437336eff21d0ffa636a9"
+      ],
+      "dependent_tool_call_ids": []
+    },
+    {
+      "event_id": "evt:0156",
+      "sequence": 156,
+      "edge_id": "edge:W3175488485<-W4381326864",
+      "source": "rule",
+      "observed_ids": [],
+      "gap": "",
+      "action": "acquire_unavailable",
+      "reason": "non_open_or_paywalled_source_url",
+      "result_ids": [],
+      "judgment_delta": null,
+      "cost": {},
+      "stop_reason": "non_open_or_paywalled_source_url",
+      "raw_output_ref": null,
+      "source_request_ids": [],
+      "dependent_tool_call_ids": []
+    }
+  ]
+}

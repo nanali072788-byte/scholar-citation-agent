@@ -93,9 +93,11 @@ class TestHonors(unittest.TestCase):
             version_date_evidence_id=None,
             honor_registry=HonorAuditRegistry(),
         )
-        by_name = {a.person_name: (a.role, a.honor) for a in attrs}
-        self.assertEqual(by_name["Alice Lead"], ("first_author", "ACL Fellow"))
-        self.assertEqual(by_name["Carol Coauthor"], ("coauthor", "ACM Fellow"))
+        self.assertEqual(attrs, [])
+        self.assertEqual([ev.kind for ev in _evs], ["byline", "byline"])
+        self.assertEqual(_sum.verified_honor_count, 0)
+        self.assertEqual([r["candidate_honors"][0] for r in _sum.homonym_or_affiliation_ambiguities],
+                         ["ACL Fellow", "ACM Fellow"])
 
     def test_homonym_without_corroborating_affiliation_is_held_ambiguous(self) -> None:
         reg = HonorAuditRegistry(
@@ -138,38 +140,20 @@ class TestHonors(unittest.TestCase):
             "Elena Vance was elected an ACM Fellow in 2019 for contributions to distributed systems."
         )
 
-        def _fake_http_get(url: str, params=None, timeout=15.0, headers=None):
-            p = params or {}
-            if "wbsearchentities" in str(p.get("action")):
-                body = {"search": [{"id": "Q99901"}]}
-            elif "wbgetentities" in str(p.get("action")) and p.get("props") == "labels":
-                body = {"entities": {"Q111": {"labels": {"en": {"value": "Stanford University"}}}, "Q222": {"labels": {"en": {"value": "ACM Fellow"}}}}}
-            elif "wbgetentities" in str(p.get("action")):
-                body = {
-                    "entities": {
-                        "Q99901": {
-                            "labels": {"en": {"value": "Elena Vance"}},
-                            "descriptions": {"en": {"value": "computer scientist"}},
-                            "claims": {
-                                "P108": [{"mainsnak": {"datavalue": {"value": {"id": "Q111"}}}}],
-                                "P166": [{"mainsnak": {"datavalue": {"value": {"id": "Q222"}}}, "qualifiers": {"P585": [{"datavalue": {"value": {"time": "+2019-00-00T00:00:00Z"}}}]}}],
-                            },
-                            "sitelinks": {"enwiki": {"title": "Elena Vance"}},
-                        }
-                    }
-                }
-            elif "wikipedia.org" in url:
-                body = {"query": {"pages": {"1": {"extract": wiki_bio}}}}
-            else:
-                body = {"results": []}
-            return type("Resp", (), {"status_code": 200, "json": lambda self=None: body, "text": "", "headers": {}})()
+        # The verifier now requires a primary page. Search snippets and
+        # encyclopedia extracts alone cannot establish an award.
+        _fake_http_get = None
+        pages_stub = [{"provider": "society_directory", "source_url": "https://example.org/fellows", "text": wiki_bio}]
+        mock_sources = patch("agent.honors.fetch_author_honor_evidence_bundle", return_value=pages_stub)
+        mock_sources.start()
+        self.addCleanup(mock_sources.stop)
 
         good_judgment = {
             "person_matched": True,
             "holds_recognized_honor": True,
             "honor_title": "ACM Fellow",
             "awarded_year": 2019,
-            "source_index": 1,
+            "source_index": 0,
             "verbatim_quote": "Elena Vance was elected an ACM Fellow in 2019 for contributions to distributed systems.",
             "rationale": "Exact Stanford computer science faculty profile match.",
         }
@@ -178,7 +162,7 @@ class TestHonors(unittest.TestCase):
             "holds_recognized_honor": True,
             "honor_title": "IEEE Fellow",
             "awarded_year": 2021,
-            "source_index": 1,
+            "source_index": 0,
             "verbatim_quote": "This fabricated sentence does not appear anywhere in the source text.",
             "rationale": "Fabricated quote test.",
         }

@@ -439,6 +439,10 @@ function resultView(r) {
    ['evidence.json', '证据 JSON'],
    ['coverage.json', '覆盖统计'],
    ['events.json', '过程记录'],
+   ['exploration.json', '独立探索'],
+   ['acquisition.json', '全文获取'],
+   ['impact.json', '引用影响'],
+   ['ecosystem.json', '开源生态'],
    ['manifest.json', '清单'],
    ['report.pdf', '原始 PDF'],
  ]

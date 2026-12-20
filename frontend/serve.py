@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from evaluation.analyze import SNAP, OUT, read, integrity
+from frontend.reader import SNAPSHOT_FILES
 from frontend.cache_sources import index
 from frontend import studio
 
@@ -230,8 +231,7 @@ def main():
     STATE["live"] = args.allow_live and live_ready()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.papers = {e["citing_work_id"] for e in read(SNAP / "evidence.json")["edges"]}
-    files = [HOME, *[SNAP / name for name in ("report.html", "report.pdf", "input.json", "evidence.json", "selection.json",
-             "coverage.json", "events.json", "manifest.json", "evidence_table.csv")],
+    files = [HOME, *[SNAP / name for name in SNAPSHOT_FILES],
              *(OUT / "CiteAtlas-pages").glob("*.jpg")]
     # Only serve PDFs linked from the generated dashboard, never arbitrary cache files.
     import re

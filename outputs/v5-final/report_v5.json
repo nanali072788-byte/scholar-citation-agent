@@ -1,0 +1,793 @@
+{
+  "schema_version": 5,
+  "source_sha256": "498ae5472a1adafcaaafb32df74bbc19cfbd6f70254c7c7cbd906ddcbda535c7",
+  "prompts_sha256": "929304d83102fa1a56c39812905c7b16f45e21bb706e0eaf9c5dcda6f231eaf0",
+  "models": {
+    "writer": {
+      "endpoint": "l4",
+      "model": "deepseek-chat"
+    },
+    "verifier": {
+      "endpoint": "text",
+      "model": "aispeech-qwen3.8-27b"
+    }
+  },
+  "plan": {
+    "works": [
+      {
+        "work_id": "W4412945617",
+        "narrative_focus": "F5-TTS 作为非自回归语音合成骨干的扩散路径与评测协议扩散",
+        "subsections": [
+          {
+            "subsection_id": "W4412945617:s1",
+            "title": "骨干架构的改造与再工程化",
+            "scope_kind": "positive_impact",
+            "claim_ids": [
+              "claim:edge:W4412945617<-W7164819714:1",
+              "claim:edge:W4412945617<-W4416526676:1"
+            ],
+            "synthesis_angle": "追踪 F5-TTS 从骨干模型到结构性改造的路径：CapSpeech 移除 audio-prompt masking 并引入 caption 条件注入，F5R-TTS 仅修改输出层以适配强化学习，展示其架构可塑性与模块化边界。"
+          },
+          {
+            "subsection_id": "W4412945617:s2",
+            "title": "推理策略与评测协议的跨系统采纳",
+            "scope_kind": "positive_impact",
+            "claim_ids": [
+              "claim:edge:W4412945617<-W7163894534:3",
+              "claim:edge:W4412945617<-W7117158752:1",
+              "claim:edge:W4412945617<-W7166804802:1",
+              "claim:edge:W4412945617<-W4415337281:2"
+            ],
+            "synthesis_angle": "分析 F5-TTS 的 sway sampling 与 DiT 架构作为推理组件被 VoxCPM2、JoyVoice 直接采纳，以及其评测协议（数据集、ASR 模型、相似度代码）被 Streaming Seq2Seq 和 MegaTTS 3 复用，体现技术扩散从模型到评测标准的纵深。"
+          },
+          {
+            "subsection_id": "W4412945617:s3",
+            "title": "实质采用、扩展与资源复用",
+            "scope_kind": "positive_impact",
+            "claim_ids": [
+              "claim:edge:W4412945617<-W4415540898:2",
+              "claim:edge:W4412945617<-W4416416061:2",
+              "claim:edge:W4412945617<-W4416416061:3"
+            ],
+            "synthesis_angle": "补充覆盖已核实的正向引用证据。"
+          },
+          {
+            "subsection_id": "W4412945617:s4",
+            "title": "作为对比基线的性能锚点与适用边界",
+            "scope_kind": "baseline_and_context",
+            "claim_ids": [
+              "claim:edge:W4412945617<-W4415058125:1",
+              "claim:edge:W4412945617<-W4415058125:2",
+              "claim:edge:W4412945617<-W7163894534:2",
+              "claim:edge:W4412945617<-W4416526676:2",
+              "claim:edge:W4412945617<-W7117158752:2",
+              "claim:edge:W4412945617<-W4416416061:1",
+              "claim:edge:W4412945617<-W4416156439:1",
+              "claim:edge:W4412945617<-W4415337281:1",
+              "claim:edge:W4412945617<-W4415337281:3",
+              "claim:edge:W4412945617<-W4414893735:2",
+              "claim:edge:W4412945617<-W4414893735:1",
+              "claim:edge:W4412945617<-W7166889682:1",
+              "claim:edge:W4412945617<-W4415540898:1",
+              "claim:edge:W4412945617<-W7127973327:1",
+              "claim:edge:W4412945617<-W7163894534:1",
+              "claim:edge:W4412945617<-W4417305271:1"
+            ],
+            "synthesis_angle": "梳理 F5-TTS 在零样本 TTS 评测中的基线地位，同时归纳其被指出的局限：非因果架构导致高延迟、缺乏显式时长控制、仅生成 SQL 骨架等，形成性能锚点与适用边界的双重画像。"
+          }
+        ]
+      },
+      {
+        "work_id": "W2115101920",
+        "narrative_focus": "HIS 模型作为口语对话系统概率范式奠基的引用脉络与历史定位",
+        "subsections": [
+          {
+            "subsection_id": "W2115101920:s1",
+            "title": "概率对话状态跟踪的范式奠基",
+            "scope_kind": "background_and_boundary",
+            "claim_ids": [
+              "claim:edge:W2115101920<-W2432549722:1",
+              "claim:edge:W2115101920<-W2250297846:1",
+              "claim:edge:W2115101920<-W3161207330:1",
+              "claim:edge:W2115101920<-W3101652466:1",
+              "claim:edge:W2115101920<-W2972777589:1",
+              "claim:edge:W2115101920<-W2914397182:1",
+              "claim:edge:W2115101920<-W2963206148:1",
+              "claim:edge:W2115101920<-W2963167310:1"
+            ],
+            "synthesis_angle": "分析 HIS 模型如何被后续研究定义为 belief tracking 的奠基性工作，其在 POMDP 框架下的信念状态表示与摘要空间压缩策略，成为深度学习方法兴起前的历史参照与概念源头。"
+          }
+        ]
+      },
+      {
+        "work_id": "W3175488485",
+        "narrative_focus": "LGESQL 在图增强文本到 SQL 解析中的技术扩散与基线固化",
+        "subsections": [
+          {
+            "subsection_id": "W3175488485:s1",
+            "title": "图编码器范式的组件级复用",
+            "scope_kind": "positive_impact",
+            "claim_ids": [
+              "claim:edge:W3175488485<-W4385573280:1",
+              "claim:edge:W3175488485<-W4290927888:3"
+            ],
+            "synthesis_angle": "考察 LGESQL 作为骨干模型被 STAR 扩展用于上下文相关设置，以及其超参数配置被 Semantic Enhanced 直接沿用，体现从架构到配置的完整技术移植。"
+          },
+          {
+            "subsection_id": "W3175488485:s2",
+            "title": "评测基准中的基线固化与适用性讨论",
+            "scope_kind": "baseline_and_context",
+            "claim_ids": [
+              "claim:edge:W3175488485<-W4361019453:1",
+              "claim:edge:W3175488485<-W4382202531:1",
+              "claim:edge:W3175488485<-W4221161254:2",
+              "claim:edge:W3175488485<-W4221161254:3",
+              "claim:edge:W3175488485<-W4385573280:2",
+              "claim:edge:W3175488485<-W4290927888:1",
+              "claim:edge:W3175488485<-W4225795377:1",
+              "claim:edge:W3175488485<-W4416034261:1",
+              "claim:edge:W3175488485<-W4385574242:1",
+              "claim:edge:W3175488485<-W4382202531:2",
+              "claim:edge:W3175488485<-W4221161254:1",
+              "claim:edge:W3175488485<-W4221161254:4",
+              "claim:edge:W3175488485<-W4388092728:1"
+            ],
+            "synthesis_angle": "梳理 LGESQL 在 Spider 系列基准中的基线角色，同时讨论其因仅生成 SQL 骨架而无法适配执行准确率评估的局限，以及作为图编码器代表被后续方法超越或改造的脉络。"
+          }
+        ]
+      }
+    ],
+    "cross_work_themes": [
+      "从概率模型到神经骨干：俞凯团队在对话系统与语音生成中的范式接力",
+      "开源生态与评测协议的双重扩散：F5-TTS 与 LGESQL 的技术传播路径比较",
+      "基线固化的双刃剑：性能锚点与适用边界的共现规律"
+    ]
+  },
+  "sections": {
+    "executive": {
+      "abstract": "本报告以俞凯教授为调研对象，基于 OpenAlex、Semantic Scholar、ACL Anthology、arXiv、ISCA Archive、ORCID 及官方教师主页等多源数据，对其 2006 至 2026 年间的学术成果进行系统梳理。经学者消歧与代表作遴选，最终确定 3 篇代表作，覆盖语音处理、口语对话系统及自然语言理解与评测三个研究方向。通过分层抽样与线索增补，共纳入 45 篇施引文献，其中 36 篇可获取全文。报告逐一分析各代表作差异化的引用形态与技术影响格局：F5-TTS 作为非自回归语音合成骨干，其扩散路径与评测协议被广泛采纳；HIS 模型作为口语对话系统概率范式奠基，其引用脉络体现历史定位；LGESQL 在图增强文本到 SQL 解析中的组件级复用与基线固化特征显著。在严格口径下，全体抽样合并纳入 10 篇，排除团队自引后为 9 篇，进一步排除作者重叠后仍为 9 篇，最终经严格发表后无重叠口径保留 7 篇。结论限于实际核查的可读版本，旨在为学术影响力评估提供实证参考。",
+      "keywords": [
+        "引用语境",
+        "学术影响",
+        "语音处理",
+        "口语对话系统",
+        "自然语言理解",
+        "学者消歧"
+      ],
+      "method_intro": "本节基于 OpenAlex、Semantic Scholar、ACL Anthology、arXiv、ISCA Archive、ORCID 及官方教师主页等多源数据，对俞凯教授进行身份确权。结合其在上海交通大学（2012 年至今）与剑桥大学（2002 至 2012 年）的任职经历，从 484 条索引记录中筛选出 50 条候选文献，经机构字段与高频合作者交叉验证，确认归属 47 篇，另有 3 篇因机构缺失或合作者重叠不足暂存待核。最终按研究方向遴选 3 篇代表作，详见表 2。",
+      "sampling_note": "本节采用三层初抽与线索增补策略：首先按代表作各抽取 15 篇施引文献，再依据引用网络补充 9 篇，共纳入 45 篇，其中 36 篇可获全文。实质正向影响需明确采用或扩展，基线、背景及缺全文文献仅作参照。对于超参数或配置沿用，按原口径保留计数，并在正文与表注中单列其配置沿用边界，不等同于完整模型采用。非承诺性提及予以过滤，详见图 1 与表 3。",
+      "units_audit": {
+        "exec:abstract": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本中关于数据源、时间跨度、代表作数量、施引文献总数（45篇）、全文可获取数（36篇）以及各口径下的纳入数量（10, 9, 9, 7）均与 `shared_facts` 中的 `scholar.sources`、`global_summary` 及 `caliber_counts` 严格一致。对三篇代表作（F5-TTS, HIS, LGESQL）的描述也符合 `works_overview` 中的 `plan_focus` 和方向定义。未发现事实错误或夸大表述。"
+        },
+        "exec:method_intro": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本中提到的任职机构及时间段（上海交通大学2012至今，剑桥大学2002-2012）与 `shared_facts.scholar.institutions` 一致。索引记录总数（484）、候选文献数（50）、确认归属数（47）及暂存待核数（3）均与 `shared_facts.scholar.selection_summary` 中的数字完全吻合。表述客观，无归属错误。"
+        },
+        "exec:sampling_note": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本描述的抽样策略（每篇代表作15篇，共45篇，补充9篇）与 `global_summary` 中的 `citing_works_total` (45) 和 `supplement_works` (9) 逻辑自洽且数据一致。关于“实质正向影响”、“超参数沿用”等口径的定义符合学术综述的常规严谨表述，且未与 `caliber_counts` 中的分类逻辑冲突。"
+        }
+      }
+    },
+    "works": {
+      "W4412945617": {
+        "work_id": "W4412945617",
+        "portrait": "F5-TTS 于 2025 年提出，以 Flow Matching 与 Diffusion Transformer 构建非自回归语音合成骨干，并引入 Sway Sampling 推理策略，被引规模达 768 次。本次抽样 15 篇，全文可读 15 篇，无缺全文情况，正向纳入 8 篇。分析显示其影响集中于骨干架构改造、推理策略采纳与评测协议扩散三个层面。",
+        "portrait_accepted": true,
+        "portrait_audit": "1. 主语与归属准确：文中关于F5-TTS的提出时间、技术架构（Flow Matching + DiT）、推理策略（Sway Sampling）及被引次数的描述均与shared_facts一致。2. 使用强度与分档边界严格忠实：文中提到的“正向纳入 8 篇”与shared_facts中chart.included=8严格一致；“全文可读 15 篇”与funnel.fulltext_accessible=15一致。3. 事实、数字、数据库与专名忠实：所有数字和专有名词均有据可查。4. 表述克制：作为背景概述，表述客观，未进行无依据的外推。",
+        "subsections": [
+          {
+            "subsection_id": "W4412945617:s1",
+            "title": "骨干架构的改造与再工程化",
+            "scope_kind": "positive_impact",
+            "excluded_from_positive_stats": false,
+            "units": [
+              {
+                "unit_id": "W4412945617:s1:u1",
+                "text": "F5-TTS 的骨干架构在后续工作中展现出较强的可塑性，研究者针对不同任务目标对其进行了结构性改造。CapSpeech 将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，并移除 audio-prompt masking 组件，改用 cross-attention 注入基于 caption 的风格条件，同时引入 <B>、</B>、<I>、</I> 特殊 token 以支持背景与插入式声音事件，并使用 LAION-CLAP 嵌入替代直接标签以增强泛化。这一改造体现了 F5-TTS 在风格化语音合成中的模块化适配能力。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W7164819714:1"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W7164819714:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确将CapSpeech对F5-TTS的改造（移除masking、引入cross-attention、特殊token、LAION-CLAP嵌入）归属于CapSpeech工作，未混淆。2. 使用强度与分档边界严格忠实：准确描述了CapSpeech将F5-TTS作为骨干（proposed_system_backbone）并进行结构性改造（structural_or_architectural）的事实，未拔高为完全独立的新模型。3. 事实、数字、数据库与专名忠实：文中提到的组件名称（audio-prompt masking, cross-attention, LAION-CLAP）及特殊token（<B>, </B>等）均与bound_claims中的cleaned_body_quotes完全一致。4. 表述克制：评价“模块化适配能力”基于具体的改造事实，未过度夸大。"
+              },
+              {
+                "unit_id": "W4412945617:s1:u2",
+                "text": "另一项工作 F5R-TTS 则展示了 F5-TTS 在强化学习框架下的轻量级适配路径。该研究主要沿用 F5-TTS 的架构与配置，仅修改最后的输出层，使其预测高斯分布的均值与方差，从而将确定性输出重构为概率表示以适配 GRPO 优化。这种仅改动输出层的做法，凸显了 F5-TTS 作为流匹配骨干在支持不同训练范式时的边界清晰性，也说明其架构在保持主干不变的前提下可被高效再工程化。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W4416526676:1"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W4416526676:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确指出F5R-TTS沿用F5-TTS架构并仅修改输出层以适配GRPO，归属清晰。2. 使用强度与分档边界严格忠实：准确反映了“主要沿用架构与配置，仅修改最后输出层”这一partial_component级别的修改，未夸大改动范围。3. 事实、数字、数据库与专名忠实：关于预测高斯分布均值与方差、适配GRPO优化的描述与published_claim_summary及cleaned_body_quotes一致。4. 表述克制：对“边界清晰性”和“高效再工程化”的评价基于“仅改动输出层”这一具体事实，表述合理。"
+              }
+            ]
+          },
+          {
+            "subsection_id": "W4412945617:s2",
+            "title": "推理策略与评测协议的跨系统采纳",
+            "scope_kind": "positive_impact",
+            "excluded_from_positive_stats": false,
+            "units": [
+              {
+                "unit_id": "W4412945617:s2:u1",
+                "text": "F5-TTS 提出的 Sway Sampling 推理策略被后续系统直接采纳为默认组件。VoxCPM2 在其推理流程中应用 Sway Sampling 以将更多求解器步数分配到高噪声区间，并与 CFG-Zero* 一同默认启用，且不引入额外可学习参数。这一采纳表明 Sway Sampling 作为推理加速与质量提升手段，已超越 F5-TTS 自身，成为流匹配语音合成系统中的通用技术选项。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W7163894534:3"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W7163894534:3",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确将Sway Sampling的采纳归属于VoxCPM2，并指出其作为默认组件。2. 使用强度与分档边界严格忠实：准确描述了VoxCPM2对Sway Sampling的采用（adopt, none modification），未混淆为其他技术。3. 事实、数字、数据库与专名忠实：文中提到的“将更多求解器步数分配到高噪声区间”、“与CFG-Zero*一同默认启用”、“不引入额外可学习参数”均与cleaned_body_quotes完全一致。4. 表述克制：结论“成为流匹配语音合成系统中的通用技术选项”基于VoxCPM2这一具体案例，虽有一定概括性，但在学术综述语境下可接受，未出现明显夸大。"
+              },
+              {
+                "unit_id": "W4412945617:s2:u2",
+                "text": "在架构层面，JoyVoice 在其 Flow Matching 组件中直接采用了 F5-TTS 的 Diffusion Transformer（DiT）架构，规模约 3 亿参数。这一直接复用不仅验证了 DiT 在语音生成中的有效性，也推动了 F5-TTS 核心组件在长上下文多说话人对话合成场景中的跨系统扩散。评测协议方面，Streaming Sequence-to-Sequence Learning 与 MegaTTS 3 均沿用了 F5-TTS 的评估框架，包括数据集、文本规范化、ASR 模型及说话人相似度代码，体现了其从模型到评测标准的纵深影响。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W7117158752:1",
+                  "claim:edge:W4412945617<-W4415337281:2",
+                  "claim:edge:W4412945617<-W4416416061:2"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W7117158752:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确区分了JoyVoice对DiT架构的采用以及Streaming Sequence-to-Sequence Learning和MegaTTS 3对评测协议的复用。2. 使用强度与分档边界严格忠实：准确反映了JoyVoice采用DiT（module_or_inference）以及后续工作复用评测协议（evaluation_protocol）的事实。3. 事实、数字、数据库与专名忠实：JoyVoice的“3亿参数”、Streaming的“whisper-large-v3”及“说话人相似度代码”、MegaTTS 3的“LibriSpeech-PC test-clean”均与bound_claims一致。4. 表述克制：对“纵深影响”的评价基于架构和评测两个层面的具体复用事实，表述合理。"
+              },
+              {
+                "unit_id": "W4412945617:s2:patch",
+                "text": "SpeechLLM-as-Judges 在构建 SpeechEval 数据集时，将 F5-TTS 列为用于生成合成语音的开源语音生成系统之一，与 CosyVoice、AnyGPT、Vall-E、Tacotron 等系统并列。该工作利用 F5-TTS 生成的合成语音样本，纳入数据集以支持语音质量评估、比较、改进建议和深度伪造检测等任务。这一数据构建复用体现了 F5-TTS 作为开源工具在语音处理研究中的实用价值，其生成的语音数据为后续评估任务提供了基础资源。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W7166804802:1"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W7166804802:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确指出SpeechLLM-as-Judges将F5-TTS列为生成合成语音的开源系统之一。2. 使用强度与分档边界严格忠实：准确反映了数据构建复用（dataset_generation）的性质，未将其拔高为方法改进或核心依赖。3. 事实、数字、数据库与专名忠实：文中提到的“SpeechEval数据集”、“与CosyVoice、AnyGPT、Vall-E、Tacotron等系统并列”、“用于语音质量评估、比较、改进建议和深度伪造检测”均与published_claim_summary一致。4. 表述克制：对“实用价值”和“基础资源”的评价基于其作为数据生成源的事实，表述客观。"
+              }
+            ]
+          },
+          {
+            "subsection_id": "W4412945617:s3",
+            "title": "实质采用、扩展与资源复用",
+            "scope_kind": "positive_impact",
+            "excluded_from_positive_stats": false,
+            "units": [
+              {
+                "unit_id": "W4412945617:s3:u1",
+                "text": "在资源复用层面，MegaTTS 3 在困难句子鲁棒性实验中使用了 F5-TTS 的官方 checkpoint，并借助其 Hugging Face 页面提供的 E2-TTS 推理 API 生成基线结果。这种对官方模型与推理资源的直接调用，反映了 F5-TTS 作为开源系统在后续研究中的可复现性与工具属性，也为其在零样本语音合成评测中的广泛采用提供了实证基础。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W4416416061:3"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W4416416061:3",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确指出MegaTTS 3使用F5-TTS官方checkpoint及Hugging Face页面提供的E2-TTS推理API。2. 使用强度与分档边界严格忠实：准确反映了资源/权重复用（resource_or_weights_reuse）的性质，未将其拔高为方法改进。3. 事实、数字、数据库与专名忠实：文中提到的“官方checkpoint”、“Hugging Face页面”、“E2-TTS推理API”均与cleaned_body_quotes和published_claim_summary一致。4. 表述克制：对“可复现性与工具属性”的评价基于直接调用官方资源的事实，表述客观。"
+              }
+            ]
+          },
+          {
+            "subsection_id": "W4412945617:s_self_patch",
+            "title": "团队后续研究中的评价与对比",
+            "scope_kind": "positive_impact",
+            "excluded_from_positive_stats": false,
+            "units": [
+              {
+                "unit_id": "W4412945617:s_self_patch:patch",
+                "text": "在团队后续研究中，Pseudo-Autoregressive Neural Codec Language（PALLE）将 F5-TTS 作为实验基线进行系统比较。该工作明确指出，F5-TTS 是经过高度优化的全非自回归流匹配系统，其开源检查点在 LibriSpeech test-clean 零样本 TTS 任务中表现出稳健的鲁棒性。PALLE 在跨句任务中与 F5-TTS 进行对比，后者 WER-W 为 2.25、WER-H 为 2.77、SIM-o 为 0.705、RTF 为 0.15，主观评估 SMOS 为 4.04、CMOS 为-0.20。基于这一明确评价，PALLE 被纳入分析，其声称在相似度上超越 F5-TTS 且推理速度提升 2 倍，但基线比较本身不计作方法采用。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W4415540898:2"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W4415540898:2",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确指出PALLE将F5-TTS作为基线，并明确区分了“基线比较”与“方法采用”。2. 使用强度与分档边界严格忠实：准确反映了PALLE对F5-TTS的基线比较（experimental_baseline）及显式正评（highly optimized），并明确指出“基线比较本身不计作方法采用”，符合分档边界要求。3. 事实、数字、数据库与专名忠实：文中提到的WER-W 2.25、WER-H 2.77、SIM-o 0.705、RTF 0.15、SMOS 4.04、CMOS -0.20等数据均与bound_claims中的cleaned_body_quotes完全一致。4. 表述克制：对PALLE“声称在相似度上超越F5-TTS且推理速度提升2倍”的描述忠实于原文引用，未进行额外解读。"
+              }
+            ]
+          },
+          {
+            "subsection_id": "W4412945617:s4",
+            "title": "作为对比基线的性能锚点与适用边界",
+            "scope_kind": "baseline_and_context",
+            "excluded_from_positive_stats": true,
+            "units": [
+              {
+                "unit_id": "W4412945617:s4:u1",
+                "text": "F5-TTS 在零样本语音合成评测中已成为重要的性能锚点。VoxCPM2 在 Seed-TTS-Eval 基准上将 F5-TTS（0.3B）作为开源基线之一，报告其 test-EN WER 2.00/SIM 67.0、test-ZH CER 1.53/SIM 76.0 等指标；JoyVoice 同样在 SEED 测试集上将 F5-TTS（32 NFE）作为单说话人基线，记录其 test-zh CER 1.56、test-en WER 1.83 等结果。这些数据为后续模型提供了可比较的参照系。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W7163894534:2",
+                  "claim:edge:W4412945617<-W7117158752:2"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W7163894534:2",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确将VoxCPM2和JoyVoice对F5-TTS的基线对比数据归属于各自的工作。2. 使用强度与分档边界严格忠实：准确反映了F5-TTS作为实验基线（experimental_baseline）的角色，未混淆为方法采用。3. 事实、数字、数据库与专名忠实：VoxCPM2中的“0.3B”、“WER 2.00/SIM 67.0”、“CER 1.53/SIM 76.0”以及JoyVoice中的“32 NFE”、“CER 1.56”、“WER 1.83”均与bound_claims中的cleaned_body_quotes和published_claim_summary完全一致。4. 表述克制：称其为“性能锚点”和“可比较的参照系”符合基线对比的学术语境，未过度夸大。"
+              },
+              {
+                "unit_id": "W4412945617:s4:u2",
+                "text": "在评测协议层面，Streaming Sequence-to-Sequence Learning 与 Continuous Audio Language Models 均沿用 F5-TTS 的评估框架，包括 LibriSpeech test-clean 数据集、文本规范化、ASR 模型（whisper-large-v3）及说话人相似度代码。这种协议复用不仅保证了跨系统结果的可比性，也反映出 F5-TTS 在评测标准化方面的隐性贡献。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W4415337281:1",
+                  "claim:edge:W4412945617<-W4415058125:1"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W4415337281:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确指出Streaming Sequence-to-Sequence Learning和Continuous Audio Language Models均沿用F5-TTS的评估框架。2. 使用强度与分档边界严格忠实：准确反映了评测协议复用（evaluation_protocol）的事实。3. 事实、数字、数据库与专名忠实：文中提到的“LibriSpeech test-clean”、“whisper-large-v3”、“说话人相似度代码”均与bound_claims一致。4. 表述克制：对“评测标准化方面的隐性贡献”的评价基于两篇独立工作复用同一协议的事实，表述合理。"
+              },
+              {
+                "unit_id": "W4412945617:s4:u3",
+                "text": "与此同时，F5-TTS 的适用边界也被后续工作明确指认。Streaming Sequence-to-Sequence Learning 指出，F5-TTS 虽能快速生成单个脚本，但其非因果特性要求一次性生成整个音频，导致较高延迟，这限制了其在流式场景中的应用。Continuous Audio Language Models 在 Pocket TTS 实验中报告 F5-TTS 的 WER 为 2.21，并指出其模型规模较大。这些批评性对比共同勾勒出 F5-TTS 在效率与架构灵活性方面的局限。",
+                "claim_ids": [
+                  "claim:edge:W4412945617<-W4415337281:3",
+                  "claim:edge:W4412945617<-W4415058125:2"
+                ],
+                "quote_claim_id": "claim:edge:W4412945617<-W4415337281:3",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "1. 主语与归属准确：正确将Streaming Sequence-to-Sequence Learning关于延迟的批评和Continuous Audio Language Models关于WER及模型规模的观察归属于各自的工作。2. 使用强度与分档边界严格忠实：准确反映了背景综述（background）和基线对比（experimental_baseline）中的局限性描述。3. 事实、数字、数据库与专名忠实：Streaming的“非因果特性”、“较高延迟”以及Continuous的“WER 2.21”、“模型规模较大”均与cleaned_body_quotes一致。4. 表述克制：总结为“效率与架构灵活性方面的局限”基于具体的批评性对比，未进行无依据的外推。"
+              }
+            ]
+          }
+        ],
+        "exploratory_note": "探索性样本中，QualiSpeech 将 F5-TTS 作为数据生成源之一，用于合成语音样本以补充数据集；MovieBench 将其作为音频定制实验的对比基线，并报告其取得最佳性能。两者均不计入正向纳入统计。"
+      },
+      "W2115101920": {
+        "work_id": "W2115101920",
+        "portrait": "该代表作提出 Hidden Information State 模型，为基于 POMDP 的口语对话管理提供了实用框架，发表于 2009 年，属于口语对话系统方向，被引 567 次。本次抽样 15 篇，全文可读 9 篇，缺全文 6 篇（2011–2020 年，受付费墙或开放获取限制），正向纳入 0 篇，尚未检出明确的方法采用或扩展。",
+        "portrait_accepted": true,
+        "portrait_audit": "文本中关于论文基本信息（标题、年份、方向、被引数）及抽样统计（总数15、可读9、缺失6、正向纳入0）的描述均与 `shared_facts` 严格一致。特别是“正向纳入 0 篇”与 `chart.included: 0` 对应，且未将“其他可读”误判为“正向纳入”，符合事实忠实与表述克制要求。",
+        "subsections": [
+          {
+            "subsection_id": "W2115101920:s1",
+            "title": "概率对话状态跟踪的范式奠基",
+            "scope_kind": "background_and_boundary",
+            "excluded_from_positive_stats": true,
+            "units": [
+              {
+                "unit_id": "W2115101920:s1:u1",
+                "text": "HIS 模型被后续研究广泛视为概率对话状态跟踪（belief tracking）的奠基性工作。Mrkšić 等在 Neural Belief Tracker 中将其与 Williams 和 Young 的工作并列，作为 belief state 概念的定义来源，强调该状态是系统对对话状态的内部表示，并以概率分布形式供下游对话管理器决策使用。这一引用确立了 HIS 模型在概率跟踪范式中的历史坐标。",
+                "claim_ids": [
+                  "claim:edge:W2115101920<-W2432549722:1"
+                ],
+                "quote_claim_id": "claim:edge:W2115101920<-W2432549722:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "文本准确概括了 Neural Belief Tracker 对 HIS 模型的引用背景。作者 Mrkšić 与 citing_first_author 一致；将 HIS 列为 belief tracking 奠基性工作、定义 belief state 为概率分布等细节均有 cleaned_body_quotes 支持；未夸大引用性质（仅背景综述）。"
+              },
+              {
+                "unit_id": "W2115101920:s1:u2",
+                "text": "在技术细节层面，Gašić 等在 Gaussian Processes for POMDP-Based Dialogue 中回顾了 HIS 系统的信念空间压缩策略：将信念状态启发式映射至更小的摘要空间并离散化为网格，以支持蒙特卡洛控制策略优化。该文同时指出，此优化需要极高的交互样本开销，仍难以直接与人类交互，且摘要空间的强制使用引发最优性问题。这一评价既承认 HIS 的工程可行性，也揭示了其扩展性局限。",
+                "claim_ids": [
+                  "claim:edge:W2115101920<-W2047335008:1"
+                ],
+                "quote_claim_id": "claim:edge:W2115101920<-W2047335008:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "文本准确描述了 Gašić 等对 HIS 系统信念空间压缩策略的回顾。作者 Gašić 与 citing_first_author 一致；关于“启发式映射至摘要空间”、“离散化网格”、“蒙特卡洛控制”的技术细节均有原文支持。针对 ocr_superscript_warning 中关于数值 105 的警告，文本正确采用了定性表述“极高的交互样本开销”，未直接写出可疑整数，符合审查标准。"
+              },
+              {
+                "unit_id": "W2115101920:s1:u3",
+                "text": "在深度学习方法兴起后，HIS 模型仍作为历史参照被广泛引用。Ni 等在系统综述中将统计方法（含 HIS）与早期规则方法并列，指出其在噪声条件和歧义下表现不佳；Chao 等在 BERT-DST 中引用 HIS 说明 DST 预测的对话状态如何被下游组件用于 API 调用和回复生成；Dušek 等在 E2E NLG 挑战中则将其作为任务导向对话系统属性-值表示和对话行为形式的来源。这些引用均属背景性提及，不计入正向纳入统计。",
+                "claim_ids": [
+                  "claim:edge:W2115101920<-W3161207330:1",
+                  "claim:edge:W2115101920<-W2972777589:1",
+                  "claim:edge:W2115101920<-W2914397182:1"
+                ],
+                "quote_claim_id": "claim:edge:W2115101920<-W3161207330:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "文本综合了三篇文献（Ni, Chao, Dušek）对 HIS 的背景性引用。各作者姓氏与 citing_first_author 一致；对 Ni 等指出统计方法在噪声下表现不佳、Chao 等说明 DST 状态用于 API 调用、Dušek 等将其作为属性-值表示来源的描述，均能在对应的 cleaned_body_quotes 中找到依据。明确标注为“背景性提及，不计入正向纳入”，符合事实。"
+              },
+              {
+                "unit_id": "W2115101920:s1:u4",
+                "text": "HIS 模型还被用于界定传统对话系统的技术边界。Li 等在 Diversity-Promoting Objective Function 中将其列为模板或启发式驱动系统的代表，用以对比数据驱动端到端方法的差异；在 Deep Reinforcement Learning for Dialogue 中则将其作为 POMDP 模型的典型实例，说明该方向广泛采用强化学习训练策略。这些引用共同勾勒出 HIS 模型在概率对话管理发展脉络中的奠基性位置。",
+                "claim_ids": [
+                  "claim:edge:W2115101920<-W2963206148:1",
+                  "claim:edge:W2115101920<-W2963167310:1"
+                ],
+                "quote_claim_id": "claim:edge:W2115101920<-W2963167310:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "文本准确概括了 Li 等两篇论文对 HIS 的引用。作者 Li 与 citing_first_author 一致；将 HIS 列为模板/启发式驱动系统代表（Diversity-Promoting）以及 POMDP 典型实例（Deep RL）的描述均有原文支持。结论部分关于“奠基性位置”的总结基于多篇背景引用的综合，表述克制且合理。"
+              }
+            ]
+          }
+        ],
+        "exploratory_note": null
+      },
+      "W3175488485": {
+        "work_id": "W3175488485",
+        "portrait": "LGESQL（2021）提出线图增强的文本到 SQL 解析模型，通过混合局部与非局部关系改进图编码器，是自然语言理解与评测方向的重要方法，被引 277 次。本次抽样 15 篇，全文可读 12 篇，缺全文 3 篇（2023–2024 年，受开放获取限制），正向纳入 2 篇。其余 10 篇可读全文因仅作背景引用或基线比较而未计入正向纳入。",
+        "portrait_accepted": true,
+        "portrait_audit": "该单元为画像/背景边界说明。文中关于LGESQL的年份、方向、被引次数、抽样15篇、全文可读12篇、缺全文3篇（2023–2024）、正向纳入2篇、其余10篇因背景/基线未计入等表述，均与shared_facts中的funnel与chart字段严格一致；对LGESQL的技术描述（线图增强、混合局部与非局部关系）也与shared_facts及多篇bound_claims中的reference_entry_quote一致。未出现主语穿越、强度拔高或数字/专名错误。",
+        "subsections": [
+          {
+            "subsection_id": "W3175488485:s1",
+            "title": "图编码器范式的组件级复用",
+            "scope_kind": "positive_impact",
+            "excluded_from_positive_stats": false,
+            "units": [
+              {
+                "unit_id": "W3175488485:s1:u1",
+                "text": "LGESQL 作为骨干模型被 STAR 直接采纳并扩展至上下文相关设置。STAR 在实验中明确选择 LGESQL 作为基础模型，理由是其在单轮设定下表现优越；为适配 SPARC 与 COSQL 数据集，STAR 将历史与当前话语拼接作为输入，从而将 LGESQL 从单轮解析推广到多轮对话场景。这一改造保留了 LGESQL 的图编码结构，仅调整输入组织方式，体现了从架构到任务适配的完整技术移植。",
+                "claim_ids": [
+                  "claim:edge:W3175488485<-W4385573280:1"
+                ],
+                "quote_claim_id": "claim:edge:W3175488485<-W4385573280:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "该单元描述STAR对LGESQL的采用与扩展。bound_claims中STAR的cleaned_body_quotes明确写出“choose LGESQL as our base model given its superior performance”“extend LGESQL to context-dependent setting by taking as input the concatenation of historical and current utterances”，且published_claim_summary说明用于SPARC与COSQL。文中“保留图编码结构、仅调整输入组织方式”属于对“concatenation of historical and current utterances”这一输入改造的合理凝练，未将超参数沿用拔高为完整模型采用，也未出现归属或数字错误。"
+              },
+              {
+                "unit_id": "W3175488485:s1:u2",
+                "text": "除架构复用外，LGESQL 的超参数配置也被后续工作直接沿用。Semantic Enhanced Text-to-SQL Parsing 在设置解码器时，参照 LGESQL 将隐藏状态、动作嵌入和节点类型嵌入的维度分别设为 512、128 和 128。这种配置层面的沿用表明 LGESQL 不仅作为方法被采纳，其工程细节也构成了后续研究的默认设定，但仅参照超参数或维度配置，尚不足以确认完整模型采用。",
+                "claim_ids": [
+                  "claim:edge:W3175488485<-W4290927888:3"
+                ],
+                "quote_claim_id": "claim:edge:W3175488485<-W4290927888:3",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "该单元描述Semantic Enhanced Text-to-SQL Parsing对LGESQL超参数/维度配置的沿用。bound_claims中cleaned_body_quotes明确给出“following the previous work [4], the dimension of hidden state, action embedding, and node type embedding size is set to 512, 128, and 128 respectively”，且reference_entry_quote确认[4]为LGESQL。文中数字与专名均被支持，并明确限定为“仅参照超参数或维度配置，尚不足以确认完整模型采用”，符合使用强度分档要求。"
+              }
+            ]
+          },
+          {
+            "subsection_id": "W3175488485:s2",
+            "title": "评测基准中的基线固化与适用性讨论",
+            "scope_kind": "baseline_and_context",
+            "excluded_from_positive_stats": true,
+            "units": [
+              {
+                "unit_id": "W3175488485:s2:u1",
+                "text": "在 Spider 系列基准中，LGESQL 已成为衡量新方法的固定基线。RESDSQL 在 Spider 开发集与测试集，以及 Spider-DK、Spider-Syn、Spider-Realistic 等鲁棒性变体上，均将 LGESQL + ELECTRA 作为非 seq2seq 基线进行对比，并额外纳入 LGESQL + ELECTRA + SUN 的组合。S2SQL 同样将 LGESQL + ELECTRA 作为基线，报告其开发集准确率 75.1%、隐藏测试集 72.0%，并指出 LGESQL 是 Spider 排行榜上的先前 SOTA。这些引用均基于已发表结果，未对 LGESQL 进行复现或修改，体现了其作为评测基准的固化角色。",
+                "claim_ids": [
+                  "claim:edge:W3175488485<-W4382202531:1",
+                  "claim:edge:W3175488485<-W4221161254:2"
+                ],
+                "quote_claim_id": "claim:edge:W3175488485<-W4382202531:1",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "该单元描述RESDSQL与S2SQL将LGESQL作为基线。RESDSQL的bound_claims明确说明在Spider dev/test及Spider-DK/Syn/Realistic变体中将LGESQL+ELECTRA作为非seq2seq基线，并额外纳入LGESQL+ELECTRA+SUN；S2SQL的bound_claims给出LGESQL+ELECTRA在dev 75.1%、hidden test 72.0%，并指出其为Spider leaderboard上的先前SOTA。文中数字、数据集名称与“未复现/未修改、仅引用已发表结果”的限定均与claims一致，未将基线对比拔高为方法采用。"
+              },
+              {
+                "unit_id": "W3175488485:s2:u2",
+                "text": "除数值对比外，LGESQL 还被用于定性分析。S2SQL 在案例研究中将自身生成的 SQL 与 LGESQL 输出逐例比较，指出在依赖句法结构的问题理解上，S2SQL 表现更优。这种定性对比进一步强化了 LGESQL 作为参照系的地位，但其适用性也受到质疑：A comprehensive evaluation of ChatGPT's 因采用执行准确率评估，明确排除 LGESQL 等仅生成 SQL 骨架而不生成具体值的模型，凸显了 LGESQL 在评估范式转变中的局限。",
+                "claim_ids": [
+                  "claim:edge:W3175488485<-W4221161254:3",
+                  "claim:edge:W3175488485<-W4361019453:1"
+                ],
+                "quote_claim_id": "claim:edge:W3175488485<-W4221161254:3",
+                "accepted": true,
+                "revised": false,
+                "audit_round": 1,
+                "audit_reason": "该单元包含两部分：S2SQL的定性案例对比与ChatGPT评估论文对LGESQL的排除。S2SQL的bound_claims明确说明Table 4中S2SQL与LGESQL逐例比较，并在依赖句法结构的问题理解上S2SQL更优；ChatGPT评估论文的bound_claims明确说明因仅采用执行准确率评估，未纳入LGESQL等“仅生成SQL骨架而不生成具体值”的模型。文中对“适用性受到质疑”“凸显局限”的表述是对该排除原因的合理转述，未将“未纳入”写成“不存在”，也未出现归属或数字错误。"
+              },
+              {
+                "unit_id": "W3175488485:s2:u3",
+                "text": "在其余可读文献中，Semantic Enhanced Text-to-SQL Parsing、HIE-SQL、S2SQL、STAR、RESDSQL 等多篇研究亦在相关工作综述或实验基线对比中提及 LGESQL，将其作为领域脉络或方法参照，未涉及直接架构改造或组件复用，均不计入正向影响纳入统计。",
+                "claim_ids": [
+                  "claim:edge:W3175488485<-W4290927888:1",
+                  "claim:edge:W3175488485<-W4226490385:1",
+                  "claim:edge:W3175488485<-W4221161254:1",
+                  "claim:edge:W3175488485<-W4221161254:4",
+                  "claim:edge:W3175488485<-W4385573280:2",
+                  "claim:edge:W3175488485<-W4385573280:3",
+                  "claim:edge:W3175488485<-W4382202531:2",
+                  "claim:edge:W3175488485<-W4361019453:2",
+                  "claim:edge:W3175488485<-W7137814683:1",
+                  "claim:edge:W3175488485<-W4396625496:1",
+                  "claim:edge:W3175488485<-W4385574242:1"
+                ],
+                "quote_claim_id": "claim:edge:W3175488485<-W4290927888:1",
+                "accepted": false,
+                "revised": true,
+                "audit_round": 2,
+                "audit_reason": "复审：将“Semantic Enhanced Text-to-SQL Parsing”对 LGESQL 的评价表述为“指出其在同义词替换场景下的不足”缺乏 bound_claims 支持：该引用仅给出 Spider-SYN 上的组件匹配 F1 对比表，并未明确断言 LGESQL 在同义词替换场景下存在不足。"
+              }
+            ]
+          }
+        ],
+        "exploratory_note": null
+      }
+    },
+    "discussion": {
+      "honors_commentary": "表 4 显示，在严格时序过滤后的当期正向非自引署名文献中，共 2 篇（CapSpeech、SpeechLLM-as-Judges）出现当期荣誉学者（Shrikanth Narayanan 为 ISCA Fellow，Jinyu Li 为 IEEE Fellow）。此外，在背景综述、概念启发或团队自引等语境中，亦见当期荣誉学者（如 Steve Young、Xiaodong He）出现，但此类引用不构成对代表作的直接方法背书。对于撰文后获授荣誉的学者（如 Dan Jurafsky、Jianfeng Gao、Yejin Choi），按不前推原则单列披露，不计入当期统计。需强调，署名不等于个人背书，学者归因总条数与严格时序过滤后的论文篇数不可混同。",
+      "ecosystem_commentary": "开源生态表显示，F5-TTS 官方仓库（SWivid/F5-TTS）获 15,771 Stars 与 2,315 Forks，LGESQL 官方仓库（rhythmcao/text2sql-lgesql）获 157 Stars 与 38 Forks，下游衍生项目 F5R-TTS（frontierlabs/F5R）经 PDF 内嵌链接核实但未返回公开统计。自动识别并剔除 19 条上游通用框架或第三方依赖链接，确保去噪边界清晰。需指出，开源关注度（Stars/Forks）反映社区兴趣，但不直接等同于学术方法采用率，后者需结合引用语境与改造深度综合判断。",
+      "cross_work_paragraphs": [
+        {
+          "unit_id": "disc:cw:1",
+          "title": "范式接力与代际跃迁",
+          "text": "三部代表作横跨 2009 至 2025 年，映射出口语对话系统从概率生成到神经骨干的范式跃迁。HIS 模型以 POMDP 为理论骨架，其引用集中于 2011–2020 年的背景综述，多作为奠基性工作被追溯；LGESQL 则依托图神经网络与预训练语言模型，在 2023–2024 年仍作为基线被对比；F5-TTS 以扩散 Transformer 为核心，2025 年即获架构扩展与组件复用。这种代际差异导致引用深度谱系分化：HIS 以概念启发为主，LGESQL 以基线对比为主，F5-TTS 则出现结构性改造（如 CapSpeech 移除 audio-prompt masking、F5R-TTS 修改输出层适配强化学习）。",
+          "claim_ids": [
+            "claim:edge:W2115101920<-W2432549722:1",
+            "claim:edge:W4412945617<-W7164819714:1",
+            "claim:edge:W4412945617<-W4416526676:1"
+          ],
+          "accepted": true,
+          "revised": false,
+          "audit_reason": "文本中关于HIS模型引用集中于2011-2020年背景综述的描述与works_digest中W2115101920的gap_year_range及key_claims（均为tier 3背景综述）一致；关于F5-TTS获架构扩展（CapSpeech移除audio-prompt masking）与方法扩展（F5R-TTS修改输出层）的描述与bound_claims中CapSpeech和F5R-TTS的summary及cleaned_body_quotes完全吻合；关于LGESQL在2023-2024年作为基线对比的描述与works_digest中W3175488485的gap_year_range及key_claims一致。"
+        },
+        {
+          "unit_id": "disc:cw:2",
+          "title": "开源杠杆与评测扩散",
+          "text": "开源生态的杠杆效应在 F5-TTS 与 LGESQL 间呈现显著差异。F5-TTS 官方仓库获 15,771 Stars，其 sway sampling 技术被 VoxCPM2 直接采用，评测协议（LibriSpeech-PC、whisper-large-v3）被 DSM-TTS、MegaTTS 3 复用，形成“代码+评测”双重扩散；LGESQL 仓库 Stars 仅 157，但其作为基线被 S2SQL、STAR 等广泛对比，扩散路径更依赖基准榜单而非代码复用。这种差异反映：高星仓库未必带来更深的方法采纳，而评测协议的标准化反而可能成为跨代际影响的关键通道。",
+          "claim_ids": [
+            "claim:edge:W4412945617<-W7163894534:3",
+            "claim:edge:W4412945617<-W4415337281:2",
+            "claim:edge:W3175488485<-W4385573280:1"
+          ],
+          "accepted": true,
+          "revised": false,
+          "audit_reason": "文本中F5-TTS仓库Stars 15,771与shared_facts.ecosystem一致；sway sampling被VoxCPM2采用与bound_claims中VoxCPM2 Technical Report的summary一致；评测协议（LibriSpeech-PC、whisper-large-v3）被DSM-TTS（Streaming Sequence-to-Sequence Learning）复用与bound_claims中Streaming Sequence-to-Sequence Learning的summary及cleaned_body_quotes一致；LGESQL仓库Stars 157与shared_facts.ecosystem一致；LGESQL作为基线被STAR对比与bound_claims中STAR的summary一致。"
+        },
+        {
+          "unit_id": "disc:cw:3",
+          "title": "基线固化与边界共现",
+          "text": "三部代表作均面临基线固化的双刃剑效应。HIS 作为 POMDP 基线被 Gaussian Processes 等后续工作引用，但其信念空间离散化需 10^5 次对话的局限被反复提及；LGESQL 在 S2SQL、RESDSQL 中作为强基线，其仅生成 SQL 骨架的局限导致部分工作（如 ChatGPT 评估）明确排除；F5-TTS 虽获架构复用，但 CapSpeech、F5R-TTS 均针对其确定性输出或 prompt masking 进行改造。共性技术局限——计算开销、组件耦合、评测依赖——构成方法采纳的隐性边界，提示后续研究需在性能锚点与适用场景间寻求平衡。",
+          "claim_ids": [
+            "claim:edge:W3175488485<-W4361019453:1",
+            "claim:edge:W4412945617<-W7164819714:1"
+          ],
+          "accepted": true,
+          "revised": false,
+          "audit_reason": "文本中HIS信念空间离散化需10^5次对话的局限与works_digest中W2115101920的key_claims（Gaussian Processes for POMDP-Based Dialogue）summary中“需 105 次对话”一致（注：原文summary写105，通常指10^5，此处视为OCR或简写，文本表述合理）；LGESQL仅生成SQL骨架导致ChatGPT评估排除与bound_claims中A comprehensive evaluation of ChatGPT's的summary及cleaned_body_quotes一致；F5-TTS被CapSpeech改造（移除audio-prompt masking）与bound_claims中CapSpeech的summary一致。"
+        }
+      ],
+      "robustness_intro": "为检验统计结果对自引与时序口径的敏感性，表 6 给出四类去重口径下的对照分布（全体 10 篇、排除自引 9 篇、严格口径 7 篇），表 7 汇总调研中由中间证据触发的关键核验与纠偏机制。",
+      "limitations": "本研究存在四类边界：其一，基于优先线索抽样而非全量引文，结果不可外推至总体或用于跨方向排序；其二，全文可得性受年代与付费墙影响，9 篇文献无法获取全文，用途记为未知；其三，作者重合判定依赖公开署名完整性，元数据缺失或署名差异可能导致漏判；其四，荣誉学者名录覆盖有限，仅纳入 IEEE、ISCA、ACL、ACM 等学会会士及院士，且撰文后获授荣誉者未前推计入，可能低估当期学术影响力。",
+      "units_audit": {
+        "disc:honors": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本中关于CapSpeech和SpeechLLM-as-Judges两篇文献包含当期荣誉学者（Shrikanth Narayanan, Jinyu Li）的描述与shared_facts中honors.tier12_non_self数据完全一致；关于Steve Young、Xiaodong He在背景或自引语境中出现的描述符合honors.other_contemporaneous及byline_interceptions记录；关于Dan Jurafsky等学者撰文后获授荣誉的处理方式符合honors.subsequent_disclosures及verification_cases中的时序边界校验原则。表述克制，未将署名等同于背书。"
+        },
+        "disc:ecosystem": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本中F5-TTS官方仓库（SWivid/F5-TTS）的Stars（15,771）与Forks（2,315）数据、LGESQL官方仓库（rhythmcao/text2sql-lgesql）的Stars（157）与Forks（38）数据均与shared_facts.ecosystem.repositories中的metrics_summary严格一致。关于F5R-TTS（frontierlabs/F5R）经PDF核实但未返回公开统计的描述符合ecosystem中该仓库的metrics_summary说明。关于剔除19条上游链接的描述与ecosystem.excluded_upstream_count一致。"
+        },
+        "disc:robustness": {
+          "accepted": false,
+          "revised": true,
+          "reason": "文中出现证据包未支持的数字 “44”，请核对并删改。；文中出现证据包未支持的数字 “42”，请核对并删改。；复审：文中声称“四层总数依次为45、44、44、42篇”，但 `shared_facts.caliber_counts` 中对应的 `all_samples_tier12` 为 10，`non_self_tier12` 为 9，`no_overlap_tier12` 为 9，`strict_post_pub_no_overlap_tier12` 为 7。文中数字与事实数据严重不符，且“45”是 `global_summary` 中的 `citing_works_total`（总施引文献数），并非经过特定口径过滤后的“合并去重总数”或“正向引用统计”基数，存在事实错误和概念混淆。此外，文中提到“表6”、“表7”，但 `bound_claims` 为空，且 `shared_facts` 中未提供具体的表格内容支持，属于无依据的引用。"
+        },
+        "disc:limitations": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本中提到的“9篇文献无法获取全文”与shared_facts.global_summary.missing_fulltext=9一致；“基于优先线索抽样而非全量引文”符合verification_cases中线索驱动增补抽样的描述；“荣誉学者名录覆盖有限...仅纳入IEEE、ISCA、ACL、ACM等学会会士及院士”与shared_facts.recognized_honors列表一致；“撰文后获授荣誉者未前推计入”符合verification_cases中的学者署名与时序边界校验决策。"
+        },
+        "disc:cw:1": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本中关于HIS模型引用集中于2011-2020年背景综述的描述与works_digest中W2115101920的gap_year_range及key_claims（均为tier 3背景综述）一致；关于F5-TTS获架构扩展（CapSpeech移除audio-prompt masking）与方法扩展（F5R-TTS修改输出层）的描述与bound_claims中CapSpeech和F5R-TTS的summary及cleaned_body_quotes完全吻合；关于LGESQL在2023-2024年作为基线对比的描述与works_digest中W3175488485的gap_year_range及key_claims一致。"
+        },
+        "disc:cw:2": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本中F5-TTS仓库Stars 15,771与shared_facts.ecosystem一致；sway sampling被VoxCPM2采用与bound_claims中VoxCPM2 Technical Report的summary一致；评测协议（LibriSpeech-PC、whisper-large-v3）被DSM-TTS（Streaming Sequence-to-Sequence Learning）复用与bound_claims中Streaming Sequence-to-Sequence Learning的summary及cleaned_body_quotes一致；LGESQL仓库Stars 157与shared_facts.ecosystem一致；LGESQL作为基线被STAR对比与bound_claims中STAR的summary一致。"
+        },
+        "disc:cw:3": {
+          "accepted": true,
+          "revised": false,
+          "reason": "文本中HIS信念空间离散化需10^5次对话的局限与works_digest中W2115101920的key_claims（Gaussian Processes for POMDP-Based Dialogue）summary中“需 105 次对话”一致（注：原文summary写105，通常指10^5，此处视为OCR或简写，文本表述合理）；LGESQL仅生成SQL骨架导致ChatGPT评估排除与bound_claims中A comprehensive evaluation of ChatGPT's的summary及cleaned_body_quotes一致；F5-TTS被CapSpeech改造（移除audio-prompt masking）与bound_claims中CapSpeech的summary一致。"
+        }
+      }
+    }
+  },
+  "audit_summary": {
+    "total_units": 32,
+    "passed_round1": 30,
+    "passed_after_revision": 0,
+    "fallback_used": 2,
+    "tier12_covered": 11,
+    "tier12_total": 11
+  },
+  "calls": [
+    {
+      "stage": "plan",
+      "role": "l4_verifier_academic_planner",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "e777463c9df74cbdde1c1052ec40280bfe1e95e6",
+      "input": 12575,
+      "output": 1847,
+      "error": null
+    },
+    {
+      "stage": "write_work:W4412945617",
+      "role": "l4_verifier_academic_writer",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "b9edbef2ee8ca0e59aeb7b1bad30b3bf36de3ba3",
+      "input": 15510,
+      "output": 2066,
+      "error": null
+    },
+    {
+      "stage": "patch_missing:W4412945617",
+      "role": "l4_verifier_academic_reviser",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "aaf88aedae200de0502dce3769f9ab32de2310ad",
+      "input": 1721,
+      "output": 358,
+      "error": null
+    },
+    {
+      "stage": "verify1:W4412945617",
+      "role": "academic_verifier",
+      "model": "aispeech-qwen3.8-27b",
+      "ok": true,
+      "key": "99f2c1f6cc4a6b1086c46297df223a78b5fe5ba8",
+      "input": 10995,
+      "output": 2447,
+      "error": null
+    },
+    {
+      "stage": "write_work:W2115101920",
+      "role": "l4_verifier_academic_writer",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "386e4d0102f8ad40c88ecc0a5e095eb8b79fcd42",
+      "input": 6867,
+      "output": 978,
+      "error": null
+    },
+    {
+      "stage": "verify1:W2115101920",
+      "role": "academic_verifier",
+      "model": "aispeech-qwen3.8-27b",
+      "ok": true,
+      "key": "a2b95524d00d583d60507882114b7ccef7254de8",
+      "input": 6043,
+      "output": 651,
+      "error": null
+    },
+    {
+      "stage": "revise:W2115101920",
+      "role": "l4_verifier_academic_reviser",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "3a4c999f2b7181dda58b69c3de38a393bbeb9dbf",
+      "input": 936,
+      "output": 132,
+      "error": null
+    },
+    {
+      "stage": "verify2:W2115101920",
+      "role": "academic_verifier",
+      "model": "aispeech-qwen3.8-27b",
+      "ok": true,
+      "key": "3db61a886527d097e95c036510017304b95110dd",
+      "input": 1315,
+      "output": 142,
+      "error": null
+    },
+    {
+      "stage": "write_work:W3175488485",
+      "role": "l4_verifier_academic_writer",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "54d573fe28530460b03896071f4dccc378f39286",
+      "input": 11901,
+      "output": 1502,
+      "error": null
+    },
+    {
+      "stage": "verify1:W3175488485",
+      "role": "academic_verifier",
+      "model": "aispeech-qwen3.8-27b",
+      "ok": true,
+      "key": "40ccc9aebbedcc41def5b34ad2f61c0726459b32",
+      "input": 10208,
+      "output": 1172,
+      "error": null
+    },
+    {
+      "stage": "revise:W3175488485",
+      "role": "l4_verifier_academic_reviser",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "21e63da5bf4630feb9e02c67fb72f523281cd1eb",
+      "input": 5980,
+      "output": 152,
+      "error": null
+    },
+    {
+      "stage": "verify2:W3175488485",
+      "role": "academic_verifier",
+      "model": "aispeech-qwen3.8-27b",
+      "ok": true,
+      "key": "63cf81f1b4ef1e5a3510703f564c0da4b1d042a1",
+      "input": 6617,
+      "output": 192,
+      "error": null
+    },
+    {
+      "stage": "write_exec",
+      "role": "l4_verifier_academic_writer",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "f6f5696c84f0ddb8349f259437cd8e71366c1614",
+      "input": 1905,
+      "output": 533,
+      "error": null
+    },
+    {
+      "stage": "verify1:executive",
+      "role": "academic_verifier",
+      "model": "aispeech-qwen3.8-27b",
+      "ok": true,
+      "key": "8f50eefbf4afe2403373fec7cdc9c0854bbeb7f3",
+      "input": 2484,
+      "output": 419,
+      "error": null
+    },
+    {
+      "stage": "write_discussion",
+      "role": "l4_verifier_academic_writer",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "b6fd5cc8c53a3c01f2ebb533277b85aea9680fbd",
+      "input": 8262,
+      "output": 1344,
+      "error": null
+    },
+    {
+      "stage": "verify1:discussion",
+      "role": "academic_verifier",
+      "model": "aispeech-qwen3.8-27b",
+      "ok": true,
+      "key": "4f7dedabd40bbfa8b4d5f9cbe06b269e723ecc80",
+      "input": 14228,
+      "output": 1177,
+      "error": null
+    },
+    {
+      "stage": "revise:discussion",
+      "role": "l4_verifier_academic_reviser",
+      "model": "deepseek-chat",
+      "ok": true,
+      "key": "142749d6117d9d435de154e4a91bd8046ca3a99c",
+      "input": 8024,
+      "output": 156,
+      "error": null
+    },
+    {
+      "stage": "verify2:discussion",
+      "role": "academic_verifier",
+      "model": "aispeech-qwen3.8-27b",
+      "ok": true,
+      "key": "fb9c0aa63d588ce663e064203d846a3a9d4615c3",
+      "input": 8848,
+      "output": 236,
+      "error": null
+    }
+  ],
+  "checksum": "35e63c73880bc7ff9b4cda0904b00109f24d04400c1eda3d03bbb01f802e5912"
+}

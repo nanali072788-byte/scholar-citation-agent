@@ -61,7 +61,7 @@ def _norm_author_name(name: str) -> str:
 
 
 def text_mentions_any_alias(text: str, aliases: Sequence[str]) -> bool:
-    """Word-boundary alias check (case-sensitive for short all-caps acronyms <=4 chars to avoid English word collisions like HIS/his)."""
+    """Word-boundary alias check (case-sensitive for short all-caps acronyms <=4 chars to avoid English word collisions)."""
     if not text or not aliases:
         return False
     folded = fold_ascii(text)
@@ -501,10 +501,14 @@ class DirectionSelectionSummary(StrictModel):
     gap_notice: str | None = None
 
 
+_EXPLORATORY_DISCLOSURE = (
+    "候选池取自 OpenAlex 作者索引按被引量降序前 {prefix} 条前缀快照，按探索性代表作选文披露，不外推被截断的年度分位。"
+)
+
+
 class RepresentativeSelectionPlan(StrictModel):
-    exploratory_disclosure: str = (
-        "候选池取自 OpenAlex 作者索引按被引量降序前 50 条前缀快照，按探索性代表作选文披露，不外推被截断的年度分位。"
-    )
+    # Unset on plans written after V3.1; the text is rebuilt from `evaluated_prefix_count` so it cannot drift.
+    exploratory_disclosure: str | None = None
     index_total: int
     evaluated_prefix_count: int
     confirmed_count: int
@@ -514,6 +518,16 @@ class RepresentativeSelectionPlan(StrictModel):
     direction_selections: list[DirectionSelectionSummary] = Field(default_factory=list)
     selected_work_ids: list[str] = Field(default_factory=list)
     audited_candidates: list[CandidateAuditRecord] = Field(default_factory=list)
+
+    def disclosure(self) -> str:
+        """The disclosure naming the audited prefix length.
+
+        V3.1 froze the text with a hard-coded "前 50 条" next to `evaluated_prefix_count=64`; such a plan
+        is rebuilt from its own count, a plan with a custom text keeps it.
+        """
+        if self.exploratory_disclosure and "前 50 条" not in self.exploratory_disclosure:
+            return self.exploratory_disclosure
+        return _EXPLORATORY_DISCLOSURE.format(prefix=self.evaluated_prefix_count)
 
 
 def select_representative_works(
@@ -724,7 +738,7 @@ def extract_work_contributions_deterministic(
         if 2 <= len(prefix) <= 40 and len(prefix.split()) <= 5:
             name = prefix
             aliases.append(prefix)
-    # Detect explicit parenthesized acronyms in title (e.g. "Hidden Information State (HIS)")
+    # Detect explicit parenthesized acronyms in title
     for acr in re.findall(r"\(([A-Za-z][A-Za-z0-9\-]{1,14})\)", title):
         if acr not in aliases:
             aliases.append(acr)
@@ -812,7 +826,7 @@ def classify_author_overlap(
     citing_work: Work,
     scholar_names: Sequence[str],
 ) -> Literal["self_citation", "coauthor_overlap", "no_overlap_found", "unknown"]:
-    if not citing_work.authors or not target_work.authors:
+    if not any(x.strip() for x in citing_work.authors) or not any(x.strip() for x in target_work.authors):
         return "unknown"
     scholar_norm = {_norm_author_name(n) for n in scholar_names if n.strip()}
     citing_norm = {_norm_author_name(a) for a in citing_work.authors if a.strip()}
@@ -821,6 +835,13 @@ def classify_author_overlap(
         return "self_citation"
     if citing_norm & (target_norm - scholar_norm):
         return "coauthor_overlap"
+    # Initials may hide overlap. Do not assert either identity or independence.
+    for citing in citing_norm:
+        for original in target_norm | scholar_norm:
+            a, b = citing.split(), original.split()
+            if (len(a) > 1 and len(b) > 1 and a[-1] == b[-1] and
+                    min(len(a[0]), len(b[0])) == 1 and a[0][0] == b[0][0]):
+                return "unknown"
     return "no_overlap_found"
 
 
@@ -841,8 +862,11 @@ def classify_chronology(
         if c_low > t_pub_high:
             return "strict_post_publication"
         if c_high < t_pub_low:
-            if target_preprint_range and target_preprint_range.date_to and c_low >= target_preprint_range.date_to:
-                return "post_preprint_only"
+            if target_preprint_range and target_preprint_range.date_to:
+                if c_low > target_preprint_range.date_to:
+                    return "post_preprint_only"
+                if not target_preprint_range.date_from or c_high >= target_preprint_range.date_from:
+                    return "undetermined"
             return "invalid_order"
         if target_preprint_range and target_preprint_range.date_to and c_low > target_preprint_range.date_to:
             return "post_preprint_only"
@@ -865,6 +889,35 @@ class CandidateFeatures(StrictModel):
     abstract_availability: Literal["shared_snippet", "enriched_abstract", "upstream_abstract", "none"] = "none"
     author_overlap: Literal["self_citation", "coauthor_overlap", "no_overlap_found", "unknown"] = "unknown"
     source_availability: Literal["trusted_pdf_url", "doi_mappable_open_url", "unsupported_or_paywalled_url", "no_link"] = "no_link"
+
+
+LiteratureType = Literal["research", "survey", "monograph"]
+
+# A monograph series is named in the venue; its title usually carries no signal at all.
+_MONOGRAPH_SOURCE_RE = re.compile(r"\b(?:foundations and trends|synthesis lectures|now publishers|lecture notes in|synthesis lectures on)\b", re.I)
+_SURVEY_SOURCE_RE = re.compile(r"\b(?:computing surveys|communications surveys|surveys (?:and|&) tutorials)\b", re.I)
+_SURVEY_TITLE_RE = re.compile(
+    r"\bsurvey\b|\boverview\b|\btutorial\b|\bliterature review\b|\b(?:a|the) review\b(?:\s+of\b|\s+on\b)?|^review\b|:\s*review\b",
+    re.I,
+)
+
+
+def literature_type(title: str | None, *, work_type: str | None = None, source_name: str | None = None) -> LiteratureType:
+    """Survey or monograph by three signals: the work type, the venue's name, and the title.
+
+    OpenAlex types most computer-science surveys as `article`, so the type alone decides little. A
+    monograph can only be recognised by its series in the venue name.
+    """
+    if work_type == "book" or _MONOGRAPH_SOURCE_RE.search(source_name or ""):
+        return "monograph"
+    if work_type == "review" or _SURVEY_SOURCE_RE.search(source_name or "") or _SURVEY_TITLE_RE.search(title or ""):
+        return "survey"
+    return "research"
+
+
+def row_literature_type(row: Any) -> LiteratureType:
+    """A sampling row's literature type; rows frozen before the venue was recorded fall back to the title."""
+    return row.literature_type or literature_type(row.title)
 
 
 class AbstractEnrichmentResult(StrictModel):
@@ -920,6 +973,10 @@ def enrich_citing_candidates_abstracts(
                 r["alternate_pdf_urls"] = alt_list
             if not r.get("authorships_detail") and payload.get("authorships"):
                 r["authorships_detail"] = payload["authorships"]
+            if "work_type" in payload and not r.get("work_type") and payload.get("work_type"):
+                r["work_type"] = payload["work_type"]
+            if "source_name" in payload and not r.get("source_name") and payload.get("source_name"):
+                r["source_name"] = payload["source_name"]
 
     for row in raw_citing_rows:
         cid = str(row.get("id") or "").strip()
@@ -940,14 +997,20 @@ def enrich_citing_candidates_abstracts(
                     _apply_row_enrichment(cid, cached)
             except Exception:
                 cached = None
+        has_lit_fields = ("work_type" in row and "source_name" in row) or (
+            cached is not None and "work_type" in cached and "source_name" in cached
+        )
         if up_abs:
             abstracts[cid] = up_abs
             upstream_cnt += 1
-            if not allow_network or (cached is not None and "authorships" in cached) or row.get("authorships_detail"):
+            if not allow_network or (
+                ((cached is not None and "authorships" in cached) or row.get("authorships_detail"))
+                and has_lit_fields
+            ):
                 continue
         elif cached is not None:
             c_abs = str(cached.get("abstract") or "").strip()
-            has_enrichment_fields = "authorships" in cached and "alternate_pdf_urls" in cached
+            has_enrichment_fields = "authorships" in cached and "alternate_pdf_urls" in cached and has_lit_fields
             if not allow_network or has_enrichment_fields:
                 if c_abs:
                     abstracts[cid] = c_abs
@@ -1008,6 +1071,8 @@ def enrich_citing_candidates_abstracts(
                 "arxiv_id": enr.get("arxiv_id"),
                 "alternate_pdf_urls": enr.get("alternate_pdf_urls") or [],
                 "authorships": enr.get("authorships") or [],
+                "work_type": enr.get("work_type"),
+                "source_name": enr.get("source_name"),
                 "checked_empty": not bool(abs_txt),
                 "source": "openalex_batch",
                 "retrieved_at": now_iso,
@@ -1090,6 +1155,8 @@ class SampledCitationRow(StrictModel):
     dev_contact_disclosed: bool = False
     blind_test_eligible: bool = True
     dev_contact_note: str | None = None
+    # Unset on rows frozen before the venue and work type were recorded.
+    literature_type: LiteratureType | None = None
 
 
 class TargetCitationSamplingPlan(StrictModel):
@@ -1336,6 +1403,7 @@ def sample_citations_for_target(
                 honor_clues=list(h_clues),
                 contribution_clues=list(c_clues),
                 features=feats,
+                literature_type=literature_type(title, work_type=row.get("work_type"), source_name=row.get("source_name")),
             )
         )
 

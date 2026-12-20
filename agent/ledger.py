@@ -11,6 +11,8 @@ Replaces the legacy 4-transaction ceremony (`pending` -> `in_flight` -> `respons
 """
 from __future__ import annotations
 
+from .defaults import DEFAULTS
+
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
@@ -31,7 +33,7 @@ _SECRET_PATTERN = re.compile(r"\bsk-[A-Za-z0-9_\-]{12,}\b")
 _DATA_URL_PNG_RE = re.compile(r"^data:image/[^;]+;base64,(.+)$", re.DOTALL)
 _PUBLIC_KNOWN_LLM_HOSTS: frozenset[str] = frozenset(
     {
-        "models.sjtu.edu.cn",
+        urlsplit(DEFAULTS["base_url"]).hostname or "",
         "api.openai.com",
         "api.deepseek.com",
         "dashscope.aliyuncs.com",
@@ -378,6 +380,13 @@ class StudyLedger:
             elapsed_ms=row["elapsed_ms"],
             error_text=row["error_text"],
         )
+
+    def completed_request(self, key: str) -> bool:
+        with self._tx(write=False) as conn:
+            return conn.execute(
+                "SELECT 1 FROM llm_requests WHERE request_key=? AND status='completed' AND raw_response_json IS NOT NULL",
+                (key,),
+            ).fetchone() is not None
 
     def reserve_request(
         self,

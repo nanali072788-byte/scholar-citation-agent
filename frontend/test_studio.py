@@ -38,8 +38,8 @@ class StudioTests(unittest.TestCase):
     def test_published_only(self):
         r = studio.detail("example", SNAP)
         self.assertEqual(len(r["works"]), 3)
-        self.assertEqual(len(r["items"]), 65)
-        self.assertEqual(len(r["events"]), 150)
+        self.assertEqual(len(r["items"]), 72)
+        self.assertEqual(len(r["events"]), 156)
         self.assertEqual(r["stats"]["deduplicated_citing_works"], 45)
         self.assertEqual(r["stats"]["readable_fulltext_works"], 36)
         links = {v["edge"] for v in r["items"] if v["action"]}

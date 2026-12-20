@@ -1455,6 +1455,7 @@ input:focus-visible {
 }
 .net {
   position: relative;
+  min-height: calc(var(--edges) * 52px);
   height: 340px;
 }
 .net svg {
@@ -1601,6 +1602,7 @@ input:focus-visible {
 }
 @container citation (max-width:390px) {
   .net {
+    min-height: calc(var(--edges) * 74px);
     height: 470px;
   }
   .net .net-work {

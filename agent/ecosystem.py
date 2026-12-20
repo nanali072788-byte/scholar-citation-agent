@@ -69,6 +69,22 @@ _EXPLICIT_ADOPTION_ACTION_RE = re.compile(
 )
 
 
+def repository_direction(repo: dict[str, Any]) -> str:
+    why = repo.get("rationale_zh") or ""
+    if repo.get("category") == "upstream_dependency_excluded":
+        return "upstream"
+    if re.search(r"外部(?:评测)?基准|引用其测试集|代表作使用的评测|上游依赖", why):
+        return "upstream"
+    if _NEGATED_ADOPTION_RE.search(why):
+        return "uncertain"
+    if repo.get("category") == "official_artifact":
+        return "official"
+    if repo.get("category") == "community_derivative_or_adoption" and re.search(
+            r"衍生|下游|扩展|微调|复现|基于.+(?:构建|改进)", why):
+        return "downstream"
+    return "uncertain"
+
+
 def _normalize_ecosystem_category(
     category: Literal["official_artifact", "community_derivative_or_adoption", "upstream_dependency_excluded"],
     rationale_zh: str,
@@ -512,6 +528,10 @@ async def analyze_open_source_ecosystem_async(
             "rationale_zh": why,
             "pdf_mentions": it["mentions"][:3],
         }
+        row_obj["direction"] = repository_direction(row_obj)
+        if row_obj["direction"] == "upstream":
+            row_obj.update(category="upstream_dependency_excluded", category_zh="上游依赖剔除")
+            cat = "upstream_dependency_excluded"
         if cat == "upstream_dependency_excluded":
             excluded_repos.append(row_obj)
         else:

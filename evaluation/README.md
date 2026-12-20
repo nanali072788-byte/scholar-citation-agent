@@ -1,6 +1,6 @@
 # CiteAtlas 离线评测
 
-当前版本针对 2026 年 12 月 19 日正式运行 sjtu_yukai_20261219_final_complete 和快照 snap_20261219T025416Z。
+当前版本针对 2026 年 12 月 20 日 V3.2 正式运行 sjtu_yukai_v32_showcase 和快照 snap_20261220T064442Z。
 
 ## 无密钥复算
 
@@ -17,7 +17,7 @@ python3 -m unittest discover -s frontend
 - [离线看板](../frontend/README.md) 的调研结果来自正式样本，候选图谱另读 data/shared。两套样本不能相加。
 - 构建会核对 manifest 中可用文件的 SHA-256。若本地缺少 report.html 或 report.pdf，会在 absent 中列出。若二者存在但内容不符则报错。数据文件缺失或哈希不符也会终止。
 - [评测脚本](analyze.py) 核对每个主张的同版本正文与参考条目，并独立计算逐条撤证后应撤回的主张、署名和报告条目。支持组内取交集，组间允许替代，限定证据也纳入依赖。纸面可追溯性无法替代对原始 PDF 的切片核验。
-- 实质使用按作品去重，采用、扩展、资源复用均计入。另列正式发表后且未发现作者重合的子集。知名学者参与排除自引，荣誉须同期或更早。署名不表示个人评价。
+- 实质使用按作品去重，采用、扩展、资源复用共 9 篇。另计目标作品获得明确正面评价的 3 篇，其中 2 篇已计入使用。合并后正向纳入 10 篇，对应 coverage.json 中的第一、二档。另列正式发表后且未发现作者重合的子集。知名学者参与排除自引，荣誉须同期或更早。署名不表示个人评价。
 - 工具对照从四个案例重新统计找回、错误、轮数和三个普通样本的检索调用。token 使用量直接读取实验内的账本汇总。独立复核实验按已批准且评价对象为目标作品的明确正面评价计数。定向回归展示两条容易混淆的动作归属。没有重新在线跑模型或计算人工金标得分。
 
 ## 原始报告与完整回放
@@ -28,12 +28,12 @@ python3 -m unittest discover -s frontend
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt -r agent/requirements.txt
 export AGENT_OFFLINE_ONLY=1
-study=sjtu_yukai_20261219_final_complete
-snap=snap_20261219T025416Z
+study=sjtu_yukai_v32_showcase
+snap=snap_20261220T064442Z
 .venv/bin/python -m agent run-retraction --study "$study" --snapshot "$snap" --out-file outputs/evaluation/retraction-local.json
 ```
 
-正式 HTML 与 PDF 使用 [B 层 v2](../docs/report-handoff.md)，随冻结快照提交。PDF 切片复核另需对应版本的论文缓存。材料齐全时执行以下命令。
+正式 HTML 与 PDF 使用 [V3.2 正式快照](../docs/report-handoff.md)，随冻结快照提交。PDF 切片复核另需正式样本与独立探索的对应版本缓存。可先运行 `python frontend/cache_sources.py --exploration`，仅请求已记录来源，校验通过才缓存。材料齐全时执行以下命令。
 
 ```sh
 .venv/bin/python -m agent replay --study "$study" --snapshot "$snap" --offline
@@ -46,13 +46,13 @@ snap=snap_20261219T025416Z
 
 ## 扩样配置与原始快照分离
 
-[sjtu_expanded.json](sjtu_expanded.json) 是可选的新运行配置，保留三个方向、盲测隔离、随机种子和失败不替换规则。每篇代表作首轮抽学者线索 6 篇、技术线索 7 篇、随机层 7 篇，补查最多 5 篇。三组共 60 至 75 篇（候选和预算足够时）。全文请求上限从 60 调整到 90，模型请求与 token 上限未提高。重抽结果可能与原样本不同，不能把两轮数量直接相加。
+[sjtu_expanded.json](sjtu_expanded.json) 是可选的新运行配置，保留三个方向、盲测隔离、随机种子和失败不替换规则。每篇代表作首轮抽学者线索 6 篇、技术线索 7 篇、随机层 7 篇，补查最多 5 篇。三组共 60 至 75 篇（候选和预算足够时）。全文请求上限从 84 调整到 90，模型请求与 token 上限未提高。重抽结果可能与原样本不同，不能把两轮数量直接相加。
 
 ```sh
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent run --config evaluation/sjtu_expanded.json --validate-input-only
 ```
 
-若进行新调查，按 Agent 文档在本机配置模型，使用独立的研究 ID。此命令会联网并消耗模型额度。当前展示和复核程序仍绑定原始研究。
+若进行新调查，按 Agent 文档在本机配置模型，使用独立的研究 ID。此命令会联网并消耗模型额度。当前展示和复核程序绑定 V3.2 正式研究。
 
 ```sh
 .venv/bin/python -m agent run --config evaluation/sjtu_expanded.json --study sjtu_yukai_expanded_20_5

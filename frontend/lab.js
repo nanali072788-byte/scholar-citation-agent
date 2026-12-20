@@ -16,12 +16,12 @@ const labTabs = {
   errors: '误差分析',
   loss: '证据可靠性',
   modules: '模块实验',
-  review: '人工审计',
+  review: '人工标注',
 };
 const labMetricText = {
-  f1: 'F1 综合精确率与召回率。每条预测和每条共识最多各匹配一次。',
-  precision: '精确率表示系统输出的主张中，有多少与小组共识匹配。',
-  recall: '召回率表示 37 条共识主张中，系统找到了多少。',
+  f1: 'F1 综合精确率与召回率。每条预测和每条人工标注最多各匹配一次。',
+  precision: '精确率表示系统输出的主张中，有多少与人工标注匹配。',
+  recall: '召回率表示系统找回了多少比例的人工标注主张。',
 };
 let labMetric = 'f1';
 
@@ -103,7 +103,7 @@ function scoreOverview() {
       return `<div><b>${labName(c)}</b><span>${text}</span><span>${g.calls} 次请求</span><strong>${labNum(g.tokens)} Token</strong><span>整篇漏报 ${g.missed} / 18</span></div>`;
     })
     .join('')}</div>
-  <p>三组使用同一模型，但阅读范围、工具、复核流程和预算不同。差异反映整套配置的表现。整篇漏报指有共识主张却未输出任何主张。</p>
+  <p>三组使用同一模型，但阅读范围、工具、复核流程和预算不同。差异反映整套配置的表现。整篇漏报指有人工标注主张却未输出任何主张。</p>
   ${labTable(
     '精确率、召回率与 F1 明细',
     ['系统', '匹配要求', '命中', '误报', '漏报', '精确率', '召回率', 'F1'],
@@ -125,7 +125,7 @@ function scoreOverview() {
   )}
   <details><summary>按引用用途查看 F1</summary>
     ${table(
-      ['用途', '共识主张', ...Object.values(labGroups)],
+      ['用途', '人工标注主张', ...Object.values(labGroups)],
       Object.entries(bench.actions)
         .sort((a, b) => b[1] - a[1])
         .map(([a, n]) => [
@@ -137,7 +137,7 @@ function scoreOverview() {
     <p>“—”表示该组没有此类预测，精确率与 F1 无定义。采用、扩展、资源复用各仅 1 条，样本较少。</p>
   </details>
   <details><summary>运行记录与复验口径</summary>
-  <p>2026 年 12 月 20 日，致远一号 · ${esc(bench.model_name)}，温度 ${bench.temperature}，代码版本 ${esc(bench.git_commit)}。三组预测冻结后才与共识配对。原始指标与额外回放复验分列。</p>
+  <p>2026 年 12 月 20 日，致远一号 · ${esc(bench.model_name)}，温度 ${bench.temperature}，代码版本 ${esc(bench.git_commit)}。三组预测冻结后才与人工标注配对。原始指标与额外回放复验分列。</p>
   ${table(
     ['组别', '运行 ID', '预测 SHA-256 前 12 位'],
     labCodes.map((c) => [c, bench.groups[c].study, bench.groups[c].frozen.slice(0, 12)]),
@@ -178,7 +178,7 @@ function labChart() {
 function replayPanel() {
   return `<div class="lab-separator"></div><div class="lab-kicker">锁定评测 &nbsp; / &nbsp; ${stats.blind_readable} 篇可读论文</div>
     <h2>能定位原文，也要核对它支持什么</h2>
-    <p>单轮组的 19 条引文均可定位，但没有一条同时对齐用途和共识原文。复验要求预测证据能在指定版本按页码和字符区间回放，再按原分母重新配对。</p>
+    <p>单轮组的 19 条引文均可定位，但没有一条同时对齐用途和标注原文。复验要求预测证据能在指定版本按页码和字符区间回放，再按原分母重新配对。</p>
     ${table(
       ['组别', '正文可定位', '证据命中', '回放后命中', '证据 F1', '复验 F1'],
       labCodes.map((c) => {
@@ -199,9 +199,9 @@ function replayPanel() {
 
 function reviewPanel() {
   const audit = stats.review;
-  return `<div class="lab-kicker">锁定评测 &nbsp; / &nbsp; 小组共识定稿</div>
-    <h2>${labTotal} 条共识主张，待仲裁 0 条</h2>
-    <p>三位组员核对了 AI 辅助整理的审计稿，合并保存一份共识。未收集三份独立盲标原稿，不计算标注者间一致性。</p>
+  return `<div class="lab-kicker">锁定评测 &nbsp; / &nbsp; 人工标注</div>
+    <h2>${labTotal} 条主张已完成人工标注，待仲裁 0 条</h2>
+    <p>三位组员核对了 AI 辅助整理的审计材料，合并为一份人工标注。由于未分别保存个人标注，无法计算标注者间一致性。</p>
     <div class="outcomes">${[
       ['19 / 27', '锁定材料可读 · 70.4%'],
       ['18 / 19', '可读且有确认主张'],
@@ -211,20 +211,21 @@ function reviewPanel() {
       .join('')}</div>
     <h3>如何处理边界案例</h3>
     <p>第 8 篇可读，但无法确认目标引用，记 0 条。第 20 篇 DIN-SQL 在第 3 页点名 LGESQL 并给出作者年份，计 1 条中性背景引用，书目仍未核实。</p>
-    <div class="links"><a href="#lab/errors/8">查看第 8 篇</a><a href="#lab/errors/20">查看 DIN-SQL 仲裁</a><a href="#lab/errors/16/missing">查看覆盖损失</a></div>
+    <div class="links"><a href="#lab/errors/8">查看第 8 篇</a><a href="#lab/errors/20">查看 DIN-SQL 标注</a><a href="#lab/errors/16/missing">查看覆盖损失</a></div>
     ${audit ? `<h3>审计稿的原文核验</h3><p>锁定 PDF 的文件哈希一致。核对 ${audit.pages} 个原页，${audit.matched} / ${audit.excerpts} 段摘录经规范化后匹配。摘录包括辅助线索，一条主张可以涉及多段原文。</p>` : ''}
     <h3>用途判定与计分规则</h3>
     <p>同一篇论文可以有多个用途。用途评分在篇内按相同类别一对一匹配。证据对齐还要匹配引文，有有效页码时核对页码。分数按所有主张合计后计算。</p>
     <p>单独使用数据资源归为资源复用。只提到某方法或将其用作基线，都不能据此认定方法采用。第 9 篇有一条主张无法确认组件改动程度，整体细粒度 F1 不适用。</p>
-    ${table(['用途', ...Object.keys(bench.actions).map((k) => flowLabels.claims[k])], [['共识数量', ...Object.values(bench.actions)]])}`;
+    ${table(['用途', ...Object.keys(bench.actions).map((k) => flowLabels.claims[k])], [['标注数量', ...Object.values(bench.actions)]])}`;
 }
 
 function ecosystemPage() {
+  const eco = stats.ecosystem;
   return (
     scopeHead('开源生态', '开源调查与正式论文样本分开统计') +
     `<section class="card research-panel trial"><a class="lab-jump" href="#formal">${icon('left', 16)} 返回调研总览</a>
-    <h2>从 22 条链接中筛出 4 条开源线索</h2>
-    <p>保留 2 个官方项目和 2 条社区线索，排除 18 条上游依赖。仓库活动不能证明已有产业使用。</p>
+    <h2>从 ${eco.total_links_extracted} 条链接中筛出 ${result.repos.length} 条开源线索</h2>
+    <p>保留 ${eco.official_artifacts_count} 个官方项目和 ${eco.community_derivatives_count} 条社区衍生线索，排除 ${eco.excluded_upstream_count} 条依赖或第三方基线等链接。仓库活动不能证明已有产业使用。</p>
     ${result.repos.map((r) => `<article class="lab-repo">${link(r.url, esc(r.repo_id))}<small>${esc(r.category_zh)}　${esc(r.metrics_summary)}</small><p>${esc(r.rationale_zh)}</p></article>`).join('')}</section>`
   );
 }
@@ -246,7 +247,7 @@ const labExample = {
   23: [
     '同篇既有方法改造、实验对比，也有错误分析。各自按不同的原文依据计分。',
     '部分性能对照和错误分析没有单独识别。',
-    '仅有首页信息，未能对齐共识中的原文。',
+    '仅有首页信息，未能对齐人工标注中的原文。',
     'PetType 的引文用省略号拼接。文本匹配通过，原页连续区间复验未通过。',
   ],
 };
@@ -278,7 +279,7 @@ function casePanel(paper) {
   const total = labCount('D', paper)[0];
   const example = labExample[n];
   const consensus = `<div class="lab-gold">
-      <b>小组共识 · ${total} 条</b>
+      <b>人工标注 · ${total} 条</b>
       <p>${esc(paper.reason || example?.[0] || '此版本仅展示配对数量。')}</p>
       ${(paper.units || [])
         .map(
@@ -319,7 +320,7 @@ function casePanel(paper) {
     head +
     consensus +
     `<div class="lab-cases">${predictions}</div>
-    <p>误报与漏报按篇内用途匹配计数。证据偏差指用途命中数与证据命中数之差。${paper.predictions ? '展开记录可查看用途与证据的联合配对。' : '汇总版未加载逐条预测和共识原文。'}</p>`
+    <p>误报与漏报按篇内用途匹配计数。证据偏差指用途命中数与证据命中数之差。${paper.predictions ? '展开记录可查看用途与证据的联合配对。' : '汇总版未加载逐条预测和标注原文。'}</p>`
   );
 }
 

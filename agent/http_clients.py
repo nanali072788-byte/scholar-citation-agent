@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import threading
 import time
 from typing import Any, Callable, Literal, Sequence
 import unicodedata
@@ -22,14 +23,21 @@ import httpx
 from backend.storage import CACHE
 from backend.tools.pdf import public_url
 
+from .defaults import DEFAULTS
+
+# Fallback cap; `defaults.json` `acquisition.max_pdf_mib` overrides it.
 MAX_PDF_BYTES = 25 * 1024 * 1024
 MAX_REDIRECT_HOPS = 5
+# Wall-clock ceiling for one streaming download; the per-read timeout is a stall timeout.
+MAX_DOWNLOAD_SECONDS = 240.0
 USER_AGENT = (
     "ScholarCitationAgent/2.1 "
     "(https://github.com/open-academic-tools/scholar-citation-agent; "
     "mailto:academic-citation-audit@example.org) httpx/0.28"
 )
 
+# Open hosts only. The last three are the ICLR proceedings and the two institutional repositories
+# (Cambridge Apollo, Glasgow Enlighten) that V3.1 refused; Apollo's legacy URLs are rewritten below.
 AUTHORIZED_OPEN_PDF_HOSTS: frozenset[str] = frozenset(
     {
         "aclanthology.org",
@@ -46,12 +54,108 @@ AUTHORIZED_OPEN_PDF_HOSTS: frozenset[str] = frozenset(
         "proceedings.mlr.press",
         "raw.githubusercontent.com",
         "openaccess.thecvf.com",
+        "proceedings.iclr.cc",
+        "api.repository.cam.ac.uk",
+        "eprints.gla.ac.uk",
     }
 )
 
 
 def is_offline_enforced() -> bool:
     return os.environ.get("AGENT_OFFLINE_ONLY") == "1"
+
+
+def _acquisition_config() -> dict[str, Any]:
+    return DEFAULTS.get("acquisition") or {}
+
+
+def max_pdf_bytes() -> int:
+    """Per-file PDF cap. V3.1 met a 36.7 MiB open PDF, so the cap is configured, not hard-coded."""
+    mib = _acquisition_config().get("max_pdf_mib")
+    if isinstance(mib, (int, float)) and not isinstance(mib, bool) and mib > 0:
+        return int(mib) * 1024 * 1024
+    return MAX_PDF_BYTES
+
+
+class _HostPacer:
+    """Per-host spacing for outbound requests, lengthened by `Retry-After`.
+
+    Edge acquisition runs in a thread pool, so requests to one host can overlap. This keeps one
+    request per interval per host, and a 429 cools the host down for the callers that follow.
+    """
+
+    def __init__(self) -> None:
+        self._ready_at: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    def claim(self, host: str, interval: float) -> None:
+        """Reserve the next slot on `host` and sleep until it starts."""
+        with self._lock:
+            now = time.monotonic()
+            start = max(now, self._ready_at.get(host, now))
+            self._ready_at[host] = start + interval
+        if start > now:
+            time.sleep(start - now)
+
+    def defer(self, host: str, seconds: float) -> None:
+        with self._lock:
+            self._ready_at[host] = max(self._ready_at.get(host, 0.0), time.monotonic() + seconds)
+
+
+_PACER = _HostPacer()
+
+
+def _retry_after_seconds(resp: Any) -> float | None:
+    """`Retry-After` of a response in seconds, read the way `agent.llm` reads it (clamped to a minute)."""
+    headers = getattr(resp, "headers", None) or {}
+    raw = headers.get("retry-after") or headers.get("Retry-After")
+    try:
+        return max(0.5, min(60.0, float(raw)))
+    except (TypeError, ValueError):
+        return None
+
+
+def _paced_get(
+    url: str,
+    *,
+    headers: dict[str, str],
+    params: dict[str, str] | None,
+    timeout: float,
+    http_get: Callable[..., Any] | None,
+) -> Any:
+    """GET a metadata API with per-host pacing and at most one retry that honours `Retry-After`.
+
+    An injected `http_get` is never paced or slept, so offline tests run instantly. A 429 whose
+    `Retry-After` exceeds the configured wait is not retried; the host is still deferred.
+    """
+    host = urlsplit(url).netloc.lower()
+    config = _acquisition_config()
+    interval = float(
+        (config.get("host_min_interval_seconds") or {}).get(host) or config.get("default_host_min_interval_seconds") or 0.0
+    )
+    get = http_get or httpx.get
+    if http_get is None:
+        _PACER.claim(host, interval)
+    resp = get(url, params=params, headers=headers, timeout=timeout)
+    status = getattr(resp, "status_code", 0)
+    if status not in {429, 503}:
+        return resp
+    wait = _retry_after_seconds(resp)
+    max_wait = float(config.get("retry_after_max_wait_seconds") or 0.0)
+    if wait is not None and wait <= max_wait:
+        if http_get is None:
+            _PACER.defer(host, wait)
+            _PACER.claim(host, interval)
+        return get(url, params=params, headers=headers, timeout=timeout)
+    _PACER.defer(host, max(wait or 0.0, interval))
+    return resp
+
+
+def _non_200_download(status: int, chain: list[str]) -> dict[str, Any]:
+    """A 202 is a bot challenge page, not a transient error: it is reported and never retried."""
+    if status == 202:
+        return {"outcome": "challenge_page", "http_status": status, "detail": f"HTTP {status}: challenge page, not retried", "redirect_chain": chain}
+    return {"outcome": "download_failed", "http_status": status, "detail": f"HTTP {status}", "redirect_chain": chain}
 
 
 def normalize_doi(raw_doi: str | None) -> str | None:
@@ -82,6 +186,12 @@ def resolve_authorized_open_pdf_url(raw_url: str | None) -> str | None:
     if parts.scheme not in {"https", "http"}:
         return None
     host = parts.netloc.lower()
+    if host in {"www.repository.cam.ac.uk", "repository.cam.ac.uk"}:
+        # Apollo moved to DSpace 7: the legacy bitstream path is served by the API host, and the
+        # www front end answers an HTTP/1.1 client with 503. This is the server's own redirect target.
+        legacy = re.fullmatch(r"/bitstreams/([0-9a-fA-F-]{36})/download/?", parts.path)
+        if legacy:
+            return f"https://api.repository.cam.ac.uk/server/api/core/bitstreams/{legacy.group(1)}/content"
     if host not in AUTHORIZED_OPEN_PDF_HOSTS:
         return None
     path_str = parts.path
@@ -144,6 +254,7 @@ def infer_stage_from_url(
             "proceedings.neurips.cc/",
             "proceedings.mlr.press/",
             "openaccess.thecvf.com/",
+            "proceedings.iclr.cc/",
         )
     ):
         return "published"
@@ -183,6 +294,12 @@ def download_authorized_open_pdf(
     norm_url = resolve_authorized_open_pdf_url(url)
     if not norm_url:
         return None, {"outcome": "unsupported_source", "detail": f"Unauthorized host: {url}"}
+    cap = max_pdf_bytes()
+    too_large = {"outcome": "payload_too_large", "http_status": 200, "detail": f"Exceeded {cap} bytes"}
+    max_wait = float(_acquisition_config().get("retry_after_max_wait_seconds") or 0.0)
+    host = urlsplit(norm_url).netloc.lower()
+    if http_get is None:
+        _PACER.claim(host, float(_acquisition_config().get("host_min_interval_seconds", {}).get(host) or _acquisition_config().get("default_host_min_interval_seconds") or 0.0))
 
     chain: list[str] = [norm_url]
     for attempt in range(2):
@@ -197,17 +314,17 @@ def download_authorized_open_pdf(
                     time.sleep(1.0)
                     continue
                 if status != 200:
-                    return None, {"outcome": "download_failed", "http_status": status, "detail": f"HTTP {status}", "redirect_chain": chain}
+                    return None, _non_200_download(status, chain)
                 raw_bytes = getattr(resp, "content", b"")
                 if not raw_bytes and hasattr(resp, "iter_content"):
                     buf = bytearray()
                     for ch in resp.iter_content(65536):
                         buf.extend(ch)
-                        if len(buf) > MAX_PDF_BYTES:
-                            return None, {"outcome": "payload_too_large", "http_status": 200, "detail": f"Exceeded {MAX_PDF_BYTES} bytes", "redirect_chain": chain}
+                        if len(buf) > cap:
+                            return None, dict(too_large, redirect_chain=chain)
                     raw_bytes = bytes(buf)
-                if len(raw_bytes) > MAX_PDF_BYTES:
-                    return None, {"outcome": "payload_too_large", "http_status": 200, "detail": f"Exceeded {MAX_PDF_BYTES} bytes", "redirect_chain": chain}
+                if len(raw_bytes) > cap:
+                    return None, dict(too_large, redirect_chain=chain)
             else:
                 with httpx.Client(follow_redirects=False, timeout=httpx.Timeout(timeout_seconds, connect=15.0)) as client:
                     raw_bytes = b""
@@ -226,20 +343,27 @@ def download_authorized_open_pdf(
                                 curr_url = next_url
                                 continue
                             if status in {429, 500, 502, 503, 504}:
-                                if attempt == 0:
-                                    time.sleep(1.2)
+                                # One retry, and only when `Retry-After` asks for a tolerable wait.
+                                wait = _retry_after_seconds(resp)
+                                if attempt == 0 and (wait is None or wait <= max_wait):
+                                    time.sleep(wait or 1.2)
                                     raw_bytes = b"__RETRY__"
                                     break
+                                _PACER.defer(urlsplit(curr_url).netloc.lower(), min(wait or 0.0, 60.0))
                                 return None, {"outcome": "download_failed", "http_status": status, "detail": f"Transient HTTP {status}", "redirect_chain": chain}
                             if status != 200:
-                                return None, {"outcome": "download_failed", "http_status": status, "detail": f"HTTP {status}", "redirect_chain": chain}
+                                return None, _non_200_download(status, chain)
                             buf = bytearray()
+                            last_progress = time.monotonic()
                             for chunk in resp.iter_bytes(65536):
-                                if time.monotonic() - t0 > timeout_seconds:
+                                now = time.monotonic()
+                                # The timeout is per stall, so a large file only needs to keep making progress.
+                                if now - last_progress > timeout_seconds or now - t0 > MAX_DOWNLOAD_SECONDS:
                                     return None, {"outcome": "download_failed", "http_status": 200, "detail": "Streaming read timed out", "redirect_chain": chain}
+                                last_progress = now
                                 buf.extend(chunk)
-                                if len(buf) > MAX_PDF_BYTES:
-                                    return None, {"outcome": "payload_too_large", "http_status": 200, "detail": f"Exceeded {MAX_PDF_BYTES} bytes", "redirect_chain": chain}
+                                if len(buf) > cap:
+                                    return None, dict(too_large, redirect_chain=chain)
                             raw_bytes = bytes(buf)
                             break
                     else:
@@ -288,12 +412,10 @@ def fetch_openalex_work_locations(
     if oa_key:
         params["api_key"] = oa_key
     try:
-        if http_get is not None:
-            resp = http_get(oa_url, params=params or None, timeout=timeout_seconds, headers={"User-Agent": USER_AGENT})
-        else:
-            resp = httpx.get(oa_url, params=params or None, timeout=timeout_seconds, headers={"User-Agent": USER_AGENT})
-        if resp.status_code != 200:
-            return [], resp.status_code, f"HTTP {resp.status_code}"
+        resp = _paced_get(oa_url, params=params or None, headers={"User-Agent": USER_AGENT}, timeout=timeout_seconds, http_get=http_get)
+        status = getattr(resp, "status_code", 0)
+        if status != 200:
+            return [], status, "rate_limited" if status in {429, 503} else f"HTTP {status}"
         payload = resp.json()
     except Exception as exc:
         return [], None, f"{type(exc).__name__}: {exc}"
@@ -339,12 +461,10 @@ def fetch_s2_open_pdf_by_doi(
     if s2_key:
         headers["x-api-key"] = s2_key
     try:
-        if http_get is not None:
-            resp = http_get(s2_url, timeout=timeout_seconds, headers=headers)
-        else:
-            resp = httpx.get(s2_url, timeout=timeout_seconds, headers=headers)
-        if resp.status_code != 200:
-            return [], resp.status_code, f"HTTP {resp.status_code}"
+        resp = _paced_get(s2_url, params=None, headers=headers, timeout=timeout_seconds, http_get=http_get)
+        status = getattr(resp, "status_code", 0)
+        if status != 200:
+            return [], status, "rate_limited" if status in {429, 503} else f"HTTP {status}"
         payload = resp.json()
     except Exception as exc:
         return [], None, f"{type(exc).__name__}: {exc}"
@@ -423,11 +543,17 @@ def _extract_openalex_work_enrichment(item: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
+    primary = item.get("primary_location") if isinstance(item.get("primary_location"), dict) else {}
+    oa = item.get("best_oa_location") if isinstance(item.get("best_oa_location"), dict) else {}
+    venue = primary.get("source") or oa.get("source") or {}
+
     return {
         "abstract": abs_txt,
         "arxiv_id": arxiv_val,
         "alternate_pdf_urls": alt_urls,
         "authorships": authorships_out,
+        "work_type": item.get("type"),
+        "source_name": venue.get("display_name") if isinstance(venue, dict) else None,
     }
 
 
@@ -446,7 +572,7 @@ def fetch_openalex_works_enrichment_batch(
     params: dict[str, Any] = {
         "filter": "openalex:" + "|".join(work_ids),
         "per-page": len(work_ids),
-        "select": "id,title,abstract_inverted_index,authorships,locations,ids,best_oa_location,primary_location,doi",
+        "select": "id,title,type,abstract_inverted_index,authorships,locations,ids,best_oa_location,primary_location,doi",
     }
     oa_key = os.environ.get("OPENALEX_API_KEY", "").strip()
     if oa_key:
@@ -931,6 +1057,32 @@ def fetch_author_honor_evidence_bundle(
     except Exception:
         pass
 
+    # Fetch actual society pages located by discovery providers. Wikidata
+    # reference labels and search-engine snippets are not page text.
+    society_domains = ("ieee.org", "computer.org", "acm.org", "isca-speech.org", "aclweb.org", "aaai.org")
+    tried = 0
+    for item in list(sources):
+        if tried >= 2:
+            break
+        try:
+            url = item["source_url"]
+            parts = urlsplit(url)
+            if parts.scheme != "https" or not any(
+                    parts.netloc.lower() == d or parts.netloc.lower().endswith("." + d)
+                    for d in society_domains):
+                continue
+            tried += 1
+            response = (http_get or httpx.get)(url, timeout=timeout_seconds, headers={"User-Agent": USER_AGENT})
+            if response.status_code != 200:
+                continue
+            page = _strip_html_to_text(response.text, max_chars=250000)
+            pos = page.casefold().find(author_name.casefold())
+            if pos >= 0:
+                sources.insert(0, {"provider": "society_directory", "source_url": url,
+                                   "title": "Primary directory", "text": page[max(0,pos-700):pos+700]})
+        except (ValueError, KeyError, AttributeError, httpx.HTTPError, OSError):
+            continue
+
     # Append OpenAlex author profile ONLY as disambiguation context when at least one honor-capable source exists
     if sources and oa_author_profiles:
         for prof in oa_author_profiles:
@@ -959,15 +1111,21 @@ def _openalex_work_to_paper_dict(
             urls.append(u)
     raw_url = oa.get("pdf_url") if isinstance(oa, dict) else None
     authorships = [a for a in (row.get("authorships") or []) if isinstance(a, dict)]
+    primary = row.get("primary_location") if isinstance(row.get("primary_location"), dict) else {}
+    venue = (primary.get("source") or (oa.get("source") if isinstance(oa, dict) else None) or {})
     result: dict[str, Any] = {
         "id": wid,
         "doi": row.get("doi"),
         "title": str(row.get("title") or ""),
         "year": row.get("publication_year"),
+        "publication_date": row.get("publication_date"),
         "authors": [str((a.get("author") or {}).get("display_name") or "") for a in authorships],
         "cited_by_count": int(row.get("cited_by_count") or 0),
         "pdf_url": urls[0] if urls else raw_url,
         "source": str(row.get("id") or ""),
+        # Literature-type signals: the work type and the venue name, as OpenAlex records them.
+        "work_type": row.get("type"),
+        "source_name": venue.get("display_name") if isinstance(venue, dict) else None,
     }
     if len(urls) > 1:
         result["alternate_pdf_urls"] = urls[1:]
@@ -1151,11 +1309,18 @@ def fetch_openalex_citing_works(
     """Fetch OpenAlex citing works (+ optional Semantic Scholar contexts/intents) for any `W...` work."""
     cdir = cache_dir / "openalex_scholars"
     cfile = cdir / f"citing_{target_work_id}_{limit}.json"
+    legacy_cached: dict[str, Any] | None = None
     if cfile.is_file():
         try:
             cached = json.loads(cfile.read_text(encoding="utf-8"))
             if isinstance(cached, dict) and isinstance(cached.get("citing"), list):
-                return cached
+                rows = cached["citing"]
+                has_lit_meta = not rows or all(
+                    isinstance(r, dict) and "work_type" in r and "source_name" in r for r in rows
+                )
+                if has_lit_meta or not allow_network or is_offline_enforced():
+                    return cached
+                legacy_cached = cached
         except Exception:
             pass
 
@@ -1180,9 +1345,13 @@ def fetch_openalex_citing_works(
     try:
         resp = _get("https://api.openalex.org/works", params=params)
         if getattr(resp, "status_code", 0) != 200:
+            if legacy_cached is not None:
+                return legacy_cached
             return {"status": "unavailable", "error": f"HTTP {getattr(resp, 'status_code', 'err')}", "citing": [], "index_total": 0}
         data = resp.json()
     except Exception as exc:
+        if legacy_cached is not None:
+            return legacy_cached
         return {"status": "unavailable", "error": f"{type(exc).__name__}: {exc}", "citing": [], "index_total": 0}
 
     total = int((data.get("meta") or {}).get("count") or 0)
@@ -1513,3 +1682,47 @@ def fetch_openalex_scholar_candidates_and_works(
     except Exception:
         pass
     return bundle
+
+
+def fetch_bibliographic_open_urls(title: str, year: int | None, *, allow_network: bool = False,
+                                  http_get: Callable[..., Any] | None = None):
+    """Resolve missing proceedings links via exact title. PDF identity checks still apply."""
+    if not allow_network or is_offline_enforced() or len(title.strip()) < 12:
+        return [], None, "blocked_or_short_title"
+    def compact(s: str) -> str:
+        return "".join(c for c in s.casefold() if c.isalnum())
+
+    try:
+        resp = _paced_get(
+            "https://dblp.org/search/publ/api",
+            params={"q": title[:220], "format": "json", "h": 6},
+            headers={"User-Agent": USER_AGENT},
+            timeout=12,
+            http_get=http_get,
+        )
+        status = getattr(resp, "status_code", 0)
+        if status != 200:
+            # DBLP answers automated traffic with a bot challenge page (202). It is reported, never retried or bypassed.
+            reason = {202: "challenge_page", 403: "challenge_page", 429: "rate_limited", 503: "rate_limited"}.get(status, "bibliographic_query_failed")
+            return [], status, reason
+        try:
+            payload = resp.json()
+        except ValueError:
+            return [], 200, "challenge_page"
+        hits = payload["result"]["hits"].get("hit", [])
+        seen = {}
+        for hit in hits[:6]:
+            info = hit["info"]
+            if compact(str(info["title"])) != compact(title):
+                continue
+            if year and info.get("year") and abs(int(info["year"]) - year) > 1:
+                continue
+            urls = info.get("ee") or []
+            for url in (urls if isinstance(urls, list) else [urls]):
+                if isinstance(url, str) and (u := resolve_authorized_open_pdf_url(url)):
+                    seen[u] = (u, infer_stage_from_url(u), "bibliographic_title_match")
+            for u, stage, note in map_doi_to_authorized_open_urls(info.get("doi")):
+                seen[u] = (u, stage, note)
+        return list(seen.values())[:3], 200, f"authorized_matches={len(seen)}"
+    except Exception as exc:
+        return [], None, type(exc).__name__

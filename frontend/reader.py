@@ -12,6 +12,11 @@ def relative(path, output):
     return quote(os.path.relpath(path, output.parent), safe="/.-_")
 
 
+SNAPSHOT_FILES = ("report.html", "report.pdf", "input.json", "events.json", "selection.json",
+                  "coverage.json", "evidence_table.csv", "evidence.json", "manifest.json",
+                  "exploration.json", "acquisition.json", "impact.json", "ecosystem.json")
+
+
 def enrich(result, output):
     raw = read(SNAP / "evidence.json")
     inputs = read(SNAP / "input.json")["contract"]
@@ -27,9 +32,8 @@ def enrich(result, output):
         "events": [pick(e, "sequence", "edge_id", "source", "action", "reason", "cost",
                         "result_ids", "stop_reason", "gap", "judgment_delta") for e in events],
         "authors": {TARGETS[w["work_id"]]: w["authors"] for w in raw["works"] if w["work_id"] in TARGETS},
-        "files": {name: relative(SNAP / name, output) for name in (
-            "report.html", "report.pdf", "input.json", "events.json", "selection.json", "coverage.json",
-            "evidence_table.csv", "evidence.json", "manifest.json") if (SNAP / name).is_file()},
+        "files": {name: relative(SNAP / name, output) for name in SNAPSHOT_FILES
+                  if (SNAP / name).is_file()},
     }
     for e in raw["evidence"]:
         result["evidence"][e["evidence_id"]].update(pick(e, "work_id", "locator", "content_sha256"))

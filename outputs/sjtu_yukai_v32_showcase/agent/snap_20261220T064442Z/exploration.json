@@ -1,0 +1,3729 @@
+{
+  "schema_version": 1,
+  "cohort": "exploratory",
+  "included_in_metrics": false,
+  "cap_per_target": 3,
+  "decisions": [
+    {
+      "target_id": "W4412945617",
+      "reserve_size": 77,
+      "reference_signals": 0,
+      "queued": 3,
+      "stop": "depth_cap"
+    },
+    {
+      "target_id": "W2115101920",
+      "reserve_size": 72,
+      "reference_signals": 0,
+      "queued": 3,
+      "stop": "depth_cap"
+    },
+    {
+      "target_id": "W3175488485",
+      "reserve_size": 77,
+      "reference_signals": 0,
+      "queued": 3,
+      "stop": "depth_cap"
+    }
+  ],
+  "leads": [],
+  "results": [
+    {
+      "target_id": "W4412945617",
+      "citing_work_id": "W4405355498",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W4405355498",
+        "source_ids": {
+          "openalex": "W4405355498",
+          "doi": "10.48550/arxiv.2412.09596",
+          "source_url": "https://openalex.org/W4405355498",
+          "arxiv": "2412.09596"
+        },
+        "title": "InternLM-XComposer2.5-OmniLive: A Comprehensive Multimodal System for Long-term Streaming Video and Audio Interactions",
+        "authors": [
+          "Pan Zhang",
+          "Xiaoyi Dong",
+          "Yuhang Cao",
+          "Yuhang Zang",
+          "Rui Qian",
+          "Xilin Wei",
+          "Lin Chen",
+          "Yifei Li",
+          "Junbo Niu",
+          "Shuangrui Ding",
+          "Qipeng Guo",
+          "Haodong Duan",
+          "Xin Chen",
+          "Han Lv",
+          "Zheng Nie",
+          "Min Zhang",
+          "Bin Wang",
+          "Wenwei Zhang",
+          "Xinyue Zhang",
+          "Jiaye Ge",
+          "Wei Li",
+          "Jingwen Li",
+          "Zhongying Tu",
+          "Conghui He",
+          "Xingcheng Zhang",
+          "Chen, Kai",
+          "Yu Qiao",
+          "Dahua Lin",
+          "Jiaqi Wang"
+        ],
+        "year": 2024,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W4412945617<-W4405355498",
+        "target_work_id": "W4412945617",
+        "citing_work_id": "W4405355498",
+        "version_ids": [
+          "arXiv:2412.09596v1"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "post_preprint_only",
+        "overlap": "no_overlap_found",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 29,
+          "checked_non_target_author_slots": 29,
+          "candidate_matched_count": 0,
+          "pdf_byline_located_count": 28,
+          "verified_identity_count": 0,
+          "verified_honor_count": 0,
+          "homonym_or_affiliation_ambiguities": [],
+          "verified_sources_and_dates": [],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable.",
+            "1 metadata author(s) were not matched verbatim on PDF page 1."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "arXiv:2412.09596v1",
+        "work_id": "W4405355498",
+        "version_label": "arXiv:2412.09596v1",
+        "date_range": {
+          "date_from": "2024-12-12",
+          "date_to": "2024-12-12",
+          "date_basis": "submission_history"
+        },
+        "publication_stage": "preprint",
+        "source_url": "https://arxiv.org/pdf/2412.09596",
+        "snapshot_ref": "snap:W4405355498:arXiv:2412.09596v1"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W4412945617<-W4405355498:arXiv:2412.09596v1",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W4405355498",
+          "version_id": "arXiv:2412.09596v1",
+          "source_url": "https://arxiv.org/pdf/2412.09596",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=submission_history"
+          },
+          "quote": "version=arXiv:2412.09596v1 date_range=2024-12-12..2024-12-12 basis=submission_history",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2024-12-12",
+            "date_to": "2024-12-12",
+            "date_basis": "submission_history"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W4412945617<-W4405355498:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W4405355498",
+          "version_id": "arXiv:2412.09596v1",
+          "source_url": "https://arxiv.org/pdf/2412.09596",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 10,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 4270,
+            "char_end": 4489,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "bd06be697ff0d2570547ab9814caafd45d201d2de81a38597e2378dfc394418b",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "[20] Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. arXiv preprint arXiv:2410.06885, 2024. 6",
+          "content_sha256": "58c3b5ae883dd77d8e7f15c9276ea6b4f9e7dc29e4bf0f73ad091bcf9da67178",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W4412945617<-W4405355498:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W4405355498",
+          "version_id": "arXiv:2412.09596v1",
+          "source_url": "https://arxiv.org/pdf/2412.09596",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 6,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2764,
+            "char_end": 2909,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "712fc47d78f0a1d6402e51bd57e8cc3c0ff64dc892b14564d4730df3b13f7c22",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "An additional TTS thread (e.g., F5-TTS [20], MeloTTS [154]) will convert the text from the TTS Todo Queue into audio and send it to the frontend.",
+          "content_sha256": "58c3b5ae883dd77d8e7f15c9276ea6b4f9e7dc29e4bf0f73ad091bcf9da67178",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:lim:edge:W4412945617<-W4405355498:1:l1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W4405355498",
+          "version_id": "arXiv:2412.09596v1",
+          "source_url": "https://arxiv.org/pdf/2412.09596",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 6,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2764,
+            "char_end": 2909,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "712fc47d78f0a1d6402e51bd57e8cc3c0ff64dc892b14564d4730df3b13f7c22",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "An additional TTS thread (e.g., F5-TTS [20], MeloTTS [154]) will convert the text from the TTS Todo Queue into audio and send it to the frontend.",
+          "content_sha256": "58c3b5ae883dd77d8e7f15c9276ea6b4f9e7dc29e4bf0f73ad091bcf9da67178",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W4412945617<-W4405355498:1",
+          "sequence": 1,
+          "edge_id": "edge:W4412945617<-W4405355498",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_20"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4405355498:2",
+          "sequence": 2,
+          "edge_id": "edge:W4412945617<-W4405355498",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 19001,
+            "completion_tokens": 48,
+            "cached_tokens": 0,
+            "elapsed_ms": 2930
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "e4a344056e81b088d536ec9a9f86b9bb6568d82f"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4405355498:3",
+          "sequence": 3,
+          "edge_id": "edge:W4412945617<-W4405355498",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=2 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 20486,
+            "completion_tokens": 141,
+            "cached_tokens": 0,
+            "elapsed_ms": 4814
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "6d75bccb70b556006015f2dfab70c2fdc9c2672d"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4405355498:4",
+          "sequence": 4,
+          "edge_id": "edge:W4412945617<-W4405355498",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=3 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 22207,
+            "completion_tokens": 578,
+            "cached_tokens": 20384,
+            "elapsed_ms": 29047
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "2b80d3fea879ca72f706d0823d29ba6f9af4b880"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W4412945617<-W4405355498:1",
+          "edge_id": "edge:W4412945617<-W4405355498",
+          "contribution_id": "contrib:W4412945617:1",
+          "subject": "InternLM-XComposer2.5-OmniLive: A Comprehensive Multimodal System for Long-term Streaming Video and Audio Interactions",
+          "action": "mention",
+          "object": "F5-TTS (text-to-speech model)",
+          "scope": "Section 3.4 System Pipeline, TTS thread component of the Backend Server",
+          "sentiment": "neutral",
+          "sentiment_target": null,
+          "text": "该论文在描述 IXC2.5-OL 系统管线的 Backend Server 部分时，将 F5-TTS 与 MeloTTS 一同以\"e.g.\"（例如）的方式列举为可执行 TTS 线程的候选模型，用于将 TTS Todo Queue 中的文本转换为音频并发送至前端。这属于非承诺性的举例提及，并未明确声明 F5-TTS 是系统实际采用的 TTS 组件，也未对其进行任何实验评估或性能对比。",
+          "support_sets": [
+            [
+              "ev:contrib:W4412945617:1",
+              "ev:date:edge:W4412945617<-W4405355498:arXiv:2412.09596v1",
+              "ev:ref:edge:W4412945617<-W4405355498:1",
+              "ev:body:edge:W4412945617<-W4405355498:1:q1"
+            ]
+          ],
+          "limiting_evidence_ids": [
+            "ev:lim:edge:W4412945617<-W4405355498:1:l1"
+          ],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W4412945617<-W4405355498:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 1 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W4412945617<-W4405355498:1",
+                "ev:body:edge:W4412945617<-W4405355498:1:q1"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W4412945617<-W4405355498:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W4412945617:1",
+                "ev:date:edge:W4412945617<-W4405355498:arXiv:2412.09596v1",
+                "ev:ref:edge:W4412945617<-W4405355498:1",
+                "ev:body:edge:W4412945617<-W4405355498:1:q1"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "F5-TTS (text-to-speech model)",
+            "operation": "mention",
+            "purpose": "module_or_inference",
+            "modification": "not_applicable",
+            "evaluation": null,
+            "scope": "Section 3.4 System Pipeline, TTS thread component of the Backend Server",
+            "evidence_ids": [
+              "ev:body:edge:W4412945617<-W4405355498:1:q1"
+            ],
+            "limiting_evidence_ids": [
+              "ev:lim:edge:W4412945617<-W4405355498:1:l1"
+            ]
+          }
+        }
+      ],
+      "attributions": [],
+      "stop": "submitted_grounded_findings"
+    },
+    {
+      "target_id": "W2115101920",
+      "citing_work_id": "W2798434138",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W2798434138",
+        "source_ids": {
+          "openalex": "W2798434138",
+          "doi": "10.18653/v1/p18-2069",
+          "source_url": "https://openalex.org/W2798434138",
+          "arxiv": "1807.06517"
+        },
+        "title": "Large-Scale Multi-Domain Belief Tracking with Knowledge Sharing",
+        "authors": [
+          "Osman Ramadan",
+          "Paweł Budzianowski",
+          "Milica Gašić"
+        ],
+        "year": 2018,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W2115101920<-W2798434138",
+        "target_work_id": "W2115101920",
+        "citing_work_id": "W2798434138",
+        "version_ids": [
+          "ver:W2798434138:2018"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "strict_post_publication",
+        "overlap": "coauthor_overlap",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 3,
+          "checked_non_target_author_slots": 3,
+          "candidate_matched_count": 0,
+          "pdf_byline_located_count": 3,
+          "verified_identity_count": 0,
+          "verified_honor_count": 0,
+          "homonym_or_affiliation_ambiguities": [],
+          "verified_sources_and_dates": [],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "ver:W2798434138:2018",
+        "work_id": "W2798434138",
+        "version_label": "published:2018",
+        "date_range": {
+          "date_from": "2018-07-15",
+          "date_to": "2018-07-20",
+          "date_basis": "proceedings_month"
+        },
+        "publication_stage": "published",
+        "source_url": "https://aclanthology.org/P18-2069.pdf",
+        "snapshot_ref": "snap:W2798434138:ver:W2798434138:2018"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W2115101920<-W2798434138:ver:W2798434138:2018",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W2798434138",
+          "version_id": "ver:W2798434138:2018",
+          "source_url": "https://aclanthology.org/P18-2069.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=proceedings_month"
+          },
+          "quote": "version=ver:W2798434138:2018 date_range=2018-07-15..2018-07-20 basis=proceedings_month",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2018-07-15",
+            "date_to": "2018-07-20",
+            "date_basis": "proceedings_month"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W2115101920<-W2798434138:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W2798434138",
+          "version_id": "ver:W2798434138:2018",
+          "source_url": "https://aclanthology.org/P18-2069.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 6,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 3651,
+            "char_end": 3910,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "1f2db22395e45b342f7e029e28c15cf9f0c8e3a7b3297d4cab042039355487be",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Steve Young, Milica Ga ˇsi´c, Simon Keizer, Franc ¸ois Mairesse, Jost Schatzmann, Blaise Thomson, and Kai Yu. 2010. The hidden information state model: A practical framework for pomdp-based spoken dialogue management. Computer Speech & Language 24(2):150–174.",
+          "content_sha256": "f13c28f6b4ee10dae095176d9cc4b894a7da6c63432592551bab00b2960e78c5",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W2115101920<-W2798434138:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W2798434138",
+          "version_id": "ver:W2798434138:2018",
+          "source_url": "https://aclanthology.org/P18-2069.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 1,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 1577,
+            "char_end": 1795,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "7d52d52bf9d59782e53daaf7c2a9a9aaf8619de779fbb728031087e1bbd3a275",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "In order for the SDS to infer the user goals/intentions during the conversation, its Belief Tracking (BT) component maintains a distribution of states, called a belief state, across dialogue turns (Young et al., 2010).",
+          "content_sha256": "f13c28f6b4ee10dae095176d9cc4b894a7da6c63432592551bab00b2960e78c5",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W2115101920<-W2798434138:1:q2",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W2798434138",
+          "version_id": "ver:W2798434138:2018",
+          "source_url": "https://aclanthology.org/P18-2069.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 2,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 771,
+            "char_end": 952,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "614a31e44afef6c80d9978cd20ac27fe2fc09b1beacb6ab795667719db709501",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "The BT then passes these states to the Policy Optimization unit as full probability distributions to take actions. This allows robustness to noisy environments (Young et al., 2010).",
+          "content_sha256": "f13c28f6b4ee10dae095176d9cc4b894a7da6c63432592551bab00b2960e78c5",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W2115101920<-W2798434138:1",
+          "sequence": 1,
+          "edge_id": "edge:W2115101920<-W2798434138",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_p6_017"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W2115101920<-W2798434138:2",
+          "sequence": 2,
+          "edge_id": "edge:W2115101920<-W2798434138",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 9372,
+            "completion_tokens": 59,
+            "cached_tokens": 0,
+            "elapsed_ms": 2397
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "a9cffdc2eec25555ce45dd86f1ae1e19dce8402d"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W2115101920<-W2798434138:3",
+          "sequence": 3,
+          "edge_id": "edge:W2115101920<-W2798434138",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=2 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 11231,
+            "completion_tokens": 90,
+            "cached_tokens": 0,
+            "elapsed_ms": 12984
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "a311564e5d4710e52191df45042c2148637cc97c"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W2115101920<-W2798434138:4",
+          "sequence": 4,
+          "edge_id": "edge:W2115101920<-W2798434138",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=3 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 13077,
+            "completion_tokens": 422,
+            "cached_tokens": 9408,
+            "elapsed_ms": 29573
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "a7b82b4c669aeec34e077eb5d0c1a23ea2b737be"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W2115101920<-W2798434138:1",
+          "edge_id": "edge:W2115101920<-W2798434138",
+          "contribution_id": "contrib:W2115101920:1",
+          "subject": "Large-Scale Multi-Domain Belief Tracking with Knowledge Sharing",
+          "action": "background",
+          "object": "The Hidden Information State (HIS) model / belief state concept for POMDP-based spoken dialogue management (Young et al., 2010)",
+          "scope": "Section 1 (Introduction) and Section 2 (Background) — conceptual framing of belief tracking in spoken dialogue systems",
+          "sentiment": "neutral",
+          "sentiment_target": null,
+          "text": "该论文（Large-Scale Multi-Domain Belief Tracking with Knowledge Sharing）在引言和背景部分引用 Young et al. (2010) 的 Hidden Information State 模型，作为对话系统中 Belief Tracking 组件维护 belief state 分布的概念来源，并引用其说明将完整概率分布传递给策略优化单元可在噪声环境中提供鲁棒性。该论文未运行、修改或实验对比 The Hidden Information State (HIS) model / belief state concept for POMDP-based spoken dialogue management (Young et al., 2010) 的方法，仅将其作为背景文献引用。",
+          "support_sets": [
+            [
+              "ev:contrib:W2115101920:1",
+              "ev:date:edge:W2115101920<-W2798434138:ver:W2798434138:2018",
+              "ev:ref:edge:W2115101920<-W2798434138:1",
+              "ev:body:edge:W2115101920<-W2798434138:1:q1",
+              "ev:body:edge:W2115101920<-W2798434138:1:q2"
+            ]
+          ],
+          "limiting_evidence_ids": [],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W2115101920<-W2798434138:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 2 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W2115101920<-W2798434138:1",
+                "ev:body:edge:W2115101920<-W2798434138:1:q1",
+                "ev:body:edge:W2115101920<-W2798434138:1:q2"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W2115101920<-W2798434138:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W2115101920:1",
+                "ev:date:edge:W2115101920<-W2798434138:ver:W2798434138:2018",
+                "ev:ref:edge:W2115101920<-W2798434138:1",
+                "ev:body:edge:W2115101920<-W2798434138:1:q1",
+                "ev:body:edge:W2115101920<-W2798434138:1:q2"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "The Hidden Information State (HIS) model / belief state concept for POMDP-based spoken dialogue management (Young et al., 2010)",
+            "operation": "discuss",
+            "purpose": "literature_context",
+            "modification": "not_applicable",
+            "evaluation": null,
+            "scope": "Section 1 (Introduction) and Section 2 (Background) — conceptual framing of belief tracking in spoken dialogue systems",
+            "evidence_ids": [
+              "ev:body:edge:W2115101920<-W2798434138:1:q1",
+              "ev:body:edge:W2115101920<-W2798434138:1:q2"
+            ],
+            "limiting_evidence_ids": []
+          }
+        }
+      ],
+      "attributions": [],
+      "stop": "submitted_grounded_findings"
+    },
+    {
+      "target_id": "W3175488485",
+      "citing_work_id": "W7139106599",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W7139106599",
+        "source_ids": {
+          "openalex": "W7139106599",
+          "doi": "10.1609/aaai.v40i40.40672",
+          "source_url": "https://openalex.org/W7139106599",
+          "arxiv": "2511.17190"
+        },
+        "title": "AutoLink: Autonomous Schema Exploration and Expansion for Scalable Schema Linking in Text-to-SQL at Scale",
+        "authors": [
+          "Zhongyu Wang",
+          "Yuanlei Zheng",
+          "Zhe Cao",
+          "Xiaojin Zhang",
+          "Zhongyu Wei",
+          "Pei Fu",
+          "Zhenbo Luo",
+          "Wei Chen",
+          "Xiang Bai"
+        ],
+        "year": 2026,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W3175488485<-W7139106599",
+        "target_work_id": "W3175488485",
+        "citing_work_id": "W7139106599",
+        "version_ids": [
+          "arXiv:2511.17190v1"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "strict_post_publication",
+        "overlap": "no_overlap_found",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 9,
+          "checked_non_target_author_slots": 9,
+          "candidate_matched_count": 0,
+          "pdf_byline_located_count": 7,
+          "verified_identity_count": 0,
+          "verified_honor_count": 0,
+          "homonym_or_affiliation_ambiguities": [],
+          "verified_sources_and_dates": [],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable.",
+            "2 metadata author(s) were not matched verbatim on PDF page 1."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "arXiv:2511.17190v1",
+        "work_id": "W7139106599",
+        "version_label": "arXiv:2511.17190v1",
+        "date_range": {
+          "date_from": "2025-11-21",
+          "date_to": "2025-11-21",
+          "date_basis": "submission_history"
+        },
+        "publication_stage": "preprint",
+        "source_url": "https://arxiv.org/pdf/2511.17190",
+        "snapshot_ref": "snap:W7139106599:arXiv:2511.17190v1"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W3175488485<-W7139106599:arXiv:2511.17190v1",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W7139106599",
+          "version_id": "arXiv:2511.17190v1",
+          "source_url": "https://arxiv.org/pdf/2511.17190",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=submission_history"
+          },
+          "quote": "version=arXiv:2511.17190v1 date_range=2025-11-21..2025-11-21 basis=submission_history",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2025-11-21",
+            "date_to": "2025-11-21",
+            "date_basis": "submission_history"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W3175488485<-W7139106599:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W7139106599",
+          "version_id": "arXiv:2511.17190v1",
+          "source_url": "https://arxiv.org/pdf/2511.17190",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 8,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 995,
+            "char_end": 1451,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "fe3e2368bfc0e3328d981ffcd88821f308387828497912c9dc945b894ed324f2",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Cao, R.; Chen, L.; Chen, Z.; Zhao, Y .; Zhu, S.; and Yu, K. 2021. LGESQL: Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations. In Zong, C.; Xia, F.; Li, W.; and Navigli, R., eds.,Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), 2541– 2555. Online: Association for Computational Linguistics.",
+          "content_sha256": "58a895be159da377b8ad99994f110b78790623e2a0da0349f8a4e496c080814b",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W3175488485<-W7139106599:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W7139106599",
+          "version_id": "arXiv:2511.17190v1",
+          "source_url": "https://arxiv.org/pdf/2511.17190",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 2,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2248,
+            "char_end": 2481,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "f821fd58452c8a2cf149fd49adaf3c87d89333df8bd9340c8117797d1e0b245e",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "(iii) graph-based approaches—RAT-SQL (Wang et al. 2020), LGESQL (Cao et al. 2021), SADGA (Cai et al. 2021), S 2SQL (Hui et al. 2022), ISESL-SQL (Liu et al. 2022), ShadowGNN (Chen et al. 2021), SchemaGraph-SQL (Safdarian et al. 2025).",
+          "content_sha256": "58a895be159da377b8ad99994f110b78790623e2a0da0349f8a4e496c080814b",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W3175488485<-W7139106599:1",
+          "sequence": 1,
+          "edge_id": "edge:W3175488485<-W7139106599",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_p8_003"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W3175488485<-W7139106599:2",
+          "sequence": 2,
+          "edge_id": "edge:W3175488485<-W7139106599",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 15628,
+            "completion_tokens": 55,
+            "cached_tokens": 0,
+            "elapsed_ms": 3121
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "15f3796bab6e08264fd8214f864060d538821ed9"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W3175488485<-W7139106599:3",
+          "sequence": 3,
+          "edge_id": "edge:W3175488485<-W7139106599",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=2 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 18149,
+            "completion_tokens": 499,
+            "cached_tokens": 15680,
+            "elapsed_ms": 8862
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "18a01c384bd98b3e3aad3fd84a8cbe053d2c94f1"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W3175488485<-W7139106599:1",
+          "edge_id": "edge:W3175488485<-W7139106599",
+          "contribution_id": "contrib:W3175488485:1",
+          "subject": "AutoLink: Autonomous Schema Exploration and Expansion for Scalable Schema Linking in Text-to-SQL at Scale",
+          "action": "background",
+          "object": "LGESQL (Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations)",
+          "scope": "Related Work section, taxonomy of database-level schema linking methods (graph-based approaches)",
+          "sentiment": "neutral",
+          "sentiment_target": null,
+          "text": "该论文（AutoLink）在相关工作部分将 LGESQL（Cao et al., 2021）与 RAT-SQL、SADGA、S²SQL、ISESL-SQL、ShadowGNN、SchemaGraphSQL 等一同列举为数据库级 schema linking 中基于图建模（graph-based）方法的代表工作，仅作为文献背景分类提及，未对其进行实验对比、复现或方法上的扩展。",
+          "support_sets": [
+            [
+              "ev:contrib:W3175488485:1",
+              "ev:date:edge:W3175488485<-W7139106599:arXiv:2511.17190v1",
+              "ev:ref:edge:W3175488485<-W7139106599:1",
+              "ev:body:edge:W3175488485<-W7139106599:1:q1"
+            ]
+          ],
+          "limiting_evidence_ids": [],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W3175488485<-W7139106599:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 1 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W3175488485<-W7139106599:1",
+                "ev:body:edge:W3175488485<-W7139106599:1:q1"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W3175488485<-W7139106599:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W3175488485:1",
+                "ev:date:edge:W3175488485<-W7139106599:arXiv:2511.17190v1",
+                "ev:ref:edge:W3175488485<-W7139106599:1",
+                "ev:body:edge:W3175488485<-W7139106599:1:q1"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "LGESQL (Line Graph Enhanced Text-to-SQL Model with Mixed Local and Non-Local Relations)",
+            "operation": "discuss",
+            "purpose": "literature_context",
+            "modification": "not_applicable",
+            "evaluation": null,
+            "scope": "Related Work section, taxonomy of database-level schema linking methods (graph-based approaches)",
+            "evidence_ids": [
+              "ev:body:edge:W3175488485<-W7139106599:1:q1"
+            ],
+            "limiting_evidence_ids": []
+          }
+        }
+      ],
+      "attributions": [],
+      "stop": "submitted_grounded_findings"
+    },
+    {
+      "target_id": "W4412945617",
+      "citing_work_id": "W4412944803",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W4412944803",
+        "source_ids": {
+          "openalex": "W4412944803",
+          "doi": "10.18653/v1/2025.acl-long.1150",
+          "source_url": "https://openalex.org/W4412944803",
+          "arxiv": "2503.20290"
+        },
+        "title": "QualiSpeech: A Speech Quality Assessment Dataset with Natural Language Reasoning and Descriptions",
+        "authors": [
+          "Siyin Wang",
+          "Wenyi Yu",
+          "Xianzhao Chen",
+          "Xiaohai Tian",
+          "Jun Zhang",
+          "Lu Lu",
+          "Yu Tsao",
+          "Junichi Yamagishi",
+          "Yuxuan Wang",
+          "Chao Zhang"
+        ],
+        "year": 2025,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W4412945617<-W4412944803",
+        "target_work_id": "W4412945617",
+        "citing_work_id": "W4412944803",
+        "version_ids": [
+          "ver:W4412944803:2025"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "post_preprint_only",
+        "overlap": "no_overlap_found",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 10,
+          "checked_non_target_author_slots": 10,
+          "candidate_matched_count": 1,
+          "pdf_byline_located_count": 10,
+          "verified_identity_count": 0,
+          "verified_honor_count": 0,
+          "homonym_or_affiliation_ambiguities": [
+            {
+              "author_name": "Junichi Yamagishi",
+              "reason": "candidate_lead_only_missing_verified_official_quote",
+              "candidate_honors": [
+                "ISCA Fellow"
+              ],
+              "expected_affiliations": [
+                "national institute of informatics",
+                "nii",
+                "edinburgh"
+              ],
+              "source_locator": "Unverified candidate lead: not confirmed in official ISCA Fellow roster during 2026-12-18 audit; never auto-published"
+            }
+          ],
+          "verified_sources_and_dates": [],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "ver:W4412944803:2025",
+        "work_id": "W4412944803",
+        "version_label": "published:2025",
+        "date_range": {
+          "date_from": "2025-07-27",
+          "date_to": "2025-08-01",
+          "date_basis": "proceedings_month"
+        },
+        "publication_stage": "published",
+        "source_url": "https://aclanthology.org/2025.acl-long.1150.pdf",
+        "snapshot_ref": "snap:W4412944803:ver:W4412944803:2025"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W4412945617<-W4412944803:ver:W4412944803:2025",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W4412944803",
+          "version_id": "ver:W4412944803:2025",
+          "source_url": "https://aclanthology.org/2025.acl-long.1150.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=proceedings_month"
+          },
+          "quote": "version=ver:W4412944803:2025 date_range=2025-07-27..2025-08-01 basis=proceedings_month",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2025-07-27",
+            "date_to": "2025-08-01",
+            "date_basis": "proceedings_month"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W4412945617<-W4412944803:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W4412944803",
+          "version_id": "ver:W4412944803:2025",
+          "source_url": "https://aclanthology.org/2025.acl-long.1150.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 9,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2579,
+            "char_end": 2792,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "1e4fdfdb0fa6f7a72f80bb4c755a281e50a1147951c8f45b07f44b25e76065ed",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. 2024a. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. arXiv preprint arXiv:2410.06885.",
+          "content_sha256": "358af58b5448ae59ba01c79f4afbc7adb4dba17d4bad0a21ba023f2e539ca3bb",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W4412945617<-W4412944803:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W4412944803",
+          "version_id": "ver:W4412944803:2025",
+          "source_url": "https://aclanthology.org/2025.acl-long.1150.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 4,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2101,
+            "char_end": 2206,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "55748ad37c07740b56dc2e57070ee2f0cc89aab32a95059d86c622536adce0fa",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Each TTS model generated 72 samples, distributed as 60 for training, 6 for validation, and 6 for testing.",
+          "content_sha256": "358af58b5448ae59ba01c79f4afbc7adb4dba17d4bad0a21ba023f2e539ca3bb",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W4412945617<-W4412944803:1:q2",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W4412944803",
+          "version_id": "ver:W4412944803:2025",
+          "source_url": "https://aclanthology.org/2025.acl-long.1150.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 9,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2579,
+            "char_end": 2792,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "1e4fdfdb0fa6f7a72f80bb4c755a281e50a1147951c8f45b07f44b25e76065ed",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. 2024a. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. arXiv preprint arXiv:2410.06885.",
+          "content_sha256": "358af58b5448ae59ba01c79f4afbc7adb4dba17d4bad0a21ba023f2e539ca3bb",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W4412945617<-W4412944803:1",
+          "sequence": 1,
+          "edge_id": "edge:W4412945617<-W4412944803",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_p9_003"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4412944803:2",
+          "sequence": 2,
+          "edge_id": "edge:W4412945617<-W4412944803",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 23499,
+            "completion_tokens": 58,
+            "cached_tokens": 0,
+            "elapsed_ms": 4090
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "9d5eca6fe8b02fa2b97a9969dd2d324b39c617c3"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4412944803:3",
+          "sequence": 3,
+          "edge_id": "edge:W4412945617<-W4412944803",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=2 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 25214,
+            "completion_tokens": 131,
+            "cached_tokens": 0,
+            "elapsed_ms": 5069
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "73dc6f3184f218ab7a0d364014aca3c00b01c6c2"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4412944803:4",
+          "sequence": 4,
+          "edge_id": "edge:W4412945617<-W4412944803",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=3 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 28144,
+            "completion_tokens": 770,
+            "cached_tokens": 25088,
+            "elapsed_ms": 15274
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "6bd10866dbb27d4bcd3c71a97ca4c154cb7c605e"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4412944803:5",
+          "sequence": 5,
+          "edge_id": "edge:W4412945617<-W4412944803",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=4 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 29019,
+            "completion_tokens": 520,
+            "cached_tokens": 3136,
+            "elapsed_ms": 11664
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "581d03df1d0555b7f0b47467d1c83681dad0a4fa"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4412944803:6",
+          "sequence": 6,
+          "edge_id": "edge:W4412945617<-W4412944803",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "l4_falsification",
+          "reason": "claim=claim:edge:W4412945617<-W4412944803:1 verdict=SUPPORTED approved=True gate=l4_evaluation_confirmed_none",
+          "result_ids": [
+            "claim:edge:W4412945617<-W4412944803:1"
+          ],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 4848,
+            "completion_tokens": 243,
+            "elapsed_ms": 23558
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "2991a76d762a98851c98334af1f8630bc9f4feed"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W4412945617<-W4412944803:1",
+          "edge_id": "edge:W4412945617<-W4412944803",
+          "contribution_id": "contrib:W4412945617:1",
+          "subject": "QualiSpeech: A Speech Quality Assessment Dataset with Natural Language Reasoning and Descriptions",
+          "action": "reuse_resource",
+          "object": "F5-TTS (Chen et al., 2024a) as a TTS synthesis system",
+          "scope": "Section 3.1.1 Data collection — synthetic speech generation for the QualiSpeech dataset",
+          "sentiment": "neutral",
+          "sentiment_target": null,
+          "text": "该论文（QualiSpeech）在构建数据集时，将 F5-TTS（Chen et al., 2024a）作为 10 个近期开源 TTS 模型之一，用于合成语音样本以补充 BVCC 数据集所缺乏的较新 TTS 系统数据；每个 TTS 模型生成 72 条样本（60 训练、6 验证、6 测试）。F5-TTS 仅作为数据生成来源被使用，未被修改、扩展或作为实验基线对比。",
+          "support_sets": [
+            [
+              "ev:contrib:W4412945617:1",
+              "ev:date:edge:W4412945617<-W4412944803:ver:W4412944803:2025",
+              "ev:ref:edge:W4412945617<-W4412944803:1",
+              "ev:body:edge:W4412945617<-W4412944803:1:q1",
+              "ev:body:edge:W4412945617<-W4412944803:1:q2"
+            ]
+          ],
+          "limiting_evidence_ids": [],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W4412945617<-W4412944803:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 2 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W4412945617<-W4412944803:1",
+                "ev:body:edge:W4412945617<-W4412944803:1:q1",
+                "ev:body:edge:W4412945617<-W4412944803:1:q2"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W4412945617<-W4412944803:1",
+              "layer": "L4_semantic",
+              "check_name": "debiased_l4_verifier",
+              "verdict": "SUPPORTED",
+              "reason": "The cited evidence on Page 4 explicitly describes the data collection process for the QualiSpeech dataset, stating that 'Each TTS model generated 72 samples' for training, validation, and testing. The reference list on Page 9 identifies F5-TTS (Chen et al., 2024a) as one of the TTS models used. The context indicates that synthetic speech was generated by multiple TTS systems (including F5-TTS) to create the dataset, which aligns with the objective role of using F5-TTS for dataset generation. The attribution is specific to Chen et al. (2024a) via the bound marker, and the operation is 'use' for the purpose of 'dataset_generation' in Section 3.1.1.",
+              "evidence_ids": [
+                "ev:body:edge:W4412945617<-W4412944803:1:q1",
+                "ev:body:edge:W4412945617<-W4412944803:1:q2"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": "none",
+              "gate_action": "l4_evaluation_confirmed_none"
+            },
+            {
+              "target_object_id": "claim:edge:W4412945617<-W4412944803:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W4412945617:1",
+                "ev:date:edge:W4412945617<-W4412944803:ver:W4412944803:2025",
+                "ev:ref:edge:W4412945617<-W4412944803:1",
+                "ev:body:edge:W4412945617<-W4412944803:1:q1",
+                "ev:body:edge:W4412945617<-W4412944803:1:q2"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "F5-TTS (Chen et al., 2024a) as a TTS synthesis system",
+            "operation": "use",
+            "purpose": "dataset_generation",
+            "modification": "none",
+            "evaluation": null,
+            "scope": "Section 3.1.1 Data collection — synthetic speech generation for the QualiSpeech dataset",
+            "evidence_ids": [
+              "ev:body:edge:W4412945617<-W4412944803:1:q1",
+              "ev:body:edge:W4412945617<-W4412944803:1:q2"
+            ],
+            "limiting_evidence_ids": []
+          }
+        }
+      ],
+      "attributions": [],
+      "stop": "submitted_grounded_findings"
+    },
+    {
+      "target_id": "W2115101920",
+      "citing_work_id": "W2251355666",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W2251355666",
+        "source_ids": {
+          "openalex": "W2251355666",
+          "doi": "10.18653/v1/w14-4339",
+          "source_url": "https://openalex.org/W2251355666"
+        },
+        "title": "Web-style ranking and SLU combination for dialog state tracking",
+        "authors": [
+          "Jason D. Williams"
+        ],
+        "year": 2014,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W2115101920<-W2251355666",
+        "target_work_id": "W2115101920",
+        "citing_work_id": "W2251355666",
+        "version_ids": [
+          "ver:W2251355666:2014"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "strict_post_publication",
+        "overlap": "no_overlap_found",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 1,
+          "checked_non_target_author_slots": 1,
+          "candidate_matched_count": 1,
+          "pdf_byline_located_count": 1,
+          "verified_identity_count": 0,
+          "verified_honor_count": 0,
+          "homonym_or_affiliation_ambiguities": [
+            {
+              "author_name": "Jason D. Williams",
+              "reason": "candidate_lead_only_missing_verified_official_quote",
+              "candidate_honors": [
+                "IEEE Fellow"
+              ],
+              "expected_affiliations": [
+                "at&t",
+                "microsoft",
+                "apple"
+              ],
+              "source_locator": "Held as candidate_lead_only: IEEE SPS 2023 Fellow page returned HTTP 403 during automated verbatim verification; never auto-published without direct verbatim quote"
+            }
+          ],
+          "verified_sources_and_dates": [],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "ver:W2251355666:2014",
+        "work_id": "W2251355666",
+        "version_label": "published:2014",
+        "date_range": {
+          "date_from": "2014-01-01",
+          "date_to": "2014-12-31",
+          "date_basis": "year_bound"
+        },
+        "publication_stage": "published",
+        "source_url": "https://aclanthology.org/W14-4339.pdf",
+        "snapshot_ref": "snap:W2251355666:ver:W2251355666:2014"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W2115101920<-W2251355666:ver:W2251355666:2014",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W2251355666",
+          "version_id": "ver:W2251355666:2014",
+          "source_url": "https://aclanthology.org/W14-4339.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=year_bound"
+          },
+          "quote": "version=ver:W2251355666:2014 date_range=2014-01-01..2014-12-31 basis=year_bound",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2014-01-01",
+            "date_to": "2014-12-31",
+            "date_basis": "year_bound"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W2115101920<-W2251355666:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W2251355666",
+          "version_id": "ver:W2251355666:2014",
+          "source_url": "https://aclanthology.org/W14-4339.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 9,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 3446,
+            "char_end": 3708,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "1e9b18f982523bf3ead87ac05f0b0d5200e4facde934ccaa151b2c272f991cfa",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Steve Young, Milica Ga ˇsi´c, Simon Keizer, Franc ¸ois Mairesse, Jost Schatzmann, Blaise Thomson, and Kai Yu. 2009. The hidden information state model: a practical framework for POMDP-based spoken dialogue management. Computer Speech and Language, 24(2):150–174.",
+          "content_sha256": "7a4155b454db98a0de33b1ecce0773f8174267736618ef199ba53aa06b2e774c",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W2115101920<-W2251355666:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W2251355666",
+          "version_id": "ver:W2251355666:2014",
+          "source_url": "https://aclanthology.org/W14-4339.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 1,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2145,
+            "char_end": 2479,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "3a723974f7cec6fb48cd64878138a86fbedd93a0d782b16bc90b331902597ecd",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "In contrast, statistical approaches compute a posterior distribution over many hypotheses for the dialog state, and in general these have been shown to be superior (Horvitz and Paek, 1999; Williams and Young, 2007; Young et al., 2009; Thomson and Young, 2010; Bohus and Rudnicky, 2006; Metallinou et al., 2013; Williams et al., 2013).",
+          "content_sha256": "7a4155b454db98a0de33b1ecce0773f8174267736618ef199ba53aa06b2e774c",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W2115101920<-W2251355666:1:q2",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W2251355666",
+          "version_id": "ver:W2251355666:2014",
+          "source_url": "https://aclanthology.org/W14-4339.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 2,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 1809,
+            "char_end": 2049,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "4c254d16cf93651d1cdc23982c3218410c2cca81f0b72573ec8836246a451eed",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Most early work cast dialog state tracking as a generative model in which hidden user goals generate observations in the form of SLU hypotheses (Horvitz and Paek, 1999; Williams and Young, 2007; Young et al., 2009; Thomson and Young, 2010).",
+          "content_sha256": "7a4155b454db98a0de33b1ecce0773f8174267736618ef199ba53aa06b2e774c",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W2115101920<-W2251355666:1",
+          "sequence": 1,
+          "edge_id": "edge:W2115101920<-W2251355666",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_p9_017"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W2115101920<-W2251355666:2",
+          "sequence": 2,
+          "edge_id": "edge:W2115101920<-W2251355666",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 14750,
+            "completion_tokens": 68,
+            "cached_tokens": 0,
+            "elapsed_ms": 3598
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "6132cbbf93a559e98cd525b8b416e424e04957af"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W2115101920<-W2251355666:3",
+          "sequence": 3,
+          "edge_id": "edge:W2115101920<-W2251355666",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=2 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 17627,
+            "completion_tokens": 958,
+            "cached_tokens": 14112,
+            "elapsed_ms": 24069
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "c262ddf426456366fb97760785bd36361e6226cd"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W2115101920<-W2251355666:1",
+          "edge_id": "edge:W2115101920<-W2251355666",
+          "contribution_id": "contrib:W2115101920:1",
+          "subject": "Web-style ranking and SLU combination for dialog state tracking",
+          "action": "background",
+          "object": "Hidden Information State (HIS) model / POMDP-based spoken dialogue management framework",
+          "scope": "Section 1 (Introduction) and Section 2 (Background) — general discussion of statistical dialog state tracking approaches",
+          "sentiment": "neutral",
+          "sentiment_target": null,
+          "text": "该论文（Web-style ranking and SLU combination for dialog state tracking）在引言和背景部分将 Young et al. (2009) 的 Hidden Information State 模型与 Horvitz and Paek (1999)、Williams and Young (2007)、Thomson and Young (2010) 等多篇文献并列引用，作为统计对话状态跟踪（计算对话状态后验分布）和早期生成式模型（隐用户目标生成 SLU 假设观测）的代表性工作，属于文献综述性质的背景引用。该论文自身方法（web-style ranking 和多 SLU 引擎）并未直接采用、修改或实验对比 HIS 模型。",
+          "support_sets": [
+            [
+              "ev:contrib:W2115101920:1",
+              "ev:date:edge:W2115101920<-W2251355666:ver:W2251355666:2014",
+              "ev:ref:edge:W2115101920<-W2251355666:1",
+              "ev:body:edge:W2115101920<-W2251355666:1:q1",
+              "ev:body:edge:W2115101920<-W2251355666:1:q2"
+            ]
+          ],
+          "limiting_evidence_ids": [],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W2115101920<-W2251355666:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 2 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W2115101920<-W2251355666:1",
+                "ev:body:edge:W2115101920<-W2251355666:1:q1",
+                "ev:body:edge:W2115101920<-W2251355666:1:q2"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W2115101920<-W2251355666:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W2115101920:1",
+                "ev:date:edge:W2115101920<-W2251355666:ver:W2251355666:2014",
+                "ev:ref:edge:W2115101920<-W2251355666:1",
+                "ev:body:edge:W2115101920<-W2251355666:1:q1",
+                "ev:body:edge:W2115101920<-W2251355666:1:q2"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "Hidden Information State (HIS) model / POMDP-based spoken dialogue management framework",
+            "operation": "discuss",
+            "purpose": "literature_context",
+            "modification": "not_applicable",
+            "evaluation": {
+              "polarity": "positive",
+              "target": "joint_cited_works",
+              "basis": "The phrase 'in general these have been shown to be superior' applies to the entire group of statistical approaches cited collectively (Horvitz and Paek, 1999; Williams and Young, 2007; Young et al., 2009; Thomson and Young, 2010; Bohus and Rudnicky, 2006; Metallinou et al., 2013; Williams et al., 2013), not specifically to Target X alone."
+            },
+            "scope": "Section 1 (Introduction) and Section 2 (Background) — general discussion of statistical dialog state tracking approaches",
+            "evidence_ids": [
+              "ev:body:edge:W2115101920<-W2251355666:1:q1",
+              "ev:body:edge:W2115101920<-W2251355666:1:q2"
+            ],
+            "limiting_evidence_ids": []
+          }
+        }
+      ],
+      "attributions": [],
+      "stop": "submitted_grounded_findings"
+    },
+    {
+      "target_id": "W3175488485",
+      "citing_work_id": "W7140105060",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W7140105060",
+        "source_ids": {
+          "openalex": "W7140105060",
+          "doi": "10.18653/v1/2026.findings-eacl.134",
+          "source_url": "https://openalex.org/W7140105060",
+          "arxiv": "2505.18363"
+        },
+        "title": "SchemaGraphSQL: Efficient Schema Linking with Pathfinding Graph Algorithms for Text-to-SQL on Large-Scale Databases",
+        "authors": [
+          "AmirHossein Safdarian",
+          "Milad Mohammadi",
+          "Ehsan Jahanbakhsh Bashirloo",
+          "Mona Shahamat Naderi",
+          "Heshaam Faili"
+        ],
+        "year": 2026,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W3175488485<-W7140105060",
+        "target_work_id": "W3175488485",
+        "citing_work_id": "W7140105060",
+        "version_ids": [
+          "ver:W7140105060:2026"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "strict_post_publication",
+        "overlap": "no_overlap_found",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 5,
+          "checked_non_target_author_slots": 5,
+          "candidate_matched_count": 0,
+          "pdf_byline_located_count": 4,
+          "verified_identity_count": 0,
+          "verified_honor_count": 0,
+          "homonym_or_affiliation_ambiguities": [],
+          "verified_sources_and_dates": [],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable.",
+            "1 metadata author(s) were not matched verbatim on PDF page 1."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "ver:W7140105060:2026",
+        "work_id": "W7140105060",
+        "version_label": "published:2026",
+        "date_range": {
+          "date_from": "2026-03-24",
+          "date_to": "2026-03-29",
+          "date_basis": "proceedings_month"
+        },
+        "publication_stage": "published",
+        "source_url": "https://aclanthology.org/2026.findings-eacl.134.pdf",
+        "snapshot_ref": "snap:W7140105060:ver:W7140105060:2026"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W3175488485<-W7140105060:ver:W7140105060:2026",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W7140105060",
+          "version_id": "ver:W7140105060:2026",
+          "source_url": "https://aclanthology.org/2026.findings-eacl.134.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=proceedings_month"
+          },
+          "quote": "version=ver:W7140105060:2026 date_range=2026-03-24..2026-03-29 basis=proceedings_month",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2026-03-24",
+            "date_to": "2026-03-29",
+            "date_basis": "proceedings_month"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W3175488485<-W7140105060:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W7140105060",
+          "version_id": "ver:W7140105060:2026",
+          "source_url": "https://aclanthology.org/2026.findings-eacl.134.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 9,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 1682,
+            "char_end": 2100,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "61855c8d59d9e3688f4c54d61efc45da8a6c14aa5b31a5e845d1bbb028747ba2",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Ruisheng Cao, Lu Chen, Zhi Chen, Yanbin Zhao, Su Zhu, and Kai Yu. 2021. LGESQL: Line graph enhanced text-to-SQL model with mixed local and non-local relations. In Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pages 2541–2555, Online. Association for Computational Linguistics.",
+          "content_sha256": "a7fb0fae95b305b1340447050b6d359fcda0a84fc42015b619758212d398c035",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W3175488485<-W7140105060:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W7140105060",
+          "version_id": "ver:W7140105060:2026",
+          "source_url": "https://aclanthology.org/2026.findings-eacl.134.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 8,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2270,
+            "char_end": 2459,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "e15b25316b081af7d515b6a663e1e24242ebf3d6991b2256286b89c946c234c4",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "RAT-SQL (Wang et al., 2020) introduced relation-aware attention over a joint question–schema graph, inspiring successors such as LGESQL (Cao et al., 2021) and ShadowGNN (Chen et al., 2021).",
+          "content_sha256": "a7fb0fae95b305b1340447050b6d359fcda0a84fc42015b619758212d398c035",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W3175488485<-W7140105060:1",
+          "sequence": 1,
+          "edge_id": "edge:W3175488485<-W7140105060",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_p9_002"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W3175488485<-W7140105060:2",
+          "sequence": 2,
+          "edge_id": "edge:W3175488485<-W7140105060",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 19140,
+            "completion_tokens": 55,
+            "cached_tokens": 0,
+            "elapsed_ms": 3792
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "e4f01427a79669c0bb683883ab52fc8578647037"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W3175488485<-W7140105060:3",
+          "sequence": 3,
+          "edge_id": "edge:W3175488485<-W7140105060",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=2 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 20603,
+            "completion_tokens": 708,
+            "cached_tokens": 18816,
+            "elapsed_ms": 12591
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "99f5e219462476316824ee053e861ffe15c267e4"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W3175488485<-W7140105060:1",
+          "edge_id": "edge:W3175488485<-W7140105060",
+          "contribution_id": "contrib:W3175488485:1",
+          "subject": "SchemaGraphSQL: Efficient Schema Linking with Pathfinding Graph Algorithms for Text-to-SQL on Large-Scale Databases",
+          "action": "background",
+          "object": "LGESQL (Line Graph Enhanced Text-to-SQL model with mixed local and non-local relations)",
+          "scope": "Section 7.3 (Related Work: Graph-Based Approaches)",
+          "sentiment": "neutral",
+          "sentiment_target": null,
+          "text": "该论文（SchemaGraphSQL）在相关工作第7.3节\"图方法\"中，将LGESQL（Cao et al., 2021）与ShadowGNN（Chen et al., 2021）并列为RAT-SQL（Wang et al., 2020）的后续工作，作为图神经网络/关系感知Transformer用于编码数据库schema图这一研究方向的文献背景进行简要提及。该论文未对LGESQL进行实验比较、方法复用或扩展，仅将其作为图方法谱系中的一个代表性工作加以讨论。",
+          "support_sets": [
+            [
+              "ev:contrib:W3175488485:1",
+              "ev:date:edge:W3175488485<-W7140105060:ver:W7140105060:2026",
+              "ev:ref:edge:W3175488485<-W7140105060:1",
+              "ev:body:edge:W3175488485<-W7140105060:1:q1"
+            ]
+          ],
+          "limiting_evidence_ids": [],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W3175488485<-W7140105060:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 1 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W3175488485<-W7140105060:1",
+                "ev:body:edge:W3175488485<-W7140105060:1:q1"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W3175488485<-W7140105060:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W3175488485:1",
+                "ev:date:edge:W3175488485<-W7140105060:ver:W7140105060:2026",
+                "ev:ref:edge:W3175488485<-W7140105060:1",
+                "ev:body:edge:W3175488485<-W7140105060:1:q1"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "LGESQL (Line Graph Enhanced Text-to-SQL model with mixed local and non-local relations)",
+            "operation": "discuss",
+            "purpose": "literature_context",
+            "modification": "not_applicable",
+            "evaluation": null,
+            "scope": "Section 7.3 (Related Work: Graph-Based Approaches)",
+            "evidence_ids": [
+              "ev:body:edge:W3175488485<-W7140105060:1:q1"
+            ],
+            "limiting_evidence_ids": []
+          }
+        }
+      ],
+      "attributions": [],
+      "stop": "submitted_grounded_findings"
+    },
+    {
+      "target_id": "W4412945617",
+      "citing_work_id": "W4413145486",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W4413145486",
+        "source_ids": {
+          "openalex": "W4413145486",
+          "doi": "10.1109/cvpr52734.2025.02699",
+          "source_url": "https://openalex.org/W4413145486",
+          "arxiv": "2411.15262"
+        },
+        "title": "MovieBench: A Hierarchical Movie Level Dataset for Long Video Generation",
+        "authors": [
+          "Weijia Wu",
+          "Mingyu Liu",
+          "Zeyu Zhu",
+          "Xi Xia",
+          "Haoen Feng",
+          "Wen Wang",
+          "Kevin Qinghong Lin",
+          "Chunhua Shen",
+          "Mike Zheng Shou"
+        ],
+        "year": 2025,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W4412945617<-W4413145486",
+        "target_work_id": "W4412945617",
+        "citing_work_id": "W4413145486",
+        "version_ids": [
+          "arXiv:2411.15262v2"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "post_preprint_only",
+        "overlap": "no_overlap_found",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 9,
+          "checked_non_target_author_slots": 9,
+          "candidate_matched_count": 0,
+          "pdf_byline_located_count": 9,
+          "verified_identity_count": 0,
+          "verified_honor_count": 0,
+          "homonym_or_affiliation_ambiguities": [],
+          "verified_sources_and_dates": [],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "arXiv:2411.15262v2",
+        "work_id": "W4413145486",
+        "version_label": "arXiv:2411.15262v2",
+        "date_range": {
+          "date_from": "2025-03-31",
+          "date_to": "2025-03-31",
+          "date_basis": "submission_history"
+        },
+        "publication_stage": "preprint",
+        "source_url": "https://arxiv.org/pdf/2411.15262",
+        "snapshot_ref": "snap:W4413145486:arXiv:2411.15262v2"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W4412945617<-W4413145486:arXiv:2411.15262v2",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W4413145486",
+          "version_id": "arXiv:2411.15262v2",
+          "source_url": "https://arxiv.org/pdf/2411.15262",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=submission_history"
+          },
+          "quote": "version=arXiv:2411.15262v2 date_range=2025-03-31..2025-03-31 basis=submission_history",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2025-03-31",
+            "date_to": "2025-03-31",
+            "date_basis": "submission_history"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W4412945617<-W4413145486:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W4413145486",
+          "version_id": "arXiv:2411.15262v2",
+          "source_url": "https://arxiv.org/pdf/2411.15262",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 13,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 5031,
+            "char_end": 5250,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "14a2fd2567b3f0f20c9da3d98821476811294c380a0f11e0665581aa65d0d7f5",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "[13] Yushen Chen, Zhikang Niu, Ziyang Ma, Keqi Deng, Chunhui Wang, Jian Zhao, Kai Yu, and Xie Chen. F5-tts: A fairytaler that fakes fluent and faithful speech with flow matching. arXiv preprint arXiv:2410.06885, 2024. 1",
+          "content_sha256": "262f73c56f748f0d0175e4d5e69efcd7ebbc7c07dd49f478cc79c521cedd438c",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W4412945617<-W4413145486:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W4413145486",
+          "version_id": "arXiv:2411.15262v2",
+          "source_url": "https://arxiv.org/pdf/2411.15262",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 9,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 3076,
+            "char_end": 3344,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "0bd4dcee3260b218177fd61800e3a3bf0d9d188deb28623241f6ac839f4124e5",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "The four audio customization methods—YourTTS [9], xTTS [10], V ALL-E-X [70], and F5-TTS [13] were used in MovieBench for evaluation. We performed direct zero-shot testing without any additional training, with F5-TTS achieving the best performance, as shown in Table 7.",
+          "content_sha256": "262f73c56f748f0d0175e4d5e69efcd7ebbc7c07dd49f478cc79c521cedd438c",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W4412945617<-W4413145486:1:q2",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W4413145486",
+          "version_id": "arXiv:2411.15262v2",
+          "source_url": "https://arxiv.org/pdf/2411.15262",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 9,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 504,
+            "char_end": 530,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "0bd4dcee3260b218177fd61800e3a3bf0d9d188deb28623241f6ac839f4124e5",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "F5-TTS [13] 3.12 0.20 0.98",
+          "content_sha256": "262f73c56f748f0d0175e4d5e69efcd7ebbc7c07dd49f478cc79c521cedd438c",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W4412945617<-W4413145486:1:q3",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W4413145486",
+          "version_id": "arXiv:2411.15262v2",
+          "source_url": "https://arxiv.org/pdf/2411.15262",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 9,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 1679,
+            "char_end": 1857,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "0bd4dcee3260b218177fd61800e3a3bf0d9d188deb28623241f6ac839f4124e5",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Following prior works [10, 13], we evaluate performance on a cross-sentence task, where the model synthesizes a reading of a reference text in the style of a given speech prompt.",
+          "content_sha256": "262f73c56f748f0d0175e4d5e69efcd7ebbc7c07dd49f478cc79c521cedd438c",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:lim:edge:W4412945617<-W4413145486:1:l1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W4413145486",
+          "version_id": "arXiv:2411.15262v2",
+          "source_url": "https://arxiv.org/pdf/2411.15262",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 9,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 3345,
+            "char_end": 3513,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "0bd4dcee3260b218177fd61800e3a3bf0d9d188deb28623241f6ac839f4124e5",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Notably, each evaluation was conducted individually for each character. However, the real challenge lies in scenes with multi-character interactions, as seen in movies.",
+          "content_sha256": "262f73c56f748f0d0175e4d5e69efcd7ebbc7c07dd49f478cc79c521cedd438c",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W4412945617<-W4413145486:1",
+          "sequence": 1,
+          "edge_id": "edge:W4412945617<-W4413145486",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_13"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4413145486:2",
+          "sequence": 2,
+          "edge_id": "edge:W4412945617<-W4413145486",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 19770,
+            "completion_tokens": 58,
+            "cached_tokens": 0,
+            "elapsed_ms": 4133
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "9a41be6af3b66db47037bc1d8872cb02a26744c3"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4413145486:3",
+          "sequence": 3,
+          "edge_id": "edge:W4412945617<-W4413145486",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "read_pages",
+          "reason": "tier=full_body turn=2 tools=['read_pages']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 21670,
+            "completion_tokens": 77,
+            "cached_tokens": 3136,
+            "elapsed_ms": 5004
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "7dc10d6fa34dd95d9c39978d441383177372816f"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4413145486:4",
+          "sequence": 4,
+          "edge_id": "edge:W4412945617<-W4413145486",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=3 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 22864,
+            "completion_tokens": 674,
+            "cached_tokens": 21168,
+            "elapsed_ms": 40062
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "db75cef605242d6a5921fd58b3d4d0d87c45e464"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W4412945617<-W4413145486:5",
+          "sequence": 5,
+          "edge_id": "edge:W4412945617<-W4413145486",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "l4_falsification",
+          "reason": "claim=claim:edge:W4412945617<-W4413145486:1 verdict=SUPPORTED approved=True gate=l4_evaluation_approved",
+          "result_ids": [
+            "claim:edge:W4412945617<-W4413145486:1"
+          ],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 3665,
+            "completion_tokens": 235,
+            "elapsed_ms": 18547
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "856c89e340e8f9155f714966b770d6f93622d37b"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W4412945617<-W4413145486:1",
+          "edge_id": "edge:W4412945617<-W4413145486",
+          "contribution_id": "contrib:W4412945617:1",
+          "subject": "MovieBench: A Hierarchical Movie Level Dataset for Long Video Generation",
+          "action": "compare",
+          "object": "F5-TTS (zero-shot TTS model)",
+          "scope": "Section 7.2 (Customized Audio Generation) and Table 7, MovieBench test set (6 movies), cross-sentence zero-shot audio customization task",
+          "sentiment": "positive",
+          "sentiment_target": "achieving the best performance",
+          "text": "该论文（MovieBench）在补充材料第7节\"Customized Audio Generation\"实验中，将 F5-TTS [13] 与 YourTTS、xTTS、VALL-E-X 一同作为音频定制（zero-shot 跨句语音合成）的对比基线，在 MovieBench 测试集（6部电影）上直接进行零样本测试（无额外训练）。Table 7 报告 F5-TTS 的 MCD↓=3.12、WER(%)↓=0.20、SIM-o↑=0.98，作者指出 F5-TTS 在该对比中取得最佳性能。",
+          "support_sets": [
+            [
+              "ev:contrib:W4412945617:1",
+              "ev:date:edge:W4412945617<-W4413145486:arXiv:2411.15262v2",
+              "ev:ref:edge:W4412945617<-W4413145486:1",
+              "ev:body:edge:W4412945617<-W4413145486:1:q1",
+              "ev:body:edge:W4412945617<-W4413145486:1:q2",
+              "ev:body:edge:W4412945617<-W4413145486:1:q3"
+            ]
+          ],
+          "limiting_evidence_ids": [
+            "ev:lim:edge:W4412945617<-W4413145486:1:l1"
+          ],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W4412945617<-W4413145486:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 3 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W4412945617<-W4413145486:1",
+                "ev:body:edge:W4412945617<-W4413145486:1:q1",
+                "ev:body:edge:W4412945617<-W4413145486:1:q2",
+                "ev:body:edge:W4412945617<-W4413145486:1:q3"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W4412945617<-W4413145486:1",
+              "layer": "L4_semantic",
+              "check_name": "debiased_l4_verifier",
+              "verdict": "SUPPORTED",
+              "reason": "The excerpt explicitly names F5-TTS [13] as one of the four audio customization methods used in MovieBench for evaluation, and states that direct zero-shot testing was performed without additional training, with F5-TTS achieving the best performance as shown in Table 7. This directly supports the objective role of comparing F5-TTS as an experimental baseline in the specified scope (Section 7.2, Table 7, MovieBench test set, cross-sentence task). The attribution is specific to F5-TTS via the bound marker [13], and the operation is clearly 'compare' with purpose 'experimental_baseline', with no modification or adoption claimed.",
+              "evidence_ids": [
+                "ev:body:edge:W4412945617<-W4413145486:1:q1",
+                "ev:body:edge:W4412945617<-W4413145486:1:q2",
+                "ev:body:edge:W4412945617<-W4413145486:1:q3"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": "F5-TTS",
+              "evaluation_phrase_verbatim": "achieving the best performance",
+              "evaluation_subject_alignment": "target_only",
+              "gate_action": "l4_evaluation_approved"
+            },
+            {
+              "target_object_id": "claim:edge:W4412945617<-W4413145486:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W4412945617:1",
+                "ev:date:edge:W4412945617<-W4413145486:arXiv:2411.15262v2",
+                "ev:ref:edge:W4412945617<-W4413145486:1",
+                "ev:body:edge:W4412945617<-W4413145486:1:q1",
+                "ev:body:edge:W4412945617<-W4413145486:1:q2",
+                "ev:body:edge:W4412945617<-W4413145486:1:q3"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "F5-TTS (zero-shot TTS model)",
+            "operation": "compare",
+            "purpose": "experimental_baseline",
+            "modification": "none",
+            "evaluation": {
+              "polarity": "positive",
+              "target": "target_work",
+              "basis": "achieving the best performance"
+            },
+            "scope": "Section 7.2 (Customized Audio Generation) and Table 7, MovieBench test set (6 movies), cross-sentence zero-shot audio customization task",
+            "evidence_ids": [
+              "ev:body:edge:W4412945617<-W4413145486:1:q1",
+              "ev:body:edge:W4412945617<-W4413145486:1:q2",
+              "ev:body:edge:W4412945617<-W4413145486:1:q3"
+            ],
+            "limiting_evidence_ids": [
+              "ev:lim:edge:W4412945617<-W4413145486:1:l1"
+            ]
+          }
+        }
+      ],
+      "attributions": [],
+      "stop": "submitted_grounded_findings"
+    },
+    {
+      "target_id": "W2115101920",
+      "citing_work_id": "W1518951372",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W1518951372",
+        "source_ids": {
+          "openalex": "W1518951372",
+          "doi": "10.3115/v1/n15-1020",
+          "source_url": "https://openalex.org/W1518951372"
+        },
+        "title": "A Neural Network Approach to Context-Sensitive Generation of Conversational Responses",
+        "authors": [
+          "Alessandro Sordoni",
+          "Michel Galley",
+          "Michael Auli",
+          "Chris Brockett",
+          "Yangfeng Ji",
+          "Margaret Mitchell",
+          "Jian‐Yun Nie",
+          "Jianfeng Gao",
+          "Bill Dolan"
+        ],
+        "year": 2015,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W2115101920<-W1518951372",
+        "target_work_id": "W2115101920",
+        "citing_work_id": "W1518951372",
+        "version_ids": [
+          "ver:W1518951372:2015"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "strict_post_publication",
+        "overlap": "no_overlap_found",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 9,
+          "checked_non_target_author_slots": 9,
+          "candidate_matched_count": 2,
+          "pdf_byline_located_count": 9,
+          "verified_identity_count": 1,
+          "verified_honor_count": 1,
+          "homonym_or_affiliation_ambiguities": [
+            {
+              "author_name": "Jian‐Yun Nie",
+              "reason": "candidate_lead_only_missing_verified_official_quote",
+              "candidate_honors": [
+                "ACM Fellow"
+              ],
+              "expected_affiliations": [
+                "montreal",
+                "montréal",
+                "diro"
+              ],
+              "source_locator": "Unverified candidate lead: 2022 honor is SIGIR Academy induction rather than confirmed ACM Fellow; never auto-published"
+            }
+          ],
+          "verified_sources_and_dates": [
+            {
+              "person_name": "Jianfeng Gao",
+              "honor": "ACL Fellow",
+              "awarded_at": "2024",
+              "temporal_relation": "subsequent_to_version",
+              "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+              "checked_at": "2026-12-18"
+            }
+          ],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "ver:W1518951372:2015",
+        "work_id": "W1518951372",
+        "version_label": "published:2015",
+        "date_range": {
+          "date_from": "2015-05-31",
+          "date_to": "2015-06-05",
+          "date_basis": "proceedings_month"
+        },
+        "publication_stage": "published",
+        "source_url": "https://aclanthology.org/N15-1020.pdf",
+        "snapshot_ref": "snap:W1518951372:ver:W1518951372:2015"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W2115101920<-W1518951372:ver:W1518951372:2015",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W1518951372",
+          "version_id": "ver:W1518951372:2015",
+          "source_url": "https://aclanthology.org/N15-1020.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=proceedings_month"
+          },
+          "quote": "version=ver:W1518951372:2015 date_range=2015-05-31..2015-06-05 basis=proceedings_month",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2015-05-31",
+            "date_to": "2015-06-05",
+            "date_basis": "proceedings_month"
+          }
+        },
+        {
+          "evidence_id": "ev:byline:edge:W2115101920<-W1518951372:ver_w1518951372_2015:7",
+          "display_id": null,
+          "kind": "byline",
+          "work_id": "W1518951372",
+          "version_id": "ver:W1518951372:2015",
+          "source_url": "https://aclanthology.org/N15-1020.pdf#page=1",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 1,
+            "section": "Front Matter",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 392,
+            "char_end": 524,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "c27a437c0a552a682fdfab5793ac077dbf334d74e90a7498a56707f1861ea86b",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "ll 2 Jian-Yun Nie1∗ Jianfeng Gao 2 Bill Dolan 2 1DIRO, Universit´e de Montr´eal, Montr´eal, QC, Canada 2Microsoft Research, Redmond,",
+          "content_sha256": "8fe13fd1bde4eebfea1b6380ca606dbab7e3239573679d9c8fd9a9ca02e8a1e4",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:honor:edge:W2115101920<-W1518951372:ver_w1518951372_2015:person:jianfeng_gao",
+          "display_id": null,
+          "kind": "honor",
+          "work_id": null,
+          "version_id": null,
+          "source_url": "https://www.aclweb.org/aclwiki/ACL_Fellows",
+          "retrieved_at": "2026-12-18",
+          "locator": {
+            "kind": "web_snapshot",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "ACL Fellows 2024 official wiki roster (Jianfeng Gao, Microsoft)",
+            "url": "https://www.aclweb.org/aclwiki/ACL_Fellows"
+          },
+          "quote": "Jianfeng Gao Microsoft For significant contributions to machine learning for web search, natural language processing and conversational systems.",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "awarded_at": "2024",
+            "verification_status": "verified_official",
+            "official_source_locator": "ACL Fellows 2024 official wiki roster (Jianfeng Gao, Microsoft)",
+            "fact_summary": "2024 ACL Fellow: Jianfeng Gao (Microsoft) — For significant contributions to machine learning for web search, natural language processing and conversational systems.",
+            "quote_type": "verbatim_official_quote",
+            "source_page_sha256": "8557ea8ebd9520f75b5a471915017139cfba095718dcd9a3e73dc6571fa2de6a"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W2115101920<-W1518951372:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W1518951372",
+          "version_id": "ver:W1518951372:2015",
+          "source_url": "https://aclanthology.org/N15-1020.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 10,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 4449,
+            "char_end": 4704,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "1681b5e0e3c8102584c5b6079d1f5bc3957b7acd7763fb264c299eab4d6c1673",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Steve Young, Milica Ga ˇsi´c, Simon Keizer, Fran c ¸ois Mairesse, Jost Schatzmann, Blaise Thomson, and Kai Yu. 2010. The hidden information state model: A practical framework for pomdp-based spoken dialogue management. Comput. Speech Lang., 24(2):150–174.",
+          "content_sha256": "8fe13fd1bde4eebfea1b6380ca606dbab7e3239573679d9c8fd9a9ca02e8a1e4",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W2115101920<-W1518951372:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W1518951372",
+          "version_id": "ver:W1518951372:2015",
+          "source_url": "https://aclanthology.org/N15-1020.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 2,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 1918,
+            "char_end": 2227,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "b4a554dd25b08b50d97e19e506f539be2b646703d76dafb9457c13a786ebe2d4",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "While there are previous uses of machine learning for response generation (Walker et al., 2003), dialog state tracking (Young et al., 2010), and user modeling (Georgila et al., 2006), many components of typical dialog systems remain hand-coded: in particular, the labels and attributes defining dialog states.",
+          "content_sha256": "8fe13fd1bde4eebfea1b6380ca606dbab7e3239573679d9c8fd9a9ca02e8a1e4",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:lim:edge:W2115101920<-W1518951372:1:l1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W1518951372",
+          "version_id": "ver:W1518951372:2015",
+          "source_url": "https://aclanthology.org/N15-1020.pdf",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 2,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 2228,
+            "char_end": 2361,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "b4a554dd25b08b50d97e19e506f539be2b646703d76dafb9457c13a786ebe2d4",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "In contrast, the dialog state in our neural network model is completely latent and directly optimized towards end-to-end performance.",
+          "content_sha256": "8fe13fd1bde4eebfea1b6380ca606dbab7e3239573679d9c8fd9a9ca02e8a1e4",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W2115101920<-W1518951372:1",
+          "sequence": 1,
+          "edge_id": "edge:W2115101920<-W1518951372",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_p10_028"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W2115101920<-W1518951372:2",
+          "sequence": 2,
+          "edge_id": "edge:W2115101920<-W1518951372",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 14805,
+            "completion_tokens": 69,
+            "cached_tokens": 3136,
+            "elapsed_ms": 3811
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "1d8bac6058ae3e66dd3d2ba6a3830e4a2dd049b2"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W2115101920<-W1518951372:3",
+          "sequence": 3,
+          "edge_id": "edge:W2115101920<-W1518951372",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "read_pages",
+          "reason": "tier=full_body turn=2 tools=['read_pages']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 17393,
+            "completion_tokens": 81,
+            "cached_tokens": 0,
+            "elapsed_ms": 3341
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "80eddbc2e9ae7443f6708ed9991f8f29ba51c3b4"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W2115101920<-W1518951372:4",
+          "sequence": 4,
+          "edge_id": "edge:W2115101920<-W1518951372",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=3 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 18560,
+            "completion_tokens": 549,
+            "cached_tokens": 0,
+            "elapsed_ms": 13557
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "bffd0c7e92ca8999402b7608212b30f897857f30"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W2115101920<-W1518951372:1",
+          "edge_id": "edge:W2115101920<-W1518951372",
+          "contribution_id": "contrib:W2115101920:1",
+          "subject": "A Neural Network Approach to Context-Sensitive Generation of Conversational Responses",
+          "action": "background",
+          "object": "The Hidden Information State (HIS) model / POMDP-based spoken dialogue management framework (Young et al., 2010), cited for dialog state tracking",
+          "scope": "Section 2 Related Work (page 2)",
+          "sentiment": "neutral",
+          "sentiment_target": null,
+          "text": "该论文在相关工作部分将 Young et al. (2010) 的 Hidden Information State 模型作为“dialog state tracking（对话状态跟踪）”这一机器学习应用的背景文献之一进行引用，与 response generation（Walker et al., 2003）和 user modeling（Georgila et al., 2006）并列，用以说明传统对话系统中许多组件（如定义对话状态的标签与属性）仍是手工编码的；该论文并未运行、扩展或将其作为实验基线，仅作为文献背景提及。",
+          "support_sets": [
+            [
+              "ev:contrib:W2115101920:1",
+              "ev:date:edge:W2115101920<-W1518951372:ver:W1518951372:2015",
+              "ev:ref:edge:W2115101920<-W1518951372:1",
+              "ev:body:edge:W2115101920<-W1518951372:1:q1"
+            ]
+          ],
+          "limiting_evidence_ids": [
+            "ev:lim:edge:W2115101920<-W1518951372:1:l1"
+          ],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W2115101920<-W1518951372:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 1 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W2115101920<-W1518951372:1",
+                "ev:body:edge:W2115101920<-W1518951372:1:q1"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W2115101920<-W1518951372:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W2115101920:1",
+                "ev:date:edge:W2115101920<-W1518951372:ver:W1518951372:2015",
+                "ev:ref:edge:W2115101920<-W1518951372:1",
+                "ev:body:edge:W2115101920<-W1518951372:1:q1"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "The Hidden Information State (HIS) model / POMDP-based spoken dialogue management framework (Young et al., 2010), cited for dialog state tracking",
+            "operation": "discuss",
+            "purpose": "literature_context",
+            "modification": "not_applicable",
+            "evaluation": null,
+            "scope": "Section 2 Related Work (page 2)",
+            "evidence_ids": [
+              "ev:body:edge:W2115101920<-W1518951372:1:q1"
+            ],
+            "limiting_evidence_ids": [
+              "ev:lim:edge:W2115101920<-W1518951372:1:l1"
+            ]
+          }
+        }
+      ],
+      "attributions": [
+        {
+          "attribution_id": "attr:edge:W2115101920<-W1518951372:ver_w1518951372_2015:person:jianfeng_gao",
+          "edge_id": "edge:W2115101920<-W1518951372",
+          "person_id": "person:jianfeng_gao",
+          "person_name": "Jianfeng Gao",
+          "version_id": "ver:W1518951372:2015",
+          "role": "coauthor",
+          "affiliation_in_version": null,
+          "honor": "ACL Fellow",
+          "awarded_at": "2024",
+          "temporal_relation": "subsequent_to_version",
+          "text": "该版施引论文（2015）共同作者 Jianfeng Gao 后于 2024 年入选 ACL Fellow（不前推为撰文当年头衔，亦不视为个人推荐）。",
+          "support_sets": [
+            [
+              "ev:byline:edge:W2115101920<-W1518951372:ver_w1518951372_2015:7",
+              "ev:date:edge:W2115101920<-W1518951372:ver:W1518951372:2015",
+              "ev:honor:edge:W2115101920<-W1518951372:ver_w1518951372_2015:person:jianfeng_gao"
+            ]
+          ],
+          "evidence_ids": [
+            "ev:byline:edge:W2115101920<-W1518951372:ver_w1518951372_2015:7",
+            "ev:date:edge:W2115101920<-W1518951372:ver:W1518951372:2015",
+            "ev:honor:edge:W2115101920<-W1518951372:ver_w1518951372_2015:person:jianfeng_gao"
+          ],
+          "implies_personal_endorsement": false,
+          "review": [
+            {
+              "target_object_id": "attr:edge:W2115101920<-W1518951372:ver_w1518951372_2015:person:jianfeng_gao",
+              "layer": "L5_publication",
+              "check_name": "attribution_support_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:byline:edge:W2115101920<-W1518951372:ver_w1518951372_2015:7",
+                "ev:date:edge:W2115101920<-W1518951372:ver:W1518951372:2015",
+                "ev:honor:edge:W2115101920<-W1518951372:ver_w1518951372_2015:person:jianfeng_gao"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0"
+        }
+      ],
+      "stop": "submitted_grounded_findings"
+    },
+    {
+      "target_id": "W3175488485",
+      "citing_work_id": "W3187638065",
+      "source": "reserve",
+      "parent_evidence_id": null,
+      "parent_marker": null,
+      "work": {
+        "work_id": "W3187638065",
+        "source_ids": {
+          "openalex": "W3187638065",
+          "doi": "10.48550/arxiv.2108.00804",
+          "source_url": "https://openalex.org/W3187638065",
+          "arxiv": "2108.00804"
+        },
+        "title": "Relation Aware Semi-autoregressive Semantic Parsing for NL2SQL",
+        "authors": [
+          "Junyang Huang",
+          "Yongbo Wang",
+          "Yongliang Wang",
+          "Dong Yang",
+          "Yanghua Xiao"
+        ],
+        "year": 2021,
+        "role": "citing"
+      },
+      "edge": {
+        "edge_id": "edge:W3175488485<-W3187638065",
+        "target_work_id": "W3175488485",
+        "citing_work_id": "W3187638065",
+        "version_ids": [
+          "arXiv:2108.00804v1"
+        ],
+        "sample_group": "supplement",
+        "access": "ok",
+        "binding": "bound",
+        "chronology": "post_preprint_only",
+        "overlap": "no_overlap_found",
+        "review_status": "completed",
+        "stop_reason": "submitted_grounded_findings",
+        "dev_contact_disclosed": true,
+        "blind_test_eligible": false,
+        "dev_contact_note": "separate exploratory cohort",
+        "identity_audit": {
+          "total_byline_author_slots": 5,
+          "checked_non_target_author_slots": 5,
+          "candidate_matched_count": 0,
+          "pdf_byline_located_count": 4,
+          "verified_identity_count": 0,
+          "verified_honor_count": 0,
+          "homonym_or_affiliation_ambiguities": [],
+          "verified_sources_and_dates": [],
+          "uncovered_scope_notes": [
+            "Audited against configured ACL/ISCA/ACM/IEEE Fellow domain subset; unindexed authors are never labeled non-notable.",
+            "1 metadata author(s) were not matched verbatim on PDF page 1."
+          ]
+        }
+      },
+      "version": {
+        "version_id": "arXiv:2108.00804v1",
+        "work_id": "W3187638065",
+        "version_label": "arXiv:2108.00804v1",
+        "date_range": {
+          "date_from": "2021-08-02",
+          "date_to": "2021-08-02",
+          "date_basis": "submission_history"
+        },
+        "publication_stage": "preprint",
+        "source_url": "https://arxiv.org/pdf/2108.00804",
+        "snapshot_ref": "snap:W3187638065:arXiv:2108.00804v1"
+      },
+      "evidence": [
+        {
+          "evidence_id": "ev:date:edge:W3175488485<-W3187638065:arXiv:2108.00804v1",
+          "display_id": null,
+          "kind": "date",
+          "work_id": "W3187638065",
+          "version_id": "arXiv:2108.00804v1",
+          "source_url": "https://arxiv.org/pdf/2108.00804",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "metadata_record",
+            "page": null,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": null,
+            "char_end": null,
+            "normalizer_version": null,
+            "page_text_sha256": null,
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": "version_date_basis=submission_history"
+          },
+          "quote": "version=arXiv:2108.00804v1 date_range=2021-08-02..2021-08-02 basis=submission_history",
+          "content_sha256": null,
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {
+            "date_from": "2021-08-02",
+            "date_to": "2021-08-02",
+            "date_basis": "submission_history"
+          }
+        },
+        {
+          "evidence_id": "ev:ref:edge:W3175488485<-W3187638065:1",
+          "display_id": null,
+          "kind": "reference_entry",
+          "work_id": "W3187638065",
+          "version_id": "arXiv:2108.00804v1",
+          "source_url": "https://arxiv.org/pdf/2108.00804",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 7,
+            "section": "References",
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 1039,
+            "char_end": 1218,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "c05d3e24c82b239ab330dcd6190623f9b041ece95966212f67913449261196ca",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Ruisheng Cao, Lu Chen, Zhi Chen, Su Zhu, and Kai Yu. 2021. Lgesql: Line graph enhanced text-to-sql model with mixed local and non-local relations. arXiv preprint arXiv:2106.01093.",
+          "content_sha256": "16fc2f7d2674b3590c0fa20d718ace433d034a4b92c532aa4ddb3d8de2520664",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W3175488485<-W3187638065:1:q1",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W3187638065",
+          "version_id": "arXiv:2108.00804v1",
+          "source_url": "https://arxiv.org/pdf/2108.00804",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 1,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 4068,
+            "char_end": 4338,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "8eec17fd29d50f62fe535834ccee961c28f66dde70a51dd79c01b6bbcb1b9d81",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "Treating database schema as a heterogeneous graph (Cao et al., 2021; Wang et al., 2020a) to build the re-lations between question, column and table and learning the embedding of these relations to encode schema information into proposed models is a straightforward idea.",
+          "content_sha256": "16fc2f7d2674b3590c0fa20d718ace433d034a4b92c532aa4ddb3d8de2520664",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W3175488485<-W3187638065:1:q2",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W3187638065",
+          "version_id": "arXiv:2108.00804v1",
+          "source_url": "https://arxiv.org/pdf/2108.00804",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 2,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 4573,
+            "char_end": 4655,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "1d0579dede3195fa8b0c81b9fe810dac2dfccb4d313f4018abc7e954b182270d",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "LGESQL (Cao et al., 2021) constructs an edge-centric graph to explicitly considers",
+          "content_sha256": "16fc2f7d2674b3590c0fa20d718ace433d034a4b92c532aa4ddb3d8de2520664",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        },
+        {
+          "evidence_id": "ev:body:edge:W3175488485<-W3187638065:1:q3",
+          "display_id": null,
+          "kind": "body",
+          "work_id": "W3187638065",
+          "version_id": "arXiv:2108.00804v1",
+          "source_url": "https://arxiv.org/pdf/2108.00804",
+          "retrieved_at": null,
+          "locator": {
+            "kind": "pdf_char_range",
+            "page": 3,
+            "section": null,
+            "paragraph_id": null,
+            "sentence_ids": [],
+            "char_start": 1058,
+            "char_end": 1235,
+            "normalizer_version": "norm-v2",
+            "page_text_sha256": "c4642abc672bac7442795c36dd2ae4d47d00c7d476eba01ded004aede9bed9ff",
+            "bbox": null,
+            "render_dpi": null,
+            "region_sha256": null,
+            "associated_caption": null,
+            "note": null
+          },
+          "quote": "the topological structure of edges with a line graph and proposes graph pruning to extract the golden schema items related to the question from the entire database schema graph.",
+          "content_sha256": "16fc2f7d2674b3590c0fa20d718ace433d034a4b92c532aa4ddb3d8de2520664",
+          "excerpt_only": false,
+          "verified": true,
+          "excluded_reason": null,
+          "semantic_target_id": null,
+          "metadata": {}
+        }
+      ],
+      "events": [
+        {
+          "event_id": "evt:edge:W3175488485<-W3187638065:1",
+          "sequence": 1,
+          "edge_id": "edge:W3175488485<-W3187638065",
+          "source": "rule",
+          "observed_ids": [],
+          "gap": "",
+          "action": "bind_target_reference",
+          "reason": "binding=bound (matched_by_exact_identifier)",
+          "result_ids": [
+            "REF_p7_002"
+          ],
+          "judgment_delta": null,
+          "cost": {},
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W3175488485<-W3187638065:2",
+          "sequence": 2,
+          "edge_id": "edge:W3175488485<-W3187638065",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "search_paper",
+          "reason": "tier=full_body turn=1 tools=['search_paper']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 11730,
+            "completion_tokens": 59,
+            "cached_tokens": 0,
+            "elapsed_ms": 2733
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "55fb069b922da773fb013ec01a7b17b4604cf331"
+          ],
+          "dependent_tool_call_ids": []
+        },
+        {
+          "event_id": "evt:edge:W3175488485<-W3187638065:3",
+          "sequence": 3,
+          "edge_id": "edge:W3175488485<-W3187638065",
+          "source": "model",
+          "observed_ids": [],
+          "gap": "",
+          "action": "submit_findings",
+          "reason": "tier=full_body turn=2 tools=['submit_findings']",
+          "result_ids": [],
+          "judgment_delta": null,
+          "cost": {
+            "prompt_tokens": 13514,
+            "completion_tokens": 700,
+            "cached_tokens": 0,
+            "elapsed_ms": 32622
+          },
+          "stop_reason": null,
+          "raw_output_ref": null,
+          "source_request_ids": [
+            "fc12880402ab9925f602577afe46ce39162e0726"
+          ],
+          "dependent_tool_call_ids": []
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "claim:edge:W3175488485<-W3187638065:1",
+          "edge_id": "edge:W3175488485<-W3187638065",
+          "contribution_id": "contrib:W3175488485:1",
+          "subject": "Relation Aware Semi-autoregressive Semantic Parsing for NL2SQL",
+          "action": "background",
+          "object": "LGESQL (Cao et al., 2021) — line graph enhanced text-to-SQL model with mixed local and non-local relations",
+          "scope": "Section 1 (Introduction) and Section 2.1 (Related Work: Encoding Queries for Text-to-SQL)",
+          "sentiment": "neutral",
+          "sentiment_target": null,
+          "text": "该论文（RaSaP）在引言中将 Cao et al. (2021) 与 Wang et al. (2020a) 并列引用，作为将数据库 schema 建模为异构图以构建问题、列、表之间关系并学习关系嵌入这一思路的代表工作；在相关工作 2.1 节中进一步具体描述 LGESQL 构建以边为中心的图（edge-centric graph），利用线图（line graph）显式考虑边的拓扑结构，并提出图剪枝（graph pruning）以从整个数据库 schema 图中提取与问题相关的黄金 schema 项。该论文仅将 LGESQL 作为文献背景进行综述讨论，未在其方法、实验或基线中使用、复现或对比 LGESQL。",
+          "support_sets": [
+            [
+              "ev:contrib:W3175488485:1",
+              "ev:date:edge:W3175488485<-W3187638065:arXiv:2108.00804v1",
+              "ev:ref:edge:W3175488485<-W3187638065:1",
+              "ev:body:edge:W3175488485<-W3187638065:1:q1",
+              "ev:body:edge:W3175488485<-W3187638065:1:q2",
+              "ev:body:edge:W3175488485<-W3187638065:1:q3"
+            ]
+          ],
+          "limiting_evidence_ids": [],
+          "unresolved_conflict": false,
+          "review": [
+            {
+              "target_object_id": "claim:edge:W3175488485<-W3187638065:1",
+              "layer": "L2_source",
+              "check_name": "quote_grounder_norm_v2",
+              "verdict": "PASS",
+              "reason": "Grounded 3 body/visual + 1 ref slice(s) to norm-v2.",
+              "evidence_ids": [
+                "ev:ref:edge:W3175488485<-W3187638065:1",
+                "ev:body:edge:W3175488485<-W3187638065:1:q1",
+                "ev:body:edge:W3175488485<-W3187638065:1:q2",
+                "ev:body:edge:W3175488485<-W3187638065:1:q3"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            },
+            {
+              "target_object_id": "claim:edge:W3175488485<-W3187638065:1",
+              "layer": "L5_publication",
+              "check_name": "support_sets_check",
+              "verdict": "PASS",
+              "reason": "supported_by_set_0",
+              "evidence_ids": [
+                "ev:contrib:W3175488485:1",
+                "ev:date:edge:W3175488485<-W3187638065:arXiv:2108.00804v1",
+                "ev:ref:edge:W3175488485<-W3187638065:1",
+                "ev:body:edge:W3175488485<-W3187638065:1:q1",
+                "ev:body:edge:W3175488485<-W3187638065:1:q2",
+                "ev:body:edge:W3175488485<-W3187638065:1:q3"
+              ],
+              "counterexample": null,
+              "round_index": 1,
+              "evaluated_subject": null,
+              "evaluation_phrase_verbatim": null,
+              "evaluation_subject_alignment": null,
+              "gate_action": null
+            }
+          ],
+          "status": "published",
+          "reason": "supported_by_set_0",
+          "raw_explanation": null,
+          "experiment_unverified": false,
+          "semantics": {
+            "object": "LGESQL (Cao et al., 2021) — line graph enhanced text-to-SQL model with mixed local and non-local relations",
+            "operation": "discuss",
+            "purpose": "literature_context",
+            "modification": "not_applicable",
+            "evaluation": null,
+            "scope": "Section 1 (Introduction) and Section 2.1 (Related Work: Encoding Queries for Text-to-SQL)",
+            "evidence_ids": [
+              "ev:body:edge:W3175488485<-W3187638065:1:q1",
+              "ev:body:edge:W3175488485<-W3187638065:1:q2",
+              "ev:body:edge:W3175488485<-W3187638065:1:q3"
+            ],
+            "limiting_evidence_ids": []
+          }
+        }
+      ],
+      "attributions": [],
+      "stop": "submitted_grounded_findings"
+    }
+  ],
+  "study_id": "sjtu_yukai_v32_showcase",
+  "snapshot_id": "snap_20261220T064442Z"
+}

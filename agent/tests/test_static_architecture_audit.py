@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 import subprocess
 import unittest
@@ -54,12 +55,12 @@ class TestStaticArchitectureAudit(unittest.TestCase):
 
     def test_zero_hardcoded_scholar_strings_in_python_and_templates(self) -> None:
         targets = [*(AGENT_DIR.glob("*.py")), *(AGENT_DIR / "templates").glob("*.j2")]
-        forbidden = ("俞凯", "Kai Yu", "A5043098653", "CUED", "上海交通大学")
+        forbidden = ("俞凯", "Kai Yu", "A5043098653", "CUED", "上海交通大学", "sjtu", "HIS", *LEAKED_BENCHMARK_TOKENS)
         violations: list[str] = []
         for p in targets:
             txt = p.read_text(encoding="utf-8")
             for tok in forbidden:
-                if tok in txt:
+                if (re.search(r"\bHIS\b", txt) if tok == "HIS" else tok in txt):
                     violations.append(f"{p.relative_to(REPO_ROOT)} contains {tok!r}")
         self.assertEqual(violations, [], f"Hardcoded scholar strings found: {violations}")
 

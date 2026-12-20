@@ -85,10 +85,10 @@ $('#export').onclick = () => {
     '导出调研报告',
     `<div class="report-menu">
     <h3>俞凯（Kai Yu）代表作学术引用调研报告</h3>
-    <p>引用检索截至 ${esc(run.scope.citation_cutoff_date)}</p>
+    <p>V3.2 · ${esc(stats.snapshot)} · 引用检索截至 ${esc(run.scope.citation_cutoff_date)}</p>
     <div class="links">${download('report.pdf', '下载 PDF', 'primary')}${download('report.html', '下载 HTML', 'outline')}${runFile('report.html', '阅读报告')}</div>
     <h4>原始运行与核验材料</h4>
-    <div class="links">${download('evidence_table.csv', '证据表 CSV')}${download('evidence.json', '证据 JSON')}${download('coverage.json', '覆盖统计')}${download('events.json', '过程记录')}${download('input.json', '调查输入')}</div></div>`,
+    <div class="links">${download('evidence_table.csv', '证据表 CSV')}${download('evidence.json', '证据 JSON')}${download('coverage.json', '覆盖统计')}${download('events.json', '过程记录')}${download('input.json', '调查输入')}${download('exploration.json', '独立探索')}${download('acquisition.json', '全文获取')}${download('impact.json', '引用影响')}${download('ecosystem.json', '开源生态')}</div></div>`,
   );
 };
 // A strand per sampled paper. Hollow endpoints mark papers without a verified citation.
@@ -189,7 +189,8 @@ function network() {
       const short = r.title
         .split(':')[0]
         .replace('Evaluating NL2SQL via SQL2NL', 'NL2SQL via SQL2NL')
-        .replace('A Survey of Text-to-SQL in the Era of LLMs', 'Text-to-SQL 综述');
+        .replace('Gaussian Processes for POMDP-Based Dialogue Manager Optimization', 'GP for POMDP')
+        .replace('Word-Based Dialog State Tracking with Recurrent Neural Networks', 'Word-Based DST');
       return `<a ${pos([i])} class="net-paper c${r.k}" href="#reader/${codeOf(key)}" title="${esc(r.title)}" aria-label="${esc(r.title)} · ${codeOf(key)}"><b>${esc(short)}</b><small>${flowLabels.claims[r.claims.find((c) => supports(c).includes(key)).action]}</small></a>`;
     })
     .join('');
@@ -205,7 +206,7 @@ function network() {
     })
     .join('');
   return `<div class="relations"><div class="net-labels"><span>代表作</span><span>施引论文</span><span>共同作者</span></div>
-  <div class="net"><svg aria-hidden="true" viewBox="0 0 100 ${n}" preserveAspectRatio="none">${edges}</svg>${origins}${articles}${people}</div></div>
+  <div class="net" style="--edges:${n}"><svg aria-hidden="true" viewBox="0 0 100 ${n}" preserveAspectRatio="none">${edges}</svg>${origins}${articles}${people}</div></div>
   <div class="flow-foot"><span>${authors.size} 位 Fellow · ${qualifiedPapers.length} 篇论文 · ${qualifiedPapers.filter((r) => r.used).length} 篇实质使用</span><button data-stat="notable">查看论文 ${icon('right', 14)}</button></div>`;
 }
 function personEvidence(index) {
@@ -468,7 +469,7 @@ const creditRows = [...qualified].sort(
     Number(b.r.used) - Number(a.r.used),
 );
 const qualifiedPapers = [...new Set(qualified.map((x) => x.r))];
-const isPositive = (r) => r.claims.some((c) => c.sentiment === 'positive');
+const isPositive = (r) => r.claims.some((c) => c.positive);
 const distinctPeople = new Set(qualified.map((x) => x.person.person_name)).size;
 const notablePositive = qualifiedPapers.filter(isPositive).length;
 function peoplePage(wid) {
@@ -481,7 +482,7 @@ function peoplePage(wid) {
       const key = p.evidence_ids.find((k) => records[k].kind === type);
       return key ? readLink(key, text + ' ' + codeOf(key), 'person-ref') : '';
     };
-    const claim = r.claims.find((c) => c.sentiment === 'positive') || r.claims[0];
+    const claim = r.claims.find((c) => c.positive) || r.claims[0];
     const body = paperKey(r, claim);
     const actions = [...new Set(r.claims.map((c) => flowLabels.claims[c.action]))].join('、');
     const reason = r.overlap === 'self_citation' ? '自引' : '荣誉晚于论文版本';
@@ -560,7 +561,8 @@ function opening() {
    [studies.length, '抽样论文', ''],
    [bound, '核实引用', 'bound'],
    [stats.claims, '引用主张', 'claims'],
-   [studies.filter((r) => r.used).length, '实质使用', 'used'],
+   [stats.included, '正向纳入', 'included'],
+   [stats.substantive_usage_or_reuse_works, '实质使用', 'used'],
  ]
    .map(
      ([value, name, filter]) =>

@@ -29,15 +29,9 @@ const overlap = {
 const cap = studies.find((r) => r.wid === 'W7164819714');
 const state = { target: '', kind: '', query: '' };
 const supports = (a) => [...new Set(a.support_sets.flat().concat(a.limiting_evidence_ids))];
-// Presentation only. Keep the original claim text in the evidence export.
-function readingText(c) {
-  if (
-    c.review.some((v) => v.gate_action === 'l4_evaluation_gate_downgrade') &&
-    supports(c).some((k) => records[k].display_id === '[E082]')
-  )
-    return '综述将 F5-TTS 和 Matcha-TTS 列为流模型的例子。速度、灵活性和训练代价的评价针对这类模型。';
-  return c.text;
-}
+const readingText = (c) => c.text;
+const sentimentLabel = (c) =>
+  ({ positive: '正面评价', negative: '负面评价', mixed: '褒贬并存', neutral: '中性' })[c.sentiment] || '未确定';
 const idsOf = (r) => [
   ...new Set([...r.dates, ...r.claims.flatMap(supports), ...r.people.flatMap((a) => a.evidence_ids)]),
 ];
@@ -48,6 +42,7 @@ const papersMatching = () =>
       (!state.target || state.target === r.target) &&
       (!state.kind ||
         ({
+          included: r.included,
           used: r.used,
           otherBound: r.binding === 'bound' && !r.used,
           bound: r.binding === 'bound',
@@ -61,7 +56,7 @@ const papersMatching = () =>
           ...Object.fromEntries(Object.keys(missing).map((k) => [k, r.access === k])),
           notable: r.notable,
           extra: r.extra,
-          positive: r.claims.some((a) => a.sentiment === 'positive'),
+          positive: isPositive(r),
         }[state.kind] ??
           r.claims.some((a) => a.action === state.kind))) &&
       (!q ||
@@ -99,7 +94,7 @@ function showFormal() {
  <section class="card library" id="formal-list" tabindex="-1" aria-label="施引论文筛选结果"><div class="bar"><h2>施引论文 <small id="f-count" aria-live="polite"></small></h2>
  <div class="tools"><label class="search">${icon('search', 17)}<input type="search" id="f-query" aria-label="搜索正式样本" name="papers" autocomplete="off" placeholder="搜索论文、作者或 E 编号…" value="${esc(state.query)}"></label>
  ${picklist('target', '全部代表作', Object.fromEntries(stats.works.map((w) => [w.name, w.name])))}
- ${picklist('kind', '全部结果', { used: '实质使用', bound: '已核实引用', otherBound: '其他已核实', notedUse: '实质使用且有知名学者参与', strictUse: '正式发表后使用且未见作者重合', downgraded: '复核后评价降级', positive: '明确正面评价', notable: '知名学者参与（排除自引）', extra: '补查样本', unknown: '未获全文', ...missing, ...purpose })}
+ ${picklist('kind', '全部结果', { included: '正向纳入（含复用）', used: '实质使用', bound: '已核实引用', otherBound: '其他已核实', notedUse: '实质使用且有知名学者参与', strictUse: '正式发表后使用且未见作者重合', downgraded: '复核后评价降级', positive: '明确正面评价', notable: '知名学者参与（排除自引）', extra: '补查样本', unknown: '未获全文', ...missing, ...purpose })}
  ${btn('重置', 'resetformal', '', 'quiet')}</div></div><div id="f-results"></div></section>`;
   for (const key of Object.keys(state))
     $('#f-' + key).oninput = (e) => {
@@ -158,7 +153,7 @@ function showStudy(wid) {
      (
        a,
        i,
-     ) => `<h4>主张 ${i + 1}　${purpose[a.action]} · ${a.sentiment === 'positive' ? '正面评价' : '中性'}</h4><p>${esc(readingText(a))}</p><small>${esc(a.claim_id)}</small>${reviewNote(a)}
+     ) => `<h4>主张 ${i + 1}　${purpose[a.action]} · ${sentimentLabel(a)}</h4><p>${esc(readingText(a))}</p><small>${esc(a.claim_id)}</small>${reviewNote(a)}
  ${supports(a)
    .sort((x, y) => Number(records[y].kind === 'body') - Number(records[x].kind === 'body'))
    .map((k) => evCard(k, a.limiting_evidence_ids.includes(k)))
@@ -179,7 +174,7 @@ function simulate(key) {
     `<h3>移除 ${esc(ev.display_id)} · ${types[ev.kind]}</h3><blockquote>${esc(ev.quote)}</blockquote>
  <div class="f-loss"><b>${n} 条主张</b><b>${m} 条署名归因</b><b>${items.length} 条报告内容</b></div>
  <p>以上为撤回数量。每次从完整快照独立移除一条证据，复用已验证的撤证记录。原始文件保持不变。</p>
- ${activeStudy === cap ? `<div class="f-buttons">${btn('移除正文 E113', 'simulate', '[E113]', 'outline')}${btn('移除荣誉 E184', 'simulate', '[E184]', 'outline')}</div>` : ''}
+ ${activeStudy === cap ? `<div class="f-buttons">${btn('移除正文 E113', 'simulate', '[E113]', 'outline')}${btn('移除荣誉 E187', 'simulate', '[E187]', 'outline')}</div>` : ''}
  <h4>受影响的报告内容</h4>${items.map((id) => `<article><small>${esc(id)}</small><p>${esc(result.items[id])}</p></article>`).join('')}
  ${btn('恢复并返回论文', 'study', activeStudy.wid, 'primary')}`,
   );
@@ -191,7 +186,7 @@ function plan() {
   modal(
     '分层抽样与动态补查',
     `<h3>每篇代表作初选 12 篇，随后各补查 3 篇</h3>
- <p>候选池仍有未核实的贡献线索。F5-TTS 和 HIS 还存在荣誉线索。系统依照剩余线索和预算追加了 9 篇，随后 6 篇取得全文并核实引用。</p>
+ <p>候选池仍有未核实的贡献线索。F5-TTS 和 HIS 还存在荣誉线索。系统依照剩余线索和预算追加了 ${studies.filter((r) => r.extra).length} 篇，其中 ${studies.filter((r) => r.extra && r.binding === 'bound').length} 篇核实了引用。</p>
  ${table(
    ['代表作', '召回', '去重', '初选', '补查', '已绑定'],
    stats.works.map((w) => [
@@ -224,6 +219,8 @@ function plan() {
 }
 function moduleExperiment(current) {
   const a = stats.arms;
+  const reg = stats.recovery.find((item) => item.wid === 'W4296415390');
+  const excerpt = reg.excerpts.find((item) => item.quote.includes('inspired by LGESQL'));
   const metric = (number, label) => `<div><b>${number}</b><span>${label}</span></div>`;
   const lead = (title, insight) => `<h2>${title}</h2><p class="takeaway">${insight}</p>`;
   const main = {
@@ -231,8 +228,8 @@ function moduleExperiment(current) {
       () => `${lead('开放检索后，多找到了 1 篇论文的关键证据', '同样四篇论文，比较三种阅读方式。测试时人为隐藏了 RegHNT 的附录，观察系统能否主动找回关键句。')}
  <div class="outcomes">${a.map((arm, i) => metric(arm.effective_evidence_recovered_count + ' / 4', ['仅看初始材料', '允许检索与翻页', '再提示阅读缺口'][i])).join('')}</div>
  <h3>RegHNT 第 11 页的关键句</h3><p>RegHNT 最初只提供前 9 页。受限组只找到参考条目。另外两组检索全文，在第 11 页附录 B 找到下面这句话。</p>
- <blockquote lang="en">“${esc(records[keysByCode.get('E030')].quote)}”</blockquote>
- <div class="links">${readLink(keysByCode.get('E030'), '核对第 11 页 · E030', 'primary')}</div>
+ <blockquote lang="en">“${esc(excerpt.quote)}”</blockquote>
+ <small>原文来自开放工具组的实验记录 · 第 ${excerpt.page} 页</small>
  <p>这句话说明设计受到 LGESQL 启发，无法确认采用了整套方法。</p>
  <details class="experiment-cases"><summary>查看四篇论文的逐篇结果</summary>${table(
    ['施引论文', '预期证据页', '受限', '开放工具', '开放工具与反馈'],
@@ -278,14 +275,14 @@ function moduleExperiment(current) {
  )}
 
  <p>两组分别发布 3 条和 17 条主张。表中是其中明确评价目标论文的数量，不能用多少判断哪个设置更准确。</p>
- <h3>实例 · F5-TTS 综述</h3>
- <p>原句谈到一类流模型的速度与灵活性，F5-TTS 只是其中一个例子。复核后，系统将针对这篇论文的评价降为中性。</p>
- <div class="links">${readLink(keysByCode.get('E082'), '查看 E082 原文', 'primary')}<a href="#agent/W4416037241">回看复核决定 ${icon('right', 16)}</a></div>
+ <h3>正式调研案例 · S2SQL</h3>
+ <p>作者用 SOTA 介绍 LGESQL 的榜单成绩。补读与复核后，系统保留基线比较，撤销正面评价。</p>
+ <div class="links">${readLink(keysByCode.get('E020'), '查看 E020 原文', 'primary')}<a href="#agent/${records[keysByCode.get('E020')].work_id}">回看复核决定 ${icon('right', 16)}</a></div>
  <details><summary>两篇容易混淆的论文 · 定向回归</summary>${stats.targeted.map((r, i) => `<article><b>${i === 0 ? '设计启发与方法采用' : '综述作者与第三方系统'}</b>${r.claims.map((c) => `<p>${esc(c.statement_zh)}</p><small>${purpose[c.action]} · 第 ${esc(c.pages.join('、'))} 页 · ${esc(r.wid)}</small>`).join('')}</article>`).join('')}</details>`,
     loss: () => `${lead('逐条撤证后，系统撤回了所有失去依据的结论', '每次只撤回一条记录，再从原始快照开始下一次检查。系统输出与按证据依赖关系单独复算的结果一致。')}
  <div class="outcomes">${metric(stats.retractions, '逐条撤证检查') + metric(stats.claims, '关联同版本正文与书目的主张') + metric(verifiedCount ? verifiedCount + ' / ' + allKeys.filter(k => records[k].locator.kind === 'pdf_char_range').length : '未加载', '本机构建时复验的 PDF 字符区间')}</div>
- <h3>用 CapSpeech 比较两次撤证</h3><p>移除正文 E113，相关方法扩展判断失去依据。移除荣誉 E184，受影响的是学者署名归因和对应报告条目。</p>
- <div class="f-buttons">${btn('撤回正文 E113', 'simulate', '[E113]', 'primary')}${btn('撤回荣誉 E184', 'simulate', '[E184]', 'outline')}</div>
+ <h3>用 CapSpeech 比较两次撤证</h3><p>移除正文 E113，相关方法扩展判断失去依据。移除荣誉 E187，受影响的是学者署名归因和对应报告条目。</p>
+ <div class="f-buttons">${btn('撤回正文 E113', 'simulate', '[E113]', 'primary')}${btn('撤回荣誉 E187', 'simulate', '[E187]', 'outline')}</div>
  <p>这个实验检验证据与结论的关联是否正确，不能证明模型读懂了每一句话。</p>`,
   };
   return main[current]();

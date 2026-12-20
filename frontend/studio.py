@@ -8,10 +8,10 @@ from datetime import date
 from urllib.parse import urlsplit
 
 from evaluation.analyze import OUT, ROOT, read, integrity
+from frontend.reader import SNAPSHOT_FILES
 
 CONFIG = ROOT / "agent/config/sjtu.json"
-FILES = {"input.json", "selection.json", "coverage.json", "events.json", "evidence.json",
-         "manifest.json", "report.html", "report.pdf", "evidence_table.csv"}
+FILES = set(SNAPSHOT_FILES)
 REQUIRED = {"input.json", "selection.json", "coverage.json", "events.json", "evidence.json"}
 INVALID = (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError)
 

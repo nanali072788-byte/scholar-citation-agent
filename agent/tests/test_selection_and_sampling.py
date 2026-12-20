@@ -463,5 +463,155 @@ class TestSelectionAndSampling(unittest.TestCase):
         self.assertEqual(plan.abstract_enrichment_audit.get("locked_blind_excluded_count"), 1)
 
 
+class TestLiteratureType(unittest.TestCase):
+    """Three signals: work type, venue name, title. The shapes are the V3.1 rows that motivated them."""
+
+    TKDE_SURVEY = "A Survey of Text-to-SQL in the Era of LLMs: Where Are We, and Where Are We Going?"
+    FNT_MONOGRAPH = "User Simulation for Evaluating Information Access Systems"
+
+    def test_three_signals_decide_survey_and_monograph(self):
+        from agent.selection import literature_type
+
+        # OpenAlex types both as `article`: the survey is caught by its title, the monograph only by its venue.
+        self.assertEqual(
+            literature_type(self.TKDE_SURVEY, work_type="article", source_name="IEEE Transactions on Knowledge and Data Engineering"), "survey"
+        )
+        self.assertEqual(
+            literature_type(self.FNT_MONOGRAPH, work_type="article", source_name="Foundations and Trends in Information Retrieval"), "monograph"
+        )
+        self.assertEqual(literature_type(self.FNT_MONOGRAPH, work_type="article"), "research", "without the venue there is no signal")
+        self.assertEqual(literature_type("Graph Neural Networks for Databases", source_name="ACM Computing Surveys"), "survey")
+        self.assertEqual(literature_type("Speech Communication", work_type="review"), "survey")
+        self.assertEqual(literature_type("Dialog State Tracking: A Tutorial", source_name="NeurIPS"), "survey")
+        self.assertEqual(literature_type("Handbook of Dialog Systems", work_type="book"), "monograph")
+        for title in (
+            "Attention Is All You Need",
+            "Speech Synthesis with Token-Wise Flow Matching",
+            "Program Synthesis from Natural Language",
+            "Does Peer Review Improve Papers?",
+        ):
+            self.assertEqual(literature_type(title, work_type="article", source_name="Proceedings of NeurIPS"), "research", title)
+
+    def test_openalex_row_carries_the_signals_and_the_reserve_queue_reads_them(self):
+        from agent.discovery import reserve_queue
+        from agent.http_clients import _openalex_work_to_paper_dict
+        from agent.selection import SampledCitationRow, TargetCitationSamplingPlan, row_literature_type
+
+        def openalex(wid, title, venue):
+            return {
+                "id": f"https://openalex.org/{wid}", "type": "article", "title": title, "publication_year": 2024,
+                "primary_location": {"source": {"display_name": venue}, "pdf_url": None}, "locations": [],
+            }
+
+        paper = _openalex_work_to_paper_dict(openalex("W4399631598", self.FNT_MONOGRAPH, "Foundations and Trends in Information Retrieval"))
+        self.assertEqual((paper["work_type"], paper["source_name"]), ("article", "Foundations and Trends in Information Retrieval"))
+        self.assertIsNone(_openalex_work_to_paper_dict({"id": "https://openalex.org/W1", "title": "T", "type": "article"})["source_name"])
+
+        def row(cid, title, literature=None):
+            return SampledCitationRow(
+                citing_work_id=cid, title=title, year=2024, sample_group="remainder_random", selection_rationale="test", literature_type=literature
+            )
+
+        plan = TargetCitationSamplingPlan(
+            target_work_id="W1", initial_sample=[], raw_recalled_count=0, deduplicated_pool_count=0, random_seed=1, strata_pool_counts={},
+            reserve_remainder=[row("W9", self.FNT_MONOGRAPH, "monograph"), row("W3", "Primary research on a method"), row("W5", self.TKDE_SURVEY)],
+        )
+        self.assertEqual([r.citing_work_id for r in reserve_queue(plan)], ["W3", "W5", "W9"])
+        # A row frozen before the venue was recorded falls back to its title.
+        self.assertEqual(row_literature_type(row("W5", self.TKDE_SURVEY)), "survey")
+        self.assertEqual(row_literature_type(row("W3", "Primary research on a method")), "research")
+        old = row("W3", "Primary research").model_dump()
+        old.pop("literature_type")
+        self.assertIsNone(SampledCitationRow.model_validate(old).literature_type)
+
+    def test_enrichment_backfills_work_type_and_source_name_from_legacy_cache(self):
+        from agent.selection import literature_type
+
+        with tempfile.TemporaryDirectory() as tmp:
+            m_dir = Path(tmp) / "metadata_abstracts"
+            m_dir.mkdir(parents=True)
+            # Legacy cache has authorships + alternate_pdf_urls, but lacks `work_type` and `source_name`.
+            (m_dir / "W4399631598.json").write_text(
+                json.dumps(
+                    {
+                        "work_id": "W4399631598",
+                        "abstract": "Cached monograph abstract.",
+                        "arxiv_id": None,
+                        "alternate_pdf_urls": [],
+                        "authorships": [{"display_name": "K. Balog", "author_id": "A1", "orcid": None, "institutions": []}],
+                        "checked_empty": False,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            # Complete new cache record already carries `work_type` and `source_name`.
+            (m_dir / "W9999000001.json").write_text(
+                json.dumps(
+                    {
+                        "work_id": "W9999000001",
+                        "abstract": "Survey abstract.",
+                        "arxiv_id": None,
+                        "alternate_pdf_urls": [],
+                        "authorships": [],
+                        "work_type": "review",
+                        "source_name": "ACM Computing Surveys",
+                        "checked_empty": False,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            # 1. Offline: reads legacy + new cache cleanly without network; new record populates fields on row.
+            rows_off = [
+                {"id": "W4399631598", "title": self.FNT_MONOGRAPH},
+                {"id": "W9999000001", "title": "Graph Systems"},
+            ]
+            enr_off = enrich_citing_candidates_abstracts(rows_off, allow_network=False, cache_dir=Path(tmp))
+            self.assertEqual(enr_off.external_queries_used, 0)
+            self.assertEqual(literature_type(rows_off[0]["title"], work_type=rows_off[0].get("work_type"), source_name=rows_off[0].get("source_name")), "research")
+            self.assertEqual(literature_type(rows_off[1]["title"], work_type=rows_off[1].get("work_type"), source_name=rows_off[1].get("source_name")), "survey")
+
+            # 2. Online: only the legacy record lacking `work_type`/`source_name` is refreshed; complete record is skipped.
+            queried_filters: list[str] = []
+
+            def _fake_oa_get(url, params=None, timeout=20, headers=None):
+                queried_filters.append(str((params or {}).get("filter") or ""))
+                payload = {
+                    "results": [
+                        {
+                            "id": "https://openalex.org/W4399631598",
+                            "type": "article",
+                            "title": self.FNT_MONOGRAPH,
+                            "abstract_inverted_index": {"Monograph": [0], "abstract": [1]},
+                            "primary_location": {"source": {"display_name": "Foundations and Trends in Information Retrieval"}},
+                            "locations": [],
+                            "ids": {},
+                            "authorships": [{"author": {"id": "https://openalex.org/A1", "display_name": "K. Balog"}, "institutions": [], "raw_affiliation_strings": []}],
+                        }
+                    ]
+                }
+                return type("Resp", (), {"status_code": 200, "json": staticmethod(lambda: payload)})()
+
+            rows_on = [
+                {"id": "W4399631598", "title": self.FNT_MONOGRAPH},
+                {"id": "W9999000001", "title": "Graph Systems"},
+            ]
+            with unittest.mock.patch.dict("os.environ", {"AGENT_OFFLINE_ONLY": "0"}, clear=False):
+                enr_on = enrich_citing_candidates_abstracts(rows_on, allow_network=True, cache_dir=Path(tmp), http_get=_fake_oa_get)
+                self.assertEqual(enr_on.external_queries_used, 1)
+                self.assertEqual(queried_filters, ["openalex:W4399631598"])
+                self.assertEqual(rows_on[0]["work_type"], "article")
+                self.assertEqual(rows_on[0]["source_name"], "Foundations and Trends in Information Retrieval")
+                self.assertEqual(
+                    literature_type(rows_on[0]["title"], work_type=rows_on[0].get("work_type"), source_name=rows_on[0].get("source_name")),
+                    "monograph",
+                )
+                # Second online call hits refreshed cache with zero queries.
+                rows_on2 = [{"id": "W4399631598", "title": self.FNT_MONOGRAPH}]
+                enr_on2 = enrich_citing_candidates_abstracts(rows_on2, allow_network=True, cache_dir=Path(tmp), http_get=_fake_oa_get)
+                self.assertEqual(enr_on2.external_queries_used, 0)
+                self.assertEqual(rows_on2[0]["source_name"], "Foundations and Trends in Information Retrieval")
+
+
 if __name__ == "__main__":
     unittest.main()

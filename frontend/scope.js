@@ -147,7 +147,8 @@ function samplingPanel() {
      x.extra_bound,
    ]),
  )}
- <p>LGESQL 只有两条学者线索，空余名额转入随机层。三组均有尚未调查的技术线索，F5-TTS 和 HIS 还有学者线索。规则结合剩余预算决定补查。本次 HIS 补查 3 篇，未新增可核实正文。获取失败的论文仍计入分母。</p></details>
+ <p>LGESQL 只有两条学者线索，空余名额转入随机层。三组均有尚未调查的技术线索，F5-TTS 和 HIS 还有学者线索。规则结合剩余预算决定补查。本次补查共新增 ${profile.reduce((n, x) => n + x.extra_bound, 0)} 篇核实引用。获取失败的论文仍计入分母。</p></details>
+ <details><summary>独立探索 · ${stats.separate_exploration} 篇</summary><p>本次另查候补论文 ${stats.separate_exploration} 篇，其中 ${stats.exploration_readable} 篇可读。探索结果使用独立编号，未计入正式样本和正向纳入数。</p>${runFile('exploration.json', '查看探索记录')}</details>
  <details><summary>备选抽样方案</summary><p>每组首轮 ${expanded.initial_pairs_per_work} 篇（学者线索 6、技术线索 7、随机 7），另可补查 0–${expanded.max_supplement_pairs_per_work} 篇。三组最多 75 篇，重新抽取可能改变入选名单。配置已单独保存，本页只统计原始运行。</p></details></section>`;
 }
 function poolPage() {

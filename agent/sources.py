@@ -1,13 +1,15 @@
 """Study input loader and thin Layer A (`ScholarTools`) adapter (`agent/sources.py`).
 
 Responsibilities:
-1. Load & validate `agent/config/sjtu.json` (or custom scholar config) + `config/scholar.json`
+1. Load & validate `a study configuration` (or custom scholar config) + `config/scholar.json`
    into `StudyInputContract` without modifying Layer A files.
 2. Wrap `backend.tools.scholar.ScholarTools` cleanly while enforcing strict `(citing_id, target_id)`
    parameter order on `get_citation_contexts`.
 3. Map raw OpenAlex/shared paper rows to `Work` records using canonical DOI normalization.
 """
 from __future__ import annotations
+
+from .defaults import DEFAULTS, DEFAULT_STUDY_CONFIG_PATH
 
 import asyncio
 from datetime import datetime, timezone
@@ -48,7 +50,6 @@ from .llm import LLMGateway
 from .prompts import SCHOLAR_COMPILER_SYSTEM_PROMPT
 
 WORK_ID_RE = re.compile(r"^W[0-9]+$")
-DEFAULT_STUDY_CONFIG_PATH = REPO_ROOT / "agent" / "config" / "sjtu.json"
 DEFAULT_SCHOLAR_CONFIG_PATH = REPO_ROOT / "config" / "scholar.json"
 
 
@@ -470,17 +471,16 @@ async def compile_study_contract_with_llm_async(
     slug = re.sub(r"[^a-z0-9]+", "_", eng_primary.lower()).strip("_") or "scholar"
     label = seed.study_label or f"compiled_{slug}_{now_utc.strftime('%Y')}"
 
-    base_sjtu = _read_json(DEFAULT_STUDY_CONFIG_PATH) if DEFAULT_STUDY_CONFIG_PATH.is_file() else {}
     notable_cfg = NotableScholarPolicyConfig.model_validate(
-        base_sjtu.get("notable_scholar_policy")
+        DEFAULTS.get("notable_scholar_policy")
         or {"recognized_honors": ["Turing Award", "Nobel Prize", "ACM Fellow", "IEEE Fellow", "ACL Fellow", "ISCA Fellow", "AAAI Fellow", "中国科学院院士", "中国工程院院士"]}
     )
     model_cfg = default_model_config or ModelGatewayConfig.model_validate(
-        base_sjtu.get("model") or {"model_name": gateway.config.text.model_name}
+        DEFAULTS.get("model") or {"model_name": gateway.config.text.model_name}
     )
-    budget_cfg = default_budget_config or BudgetConfig.model_validate(base_sjtu.get("budget") or {})
+    budget_cfg = default_budget_config or BudgetConfig.model_validate(DEFAULTS.get("budget") or {})
     sampling_cfg = default_sampling_config or CitationSamplingConfig.model_validate(
-        {**(base_sjtu.get("citation_sampling") or {}), "dev_contact_identifiers": []}
+        {**(DEFAULTS.get("citation_sampling") or {}), "dev_contact_identifiers": []}
     )
 
     scholar_seed = BackendScholarSeedConfig(

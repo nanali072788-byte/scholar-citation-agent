@@ -16,6 +16,8 @@ Keeps strictly the two CLI-wired experimental protocols:
 """
 from __future__ import annotations
 
+from .defaults import DEFAULTS
+
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -40,6 +42,7 @@ from .contracts import (
     EvidenceBundleExport,
     EvidenceLocator,
     ModificationLevel,
+    PersonAttribution,
     StrictModel,
     StudyInputContract,
     Work,
@@ -57,7 +60,7 @@ from .prompts import (
     EXPLORER_SYSTEM_PROMPT,
     VANILLA_BASELINE_SYSTEM_PROMPT,
 )
-from .publication import PublicationPolicy, evaluate as evaluate_publication
+from .publication import archival_publication_policy, evaluate as evaluate_publication
 from .run import EdgeRunOutcome, _date_evidence_for_version, build_gateway_config, investigate_edge_clean
 
 ExperimentMode = Literal[
@@ -220,7 +223,8 @@ def run_deterministic_retraction_experiment(
     bundle = EvidenceBundleExport.model_validate(
         json.loads((sdir / "evidence.json").read_text(encoding="utf-8"))
     )
-    policy = PublicationPolicy(
+    # The audit retraces a frozen snapshot, so it keeps the archival policy: semantic gates off.
+    policy = archival_publication_policy(
         require_l4_for_strong_claims=manifest.get("experiment_mode") != "autonomous_no_verifier",
         enforce_semantics_projection_consistency=manifest.get("architecture") == "clean_tool_calling",
     )
@@ -287,6 +291,192 @@ def run_deterministic_retraction_experiment(
         total_evidences_tested=len(transitions),
         impactful_retractions_count=impactful,
         transitions=transitions,
+    )
+    if output_path is not None:
+        out_p = Path(output_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+# ---------------------------------------------------------------------------
+# 1b. Exploration Retraction (`run-retraction --exploration`), independent of the contract above
+# ---------------------------------------------------------------------------
+
+
+class ExplorationTriggerRecord(StrictModel):
+    trigger: str
+    removed_evidence_ids: list[str] = Field(default_factory=list)
+    exploration_claims_before: int
+    exploration_claims_after: int
+    withdrawn_claim_ids: list[str] = Field(default_factory=list)
+    # Whether the discovery lead still justifies reading this work. None when the trigger does not apply.
+    lead_source_valid: bool | None = None
+    # Formal claims that stood on the retracted parent evidence.
+    formal_claims_withdrawn: list[str] = Field(default_factory=list)
+    note: str = ""
+
+
+class ExplorationResultRetractionRecord(StrictModel):
+    target_id: str
+    citing_work_id: str
+    source: str
+    parent_evidence_id: str | None = None
+    triggers: list[ExplorationTriggerRecord] = Field(default_factory=list)
+
+
+class ExplorationRetractionReport(StrictModel):
+    study_id: str
+    snapshot_id: str
+    created_at: str
+    results_tested: int
+    triggers_fired: int
+    results: list[ExplorationResultRetractionRecord] = Field(default_factory=list)
+
+
+def retract_exploration(
+    bundle: EvidenceBundleExport,
+    exploration: dict[str, Any],
+    policy: Any,
+) -> list[ExplorationResultRetractionRecord]:
+    """Fire three triggers once per exploration result and record what actually depends on each.
+
+    Exploration claims rest on first-hand evidence from the discovered work's own PDF, never on the
+    lead that pointed to it, so retracting the lead or disproving its bibliographic link invalidates the
+    reason for reading without by itself withdrawing a conclusion. Retracting the first-hand evidence
+    withdraws whatever stood on it. Each outcome is computed, not assumed.
+    """
+    formal_baseline = evaluate_publication(
+        bundle.claims, bundle.evidence, policy, attributions=bundle.attributions, report_items=bundle.report_items,
+        edges=bundle.edges, versions=bundle.versions,
+    ).published_claim_ids
+    records: list[ExplorationResultRetractionRecord] = []
+    for item in exploration.get("results") or []:
+        if item.get("stop") == "budget_exhausted" and "edge" not in item:
+            continue
+        tid, cid = item["target_id"], item["citing_work_id"]
+        edge = CitationEdge.model_validate(item["edge"])
+        claims = [Claim.model_validate(c) for c in item["claims"]]
+        attributions = [PersonAttribution.model_validate(a) for a in item["attributions"]]
+        primary = [Evidence.model_validate(e) for e in item["evidence"]]
+        version = WorkVersion.model_validate(item["version"]) if item.get("version") else None
+        target_evidence = [e for e in bundle.evidence if e.work_id == tid]
+
+        def published(evidence: Sequence[Evidence], removed: Sequence[str] = ()) -> list[str]:
+            return evaluate_publication(
+                claims, evidence, policy, attributions=attributions, edges=[edge], versions=[version] if version else [],
+                removed_evidence_ids=removed,
+            ).published_claim_ids
+
+        before = published([*target_evidence, *primary])
+        parent_id = item.get("parent_evidence_id")
+        triggers: list[ExplorationTriggerRecord] = []
+
+        # 1. The parent evidence that produced the lead is retracted.
+        if parent_id:
+            after = published([e for e in [*target_evidence, *primary] if e.evidence_id != parent_id], removed=[parent_id])
+            formal_after = evaluate_publication(
+                bundle.claims, bundle.evidence, policy, attributions=bundle.attributions, report_items=bundle.report_items,
+                edges=bundle.edges, versions=bundle.versions, removed_evidence_ids=[parent_id],
+            ).published_claim_ids
+            triggers.append(
+                ExplorationTriggerRecord(
+                    trigger="parent_evidence_retraction",
+                    removed_evidence_ids=[parent_id],
+                    exploration_claims_before=len(before),
+                    exploration_claims_after=len(after),
+                    withdrawn_claim_ids=sorted(set(before) - set(after)),
+                    lead_source_valid=False,
+                    formal_claims_withdrawn=sorted(set(formal_baseline) - set(formal_after)),
+                    note="lead_source_invalidated; exploration claims are re-adjudicated without the parent evidence",
+                )
+            )
+        else:
+            triggers.append(
+                ExplorationTriggerRecord(
+                    trigger="parent_evidence_retraction",
+                    exploration_claims_before=len(before),
+                    exploration_claims_after=len(before),
+                    lead_source_valid=None,
+                    note="not_applicable: the result came from the reserve pool and has no parent evidence",
+                )
+            )
+
+        # 2. The reference entry that led here contradicts the matched work record.
+        if item.get("source") == "reference" and parent_id:
+            triggers.append(
+                ExplorationTriggerRecord(
+                    trigger="bibliographic_mismatch",
+                    exploration_claims_before=len(before),
+                    exploration_claims_after=len(before),
+                    lead_source_valid=False,
+                    note="bibliographic_link_disproved; the claims cite first-hand evidence of the read version, not the lead",
+                )
+            )
+        else:
+            triggers.append(
+                ExplorationTriggerRecord(
+                    trigger="bibliographic_mismatch",
+                    exploration_claims_before=len(before),
+                    exploration_claims_after=len(before),
+                    lead_source_valid=None,
+                    note="not_applicable: no reference entry links this result to a parent evidence",
+                )
+            )
+
+        # 3. The discovered work's own evidence is retracted.
+        removed = [e.evidence_id for e in primary]
+        after = published([*target_evidence, *primary], removed=removed)
+        triggers.append(
+            ExplorationTriggerRecord(
+                trigger="first_hand_evidence_retraction",
+                removed_evidence_ids=removed,
+                exploration_claims_before=len(before),
+                exploration_claims_after=len(after),
+                withdrawn_claim_ids=sorted(set(before) - set(after)),
+                lead_source_valid=True,
+                note="first-hand evidence removed; only the target's own contribution evidence remains",
+            )
+        )
+        records.append(
+            ExplorationResultRetractionRecord(
+                target_id=tid, citing_work_id=cid, source=item.get("source"), parent_evidence_id=parent_id, triggers=triggers
+            )
+        )
+    return records
+
+
+def run_exploration_retraction_experiment(
+    snapshot_dir: Path | str,
+    *,
+    output_path: Path | str | None = None,
+) -> ExplorationRetractionReport:
+    """Zero-network retraction audit of the exploratory cohort of a frozen snapshot.
+
+    Writes its own report shape to its own file; `run_deterministic_retraction_experiment` and its
+    output are untouched.
+    """
+    sdir = Path(snapshot_dir)
+    manifest = json.loads((sdir / "manifest.json").read_text(encoding="utf-8"))
+    bundle = EvidenceBundleExport.model_validate(json.loads((sdir / "evidence.json").read_text(encoding="utf-8")))
+    exploration_path = sdir / "exploration.json"
+    if not exploration_path.is_file():
+        raise ValueError(f"Snapshot has no exploration.json: {sdir}")
+    exploration = json.loads(exploration_path.read_text(encoding="utf-8"))
+    # Same archival switches as the formal retraction above: the gate is off for a frozen snapshot.
+    policy = archival_publication_policy(
+        require_independent_honor_source=manifest.get("honor_source_policy") == "independent_v1",
+        require_l4_for_strong_claims=manifest.get("experiment_mode") != "autonomous_no_verifier",
+        enforce_semantics_projection_consistency=manifest.get("architecture") == "clean_tool_calling",
+    )
+    results = retract_exploration(bundle, exploration, policy)
+    report = ExplorationRetractionReport(
+        study_id=bundle.study_id,
+        snapshot_id=bundle.snapshot_id,
+        created_at=datetime.now(timezone.utc).isoformat(),
+        results_tested=len(results),
+        triggers_fired=sum(1 for r in results for t in r.triggers if t.lead_source_valid is not None),
+        results=results,
     )
     if output_path is not None:
         out_p = Path(output_path)
@@ -505,18 +695,7 @@ class _ExternalBaselineClaimItem(BaseModel):
 
 
 _COMMON_ENGLISH_SHORT_WORDS: frozenset[str] = frozenset(
-    {
-        "HIS", "HER", "ITS", "OUR", "ALL", "FOR", "USE", "SET", "THE", "AND", "NOT",
-        "ARE", "WAS", "HAS", "HAD", "CAN", "MAY", "ONE", "TWO", "NEW", "OLD", "OUT",
-        "WHO", "HOW", "WHY", "WAY", "DAY", "MAN", "OWN", "RUN", "TRY", "SEE", "NOW",
-        "TOP", "END", "ART", "ACT", "AGE", "AIM", "AIR", "BIG", "BIT", "BOX", "BUT",
-        "DID", "DUE", "FAR", "FEW", "FIT", "GET", "GOT", "HIM", "KEY", "LAW", "LED",
-        "LET", "LOW", "MAP", "MET", "MIX", "NET", "NOR", "OFF", "OPT", "PAY", "PER",
-        "PUT", "RAN", "RAW", "RED", "ROW", "SAY", "SHE", "SUM", "TEN", "TOO", "VIA",
-        "WAR", "YES", "YET", "YOU", "WITH", "THIS", "THAT", "FROM", "HAVE", "WERE",
-        "BEEN", "THEY", "THEM", "ALSO", "INTO", "MORE", "MOST", "SUCH", "THAN", "THEN",
-        "VERY", "WHEN", "WILL", "EACH", "BOTH", "ONLY", "OVER", "SOME", "USED", "USES",
-    }
+    DEFAULTS["short_words"]
 )
 _GENERIC_TITLE_STOPWORDS: frozenset[str] = frozenset(
     {
@@ -1465,6 +1644,7 @@ async def run_frozen_candidate_l4_ablation(
                 doc=c.parsed_doc,
                 gateway=main_gw,
                 aliases=aliases,
+                contributions=c.contributions,
             )
             arm_blind = _serialize_verified_arm(blind_res)
 
@@ -1477,6 +1657,7 @@ async def run_frozen_candidate_l4_ablation(
                     doc=c.parsed_doc,
                     gateway=hetero_gw,
                     aliases=aliases,
+                    contributions=c.contributions,
                 )
                 arm_hetero: dict[str, Any] = _serialize_verified_arm(het_res)
             else:

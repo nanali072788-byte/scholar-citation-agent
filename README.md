@@ -4,11 +4,13 @@
 
 [分工与并行开发](docs/team.md) · [数据接口](docs/api.md) · [首批运行与误判记录](docs/first-run.md)
 
-## 正式调研成果
+## V3.2 正式调研成果
 
-[中文调研报告 PDF](outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/report.pdf) · [静态 HTML](outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/report.html) · [证据与运行记录](outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/) · [案例与撤证说明](docs/report-handoff.md) · [B 层复现说明](agent/README.md)
+[中文调研报告 PDF](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.pdf) · [静态 HTML](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.html) · [证据与运行记录](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/) · [案例与撤证说明](docs/report-handoff.md) · [B 层复现说明](agent/README.md)
 
-本次运行围绕三篇代表作抽样 45 篇施引文献，取得 36 篇可读全文。报告汇总 52 条已发布主张，附录可按编号核对 234 条原子证据。报告由冻结快照离线生成，打开成品无需模型密钥。下文保留采集服务与开发样例说明。
+本次运行围绕三篇代表作抽样 45 篇施引文献，取得 36 篇可读全文。报告汇总 56 条已发布主张、16 条学者署名归因和 233 条原子证据。按论文去重，9 篇涉及方法采用、扩展或资源复用，合并明确正面评价后共纳入 10 篇。独立探索的 9 篇与锁定评测的 27 篇分别统计。报告由冻结快照离线生成，打开成品无需模型密钥。下文保留采集服务与开发样例说明。
+
+[交接统计](outputs/handoff/handoff_stats_sjtu_yukai_v32_showcase_snap_20261220T064442Z.md) · [原始证据表](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence_table.csv) · [另行生成的 V5 学术报告](outputs/v5-final/report.pdf)
 
 ## 打开交互看板
 

@@ -1,0 +1,3943 @@
+{
+  "schema_version": 1,
+  "study_id": "sjtu_yukai_v32_showcase",
+  "snapshot_id": "snap_20261220T064442Z",
+  "cohort": "formal",
+  "edges": {
+    "edge:W4412945617<-W7166804802": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7166804802",
+      "version_ids": [
+        "ver:W7166804802:2026"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W7166804802:1"
+      ],
+      "paths": [
+        "reuse_resource"
+      ],
+      "exclusive_tier": 2,
+      "attribution_ids": [
+        "attr:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li"
+      ],
+      "method": false,
+      "reuse": true,
+      "tier12": true,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W7166889682": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7166889682",
+      "version_ids": [
+        "ver:W7166889682:2026"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W7166889682:1"
+      ],
+      "paths": [
+        "mention"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W7164819714": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7164819714",
+      "version_ids": [
+        "arXiv:2506.02863v2"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W7164819714:1"
+      ],
+      "paths": [
+        "extend"
+      ],
+      "exclusive_tier": 1,
+      "attribution_ids": [
+        "attr:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan"
+      ],
+      "method": true,
+      "reuse": false,
+      "tier12": true,
+      "explicit_target_positive": true,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W4415536424": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4415536424",
+      "version_ids": [
+        "arXiv:2502.11128v2"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4415536424:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W4416526676": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4416526676",
+      "version_ids": [
+        "arXiv:2504.02407v3"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "post_preprint_only",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4416526676:1",
+        "claim:edge:W4412945617<-W4416526676:2"
+      ],
+      "paths": [
+        "compare",
+        "extend"
+      ],
+      "exclusive_tier": 1,
+      "attribution_ids": [],
+      "method": true,
+      "reuse": false,
+      "tier12": true,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W7163894534": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7163894534",
+      "version_ids": [
+        "arXiv:2606.06928v1"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W7163894534:1",
+        "claim:edge:W4412945617<-W7163894534:2",
+        "claim:edge:W4412945617<-W7163894534:3"
+      ],
+      "paths": [
+        "adopt",
+        "background",
+        "compare"
+      ],
+      "exclusive_tier": 1,
+      "attribution_ids": [],
+      "method": true,
+      "reuse": false,
+      "tier12": true,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W4415337281": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4415337281",
+      "version_ids": [
+        "arXiv:2509.08753v2"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4415337281:1",
+        "claim:edge:W4412945617<-W4415337281:2",
+        "claim:edge:W4412945617<-W4415337281:3"
+      ],
+      "paths": [
+        "reuse_resource",
+        "target_limit"
+      ],
+      "exclusive_tier": 2,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": true,
+      "tier12": true,
+      "explicit_target_positive": false,
+      "limitation_flag": true,
+      "semantic_negative": true
+    },
+    "edge:W4412945617<-W4416416061": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4416416061",
+      "version_ids": [
+        "arXiv:2502.18924v4"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "post_preprint_only",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4416416061:1",
+        "claim:edge:W4412945617<-W4416416061:2",
+        "claim:edge:W4412945617<-W4416416061:3"
+      ],
+      "paths": [
+        "compare",
+        "reuse_resource"
+      ],
+      "exclusive_tier": 2,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": true,
+      "tier12": true,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W4415058125": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4415058125",
+      "version_ids": [
+        "arXiv:2509.06926v3"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4415058125:1",
+        "claim:edge:W4412945617<-W4415058125:2"
+      ],
+      "paths": [
+        "compare"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": true,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W4416156439": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4416156439",
+      "version_ids": [
+        "arXiv:2511.05516v1"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4416156439:1"
+      ],
+      "paths": [
+        "compare"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W4417305271": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4417305271",
+      "version_ids": [
+        "arXiv:2502.06490v4"
+      ],
+      "overlap": "self_citation",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4417305271:1"
+      ],
+      "paths": [
+        "class_discussion"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": true,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W7127973327": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7127973327",
+      "version_ids": [
+        "arXiv:2602.05449v3"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W7127973327:1"
+      ],
+      "paths": [
+        "mention"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2963167310": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2963167310",
+      "version_ids": [
+        "ver:W2963167310:2016"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W2963167310:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky",
+        "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W4210972068": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W4210972068",
+      "version_ids": [],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "no_link",
+      "binding": "unverified",
+      "sample_group": "honor_lead",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W3101652466": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W3101652466",
+      "version_ids": [
+        "ver:W3101652466:2020"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W3101652466:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi",
+        "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": true,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2963206148": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2963206148",
+      "version_ids": [
+        "ver:W2963206148:2016"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W2963206148:1"
+      ],
+      "paths": [
+        "mention"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2047335008": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2047335008",
+      "version_ids": [
+        "ver:W2047335008:2013"
+      ],
+      "overlap": "coauthor_overlap",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W2047335008:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W2115101920<-W2047335008:ver_w2047335008_2013:person:steve_young"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": true,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W1987326241": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W1987326241",
+      "version_ids": [],
+      "overlap": "coauthor_overlap",
+      "chronology": "strict_post_publication",
+      "access": "no_link",
+      "binding": "unverified",
+      "sample_group": "contribution_lead",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2122514299": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2122514299",
+      "version_ids": [],
+      "overlap": "coauthor_overlap",
+      "chronology": "strict_post_publication",
+      "access": "unsupported_source",
+      "binding": "unverified",
+      "sample_group": "contribution_lead",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2972777589": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2972777589",
+      "version_ids": [
+        "arXiv:1907.03040v1"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W2972777589:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2468710617": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2468710617",
+      "version_ids": [],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "unsupported_source",
+      "binding": "unverified",
+      "sample_group": "remainder_random",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W4240195433": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W4240195433",
+      "version_ids": [],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "no_link",
+      "binding": "unverified",
+      "sample_group": "remainder_random",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2914397182": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2914397182",
+      "version_ids": [
+        "arXiv:1901.07931v3"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W2914397182:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": true,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W3161207330": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W3161207330",
+      "version_ids": [
+        "arXiv:2105.04387v5"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W3161207330:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": true,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4385574242": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4385574242",
+      "version_ids": [
+        "ver:W4385574242:2022"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4385574242:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4416034261": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4416034261",
+      "version_ids": [
+        "ver:W4416034261:2025"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "honor_lead",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4416034261:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4389495228": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4389495228",
+      "version_ids": [],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "no_link",
+      "binding": "unverified",
+      "sample_group": "contribution_lead",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4385573280": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4385573280",
+      "version_ids": [
+        "ver:W4385573280:2022"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4385573280:1",
+        "claim:edge:W3175488485<-W4385573280:2",
+        "claim:edge:W3175488485<-W4385573280:3"
+      ],
+      "paths": [
+        "adopt",
+        "class_discussion",
+        "compare"
+      ],
+      "exclusive_tier": 1,
+      "attribution_ids": [],
+      "method": true,
+      "reuse": false,
+      "tier12": true,
+      "explicit_target_positive": true,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4290927888": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4290927888",
+      "version_ids": [
+        "arXiv:2208.03903v1"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4290927888:1",
+        "claim:edge:W3175488485<-W4290927888:2",
+        "claim:edge:W3175488485<-W4290927888:3"
+      ],
+      "paths": [
+        "adopt",
+        "compare",
+        "joint_limit"
+      ],
+      "exclusive_tier": 1,
+      "attribution_ids": [],
+      "method": true,
+      "reuse": false,
+      "tier12": true,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": true
+    },
+    "edge:W3175488485<-W4382202531": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4382202531",
+      "version_ids": [
+        "arXiv:2302.05965v3"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "contribution_lead",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4382202531:1",
+        "claim:edge:W3175488485<-W4382202531:2"
+      ],
+      "paths": [
+        "background",
+        "compare"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": true,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4388092728": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4388092728",
+      "version_ids": [
+        "arXiv:2310.18662v1"
+      ],
+      "overlap": "self_citation",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4388092728:1"
+      ],
+      "paths": [
+        "mention"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4226490385": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4226490385",
+      "version_ids": [
+        "ver:W4226490385:2022"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4226490385:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4402281163": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4402281163",
+      "version_ids": [],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "no_link",
+      "binding": "unverified",
+      "sample_group": "remainder_random",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4396625496": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4396625496",
+      "version_ids": [
+        "arXiv:2405.00527v1"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4396625496:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4225795377": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4225795377",
+      "version_ids": [
+        "arXiv:2112.02212v1"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4225795377:1"
+      ],
+      "paths": [
+        "compare"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W7137814683": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W7137814683",
+      "version_ids": [
+        "arXiv:2504.04808v2"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "remainder_random",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W7137814683:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W4415540898": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4415540898",
+      "version_ids": [
+        "arXiv:2504.10352v3"
+      ],
+      "overlap": "self_citation",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "supplement",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4415540898:1",
+        "claim:edge:W4412945617<-W4415540898:2"
+      ],
+      "paths": [
+        "compare",
+        "joint_limit"
+      ],
+      "exclusive_tier": 1,
+      "attribution_ids": [
+        "attr:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": true,
+      "explicit_target_positive": true,
+      "limitation_flag": false,
+      "semantic_negative": true
+    },
+    "edge:W4412945617<-W4414893735": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W4414893735",
+      "version_ids": [
+        "ver:W4414893735:2025"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "post_preprint_only",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "supplement",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W4414893735:1",
+        "claim:edge:W4412945617<-W4414893735:2"
+      ],
+      "paths": [
+        "class_discussion",
+        "inspiration"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W4412945617<-W4414893735:ver_w4414893735_2025:person:jinyu_li"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W4412945617<-W7117158752": {
+      "target_work_id": "W4412945617",
+      "citing_work_id": "W7117158752",
+      "version_ids": [
+        "arXiv:2512.19090v1"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "supplement",
+      "claim_ids": [
+        "claim:edge:W4412945617<-W7117158752:1",
+        "claim:edge:W4412945617<-W7117158752:2"
+      ],
+      "paths": [
+        "adopt",
+        "compare"
+      ],
+      "exclusive_tier": 1,
+      "attribution_ids": [],
+      "method": true,
+      "reuse": false,
+      "tier12": true,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2432549722": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2432549722",
+      "version_ids": [
+        "ver:W2432549722:2017"
+      ],
+      "overlap": "coauthor_overlap",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "supplement",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W2432549722:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W2115101920<-W2432549722:ver_w2432549722_2017:person:steve_young"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2250297846": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2250297846",
+      "version_ids": [
+        "ver:W2250297846:2014"
+      ],
+      "overlap": "coauthor_overlap",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "supplement",
+      "claim_ids": [
+        "claim:edge:W2115101920<-W2250297846:1"
+      ],
+      "paths": [
+        "background"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [
+        "attr:edge:W2115101920<-W2250297846:ver_w2250297846_2014:person:steve_young"
+      ],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W2115101920<-W2035934535": {
+      "target_work_id": "W2115101920",
+      "citing_work_id": "W2035934535",
+      "version_ids": [],
+      "overlap": "self_citation",
+      "chronology": "strict_post_publication",
+      "access": "no_link",
+      "binding": "unverified",
+      "sample_group": "supplement",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4361019453": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4361019453",
+      "version_ids": [
+        "arXiv:2303.13547v1"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "supplement",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4361019453:1",
+        "claim:edge:W3175488485<-W4361019453:2"
+      ],
+      "paths": [
+        "class_discussion",
+        "compare"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4221161254": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4221161254",
+      "version_ids": [
+        "ver:W4221161254:2022"
+      ],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "ok",
+      "binding": "bound",
+      "sample_group": "supplement",
+      "claim_ids": [
+        "claim:edge:W3175488485<-W4221161254:1",
+        "claim:edge:W3175488485<-W4221161254:2",
+        "claim:edge:W3175488485<-W4221161254:3",
+        "claim:edge:W3175488485<-W4221161254:4"
+      ],
+      "paths": [
+        "class_discussion",
+        "compare",
+        "prior_rank"
+      ],
+      "exclusive_tier": 3,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    },
+    "edge:W3175488485<-W4381326864": {
+      "target_work_id": "W3175488485",
+      "citing_work_id": "W4381326864",
+      "version_ids": [],
+      "overlap": "no_overlap_found",
+      "chronology": "strict_post_publication",
+      "access": "unsupported_source",
+      "binding": "unverified",
+      "sample_group": "supplement",
+      "claim_ids": [],
+      "paths": [],
+      "exclusive_tier": 4,
+      "attribution_ids": [],
+      "method": false,
+      "reuse": false,
+      "tier12": false,
+      "explicit_target_positive": false,
+      "limitation_flag": false,
+      "semantic_negative": false
+    }
+  },
+  "claims": {
+    "claim:edge:W4412945617<-W7166804802:1": {
+      "edge_id": "edge:W4412945617<-W7166804802",
+      "claim_id": "claim:edge:W4412945617<-W7166804802:1",
+      "tier": 2,
+      "action": "reuse_resource",
+      "path": "reuse_resource",
+      "label": "资源或协议复用",
+      "scope": "Section 3.3 Data Collection; Figure 3 (SpeechEval data construction process)",
+      "semantics": {
+        "object": "F5-TTS (Chen et al., 2024) as an open-source speech generation system",
+        "operation": "use",
+        "purpose": "dataset_generation",
+        "modification": "none",
+        "evaluation": null,
+        "scope": "Section 3.3 Data Collection; Figure 3 (SpeechEval data construction process)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7166804802:1:q1",
+          "ev:body:edge:W4412945617<-W7166804802:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7166804802:1:q1",
+        "ev:body:edge:W4412945617<-W7166804802:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（SpeechLLM-as-Judges）在构建 SpeechEval 数据集时，将 F5-TTS 列为用于生成合成语音的开源语音生成系统之一，与 CosyVoice、AnyGPT、Vall-E、Tacotron 等系统并列，所生成的合成语音样本被纳入数据集用于语音质量评估、比较、改进建议和深度伪造检测等任务。"
+    },
+    "claim:edge:W4412945617<-W7166889682:1": {
+      "edge_id": "edge:W4412945617<-W7166889682",
+      "claim_id": "claim:edge:W4412945617<-W7166889682:1",
+      "tier": 3,
+      "action": "mention",
+      "path": "mention",
+      "label": "一般提及",
+      "scope": "Section 1 Introduction, background on S2S systems that generate spoken output and complete tasks",
+      "semantics": {
+        "object": "F5-TTS (Chen et al., 2025) as a speech-to-speech / spoken-output generation system",
+        "operation": "mention",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 Introduction, background on S2S systems that generate spoken output and complete tasks",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7166889682:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7166889682:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（S2S-Arena）仅在引言中将 F5-TTS（Chen et al., 2025）与 Wang et al., 2025c、Liao et al., 2024 等并列，作为能够生成合适语音输出并完成任务的语音到语音（S2S）系统示例之一，属于背景性文献引用；F5-TTS 未被纳入其 10 个被评测模型，也未被用作组件、基线或数据来源。"
+    },
+    "claim:edge:W4412945617<-W7164819714:1": {
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "claim_id": "claim:edge:W4412945617<-W7164819714:1",
+      "tier": 1,
+      "action": "extend",
+      "path": "extend",
+      "label": "方法扩展",
+      "scope": "CapSpeech-NAR model (Section IV-A Baselines / model architecture), used across CapTTS, CapTTS-SE, EmoCapTTS, AccCapTTS, AgentTTS tasks",
+      "semantics": {
+        "object": "F5-TTS (flow-matching NAR TTS model)",
+        "operation": "adapt",
+        "purpose": "proposed_system_backbone",
+        "modification": "structural_or_architectural",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "target_work",
+          "basis": "a state-of-the-art NAR method"
+        },
+        "scope": "CapSpeech-NAR model (Section IV-A Baselines / model architecture), used across CapTTS, CapTTS-SE, EmoCapTTS, AccCapTTS, AgentTTS tasks",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7164819714:1:q1",
+          "ev:body:edge:W4412945617<-W7164819714:1:q2",
+          "ev:body:edge:W4412945617<-W7164819714:1:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": true,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7164819714:1:q1",
+        "ev:body:edge:W4412945617<-W7164819714:1:q2",
+        "ev:body:edge:W4412945617<-W7164819714:1:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文将 F5-TTS 作为其非自回归模型 CapSpeech-NAR 的骨干，并对其进行结构性改造：移除 audio-prompt masking 组件，改用 cross-attention 注入基于 caption 的风格条件；加入 <B>、</B>、<I>、</I> 特殊 token 以支持 CapTTS-SE 的 background/insertion 两种声音事件模式；用 LAION-CLAP 嵌入替代直接的声音事件标签以增强泛化；使用 BigVGAN 作为声码器并应用 QK-Norm 稳定训练；另微调 BERT 模型估计音频时长。推理时沿用 F5-TTS 的默认 CFG strength 2 与 Sway Sampling 系数 -1。"
+    },
+    "claim:edge:W4412945617<-W4415536424:1": {
+      "edge_id": "edge:W4412945617<-W4415536424",
+      "claim_id": "claim:edge:W4412945617<-W4415536424:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 2 Related Work (paradigm categorization) and Section 4.2 Prior Distribution (background on prior-distribution choice)",
+      "semantics": {
+        "object": "F5-TTS (F5-tts: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching, reference [8])",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 2 Related Work (paradigm categorization) and Section 4.2 Prior Distribution (background on prior-distribution choice)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4415536424:1:q1",
+          "ev:body:edge:W4412945617<-W4415536424:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4415536424:1:q1",
+        "ev:body:edge:W4412945617<-W4415536424:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（FELLE）仅在背景/相关工作部分两次引用 F5-TTS：一是在第2节将 F5-TTS 与另外两篇工作并列，作为非自回归（non-autoregressive）TTS 实现通常采用扩散模型及类似方法的示例；二是在第4.2节先验分布部分，将 F5-TTS 作为语音合成中基于 flow matching 的方法通常采用简单先验分布（因先验知识难以精确定义）的例证。F5-TTS 未被用作实验基线、未被运行或修改，文中也未出现针对 F5-TTS 本身的主观评价性措辞。"
+    },
+    "claim:edge:W4412945617<-W4416526676:1": {
+      "edge_id": "edge:W4412945617<-W4416526676",
+      "claim_id": "claim:edge:W4412945617<-W4416526676:1",
+      "tier": 1,
+      "action": "extend",
+      "path": "extend",
+      "label": "方法扩展",
+      "scope": "Method (Section 2) and Experiment Setup (Section 3.1); zero-shot voice cloning",
+      "semantics": {
+        "object": "F5-TTS (flow-matching based TTS model, ref [7])",
+        "operation": "adapt",
+        "purpose": "proposed_system_backbone",
+        "modification": "partial_component",
+        "evaluation": null,
+        "scope": "Method (Section 2) and Experiment Setup (Section 3.1); zero-shot voice cloning",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4416526676:1:q1",
+          "ev:body:edge:W4412945617<-W4416526676:1:q2",
+          "ev:body:edge:W4412945617<-W4416526676:1:q3",
+          "ev:body:edge:W4412945617<-W4416526676:1:q4"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4416526676:1:q1",
+        "ev:body:edge:W4412945617<-W4416526676:1:q2",
+        "ev:body:edge:W4412945617<-W4416526676:1:q3",
+        "ev:body:edge:W4412945617<-W4416526676:1:q4"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文(F5R-TTS)将 F5-TTS 作为其提出系统的骨干模型,主要沿用 F5-TTS 的架构与配置,仅修改最后的输出层,使其预测高斯分布的均值与方差,从而将确定性输出重构为概率表示以适配 GRPO 强化学习。"
+    },
+    "claim:edge:W4412945617<-W4416526676:2": {
+      "edge_id": "edge:W4412945617<-W4416526676",
+      "claim_id": "claim:edge:W4412945617<-W4416526676:2",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Experiments (Section 3.2), zero-shot voice cloning on Seed-TTS-eval test-cn (WenetSpeech4TTS Basic and internal dataset)",
+      "semantics": {
+        "object": "vanilla F5-TTS (baseline \"F5\", ref [7])",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "none",
+        "evaluation": null,
+        "scope": "Experiments (Section 3.2), zero-shot voice cloning on Seed-TTS-eval test-cn (WenetSpeech4TTS Basic and internal dataset)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4416526676:2:q1",
+          "ev:body:edge:W4412945617<-W4416526676:2:q2",
+          "ev:body:edge:W4412945617<-W4416526676:2:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4416526676:2:q1",
+        "ev:body:edge:W4412945617<-W4416526676:2:q2",
+        "ev:body:edge:W4412945617<-W4416526676:2:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文将原版 F5-TTS(记为 F5,严格保留原始架构与参数设置)作为实验基线,在零样本语音克隆任务上与 F5-P、F5-R 对比;在 WenetSpeech4TTS Basic 上 F5 的 WER 为 2.10%(ZH)、11.30%(hard)、2.32%(noisy),SIM 为 0.698/0.673/0.696。"
+    },
+    "claim:edge:W4412945617<-W7163894534:1": {
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "claim_id": "claim:edge:W4412945617<-W7163894534:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 1.1 (Background) and Section 2.1 (Related Work: Continuous-latent and diffusion-autoregressive generation)",
+      "semantics": {
+        "object": "F5-TTS (Chen et al., 2025b) as a non-autoregressive continuous-latent / flow-matching TTS model",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1.1 (Background) and Section 2.1 (Related Work: Continuous-latent and diffusion-autoregressive generation)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7163894534:1:q1",
+          "ev:body:edge:W4412945617<-W7163894534:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7163894534:1:q1",
+        "ev:body:edge:W4412945617<-W7163894534:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在背景与相关工作部分将 F5-TTS 与 E2 TTS 等并列为端到端连续潜变量方法，指出其去除了显式对齐与时长模块，作为连续潜变量/流匹配 TTS 研究脉络的文献背景。"
+    },
+    "claim:edge:W4412945617<-W7163894534:2": {
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "claim_id": "claim:edge:W4412945617<-W7163894534:2",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section 4.1 (Comparison Systems) and Table 3 (Zero-shot voice cloning on Seed-TTS-Eval)",
+      "semantics": {
+        "object": "F5-TTS (Chen et al., 2025b) as an open-source zero-shot voice cloning baseline",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 4.1 (Comparison Systems) and Table 3 (Zero-shot voice cloning on Seed-TTS-Eval)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7163894534:2:q1",
+          "ev:body:edge:W4412945617<-W7163894534:2:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7163894534:2:q1",
+        "ev:body:edge:W4412945617<-W7163894534:2:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文将 F5-TTS（0.3B，开源）作为 Seed-TTS-Eval 零样本语音克隆实验的对比基线之一，在 Table 3 中报告其 test-EN WER 2.00/SIM 67.0、test-ZH CER 1.53/SIM 76.0、test-ZH-Hard CER 8.67/SIM 71.3。"
+    },
+    "claim:edge:W4412945617<-W7163894534:3": {
+      "edge_id": "edge:W4412945617<-W7163894534",
+      "claim_id": "claim:edge:W4412945617<-W7163894534:3",
+      "tier": 1,
+      "action": "adopt",
+      "path": "adopt",
+      "label": "方法采用",
+      "scope": "Section 3.7 (Inference) of VoxCPM2",
+      "semantics": {
+        "object": "Sway Sampling (Chen et al., 2025b) inference technique",
+        "operation": "use",
+        "purpose": "module_or_inference",
+        "modification": "none",
+        "evaluation": null,
+        "scope": "Section 3.7 (Inference) of VoxCPM2",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7163894534:3:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7163894534:3:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在 VoxCPM2 的推理流程中采用 F5-TTS 提出的 sway sampling 技术，将更多求解器步数分配到高噪声区间，与 CFG-Zero* 一同默认启用且不引入额外可学习参数。"
+    },
+    "claim:edge:W4412945617<-W4415337281:1": {
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "claim_id": "claim:edge:W4412945617<-W4415337281:1",
+      "tier": 3,
+      "action": "compare",
+      "path": "target_limit",
+      "label": "目标方法的局限",
+      "scope": "TTS experiments on LibriSpeech test-clean (Table 7) and Seed test en (Table 8)",
+      "semantics": {
+        "object": "F5-TTS (Chen et al., 2024b) as a TTS baseline model",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "negative",
+          "target": "target_work",
+          "basis": "suffers from a higher latency"
+        },
+        "scope": "TTS experiments on LibriSpeech test-clean (Table 7) and Seed test en (Table 8)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4415337281:1:q1",
+          "ev:body:edge:W4412945617<-W4415337281:1:q2",
+          "ev:body:edge:W4412945617<-W4415337281:1:q3",
+          "ev:body:edge:W4412945617<-W4415337281:1:q4",
+          "ev:body:edge:W4412945617<-W4415337281:1:q5"
+        ],
+        "limiting_evidence_ids": [
+          "ev:lim:edge:W4412945617<-W4415337281:1:l1"
+        ]
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "另有限定证据，需结合对照对象或适用条件阅读。",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4415337281:1:q1",
+        "ev:body:edge:W4412945617<-W4415337281:1:q2",
+        "ev:body:edge:W4412945617<-W4415337281:1:q3",
+        "ev:body:edge:W4412945617<-W4415337281:1:q4",
+        "ev:body:edge:W4412945617<-W4415337281:1:q5"
+      ],
+      "limiting_evidence_ids": [
+        "ev:lim:edge:W4412945617<-W4415337281:1:l1"
+      ],
+      "limitation_flag": true,
+      "semantic_negative": true,
+      "reading_text": "在LibriSpeech test-clean和Seed test en的TTS实验中，将F5-TTS（Chen et al., 2024b）作为对比基线，并遵循其评估框架。"
+    },
+    "claim:edge:W4412945617<-W4415337281:2": {
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "claim_id": "claim:edge:W4412945617<-W4415337281:2",
+      "tier": 2,
+      "action": "reuse_resource",
+      "path": "reuse_resource",
+      "label": "资源或协议复用",
+      "scope": "Section J (Appendix) — TTS evaluation on LibriSpeech test-clean",
+      "semantics": {
+        "object": "F5-TTS evaluation framework/protocol (evaluation set, text normalization, ASR model, speaker similarity code)",
+        "operation": "use",
+        "purpose": "evaluation_protocol",
+        "modification": "none",
+        "evaluation": null,
+        "scope": "Section J (Appendix) — TTS evaluation on LibriSpeech test-clean",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4415337281:2:q1",
+          "ev:body:edge:W4412945617<-W4415337281:2:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4415337281:2:q1",
+        "ev:body:edge:W4412945617<-W4415337281:2:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在评估 DSM-TTS 时遵循 F5-TTS 的评估框架：使用与 F5-TTS 完全相同的评估集、文本规范化、ASR 模型（whisper-large-v3），并复用其用于评估说话人相似度的代码。"
+    },
+    "claim:edge:W4412945617<-W4415337281:3": {
+      "edge_id": "edge:W4412945617<-W4415337281",
+      "claim_id": "claim:edge:W4412945617<-W4415337281:3",
+      "tier": 3,
+      "action": "background",
+      "path": "target_limit",
+      "label": "目标方法的局限",
+      "scope": "Section J Results discussion (page 24)",
+      "semantics": {
+        "object": "F5-TTS as a diffusion-based TTS approach (latency critique)",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "negative",
+          "target": "target_work",
+          "basis": "it suffers from a higher latency"
+        },
+        "scope": "Section J Results discussion (page 24)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4415337281:3:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4415337281:3:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": true,
+      "semantic_negative": true,
+      "reading_text": "该论文指出 F5-TTS 作为基于扩散的方法虽然可以更快地生成单个脚本，但由于其非因果特性需要一次性生成整个音频，因此存在较高的延迟。"
+    },
+    "claim:edge:W4412945617<-W4416416061:1": {
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "claim_id": "claim:edge:W4412945617<-W4416416061:1",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Zero-shot TTS experiments on LibriSpeech test-clean (Table 1) and LibriSpeech-PC test-clean (Table 2), Section 4.2 and Appendix A.4",
+      "semantics": {
+        "object": "F5-TTS (Chen et al., 2024b) zero-shot TTS system",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "none",
+        "evaluation": null,
+        "scope": "Zero-shot TTS experiments on LibriSpeech test-clean (Table 1) and LibriSpeech-PC test-clean (Table 2), Section 4.2 and Appendix A.4",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4416416061:1:q1",
+          "ev:body:edge:W4412945617<-W4416416061:1:q2",
+          "ev:body:edge:W4412945617<-W4416416061:1:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4416416061:1:q1",
+        "ev:body:edge:W4412945617<-W4416416061:1:q2",
+        "ev:body:edge:W4412945617<-W4416416061:1:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（MegaTTS 3）将 F5-TTS 作为零样本 TTS 实验的对比基线之一，使用其官方代码与预训练模型，在 LibriSpeech test-clean 与 LibriSpeech-PC test-clean 上报告其 SIM-O 与 WER 等指标（如 Table 2 中 F5-TTS 的 SIM-O 为 0.66、WER 为 2.42%）。"
+    },
+    "claim:edge:W4412945617<-W4416416061:2": {
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "claim_id": "claim:edge:W4412945617<-W4416416061:2",
+      "tier": 2,
+      "action": "reuse_resource",
+      "path": "reuse_resource",
+      "label": "资源或协议复用",
+      "scope": "Zero-shot TTS evaluation, Section 4.1 Datasets and Table 2",
+      "semantics": {
+        "object": "LibriSpeech-PC test-clean evaluation set (following F5-TTS)",
+        "operation": "discuss",
+        "purpose": "evaluation_protocol",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Zero-shot TTS evaluation, Section 4.1 Datasets and Table 2",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4416416061:2:q1",
+          "ev:body:edge:W4412945617<-W4416416061:2:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4416416061:2:q1",
+        "ev:body:edge:W4412945617<-W4416416061:2:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在零样本TTS评估中，遵循F5-TTS（Chen et al., 2024b）使用了LibriSpeech-PC test-clean数据集作为评估基准，并在表2中报告了结果。"
+    },
+    "claim:edge:W4412945617<-W4416416061:3": {
+      "edge_id": "edge:W4412945617<-W4416416061",
+      "claim_id": "claim:edge:W4412945617<-W4416416061:3",
+      "tier": 2,
+      "action": "reuse_resource",
+      "path": "reuse_resource",
+      "label": "资源或协议复用",
+      "scope": "Hard-sentences robustness experiment (ELLA-V), Appendix J, Table 11",
+      "semantics": {
+        "object": "F5-TTS official checkpoint and Hugging Face inference API",
+        "operation": "use",
+        "purpose": "resource_or_weights_reuse",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Hard-sentences robustness experiment (ELLA-V), Appendix J, Table 11",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4416416061:3:q1",
+          "ev:body:edge:W4412945617<-W4416416061:3:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4416416061:3:q1",
+        "ev:body:edge:W4412945617<-W4416416061:3:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "在困难句子（ELLA-V）鲁棒性实验中，该论文使用 F5-TTS 的官方 checkpoint 以及 F5-TTS Hugging Face 页面提供的 E2-TTS 推理 API 来生成基线结果（Table 11）。"
+    },
+    "claim:edge:W4412945617<-W4415058125:1": {
+      "edge_id": "edge:W4412945617<-W4415058125",
+      "claim_id": "claim:edge:W4412945617<-W4415058125:1",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section 5.2 Text-to-Speech (TTS), Librispeech test-clean evaluation, Table 3",
+      "semantics": {
+        "object": "F5-TTS (Chen et al., 2025) as a TTS baseline on Librispeech test-clean",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 5.2 Text-to-Speech (TTS), Librispeech test-clean evaluation, Table 3",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4415058125:1:q1",
+          "ev:body:edge:W4412945617<-W4415058125:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4415058125:1:q1",
+        "ev:body:edge:W4412945617<-W4415058125:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（Continuous Audio Language Models / CALM）在 TTS 实验中，于 Librispeech test-clean 上以 F5-TTS（Chen et al., 2025，NFE=32，336M 参数）作为对比基线之一，并沿用 F5-TTS 的评测协议；Table 3 报告 F5-TTS 的 WER 为 2.42、SIM 为 0.66、Acoustic Quality 为 54.7±2.8、Speaker Sim Human Elo 为 2032±18。"
+    },
+    "claim:edge:W4412945617<-W4415058125:2": {
+      "edge_id": "edge:W4412945617<-W4415058125",
+      "claim_id": "claim:edge:W4412945617<-W4415058125:2",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section F Pocket TTS, Librispeech test-clean evaluation, Table 12",
+      "semantics": {
+        "object": "F5-TTS (Chen et al., 2025) as a TTS baseline for Pocket TTS on Librispeech test-clean",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "citing_own_system",
+          "basis": "The authors praise their own Pocket TTS (\"a better Audio Quality than the ground truth F5-TTS and DSM\"), which is a comparison of their system against the F5-TTS baseline, not standalone praise of F5-TTS itself."
+        },
+        "scope": "Section F Pocket TTS, Librispeech test-clean evaluation, Table 12",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4415058125:2:q1",
+          "ev:body:edge:W4412945617<-W4415058125:2:q2",
+          "ev:body:edge:W4412945617<-W4415058125:2:q3"
+        ],
+        "limiting_evidence_ids": [
+          "ev:lim:edge:W4412945617<-W4415058125:2:l1"
+        ]
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价对象为施引方自己的系统。另有限定证据，需结合对照对象或适用条件阅读。",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4415058125:2:q1",
+        "ev:body:edge:W4412945617<-W4415058125:2:q2",
+        "ev:body:edge:W4412945617<-W4415058125:2:q3"
+      ],
+      "limiting_evidence_ids": [
+        "ev:lim:edge:W4412945617<-W4415058125:2:l1"
+      ],
+      "limitation_flag": true,
+      "semantic_negative": false,
+      "reading_text": "评价对象为施引方自己的系统。另有限定证据，需结合对照对象或适用条件阅读。"
+    },
+    "claim:edge:W4412945617<-W4416156439:1": {
+      "edge_id": "edge:W4412945617<-W4416156439",
+      "claim_id": "claim:edge:W4412945617<-W4416156439:1",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section 7.2 Generation, Table 13: speech generation benchmark (Seed-TTS-Eval) comparison of Ming-UniAudio against prior TTS systems.",
+      "semantics": {
+        "object": "F5-TTS (flow-matching TTS system by Chen et al., 2024)",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 7.2 Generation, Table 13: speech generation benchmark (Seed-TTS-Eval) comparison of Ming-UniAudio against prior TTS systems.",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4416156439:1:q1",
+          "ev:body:edge:W4412945617<-W4416156439:1:q2",
+          "ev:body:edge:W4412945617<-W4416156439:1:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4416156439:1:q1",
+        "ev:body:edge:W4412945617<-W4416156439:1:q2",
+        "ev:body:edge:W4412945617<-W4416156439:1:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（Ming-UniAudio）在生成实验（Table 13，Seed-TTS-Eval 基准）中将 F5-TTS（Chen et al., 2024）作为对比基线，报告其 Seed-zh WER=1.56%、Seed-zh SIM=0.74、Seed-en WER=1.83%、Seed-en SIM=0.65，用于与 Ming-UniAudio 等模型进行语音生成性能对比。"
+    },
+    "claim:edge:W4412945617<-W4417305271:1": {
+      "edge_id": "edge:W4412945617<-W4417305271",
+      "claim_id": "claim:edge:W4412945617<-W4417305271:1",
+      "tier": 3,
+      "action": "background",
+      "path": "class_discussion",
+      "label": "同类方法讨论",
+      "scope": "Section VII-B5 (Limitations of discrete tokens for speech generation), as part of citation range [250]–[253]",
+      "semantics": {
+        "object": "F5-TTS (flow-matching-based non-autoregressive TTS model)",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "joint_cited_works",
+          "basis": "The positive evaluative wording ('strong capability', 'remarkable generation fidelity, diversity and controllability') is applied jointly to the whole group of diffusion/flow-matching-based models [250]–[258], of which F5-TTS is one member; it is not directed at F5-TTS alone."
+        },
+        "scope": "Section VII-B5 (Limitations of discrete tokens for speech generation), as part of citation range [250]–[253]",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4417305271:1:q1",
+          "ev:body:edge:W4412945617<-W4417305271:1:q2",
+          "ev:body:edge:W4412945617<-W4417305271:1:q3"
+        ],
+        "limiting_evidence_ids": [
+          "ev:lim:edge:W4412945617<-W4417305271:1:l1"
+        ]
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价涉及多项工作，不能单独归于代表作。另有限定证据，需结合对照对象或适用条件阅读。",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4417305271:1:q1",
+        "ev:body:edge:W4412945617<-W4417305271:1:q2",
+        "ev:body:edge:W4412945617<-W4417305271:1:q3"
+      ],
+      "limiting_evidence_ids": [
+        "ev:lim:edge:W4412945617<-W4417305271:1:l1"
+      ],
+      "limitation_flag": true,
+      "semantic_negative": false,
+      "reading_text": "评价涉及多项工作，不能单独归于代表作。另有限定证据，需结合对照对象或适用条件阅读。"
+    },
+    "claim:edge:W4412945617<-W7127973327:1": {
+      "edge_id": "edge:W4412945617<-W7127973327",
+      "claim_id": "claim:edge:W4412945617<-W7127973327:1",
+      "tier": 3,
+      "action": "mention",
+      "path": "mention",
+      "label": "一般提及",
+      "scope": "Section 1 (Introduction), background on diffusion model success across modalities",
+      "semantics": {
+        "object": "F5-TTS (flow-matching speech synthesis model)",
+        "operation": "mention",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 (Introduction), background on diffusion model success across modalities",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7127973327:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7127973327:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（DisCa）仅在引言中引用 F5-TTS，将其与 E2 TTS 等一同作为扩散模型在音频生成领域取得成功的示例，属于背景性的文献列举，未对 F5-TTS 进行任何使用、比较或扩展。"
+    },
+    "claim:edge:W2115101920<-W2963167310:1": {
+      "edge_id": "edge:W2115101920<-W2963167310",
+      "claim_id": "claim:edge:W2115101920<-W2963167310:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 2 Related Work, discussion of task-oriented statistical dialogue systems",
+      "semantics": {
+        "object": "The Hidden Information State (HIS) model / POMDP-based spoken dialogue management framework (Young et al., 2010)",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 2 Related Work, discussion of task-oriented statistical dialogue systems",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W2963167310:1:q1",
+          "ev:body:edge:W2115101920<-W2963167310:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W2963167310:1:q1",
+        "ev:body:edge:W2115101920<-W2963167310:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（Deep Reinforcement Learning for Dialogue Generation）在相关工作部分将 Young et al. (2010) 的 Hidden Information State (HIS) 模型与 Young et al. (2013)、Gašić et al. (2013a, 2014) 等并列，作为基于 POMDP 的任务导向对话系统这一研究方向的文献背景引用，仅用于说明该领域广泛采用强化学习训练对话策略，并未实际运行、改编或将其作为实验基线。"
+    },
+    "claim:edge:W2115101920<-W3101652466:1": {
+      "edge_id": "edge:W2115101920<-W3101652466",
+      "claim_id": "claim:edge:W2115101920<-W3101652466:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 5 (Related Work), State Tracking subsection",
+      "semantics": {
+        "object": "Hidden Information State (HIS) model for POMDP-based spoken dialogue management",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 5 (Related Work), State Tracking subsection",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W3101652466:1:q1"
+        ],
+        "limiting_evidence_ids": [
+          "ev:lim:edge:W2115101920<-W3101652466:1:l1"
+        ]
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "另有限定证据，需结合对照对象或适用条件阅读。",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W3101652466:1:q1"
+      ],
+      "limiting_evidence_ids": [
+        "ev:lim:edge:W2115101920<-W3101652466:1:l1"
+      ],
+      "limitation_flag": true,
+      "semantic_negative": false,
+      "reading_text": "该论文（PlotMachines）在相关工作（Related Work）的\"State Tracking\"小节中，将 Young et al. (2010) 的 Hidden Information State 模型与 Thomson and Young (2010)、Lee (2013)、Chao and Lane (2019) 等对话状态跟踪工作并列引用，作为对话领域中记忆状态在每轮话语后更新的代表性文献背景。该论文并未直接运行、修改或对比 HIS 模型，仅将其作为对话状态跟踪这一技术方向的文献参考。"
+    },
+    "claim:edge:W2115101920<-W2963206148:1": {
+      "edge_id": "edge:W2115101920<-W2963206148",
+      "claim_id": "claim:edge:W2115101920<-W2963206148:1",
+      "tier": 3,
+      "action": "mention",
+      "path": "mention",
+      "label": "一般提及",
+      "scope": "Section 2 (Related Work), positioning the paper's data-driven end-to-end approach against conventional dialog systems",
+      "semantics": {
+        "object": "Hidden Information State (HIS) model / POMDP-based spoken dialogue management framework (Young et al., 2010)",
+        "operation": "mention",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 2 (Related Work), positioning the paper's data-driven end-to-end approach against conventional dialog systems",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W2963206148:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W2963206148:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（A Diversity-Promoting Objective Function for Neural Conversation Models）在相关工作部分将 Young et al. (2010) 的 Hidden Information State 模型列为传统对话系统（template- or heuristic-driven）的代表之一，用以对比说明本文所采用的数据驱动、端到端方法的不同定位。未对 HIS 模型进行任何实验比较、方法复用或扩展。"
+    },
+    "claim:edge:W2115101920<-W2047335008:1": {
+      "edge_id": "edge:W2115101920<-W2047335008",
+      "claim_id": "claim:edge:W2115101920<-W2047335008:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section I (Introduction) and Section II (POMDP Policy Optimisation) background discussion of prior POMDP dialogue systems",
+      "semantics": {
+        "object": "Hidden Information State (HIS) model / HIS system (Young et al., 2010, ref [6])",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section I (Introduction) and Section II (POMDP Policy Optimisation) background discussion of prior POMDP dialogue systems",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W2047335008:1:q1",
+          "ev:body:edge:W2115101920<-W2047335008:1:q2"
+        ],
+        "limiting_evidence_ids": [
+          "ev:lim:edge:W2115101920<-W2047335008:1:l1"
+        ]
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "另有限定证据，需结合对照对象或适用条件阅读。",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W2047335008:1:q1",
+        "ev:body:edge:W2115101920<-W2047335008:1:q2"
+      ],
+      "limiting_evidence_ids": [
+        "ev:lim:edge:W2115101920<-W2047335008:1:l1"
+      ],
+      "limitation_flag": true,
+      "semantic_negative": false,
+      "reading_text": "在引言与POMDP策略优化部分，HIS系统（Young等，2010，文献[6]）被作为先前POMDP对话系统的背景讨论，其信念空间被启发式映射至更小的摘要空间并离散化为网格，以支持蒙特卡洛控制策略优化，但该优化需105次对话，仍难以直接与人类交互，且摘要空间的强制使用引发最优性问题。"
+    },
+    "claim:edge:W2115101920<-W2972777589:1": {
+      "edge_id": "edge:W2115101920<-W2972777589",
+      "claim_id": "claim:edge:W2115101920<-W2972777589:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 1 (Introduction), background on the role of dialogue state tracking in task-oriented dialogue systems",
+      "semantics": {
+        "object": "The Hidden Information State (HIS) model / POMDP-based spoken dialogue management framework (Young et al., 2010)",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 (Introduction), background on the role of dialogue state tracking in task-oriented dialogue systems",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W2972777589:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W2972777589:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（BERT-DST）在引言中引用 Young et al. (2010) 的 Hidden Information State 模型，仅作为背景说明：DST 预测的对话状态会被下游对话管理组件用于生成后端 API 调用并产生用户回复。该引用属于文献背景性提及，论文并未使用、改编、扩展或将其作为实验基线。"
+    },
+    "claim:edge:W2115101920<-W2914397182:1": {
+      "edge_id": "edge:W2115101920<-W2914397182",
+      "claim_id": "claim:edge:W2115101920<-W2914397182:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 1 (Introduction) and Section 3.2 (Meaning Representations: Pictures and Text)",
+      "semantics": {
+        "object": "HIS model (Young et al., 2010) — its dialogue-act / slot-value meaning representation formalism for spoken dialogue systems",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 (Introduction) and Section 3.2 (Meaning Representations: Pictures and Text)",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W2914397182:1:q1",
+          "ev:body:edge:W2115101920<-W2914397182:1:q2",
+          "ev:body:edge:W2115101920<-W2914397182:1:q3",
+          "ev:body:edge:W2115101920<-W2914397182:1:q4"
+        ],
+        "limiting_evidence_ids": [
+          "ev:lim:edge:W2115101920<-W2914397182:1:l1"
+        ]
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "另有限定证据，需结合对照对象或适用条件阅读。",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W2914397182:1:q1",
+        "ev:body:edge:W2115101920<-W2914397182:1:q2",
+        "ev:body:edge:W2115101920<-W2914397182:1:q3",
+        "ev:body:edge:W2115101920<-W2914397182:1:q4"
+      ],
+      "limiting_evidence_ids": [
+        "ev:lim:edge:W2115101920<-W2914397182:1:l1"
+      ],
+      "limitation_flag": true,
+      "semantic_negative": false,
+      "reading_text": "该论文（E2E NLG challenge）在介绍任务背景与意义表示（MR）设计时，将 Young et al. (2010) 的 Hidden Information State 模型作为文献背景引用：(1) 指出餐厅推荐任务此前在对话系统研究中被广泛探索，并列举 Young et al. (2010) 等作为代表工作；(2) 说明任务导向对话系统常用的无序属性-值（slot-value）输入格式，将 Young et al. (2010) 与 Mairesse et al. (2010)、Liu and Lane (2016) 并列引用；(3) 在脚注中说明多数对话系统还包含 inform/confirm/request 等通用意图，同样并列引用 Young et al. (2010)；(4) 在 3.2 节指出以往涉及 MR 的众包任务通常以对话动作文本形式（如 inform(type=hotel, pricerange=expensive)）呈现给工人，并引用 Young et al. (2010) 作为该形式的来源。该论文并未运行、修改或实验对比 HIS 模型本身，仅将其作为对话系统领域背景与 MR 表示形式的文献出处。"
+    },
+    "claim:edge:W2115101920<-W3161207330:1": {
+      "edge_id": "edge:W2115101920<-W3161207330",
+      "claim_id": "claim:edge:W2115101920<-W3161207330:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 1 Introduction, discussion of early (rule-based and statistical) dialogue state tracking (DST) methods",
+      "semantics": {
+        "object": "Young et al. (2010) Hidden Information State (HIS) model / POMDP-based spoken dialogue management framework",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 Introduction, discussion of early (rule-based and statistical) dialogue state tracking (DST) methods",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W3161207330:1:q1",
+          "ev:body:edge:W2115101920<-W3161207330:1:q2"
+        ],
+        "limiting_evidence_ids": [
+          "ev:lim:edge:W2115101920<-W3161207330:1:l1"
+        ]
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "另有限定证据，需结合对照对象或适用条件阅读。",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W3161207330:1:q1",
+        "ev:body:edge:W2115101920<-W3161207330:1:q2"
+      ],
+      "limiting_evidence_ids": [
+        "ev:lim:edge:W2115101920<-W3161207330:1:l1"
+      ],
+      "limitation_flag": true,
+      "semantic_negative": false,
+      "reading_text": "该论文（一篇关于深度学习对话系统的系统性综述）在介绍早期基于规则和统计的对话状态跟踪（DST）方法时，引用 Young et al. (2010) 的 Hidden Information State (HIS) 模型，指出统计方法在噪声条件和歧义下表现不佳（\"Statistical methods ... also suffer from noisy conditions and ambiguity (Young et al., 2010)\"）。该引用仅作为背景/文献上下文出现，并未实际运行、修改或对比该 HIS 模型。"
+    },
+    "claim:edge:W3175488485<-W4385574242:1": {
+      "edge_id": "edge:W3175488485<-W4385574242",
+      "claim_id": "claim:edge:W3175488485<-W4385574242:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 1 Introduction, discussion of SP-based methods for discrete reasoning",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a semantic-parsing-based text-to-SQL/program-generation method",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 Introduction, discussion of SP-based methods for discrete reasoning",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4385574242:1:q1",
+          "ev:body:edge:W3175488485<-W4385574242:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4385574242:1:q1",
+        "ev:body:edge:W3175488485<-W4385574242:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（UniRPG）在引言中将 Cao et al. (2021) 的 LGESQL 与 Bao et al.、Chen et al.、Gan et al.、Hui et al. 等并列，作为将问题翻译为程序（如 SPARQL 查询）以推导答案的语义解析（SP）类方法的文献背景引用，仅用于说明 SP 方法路线，并未运行、比较或修改 LGESQL。"
+    },
+    "claim:edge:W3175488485<-W4416034261:1": {
+      "edge_id": "edge:W3175488485<-W4416034261",
+      "claim_id": "claim:edge:W3175488485<-W4416034261:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 1 Introduction, background discussion of schema linking importance",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a prior work on schema linking in NL2SQL",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 Introduction, background discussion of schema linking importance",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4416034261:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4416034261:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在引言中将 Cao et al. (2021) 的 LGESQL 与 Guo et al. (2019)、Bogin et al. (2019)、Wang et al. (2020)、Chen et al. (2021) 等并列引用，作为\"schema linking 被广泛认为是 NL2SQL 性能的关键\"这一背景论断的文献支撑，属于文献综述式的背景引用，并未实际运行、比较或扩展 LGESQL 模型。"
+    },
+    "claim:edge:W3175488485<-W4385573280:1": {
+      "edge_id": "edge:W3175488485<-W4385573280",
+      "claim_id": "claim:edge:W3175488485<-W4385573280:1",
+      "tier": 1,
+      "action": "adopt",
+      "path": "adopt",
+      "label": "方法采用",
+      "scope": "Section 5.2 Model Comparison and Appendix A; downstream context-dependent text-to-SQL parsing on SPARC and COSQL",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) text-to-SQL model",
+        "operation": "use",
+        "purpose": "proposed_system_backbone",
+        "modification": "partial_component",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "target_work",
+          "basis": "given its superior performance"
+        },
+        "scope": "Section 5.2 Model Comparison and Appendix A; downstream context-dependent text-to-SQL parsing on SPARC and COSQL",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4385573280:1:q1",
+          "ev:body:edge:W3175488485<-W4385573280:1:q2",
+          "ev:body:edge:W3175488485<-W4385573280:1:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": true,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4385573280:1:q1",
+        "ev:body:edge:W3175488485<-W4385573280:1:q2",
+        "ev:body:edge:W3175488485<-W4385573280:1:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "在实验中，作者选择LGESQL（Cao et al., 2021）作为基础模型，并针对上下文相关的设置进行了扩展，将其作为下游模型用于SPARC和COSQL数据集上的评估。"
+    },
+    "claim:edge:W3175488485<-W4385573280:2": {
+      "edge_id": "edge:W3175488485<-W4385573280",
+      "claim_id": "claim:edge:W3175488485<-W4385573280:2",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Table 1 (page 6); SPARC and COSQL dev/test sets, QM and IM accuracy",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a pre-trained-model baseline",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "none",
+        "evaluation": null,
+        "scope": "Table 1 (page 6); SPARC and COSQL dev/test sets, QM and IM accuracy",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4385573280:2:q1",
+          "ev:body:edge:W3175488485<-W4385573280:2:q2",
+          "ev:body:edge:W3175488485<-W4385573280:2:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4385573280:2:q1",
+        "ev:body:edge:W3175488485<-W4385573280:2:q2",
+        "ev:body:edge:W3175488485<-W4385573280:2:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在 Table 1 中将 LGESQL 作为预训练模型基线之一，分别搭配 BERT、ROBERTA、GRAPPA、SCORE 和 STAR 进行对比，报告其在 SPARC 与 COSQL 上的 QM 与 IM 准确率（如 LGESQL w. BERT 在 SPARC dev QM 为 52.4，w. STAR 为 66.9）。"
+    },
+    "claim:edge:W3175488485<-W4385573280:3": {
+      "edge_id": "edge:W3175488485<-W4385573280",
+      "claim_id": "claim:edge:W3175488485<-W4385573280:3",
+      "tier": 3,
+      "action": "background",
+      "path": "class_discussion",
+      "label": "同类方法讨论",
+      "scope": "Section 6 Related Work (page 9)",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a graph-based text-to-SQL parser",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "joint_cited_works",
+          "basis": "The phrase 'achieving the impressive performance on SPIDER' is applied jointly to a group of cited parsers (RAT-SQL, LGESQL, S2SQL, PICARD), not to LGESQL alone."
+        },
+        "scope": "Section 6 Related Work (page 9)",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4385573280:3:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价涉及多项工作，不能单独归于代表作。",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4385573280:3:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "评价涉及多项工作，不能单独归于代表作。"
+    },
+    "claim:edge:W3175488485<-W4290927888:1": {
+      "edge_id": "edge:W3175488485<-W4290927888",
+      "claim_id": "claim:edge:W3175488485<-W4290927888:1",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Experiments: Table 1 (Spider, Spider-DK, Spider-SYN exact match accuracy), Table 4 (component matching on Spider-SYN), and Section 3.7 case study",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a Text-to-SQL baseline model",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Experiments: Table 1 (Spider, Spider-DK, Spider-SYN exact match accuracy), Table 4 (component matching on Spider-SYN), and Section 3.7 case study",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4290927888:1:q1",
+          "ev:body:edge:W3175488485<-W4290927888:1:q2",
+          "ev:body:edge:W3175488485<-W4290927888:1:q3",
+          "ev:body:edge:W3175488485<-W4290927888:1:q4"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4290927888:1:q1",
+        "ev:body:edge:W3175488485<-W4290927888:1:q2",
+        "ev:body:edge:W3175488485<-W4290927888:1:q3",
+        "ev:body:edge:W3175488485<-W4290927888:1:q4"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "LGESQL（Cao et al., 2021）作为Text-to-SQL基线模型，在Spider、Spider-DK和Spider-SYN基准上报告了精确匹配准确率，并在Spider-SYN上进行了组件匹配F1分数评估。"
+    },
+    "claim:edge:W3175488485<-W4290927888:2": {
+      "edge_id": "edge:W3175488485<-W4290927888",
+      "claim_id": "claim:edge:W3175488485<-W4290927888:2",
+      "tier": 3,
+      "action": "background",
+      "path": "joint_limit",
+      "label": "共同方法的局限",
+      "scope": "Introduction (Section 1) and Related Work (Section 4.1)",
+      "semantics": {
+        "object": "LGESQL's exact-match-based schema linking approach",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "negative",
+          "target": "joint_cited_works",
+          "basis": "The paper states these methods 'may fail in synonym and typo scenarios' — a limitation attributed jointly to [4, 17, 26, 38, 42], not LGESQL alone."
+        },
+        "scope": "Introduction (Section 1) and Related Work (Section 4.1)",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4290927888:2:q1",
+          "ev:body:edge:W3175488485<-W4290927888:2:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价涉及多项工作，不能单独归于代表作。",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4290927888:2:q1",
+        "ev:body:edge:W3175488485<-W4290927888:2:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": true,
+      "reading_text": "评价涉及多项工作，不能单独归于代表作。"
+    },
+    "claim:edge:W3175488485<-W4290927888:3": {
+      "edge_id": "edge:W3175488485<-W4290927888",
+      "claim_id": "claim:edge:W3175488485<-W4290927888:3",
+      "tier": 1,
+      "action": "adopt",
+      "path": "adopt",
+      "label": "方法采用",
+      "scope": "Section 3.1.3 Hyper-parameters",
+      "semantics": {
+        "object": "LGESQL's decoder hyperparameters (hidden state, action embedding, and node type embedding dimensions)",
+        "operation": "adapt",
+        "purpose": "module_or_inference",
+        "modification": "config_or_hyperparam",
+        "evaluation": null,
+        "scope": "Section 3.1.3 Hyper-parameters",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4290927888:3:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4290927888:3:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "在超参数设置部分，本文参照LGESQL（Cao et al., 2021）的配置，将解码器中隐藏状态、动作嵌入和节点类型嵌入的维度分别设为512、128和128。"
+    },
+    "claim:edge:W3175488485<-W4382202531:1": {
+      "edge_id": "edge:W3175488485<-W4382202531",
+      "claim_id": "claim:edge:W3175488485<-W4382202531:1",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Experiments: Spider dev/test set (Table 2) and Spider-DK/Syn/Realistic robustness variants (Table 3)",
+      "semantics": {
+        "object": "LGESQL (Line Graph Enhanced Text-to-SQL model) as a non-seq2seq baseline",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Experiments: Spider dev/test set (Table 2) and Spider-DK/Syn/Realistic robustness variants (Table 3)",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4382202531:1:q1",
+          "ev:body:edge:W3175488485<-W4382202531:1:q2",
+          "ev:body:edge:W3175488485<-W4382202531:1:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4382202531:1:q1",
+        "ev:body:edge:W3175488485<-W4382202531:1:q2",
+        "ev:body:edge:W3175488485<-W4382202531:1:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（RESDSQL）在 Spider 开发集/测试集（表2）及 Spider-DK、Spider-Syn、Spider-Realistic 鲁棒性变体（表3）中，将 LGESQL + ELECTRA（Cao et al. 2021）作为非 seq2seq 基线方法进行对比，并额外对比了 LGESQL + ELECTRA + SUN 的组合；论文未运行或修改 LGESQL 本身，仅引用其已报告结果作为对比基线。"
+    },
+    "claim:edge:W3175488485<-W4382202531:2": {
+      "edge_id": "edge:W3175488485<-W4382202531",
+      "claim_id": "claim:edge:W3175488485<-W4382202531:2",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Related Work: Graph Encoder and Schema Item Classification subsections",
+      "semantics": {
+        "object": "LGESQL as a graph-encoder / multi-task schema-classification prior work",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Related Work: Graph Encoder and Schema Item Classification subsections",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4382202531:2:q1",
+          "ev:body:edge:W3175488485<-W4382202531:2:q2",
+          "ev:body:edge:W3175488485<-W4382202531:2:q3"
+        ],
+        "limiting_evidence_ids": [
+          "ev:lim:edge:W3175488485<-W4382202531:2:l1"
+        ]
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "另有限定证据，需结合对照对象或适用条件阅读。",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4382202531:2:q1",
+        "ev:body:edge:W3175488485<-W4382202531:2:q2",
+        "ev:body:edge:W3175488485<-W4382202531:2:q3"
+      ],
+      "limiting_evidence_ids": [
+        "ev:lim:edge:W3175488485<-W4382202531:2:l1"
+      ],
+      "limitation_flag": true,
+      "semantic_negative": false,
+      "reading_text": "在相关工作部分，该论文将 LGESQL（Cao et al. 2021）作为图编码器类方法的代表之一加以讨论，指出其使用 PLM 编码器初始化图中节点表示，并将 schema item 分类任务与 Text-to-SQL 任务以多任务学习方式结合；作者随后对比说明自己采用独立的 cross-encoder 作为 schema item 分类器，而非预训练或多任务范式。"
+    },
+    "claim:edge:W3175488485<-W4388092728:1": {
+      "edge_id": "edge:W3175488485<-W4388092728",
+      "claim_id": "claim:edge:W3175488485<-W4388092728:1",
+      "tier": 3,
+      "action": "mention",
+      "path": "mention",
+      "label": "一般提及",
+      "scope": "Section 1 Introduction, background classification of text-to-SQL parsers",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021), a grammar-based line-graph enhanced text-to-SQL model",
+        "operation": "mention",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 Introduction, background classification of text-to-SQL parsers",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4388092728:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4388092728:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（ASTormer）在引言中将 LGESQL（Cao et al., 2021）与 IRNet、RATSQL 等并列，作为基于语法的结构化 text-to-SQL 解析器（grammar-based structured parsers）的代表工作之一进行背景性引用，仅用于说明该任务的主流方法分类，并未在实验中使用、复现或将其作为基线对比。"
+    },
+    "claim:edge:W3175488485<-W4226490385:1": {
+      "edge_id": "edge:W3175488485<-W4226490385",
+      "claim_id": "claim:edge:W3175488485<-W4226490385:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 2 Related Work (context-independent text-to-SQL) and Section 1 Introduction (general research hotspot list)",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) — line graph enhanced text-to-SQL model integrating local and non-local relations via schema-linking graph and its line graph",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 2 Related Work (context-independent text-to-SQL) and Section 1 Introduction (general research hotspot list)",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4226490385:1:q1",
+          "ev:body:edge:W3175488485<-W4226490385:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4226490385:1:q1",
+        "ev:body:edge:W3175488485<-W4226490385:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（HIE-SQL）仅在引言中将 Cao et al. (2021) 列入 Text-to-SQL 语义解析研究热点的引用列表，并在相关工作部分以一句话描述其贡献：Cao et al. (2021) 通过同时利用 schema-linking graph 及其对应的 line graph 进一步整合了非局部与局部特征。该论文未将 LGESQL 作为实验基线、未集成其方法或权重，也未对其性能进行对比或评价，属于纯文献背景引用。"
+    },
+    "claim:edge:W3175488485<-W4396625496:1": {
+      "edge_id": "edge:W3175488485<-W4396625496",
+      "claim_id": "claim:edge:W3175488485<-W4396625496:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Introduction (Section 1) and Related Work (Section 7), categorizing pre-trained and SFT-based NL2SQL methods",
+      "semantics": {
+        "object": "LGESQL (line graph enhanced text-to-SQL model)",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Introduction (Section 1) and Related Work (Section 7), categorizing pre-trained and SFT-based NL2SQL methods",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4396625496:1:q1",
+          "ev:body:edge:W3175488485<-W4396625496:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4396625496:1:q1",
+        "ev:body:edge:W3175488485<-W4396625496:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（ChatBI）在引言和相关工作部分将 LGESQL 作为\"预训练与监督微调（SFT）类 NL2SQL 方法\"的代表工作之一，与多篇其他文献共同引用（[9–11, 15, 17–19, 27, 29, 31, 32]），描述该类方法通过微调 encoder-decoder 模型、以 sequence-to-sequence 模式将自然语言转换为 SQL，是 LLM 出现前的主流方法。LGESQL 未被该论文实际运行、比较或扩展，仅作为文献背景被提及。"
+    },
+    "claim:edge:W3175488485<-W4225795377:1": {
+      "edge_id": "edge:W3175488485<-W4225795377",
+      "claim_id": "claim:edge:W3175488485<-W4225795377:1",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section 4.3 Main Results and Table 2 (Spider dev/test EM accuracy comparison)",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a prior text-to-SQL model on the Spider benchmark",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 4.3 Main Results and Table 2 (Spider dev/test EM accuracy comparison)",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4225795377:1:q1",
+          "ev:body:edge:W3175488485<-W4225795377:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4225795377:1:q1",
+        "ev:body:edge:W3175488485<-W4225795377:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在 Spider 跨领域 text-to-SQL 基准的 Table 2 中列出 Cao et al. (2021)（LGESQL）作为 Spider 排行榜上的先前方法，报告其 dev EM 为 75.1、test EM 为 72.0；并在正文中将其作为接近 SOTA 的参照，指出其方法在 test 集上仅比 Cao et al. (2021) 低 0.2%（相当于 4 个额外错误）。该论文并未运行或修改 LGESQL 本身，仅引用其已报告的分数作为对比参照。"
+    },
+    "claim:edge:W3175488485<-W7137814683:1": {
+      "edge_id": "edge:W3175488485<-W7137814683",
+      "claim_id": "claim:edge:W3175488485<-W7137814683:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 7 Related Work, 'Text-to-SQL benchmarks and methods' paragraph",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as an early GNN-based text-to-SQL method",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 7 Related Work, 'Text-to-SQL benchmarks and methods' paragraph",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W7137814683:1:q1",
+          "ev:body:edge:W3175488485<-W7137814683:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W7137814683:1:q1",
+        "ev:body:edge:W3175488485<-W7137814683:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（ELT-Bench）在相关工作部分将 LGESQL 作为早期 text-to-SQL 方法的代表之一进行背景性综述，指出早期 text-to-SQL 方法主要依赖图神经网络（GNNs）[4] 和 LSTM 网络[64]，仅作为文献背景提及，未运行、比较或修改 LGESQL。"
+    },
+    "claim:edge:W4412945617<-W4415540898:1": {
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "claim_id": "claim:edge:W4412945617<-W4415540898:1",
+      "tier": 3,
+      "action": "background",
+      "path": "joint_limit",
+      "label": "共同方法的局限",
+      "scope": "Section 1 Introduction, NAR TTS paradigm discussion",
+      "semantics": {
+        "object": "F5-TTS (NAR flow-matching zero-shot TTS system)",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "negative",
+          "target": "joint_cited_works",
+          "basis": "F5-TTS is grouped with E2-TTS [20] as lacking temporal modeling and causing slow convergence; the criticism is applied jointly to both cited works, not to F5-TTS alone."
+        },
+        "scope": "Section 1 Introduction, NAR TTS paradigm discussion",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4415540898:1:q1",
+          "ev:body:edge:W4412945617<-W4415540898:1:q2",
+          "ev:body:edge:W4412945617<-W4415540898:1:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价涉及多项工作，不能单独归于代表作。",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4415540898:1:q1",
+        "ev:body:edge:W4412945617<-W4415540898:1:q2",
+        "ev:body:edge:W4412945617<-W4415540898:1:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": true,
+      "reading_text": "评价涉及多项工作，不能单独归于代表作。"
+    },
+    "claim:edge:W4412945617<-W4415540898:2": {
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "claim_id": "claim:edge:W4412945617<-W4415540898:2",
+      "tier": 1,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section 5 Experiments, LibriSpeech test-clean zero-shot TTS (cross-sentence task and subjective evaluation), Tables 1 & 2",
+      "semantics": {
+        "object": "F5-TTS (32 NFE, Emilia-trained open-source checkpoint)",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "none",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "target_work",
+          "basis": "highly optimized"
+        },
+        "scope": "Section 5 Experiments, LibriSpeech test-clean zero-shot TTS (cross-sentence task and subjective evaluation), Tables 1 & 2",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4415540898:2:q1",
+          "ev:body:edge:W4412945617<-W4415540898:2:q2",
+          "ev:body:edge:W4412945617<-W4415540898:2:q3",
+          "ev:body:edge:W4412945617<-W4415540898:2:q4"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": true,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4415540898:2:q1",
+        "ev:body:edge:W4412945617<-W4415540898:2:q2",
+        "ev:body:edge:W4412945617<-W4415540898:2:q3",
+        "ev:body:edge:W4412945617<-W4415540898:2:q4"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "在LibriSpeech test-clean零样本TTS评估中，论文将F5-TTS（32 NFE，Emilia训练的开源检查点）作为实验基线进行比较。在跨句任务中，F5-TTS的WER-W为2.25，WER-H为2.77，SIM-o为0.705，RTF为0.15；在主观评估中，F5-TTS的SMOS为4.04，CMOS为-0.20。"
+    },
+    "claim:edge:W4412945617<-W4414893735:1": {
+      "edge_id": "edge:W4412945617<-W4414893735",
+      "claim_id": "claim:edge:W4412945617<-W4414893735:1",
+      "tier": 3,
+      "action": "background",
+      "path": "class_discussion",
+      "label": "同类方法讨论",
+      "scope": "Section 2.1 Flow-matching based Speech Synthesis (Related Work)",
+      "semantics": {
+        "object": "F5-TTS (flow-matching zero-shot TTS model, ref [27])",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "joint_cited_works",
+          "basis": "The phrase 'high-quality output' is applied jointly to E2-TTS [26] and F5-TTS [27] without singling out F5-TTS."
+        },
+        "scope": "Section 2.1 Flow-matching based Speech Synthesis (Related Work)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4414893735:1:q1",
+          "ev:body:edge:W4412945617<-W4414893735:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价涉及多项工作，不能单独归于代表作。",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4414893735:1:q1",
+        "ev:body:edge:W4412945617<-W4414893735:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "评价涉及多项工作，不能单独归于代表作。"
+    },
+    "claim:edge:W4412945617<-W4414893735:2": {
+      "edge_id": "edge:W4412945617<-W4414893735",
+      "claim_id": "claim:edge:W4412945617<-W4414893735:2",
+      "tier": 3,
+      "action": "background",
+      "path": "inspiration",
+      "label": "设计启发",
+      "scope": "Section 3.2 Sentence-Level Alignment (CoVoMix2 method design)",
+      "semantics": {
+        "object": "F5-TTS sentence-level alignment design (ref [27])",
+        "operation": "inspired_by",
+        "purpose": "conceptual_or_methodological_inspiration",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 3.2 Sentence-Level Alignment (CoVoMix2 method design)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W4414893735:2:q1",
+          "ev:body:edge:W4412945617<-W4414893735:2:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "借鉴概念或设计，未据此认定运行了目标系统。",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W4414893735:2:q1",
+        "ev:body:edge:W4412945617<-W4414893735:2:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在设计 CoVoMix2 的句子级对齐（sentence-level alignment）模块时，明确说明受到 E2-TTS 与 F5-TTS 等近期模型的启发，将每个语音片段转换为字符序列并用 [P] 填充，使模型学习字符与 mel 帧的内在对齐，而无需显式时长预测。"
+    },
+    "claim:edge:W4412945617<-W7117158752:1": {
+      "edge_id": "edge:W4412945617<-W7117158752",
+      "claim_id": "claim:edge:W4412945617<-W7117158752:1",
+      "tier": 1,
+      "action": "adopt",
+      "path": "adopt",
+      "label": "方法采用",
+      "scope": "Section 4.2 Model Configuration (Flow Matching component of JoyVoice and JoyVoice-Cascade)",
+      "semantics": {
+        "object": "F5-TTS's Diffusion Transformer (DiT) architecture",
+        "operation": "use",
+        "purpose": "module_or_inference",
+        "modification": "none",
+        "evaluation": null,
+        "scope": "Section 4.2 Model Configuration (Flow Matching component of JoyVoice and JoyVoice-Cascade)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7117158752:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7117158752:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在 JoyVoice 及其级联变体的 Flow Matching 组件中直接采用了 F5-TTS 的 Diffusion Transformer (DiT) 架构，规模约为 3 亿参数。"
+    },
+    "claim:edge:W4412945617<-W7117158752:2": {
+      "edge_id": "edge:W4412945617<-W7117158752",
+      "claim_id": "claim:edge:W4412945617<-W7117158752:2",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section 4.4, Table 3 (SEED-TTS-Eval benchmark)",
+      "semantics": {
+        "object": "F5-TTS (32 NFE) as a single-speaker zero-shot TTS baseline",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 4.4, Table 3 (SEED-TTS-Eval benchmark)",
+        "evidence_ids": [
+          "ev:body:edge:W4412945617<-W7117158752:2:q1",
+          "ev:body:edge:W4412945617<-W7117158752:2:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W4412945617<-W7117158752:2:q1",
+        "ev:body:edge:W4412945617<-W7117158752:2:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在 SEED-TTS-Eval 基准上将 F5-TTS (32 NFE) 作为单说话人零样本 TTS 基线进行对比，其报告结果为 test-zh CER 1.56 / SS 0.741 (0.794)、test-en WER 1.83 / SS 0.647 (0.742)、test-hard CER 8.67 / SS 0.713 (0.762)。"
+    },
+    "claim:edge:W2115101920<-W2432549722:1": {
+      "edge_id": "edge:W2115101920<-W2432549722",
+      "claim_id": "claim:edge:W2115101920<-W2432549722:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 1 (Introduction) and Section 2 (Background) — defining the belief state concept and citing foundational work on probabilistic dialogue state tracking",
+      "semantics": {
+        "object": "The Hidden Information State (HIS) model framework for POMDP-based spoken dialogue management (Young et al., 2010)",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 (Introduction) and Section 2 (Background) — defining the belief state concept and citing foundational work on probabilistic dialogue state tracking",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W2432549722:1:q1",
+          "ev:body:edge:W2115101920<-W2432549722:1:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W2432549722:1:q1",
+        "ev:body:edge:W2115101920<-W2432549722:1:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文（Neural Belief Tracker）在引言和背景部分引用了 Young et al. (2010) 的 Hidden Information State 模型论文，将其作为概率对话状态跟踪（belief tracking）领域的奠基性工作之一，用于定义 belief state 的概念（即对话状态的内部表示，是用于下游对话管理器决策的概率分布），以及说明概率对话状态跟踪模型被引入语音对话系统以处理语音识别噪声等不确定性的历史背景。该论文未对 HIS 模型进行实验比较、扩展或直接使用，仅作为文献背景引用。"
+    },
+    "claim:edge:W2115101920<-W2250297846:1": {
+      "edge_id": "edge:W2115101920<-W2250297846",
+      "claim_id": "claim:edge:W2115101920<-W2250297846:1",
+      "tier": 3,
+      "action": "background",
+      "path": "background",
+      "label": "背景综述",
+      "scope": "Section 1 (Introduction), background on dialog state tracking metrics",
+      "semantics": {
+        "object": "The Hidden Information State (HIS) model framework for POMDP-based spoken dialogue management",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 1 (Introduction), background on dialog state tracking metrics",
+        "evidence_ids": [
+          "ev:body:edge:W2115101920<-W2250297846:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W2115101920<-W2250297846:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在引言中引用 Young et al. (2009) 的 Hidden Information State 模型，作为 POMDP 对话系统中信念状态（belief state）的完整分布及其 L2 范数度量重要性的文献依据，属于背景性引用，未实际运行、修改或对比该模型。"
+    },
+    "claim:edge:W3175488485<-W4361019453:1": {
+      "edge_id": "edge:W3175488485<-W4361019453",
+      "claim_id": "claim:edge:W3175488485<-W4361019453:1",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section 3.1 Experiment Setup, Baselines paragraph",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a potential experimental baseline",
+        "operation": "discuss",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 3.1 Experiment Setup, Baselines paragraph",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4361019453:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4361019453:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在基线选择部分明确说明，由于仅采用基于执行准确率的评估方式，未将 LGESQL（Cao et al., 2021）纳入实验基线，原因是 LGESQL 仅生成 SQL 骨架而不生成具体值，无法直接用于执行准确率评估。"
+    },
+    "claim:edge:W3175488485<-W4361019453:2": {
+      "edge_id": "edge:W3175488485<-W4361019453",
+      "claim_id": "claim:edge:W3175488485<-W4361019453:2",
+      "tier": 3,
+      "action": "background",
+      "path": "class_discussion",
+      "label": "同类方法讨论",
+      "scope": "Section 4 Related Work",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a classic Text-to-SQL method on Spider",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "joint_cited_works",
+          "basis": "The phrase 'many classic works such as RatSQL (Wang et al., 2019) and LGESQL (Cao et al., 2021) have achieved excellent results' applies the positive adjective 'excellent' jointly to both RatSQL and LGESQL as a group, without singling out LGESQL alone."
+        },
+        "scope": "Section 4 Related Work",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4361019453:2:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价涉及多项工作，不能单独归于代表作。",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4361019453:2:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "评价涉及多项工作，不能单独归于代表作。"
+    },
+    "claim:edge:W3175488485<-W4221161254:1": {
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "claim_id": "claim:edge:W3175488485<-W4221161254:1",
+      "tier": 3,
+      "action": "background",
+      "path": "class_discussion",
+      "label": "同类方法讨论",
+      "scope": "Section 1 Introduction",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as a state-of-the-art graph-based text-to-SQL model",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "joint_cited_works",
+          "basis": "LGESQL 与 Chen et al., 2021 被共同描述为 'state-of-the-art models'，属于对多篇引用工作的联合正面描述，未单独针对 LGESQL。"
+        },
+        "scope": "Section 1 Introduction",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4221161254:1:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价涉及多项工作，不能单独归于代表作。",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4221161254:1:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "评价涉及多项工作，不能单独归于代表作。"
+    },
+    "claim:edge:W3175488485<-W4221161254:2": {
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "claim_id": "claim:edge:W3175488485<-W4221161254:2",
+      "tier": 3,
+      "action": "compare",
+      "path": "prior_rank",
+      "label": "既往技术地位",
+      "scope": "Section 3.3 Baseline Models & Section 3.4 Results (Table 1, Spider dev/test)",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) as an experimental baseline on Spider",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 3.3 Baseline Models & Section 3.4 Results (Table 1, Spider dev/test)",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4221161254:2:q1",
+          "ev:body:edge:W3175488485<-W4221161254:2:q2",
+          "ev:body:edge:W3175488485<-W4221161254:2:q3"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4221161254:2:q1",
+        "ev:body:edge:W3175488485<-W4221161254:2:q2",
+        "ev:body:edge:W3175488485<-W4221161254:2:q3"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "在Spider基准上，LGESQL（Cao等，2021）作为S2SQL的实验基线，其开发集准确率为75.1%，隐藏测试集准确率为72.0%。"
+    },
+    "claim:edge:W3175488485<-W4221161254:3": {
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "claim_id": "claim:edge:W3175488485<-W4221161254:3",
+      "tier": 3,
+      "action": "compare",
+      "path": "compare",
+      "label": "基线对照",
+      "scope": "Section 3.5 Qualitative Analysis (Table 4)",
+      "semantics": {
+        "object": "LGESQL as a qualitative comparison baseline",
+        "operation": "compare",
+        "purpose": "experimental_baseline",
+        "modification": "not_applicable",
+        "evaluation": null,
+        "scope": "Section 3.5 Qualitative Analysis (Table 4)",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4221161254:3:q1",
+          "ev:body:edge:W3175488485<-W4221161254:3:q2"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4221161254:3:q1",
+        "ev:body:edge:W3175488485<-W4221161254:3:q2"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "该论文在定性分析（Table 4）中将 S2SQL 生成的 SQL 与基线模型 LGESQL 的输出进行逐例对比，指出 S2SQL 在依赖句法结构的问句理解上表现更好。"
+    },
+    "claim:edge:W3175488485<-W4221161254:4": {
+      "edge_id": "edge:W3175488485<-W4221161254",
+      "claim_id": "claim:edge:W3175488485<-W4221161254:4",
+      "tier": 3,
+      "action": "background",
+      "path": "class_discussion",
+      "label": "同类方法讨论",
+      "scope": "Section 4 Related Work",
+      "semantics": {
+        "object": "LGESQL (Cao et al., 2021) in Related Work",
+        "operation": "discuss",
+        "purpose": "literature_context",
+        "modification": "not_applicable",
+        "evaluation": {
+          "polarity": "positive",
+          "target": "joint_cited_works",
+          "basis": "'achieved the best performance' 同时应用于 Wang et al., 2020 与 Cao et al., 2021，属于对多篇引用工作的联合正面描述。"
+        },
+        "scope": "Section 4 Related Work",
+        "evidence_ids": [
+          "ev:body:edge:W3175488485<-W4221161254:4:q1"
+        ],
+        "limiting_evidence_ids": []
+      },
+      "explicit_target_positive": false,
+      "attribution_note": "评价涉及多项工作，不能单独归于代表作。",
+      "body_evidence_ids": [
+        "ev:body:edge:W3175488485<-W4221161254:4:q1"
+      ],
+      "limiting_evidence_ids": [],
+      "limitation_flag": false,
+      "semantic_negative": false,
+      "reading_text": "评价涉及多项工作，不能单独归于代表作。"
+    }
+  },
+  "attributions": {
+    "attr:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li": {
+      "edge_id": "edge:W4412945617<-W7166804802",
+      "name": "Jinyu Li",
+      "honor": "IEEE Fellow",
+      "version_id": "ver:W7166804802:2026",
+      "source_status": "external_record",
+      "award_year": "2025",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://www.microsoft.com/en-us/research/people/jinyli/"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W4412945617<-W7166804802:ver_w7166804802_2026:7",
+        "ev:date:edge:W4412945617<-W7166804802:ver:W7166804802:2026",
+        "ev:honor:edge:W4412945617<-W7166804802:ver_w7166804802_2026:person:jinyu_li"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li": {
+      "edge_id": "edge:W4412945617<-W7166889682",
+      "name": "Haizhou Li",
+      "honor": "ISCA Fellow",
+      "version_id": "ver:W7166889682:2026",
+      "source_status": "external_record",
+      "award_year": "2018",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://isca-speech.org/ISCA-Fellow-Program"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W4412945617<-W7166889682:ver_w7166889682_2026:8",
+        "ev:date:edge:W4412945617<-W7166889682:ver:W7166889682:2026",
+        "ev:honor:edge:W4412945617<-W7166889682:ver_w7166889682_2026:person:haizhou_li"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan": {
+      "edge_id": "edge:W4412945617<-W7164819714",
+      "name": "Shrikanth Narayanan",
+      "honor": "ISCA Fellow",
+      "version_id": "arXiv:2506.02863v2",
+      "source_status": "external_record",
+      "award_year": "2016",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://isca-speech.org/ISCA-Fellow-Program"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:11",
+        "ev:date:edge:W4412945617<-W7164819714:arXiv:2506.02863v2",
+        "ev:honor:edge:W4412945617<-W7164819714:arxiv_2506_02863v2:person:shrikanth_narayanan"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li": {
+      "edge_id": "edge:W4412945617<-W4415536424",
+      "name": "Jinyu Li",
+      "honor": "IEEE Fellow",
+      "version_id": "arXiv:2502.11128v2",
+      "source_status": "external_record",
+      "award_year": "2025",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://www.microsoft.com/en-us/research/people/jinyli/"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:3",
+        "ev:date:edge:W4412945617<-W4415536424:arXiv:2502.11128v2",
+        "ev:honor:edge:W4412945617<-W4415536424:arxiv_2502_11128v2:person:jinyu_li"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky": {
+      "edge_id": "edge:W2115101920<-W2963167310",
+      "name": "Dan Jurafsky",
+      "honor": "ACL Fellow",
+      "version_id": "ver:W2963167310:2016",
+      "source_status": "external_record",
+      "award_year": "2020",
+      "temporal_relation": "subsequent_to_version",
+      "source_urls": [
+        "https://www.aclweb.org/aclwiki/ACL_Fellows"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W2115101920<-W2963167310:ver_w2963167310_2016:3",
+        "ev:date:edge:W2115101920<-W2963167310:ver:W2963167310:2016",
+        "ev:honor:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:dan_jurafsky"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao": {
+      "edge_id": "edge:W2115101920<-W2963167310",
+      "name": "Jianfeng Gao",
+      "honor": "ACL Fellow",
+      "version_id": "ver:W2963167310:2016",
+      "source_status": "external_record",
+      "award_year": "2024",
+      "temporal_relation": "subsequent_to_version",
+      "source_urls": [
+        "https://www.aclweb.org/aclwiki/ACL_Fellows"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W2115101920<-W2963167310:ver_w2963167310_2016:5",
+        "ev:date:edge:W2115101920<-W2963167310:ver:W2963167310:2016",
+        "ev:honor:edge:W2115101920<-W2963167310:ver_w2963167310_2016:person:jianfeng_gao"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi": {
+      "edge_id": "edge:W2115101920<-W3101652466",
+      "name": "Yejin Choi",
+      "honor": "ACL Fellow",
+      "version_id": "ver:W3101652466:2020",
+      "source_status": "external_record",
+      "award_year": "2022",
+      "temporal_relation": "subsequent_to_version",
+      "source_urls": [
+        "https://www.aclweb.org/aclwiki/ACL_Fellows"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W2115101920<-W3101652466:ver_w3101652466_2020:2",
+        "ev:date:edge:W2115101920<-W3101652466:ver:W3101652466:2020",
+        "ev:honor:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:yejin_choi"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao": {
+      "edge_id": "edge:W2115101920<-W3101652466",
+      "name": "Jianfeng Gao",
+      "honor": "ACL Fellow",
+      "version_id": "ver:W3101652466:2020",
+      "source_status": "external_record",
+      "award_year": "2024",
+      "temporal_relation": "subsequent_to_version",
+      "source_urls": [
+        "https://www.aclweb.org/aclwiki/ACL_Fellows"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W2115101920<-W3101652466:ver_w3101652466_2020:3",
+        "ev:date:edge:W2115101920<-W3101652466:ver:W3101652466:2020",
+        "ev:honor:edge:W2115101920<-W3101652466:ver_w3101652466_2020:person:jianfeng_gao"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao": {
+      "edge_id": "edge:W2115101920<-W2963206148",
+      "name": "Jianfeng Gao",
+      "honor": "ACL Fellow",
+      "version_id": "ver:W2963206148:2016",
+      "source_status": "external_record",
+      "award_year": "2024",
+      "temporal_relation": "subsequent_to_version",
+      "source_urls": [
+        "https://www.aclweb.org/aclwiki/ACL_Fellows"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W2115101920<-W2963206148:ver_w2963206148_2016:3",
+        "ev:date:edge:W2115101920<-W2963206148:ver:W2963206148:2016",
+        "ev:honor:edge:W2115101920<-W2963206148:ver_w2963206148_2016:person:jianfeng_gao"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W2115101920<-W2047335008:ver_w2047335008_2013:person:steve_young": {
+      "edge_id": "edge:W2115101920<-W2047335008",
+      "name": "Steve Young",
+      "honor": "ISCA Fellow",
+      "version_id": "ver:W2047335008:2013",
+      "source_status": "external_record",
+      "award_year": "2008",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://isca-speech.org/ISCA-Fellow-Program"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W2115101920<-W2047335008:ver_w2047335008_2013:1",
+        "ev:date:edge:W2115101920<-W2047335008:ver:W2047335008:2013",
+        "ev:honor:edge:W2115101920<-W2047335008:ver_w2047335008_2013:person:steve_young"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he": {
+      "edge_id": "edge:W3175488485<-W4385574242",
+      "name": "Xiaodong He",
+      "honor": "IEEE Fellow",
+      "version_id": "ver:W4385574242:2022",
+      "source_status": "external_record",
+      "award_year": "2019",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://www.tsinghua.org.cn/info/1014/12544.htm"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W3175488485<-W4385574242:ver_w4385574242_2022:4",
+        "ev:date:edge:W3175488485<-W4385574242:ver:W4385574242:2022",
+        "ev:honor:edge:W3175488485<-W4385574242:ver_w4385574242_2022:person:xiaodong_he"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth": {
+      "edge_id": "edge:W3175488485<-W4416034261",
+      "name": "Dan Roth",
+      "honor": "ACL Fellow",
+      "version_id": "ver:W4416034261:2025",
+      "source_status": "external_record",
+      "award_year": "2012",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://www.aclweb.org/aclwiki/ACL_Fellows"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W3175488485<-W4416034261:ver_w4416034261_2025:2",
+        "ev:date:edge:W3175488485<-W4416034261:ver:W4416034261:2025",
+        "ev:honor:edge:W3175488485<-W4416034261:ver_w4416034261_2025:person:dan_roth"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li": {
+      "edge_id": "edge:W4412945617<-W4415540898",
+      "name": "Jinyu Li",
+      "honor": "IEEE Fellow",
+      "version_id": "arXiv:2504.10352v3",
+      "source_status": "external_record",
+      "award_year": "2025",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://www.microsoft.com/en-us/research/people/jinyli/"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:2",
+        "ev:date:edge:W4412945617<-W4415540898:arXiv:2504.10352v3",
+        "ev:honor:edge:W4412945617<-W4415540898:arxiv_2504_10352v3:person:jinyu_li"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W4412945617<-W4414893735:ver_w4414893735_2025:person:jinyu_li": {
+      "edge_id": "edge:W4412945617<-W4414893735",
+      "name": "Jinyu Li",
+      "honor": "IEEE Fellow",
+      "version_id": "ver:W4414893735:2025",
+      "source_status": "external_record",
+      "award_year": "2025",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://www.microsoft.com/en-us/research/people/jinyli/"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W4412945617<-W4414893735:ver_w4414893735_2025:8",
+        "ev:date:edge:W4412945617<-W4414893735:ver:W4414893735:2025",
+        "ev:honor:edge:W4412945617<-W4414893735:ver_w4414893735_2025:person:jinyu_li"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W2115101920<-W2432549722:ver_w2432549722_2017:person:steve_young": {
+      "edge_id": "edge:W2115101920<-W2432549722",
+      "name": "Steve Young",
+      "honor": "ISCA Fellow",
+      "version_id": "ver:W2432549722:2017",
+      "source_status": "external_record",
+      "award_year": "2008",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://isca-speech.org/ISCA-Fellow-Program"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W2115101920<-W2432549722:ver_w2432549722_2017:4",
+        "ev:date:edge:W2115101920<-W2432549722:ver:W2432549722:2017",
+        "ev:honor:edge:W2115101920<-W2432549722:ver_w2432549722_2017:person:steve_young"
+      ],
+      "implies_personal_endorsement": false
+    },
+    "attr:edge:W2115101920<-W2250297846:ver_w2250297846_2014:person:steve_young": {
+      "edge_id": "edge:W2115101920<-W2250297846",
+      "name": "Steve Young",
+      "honor": "ISCA Fellow",
+      "version_id": "ver:W2250297846:2014",
+      "source_status": "external_record",
+      "award_year": "2008",
+      "temporal_relation": "prior_or_concurrent",
+      "source_urls": [
+        "https://isca-speech.org/ISCA-Fellow-Program"
+      ],
+      "evidence_ids": [
+        "ev:byline:edge:W2115101920<-W2250297846:ver_w2250297846_2014:2",
+        "ev:date:edge:W2115101920<-W2250297846:ver:W2250297846:2014",
+        "ev:honor:edge:W2115101920<-W2250297846:ver_w2250297846_2014:person:steve_young"
+      ],
+      "implies_personal_endorsement": false
+    }
+  },
+  "versions": {
+    "ver:W4412945617:2025": {
+      "version_id": "ver:W4412945617:2025",
+      "work_id": "W4412945617",
+      "version_label": "published:2025",
+      "date_range": {
+        "date_from": "2025-07-27",
+        "date_to": "2025-08-01",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2025.acl-long.313.pdf",
+      "snapshot_ref": "snap:W4412945617:ver:W4412945617:2025"
+    },
+    "ver:W2115101920:2009": {
+      "version_id": "ver:W2115101920:2009",
+      "work_id": "W2115101920",
+      "version_label": "published:2009",
+      "date_range": {
+        "date_from": "2009-01-01",
+        "date_to": "2009-12-31",
+        "date_basis": "year_bound"
+      },
+      "publication_stage": "published",
+      "source_url": "https://hal.science/hal-00598186v1/file/PEER_stage2_10.1016%252Fj.csl.2009.04.001.pdf",
+      "snapshot_ref": "snap:W2115101920:ver:W2115101920:2009"
+    },
+    "ver:W3175488485:2021": {
+      "version_id": "ver:W3175488485:2021",
+      "work_id": "W3175488485",
+      "version_label": "published:2021",
+      "date_range": {
+        "date_from": "2021-08-01",
+        "date_to": "2021-08-06",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2021.acl-long.198.pdf",
+      "snapshot_ref": "snap:W3175488485:ver:W3175488485:2021"
+    },
+    "ver:W7166889682:2026": {
+      "version_id": "ver:W7166889682:2026",
+      "work_id": "W7166889682",
+      "version_label": "published:2026",
+      "date_range": {
+        "date_from": "2026-07-02",
+        "date_to": "2026-07-07",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2026.acl-long.1615.pdf",
+      "snapshot_ref": "snap:W7166889682:ver:W7166889682:2026"
+    },
+    "arXiv:2502.11128v2": {
+      "version_id": "arXiv:2502.11128v2",
+      "work_id": "W4415536424",
+      "version_label": "arXiv:2502.11128v2",
+      "date_range": {
+        "date_from": "2025-09-03",
+        "date_to": "2025-09-03",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2502.11128",
+      "snapshot_ref": "snap:W4415536424:arXiv:2502.11128v2"
+    },
+    "arXiv:2504.02407v3": {
+      "version_id": "arXiv:2504.02407v3",
+      "work_id": "W4416526676",
+      "version_label": "arXiv:2504.02407v3",
+      "date_range": {
+        "date_from": "2025-04-22",
+        "date_to": "2025-04-22",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2504.02407",
+      "snapshot_ref": "snap:W4416526676:arXiv:2504.02407v3"
+    },
+    "arXiv:2506.02863v2": {
+      "version_id": "arXiv:2506.02863v2",
+      "work_id": "W7164819714",
+      "version_label": "arXiv:2506.02863v2",
+      "date_range": {
+        "date_from": "2025-09-26",
+        "date_to": "2025-09-26",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2506.02863",
+      "snapshot_ref": "snap:W7164819714:arXiv:2506.02863v2"
+    },
+    "ver:W7166804802:2026": {
+      "version_id": "ver:W7166804802:2026",
+      "work_id": "W7166804802",
+      "version_label": "published:2026",
+      "date_range": {
+        "date_from": "2026-07-02",
+        "date_to": "2026-07-07",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2026.acl-long.349.pdf",
+      "snapshot_ref": "snap:W7166804802:ver:W7166804802:2026"
+    },
+    "arXiv:2511.05516v1": {
+      "version_id": "arXiv:2511.05516v1",
+      "work_id": "W4416156439",
+      "version_label": "arXiv:2511.05516v1",
+      "date_range": {
+        "date_from": "2025-10-26",
+        "date_to": "2025-10-26",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2511.05516",
+      "snapshot_ref": "snap:W4416156439:arXiv:2511.05516v1"
+    },
+    "arXiv:2606.06928v1": {
+      "version_id": "arXiv:2606.06928v1",
+      "work_id": "W7163894534",
+      "version_label": "arXiv:2606.06928v1",
+      "date_range": {
+        "date_from": "2026-06-05",
+        "date_to": "2026-06-05",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2606.06928",
+      "snapshot_ref": "snap:W7163894534:arXiv:2606.06928v1"
+    },
+    "arXiv:2502.06490v4": {
+      "version_id": "arXiv:2502.06490v4",
+      "work_id": "W4417305271",
+      "version_label": "arXiv:2502.06490v4",
+      "date_range": {
+        "date_from": "2025-12-12",
+        "date_to": "2025-12-12",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2502.06490",
+      "snapshot_ref": "snap:W4417305271:arXiv:2502.06490v4"
+    },
+    "arXiv:2509.06926v3": {
+      "version_id": "arXiv:2509.06926v3",
+      "work_id": "W4415058125",
+      "version_label": "arXiv:2509.06926v3",
+      "date_range": {
+        "date_from": "2026-01-13",
+        "date_to": "2026-01-13",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2509.06926.pdf",
+      "snapshot_ref": "snap:W4415058125:arXiv:2509.06926v3"
+    },
+    "arXiv:2602.05449v3": {
+      "version_id": "arXiv:2602.05449v3",
+      "work_id": "W7127973327",
+      "version_label": "arXiv:2602.05449v3",
+      "date_range": {
+        "date_from": "2026-04-20",
+        "date_to": "2026-04-20",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2602.05449",
+      "snapshot_ref": "snap:W7127973327:arXiv:2602.05449v3"
+    },
+    "arXiv:2509.08753v2": {
+      "version_id": "arXiv:2509.08753v2",
+      "work_id": "W4415337281",
+      "version_label": "arXiv:2509.08753v2",
+      "date_range": {
+        "date_from": "2025-09-29",
+        "date_to": "2025-09-29",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2509.08753",
+      "snapshot_ref": "snap:W4415337281:arXiv:2509.08753v2"
+    },
+    "ver:W2963167310:2016": {
+      "version_id": "ver:W2963167310:2016",
+      "work_id": "W2963167310",
+      "version_label": "published:2016",
+      "date_range": {
+        "date_from": "2016-11-01",
+        "date_to": "2016-11-05",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/D16-1127.pdf",
+      "snapshot_ref": "snap:W2963167310:ver:W2963167310:2016"
+    },
+    "arXiv:2502.18924v4": {
+      "version_id": "arXiv:2502.18924v4",
+      "work_id": "W4416416061",
+      "version_label": "arXiv:2502.18924v4",
+      "date_range": {
+        "date_from": "2025-03-28",
+        "date_to": "2025-03-28",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2502.18924",
+      "snapshot_ref": "snap:W4416416061:arXiv:2502.18924v4"
+    },
+    "ver:W2963206148:2016": {
+      "version_id": "ver:W2963206148:2016",
+      "work_id": "W2963206148",
+      "version_label": "published:2016",
+      "date_range": {
+        "date_from": "2016-06-12",
+        "date_to": "2016-06-17",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/N16-1014.pdf",
+      "snapshot_ref": "snap:W2963206148:ver:W2963206148:2016"
+    },
+    "ver:W3101652466:2020": {
+      "version_id": "ver:W3101652466:2020",
+      "work_id": "W3101652466",
+      "version_label": "published:2020",
+      "date_range": {
+        "date_from": "2020-11-16",
+        "date_to": "2020-11-20",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2020.emnlp-main.349.pdf",
+      "snapshot_ref": "snap:W3101652466:ver:W3101652466:2020"
+    },
+    "arXiv:1907.03040v1": {
+      "version_id": "arXiv:1907.03040v1",
+      "work_id": "W2972777589",
+      "version_label": "arXiv:1907.03040v1",
+      "date_range": {
+        "date_from": "2019-07-05",
+        "date_to": "2019-07-05",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/1907.03040",
+      "snapshot_ref": "snap:W2972777589:arXiv:1907.03040v1"
+    },
+    "arXiv:1901.07931v3": {
+      "version_id": "arXiv:1901.07931v3",
+      "work_id": "W2914397182",
+      "version_label": "arXiv:1901.07931v3",
+      "date_range": {
+        "date_from": "2019-07-24",
+        "date_to": "2019-07-24",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/1901.07931",
+      "snapshot_ref": "snap:W2914397182:arXiv:1901.07931v3"
+    },
+    "arXiv:2105.04387v5": {
+      "version_id": "arXiv:2105.04387v5",
+      "work_id": "W3161207330",
+      "version_label": "arXiv:2105.04387v5",
+      "date_range": {
+        "date_from": "2022-03-30",
+        "date_to": "2022-03-30",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2105.04387",
+      "snapshot_ref": "snap:W3161207330:arXiv:2105.04387v5"
+    },
+    "ver:W2047335008:2013": {
+      "version_id": "ver:W2047335008:2013",
+      "work_id": "W2047335008",
+      "version_label": "published:2013",
+      "date_range": {
+        "date_from": "2013-01-01",
+        "date_to": "2013-12-31",
+        "date_basis": "year_bound"
+      },
+      "publication_stage": "published",
+      "source_url": "https://api.repository.cam.ac.uk/server/api/core/bitstreams/70f2e93a-731a-4c93-926c-2c9782b73c4c/content",
+      "snapshot_ref": "snap:W2047335008:ver:W2047335008:2013"
+    },
+    "ver:W4385574242:2022": {
+      "version_id": "ver:W4385574242:2022",
+      "work_id": "W4385574242",
+      "version_label": "published:2022",
+      "date_range": {
+        "date_from": "2022-12-07",
+        "date_to": "2022-12-11",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2022.emnlp-main.508.pdf",
+      "snapshot_ref": "snap:W4385574242:ver:W4385574242:2022"
+    },
+    "ver:W4416034261:2025": {
+      "version_id": "ver:W4416034261:2025",
+      "work_id": "W4416034261",
+      "version_label": "published:2025",
+      "date_range": {
+        "date_from": "2025-11-04",
+        "date_to": "2025-11-09",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2025.findings-emnlp.1031.pdf",
+      "snapshot_ref": "snap:W4416034261:ver:W4416034261:2025"
+    },
+    "ver:W4226490385:2022": {
+      "version_id": "ver:W4226490385:2022",
+      "work_id": "W4226490385",
+      "version_label": "published:2022",
+      "date_range": {
+        "date_from": "2022-05-22",
+        "date_to": "2022-05-27",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2022.findings-acl.236.pdf",
+      "snapshot_ref": "snap:W4226490385:ver:W4226490385:2022"
+    },
+    "arXiv:2310.18662v1": {
+      "version_id": "arXiv:2310.18662v1",
+      "work_id": "W4388092728",
+      "version_label": "arXiv:2310.18662v1",
+      "date_range": {
+        "date_from": "2023-10-28",
+        "date_to": "2023-10-28",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2310.18662",
+      "snapshot_ref": "snap:W4388092728:arXiv:2310.18662v1"
+    },
+    "arXiv:2302.05965v3": {
+      "version_id": "arXiv:2302.05965v3",
+      "work_id": "W4382202531",
+      "version_label": "arXiv:2302.05965v3",
+      "date_range": {
+        "date_from": "2023-04-10",
+        "date_to": "2023-04-10",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2302.05965",
+      "snapshot_ref": "snap:W4382202531:arXiv:2302.05965v3"
+    },
+    "arXiv:2405.00527v1": {
+      "version_id": "arXiv:2405.00527v1",
+      "work_id": "W4396625496",
+      "version_label": "arXiv:2405.00527v1",
+      "date_range": {
+        "date_from": "2024-05-01",
+        "date_to": "2024-05-01",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2405.00527",
+      "snapshot_ref": "snap:W4396625496:arXiv:2405.00527v1"
+    },
+    "arXiv:2112.02212v1": {
+      "version_id": "arXiv:2112.02212v1",
+      "work_id": "W4225795377",
+      "version_label": "arXiv:2112.02212v1",
+      "date_range": {
+        "date_from": "2021-12-04",
+        "date_to": "2021-12-04",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2112.02212",
+      "snapshot_ref": "snap:W4225795377:arXiv:2112.02212v1"
+    },
+    "arXiv:2504.04808v2": {
+      "version_id": "arXiv:2504.04808v2",
+      "work_id": "W7137814683",
+      "version_label": "arXiv:2504.04808v2",
+      "date_range": {
+        "date_from": "2025-04-14",
+        "date_to": "2025-04-14",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2504.04808",
+      "snapshot_ref": "snap:W7137814683:arXiv:2504.04808v2"
+    },
+    "ver:W4385573280:2022": {
+      "version_id": "ver:W4385573280:2022",
+      "work_id": "W4385573280",
+      "version_label": "published:2022",
+      "date_range": {
+        "date_from": "2022-12-07",
+        "date_to": "2022-12-11",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2022.findings-emnlp.89.pdf",
+      "snapshot_ref": "snap:W4385573280:ver:W4385573280:2022"
+    },
+    "arXiv:2208.03903v1": {
+      "version_id": "arXiv:2208.03903v1",
+      "work_id": "W4290927888",
+      "version_label": "arXiv:2208.03903v1",
+      "date_range": {
+        "date_from": "2022-08-08",
+        "date_to": "2022-08-08",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2208.03903",
+      "snapshot_ref": "snap:W4290927888:arXiv:2208.03903v1"
+    },
+    "ver:W2250297846:2014": {
+      "version_id": "ver:W2250297846:2014",
+      "work_id": "W2250297846",
+      "version_label": "published:2014",
+      "date_range": {
+        "date_from": "2014-01-01",
+        "date_to": "2014-12-31",
+        "date_basis": "year_bound"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/W14-4340.pdf",
+      "snapshot_ref": "snap:W2250297846:ver:W2250297846:2014"
+    },
+    "ver:W4414893735:2025": {
+      "version_id": "ver:W4414893735:2025",
+      "work_id": "W4414893735",
+      "version_label": "published:2025",
+      "date_range": {
+        "date_from": "2025-01-01",
+        "date_to": "2025-12-31",
+        "date_basis": "year_bound"
+      },
+      "publication_stage": "published",
+      "source_url": "https://proceedings.neurips.cc/paper_files/paper/2025/file/bb71b5567ee985e0a4cee54ade19275c-Paper-Conference.pdf",
+      "snapshot_ref": "snap:W4414893735:ver:W4414893735:2025"
+    },
+    "arXiv:2303.13547v1": {
+      "version_id": "arXiv:2303.13547v1",
+      "work_id": "W4361019453",
+      "version_label": "arXiv:2303.13547v1",
+      "date_range": {
+        "date_from": "2023-03-12",
+        "date_to": "2023-03-12",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2303.13547",
+      "snapshot_ref": "snap:W4361019453:arXiv:2303.13547v1"
+    },
+    "ver:W2432549722:2017": {
+      "version_id": "ver:W2432549722:2017",
+      "work_id": "W2432549722",
+      "version_label": "published:2017",
+      "date_range": {
+        "date_from": "2017-07-30",
+        "date_to": "2017-08-04",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/P17-1163.pdf",
+      "snapshot_ref": "snap:W2432549722:ver:W2432549722:2017"
+    },
+    "arXiv:2512.19090v1": {
+      "version_id": "arXiv:2512.19090v1",
+      "work_id": "W7117158752",
+      "version_label": "arXiv:2512.19090v1",
+      "date_range": {
+        "date_from": "2025-12-22",
+        "date_to": "2025-12-22",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2512.19090",
+      "snapshot_ref": "snap:W7117158752:arXiv:2512.19090v1"
+    },
+    "ver:W4221161254:2022": {
+      "version_id": "ver:W4221161254:2022",
+      "work_id": "W4221161254",
+      "version_label": "published:2022",
+      "date_range": {
+        "date_from": "2022-05-22",
+        "date_to": "2022-05-27",
+        "date_basis": "proceedings_month"
+      },
+      "publication_stage": "published",
+      "source_url": "https://aclanthology.org/2022.findings-acl.99.pdf",
+      "snapshot_ref": "snap:W4221161254:ver:W4221161254:2022"
+    },
+    "arXiv:2504.10352v3": {
+      "version_id": "arXiv:2504.10352v3",
+      "work_id": "W4415540898",
+      "version_label": "arXiv:2504.10352v3",
+      "date_range": {
+        "date_from": "2025-08-05",
+        "date_to": "2025-08-05",
+        "date_basis": "submission_history"
+      },
+      "publication_stage": "preprint",
+      "source_url": "https://arxiv.org/pdf/2504.10352",
+      "snapshot_ref": "snap:W4415540898:arXiv:2504.10352v3"
+    }
+  },
+  "repositories": {
+    "github:swivid/f5-tts": "official",
+    "github:rhythmcao/text2sql-lgesql": "official",
+    "github:frontierlabs/f5r": "downstream"
+  },
+  "direction_counts": {
+    "official": 2,
+    "downstream": 1
+  },
+  "labels": {
+    "extend": "方法扩展",
+    "adopt": "方法采用",
+    "reuse_resource": "资源或协议复用",
+    "compare": "基线对照",
+    "inspiration": "设计启发",
+    "background": "背景综述",
+    "mention": "一般提及",
+    "evaluate": "显式评价",
+    "critique": "局限讨论",
+    "reported_use": "第三方采用线索",
+    "prior_rank": "既往技术地位",
+    "joint_limit": "共同方法的局限",
+    "target_limit": "目标方法的局限",
+    "pointer": "技术细节引述",
+    "class_discussion": "同类方法讨论"
+  },
+  "counts": {
+    "all": {
+      "method": 6,
+      "reuse": 3,
+      "tier12": 10,
+      "explicit_target_positive": 3,
+      "limitation_flag": 8,
+      "semantic_negative": 3
+    },
+    "non_self": {
+      "method": 6,
+      "reuse": 3,
+      "tier12": 9,
+      "explicit_target_positive": 2,
+      "limitation_flag": 7,
+      "semantic_negative": 2
+    },
+    "no_overlap": {
+      "method": 6,
+      "reuse": 3,
+      "tier12": 9,
+      "explicit_target_positive": 2,
+      "limitation_flag": 6,
+      "semantic_negative": 2
+    },
+    "strict": {
+      "method": 5,
+      "reuse": 2,
+      "tier12": 7,
+      "explicit_target_positive": 2,
+      "limitation_flag": 6,
+      "semantic_negative": 2
+    }
+  }
+}

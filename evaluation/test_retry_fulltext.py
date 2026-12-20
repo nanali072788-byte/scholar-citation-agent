@@ -6,8 +6,17 @@ from evaluation.retry_fulltext import retry
 
 
 class FrozenRetryTest(unittest.TestCase):
+    def test_v32_missing_and_unsupported_sources_are_not_retried(self):
+        with patch("evaluation.retry_fulltext.download_authorized_open_pdf") as dl:
+            report = retry(download=True)
+        self.assertEqual(len(report["rows"]), 9)
+        self.assertTrue(all(r["status"] == "skipped" for r in report["rows"]))
+        dl.assert_not_called()
+
     def test_only_original_failure_requested(self):
-        with patch("evaluation.retry_fulltext.download_authorized_open_pdf",
+        from evaluation.analyze import OUT
+        legacy = OUT / "sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        with patch("evaluation.retry_fulltext.SNAP", legacy), patch("evaluation.retry_fulltext.download_authorized_open_pdf",
                    return_value=(None, {"outcome": "payload_too_large", "http_status": 200})) as dl:
             report = retry(download=True)
         self.assertEqual(len(report["rows"]), 9)

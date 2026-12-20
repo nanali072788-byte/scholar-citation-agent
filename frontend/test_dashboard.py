@@ -47,13 +47,13 @@ class DashboardTest(unittest.TestCase):
     def test_agent_and_reader(self):
         records = self.dashboard["evidence"]
         events = self.dashboard["run"]["events"]
-        self.assertEqual(len(records), 234)
-        self.assertEqual(sum(r["kind"] == "body" for r in records.values()), 133)
-        self.assertEqual(len({r["display_id"] for r in records.values()}), 234)
+        self.assertEqual(len(records), 233)
+        self.assertEqual(sum(r["kind"] == "body" for r in records.values()), 126)
+        self.assertEqual(len({r["display_id"] for r in records.values()}), 233)
         self.assertEqual({r["edge_id"] for r in self.dashboard["rows"]}, {e["edge_id"] for e in events})
-        self.assertEqual(len(events), 150)
-        self.assertEqual([e["action"] for e in events if 135 <= e["sequence"] <= 138],
-                         ["search_paper", "read_pages", "submit_findings", "l4_falsification"])
+        self.assertEqual(len(events), 156)
+        self.assertEqual([e["action"] for e in events if 151 <= e["sequence"] <= 155],
+                         ["search_paper", "submit_findings", "read_pages", "submit_findings", "l4_falsification"])
         for row in self.dashboard["rows"]:
             self.assertEqual(len(row["dates"]), int(row["access"] == "ok"))
             for key in row["dates"]:
@@ -68,9 +68,9 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(len({r["wid"] for r in rows}), len(rows))
         self.assertEqual(Counter(r["k"] for r in rows), {0: 15, 1: 15, 2: 15})
         self.assertEqual(Counter(c["action"] for r in rows for c in r["claims"]), {
-            "adopt": 2, "extend": 2, "reuse_resource": 2, "background": 20, "compare": 16, "mention": 10,
+            "adopt": 4, "extend": 2, "reuse_resource": 4, "background": 26, "compare": 16, "mention": 4,
         })
-        self.assertEqual(sum(r["used"] for r in rows), 6)
+        self.assertEqual(sum(r["used"] for r in rows), 9)
         self.assertEqual(sum(r["binding"] == "bound" for r in rows), 36)
         for row in rows:
             self.assertEqual(row["access"] == "ok", row["binding"] == "bound")
@@ -94,7 +94,7 @@ class DashboardTest(unittest.TestCase):
                 papers.add(row["wid"])
                 if any(c["sentiment"] == "positive" for c in row["claims"]):
                     positive.add(row["wid"])
-        self.assertEqual((len(names), len(papers), len(positive)), (6, 7, 1))
+        self.assertEqual((len(names), len(papers), len(positive)), (6, 10, 1))
 
     def test_scored_sample_is_separate_and_reconciles(self):
         score = self.dashboard["stats"]["benchmark"]
@@ -130,9 +130,9 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual([d[k]["citations"] for k in ("actual", "baseline")], [1612, 1712])
         self.assertEqual([d[k]["directions"] for k in ("actual", "baseline")], [3, 2])
         self.assertEqual(sum(w.get("rank", 99) <= 2 for w in d["confirmed"]), 6)
-        self.assertEqual(Counter(r["stage"] for r in d["pool"]), {"initial": 36, "extra": 9, "reserve": 224})
-        self.assertEqual([x["bound"] for x in d["profile"]], [14, 9, 13])
-        self.assertEqual([x["extra_bound"] for x in d["profile"]], [3, 0, 3])
+        self.assertEqual(Counter(r["stage"] for r in d["pool"]), {"initial": 36, "extra": 9, "reserve": 226})
+        self.assertEqual([x["bound"] for x in d["profile"]], [15, 9, 12])
+        self.assertEqual([x["extra_bound"] for x in d["profile"]], [3, 2, 2])
         self.assertNotIn("review", self.dashboard["stats"])
 
     def test_extra_reading_is_disjoint(self):
@@ -142,7 +142,7 @@ class DashboardTest(unittest.TestCase):
         extra = [r for k, g in enumerate(self.groups) for r in g["papers"]
                  if (k, r["id"]) in reserve and r["snippets"]]
         self.assertFalse(formal.intersection(r["id"] for r in extra))
-        self.assertEqual((len(extra), sum(len(r["snippets"]) for r in extra)), (36, 77))
+        self.assertEqual((len(extra), sum(len(r["snippets"]) for r in extra)), (41, 91))
 
     def test_separate_sampling_config(self):
         d = self.dashboard["exploration"]
@@ -181,38 +181,55 @@ class DashboardTest(unittest.TestCase):
                 byline = next(records[k] for k in person["evidence_ids"] if records[k]["kind"] == "byline")
                 self.assertEqual(byline["work_id"], r["wid"])
                 eligible.append((r["wid"], person["person_name"], r["used"]))
-        self.assertEqual(len(set(eligible)), 7)
+        self.assertEqual(len(set(eligible)), 10)
         self.assertEqual(sum(u for _, _, u in eligible), 2)
-        self.assertEqual(Counter(p for _, p, _ in eligible)["Jinyu Li"], 2)
+        self.assertEqual(Counter(p for _, p, _ in eligible)["Jinyu Li"], 3)
 
     def test_interactive_explorer_matches_evidence_and_decisions(self):
         evidence = self.dashboard["evidence"]
         ids = {e["display_id"]: k for k, e in evidence.items()}
         cap = next(r for r in self.dashboard["rows"] if r["wid"] == "W7164819714")
-        survey = next(r for r in self.dashboard["rows"] if r["wid"] == "W4416037241")
+        s2sql = next(r for r in self.dashboard["rows"] if r["wid"] == "W4221161254")
         self.assertFalse(cap["extra"])
-        self.assertTrue(survey["extra"])
+        self.assertTrue(s2sql["extra"])
         self.assertEqual(sum(r["extra"] for r in self.dashboard["rows"]), 9)
         for code, row, phrase in [("[E113]", cap, "state-of-the-art NAR method"),
-                                  ("[E082]", survey, "Flow-based models")]:
+                                  ("[E020]", s2sql, "SOTA model LGESQL")]:
             ev = evidence[ids[code]]
             self.assertEqual(ev["work_id"], row["wid"])
             self.assertIn(phrase, ev["quote"])
-        fellow = next(p for p in cap["people"] if ids["[E184]"] in p["evidence_ids"])
-        self.assertIn(ids["[E133]"], fellow["evidence_ids"])
+        fellow = next(p for p in cap["people"] if ids["[E187]"] in p["evidence_ids"])
+        self.assertIn(ids["[E132]"], fellow["evidence_ids"])
         self.assertEqual(fellow["temporal_relation"], "prior_or_concurrent")
         events = self.dashboard["run"]["events"]
         self.assertEqual([e["action"] for e in events if e["edge_id"] == cap["edge_id"]],
                          ["bind_target_reference", "search_paper", "submit_findings",
                           "l4_falsification", "online_honor_verification"])
-        review = [e for e in events if e["edge_id"] == survey["edge_id"]]
+        review = [e for e in events if e["edge_id"] == s2sql["edge_id"]]
         self.assertIn("l4_evaluation_gate_downgrade", review[-1]["reason"])
+
+    def test_v32_case_links_and_scopes(self):
+        records = {e["display_id"]: e for e in self.dashboard["evidence"].values()}
+        for code, wid, phrase in [
+            ("[E003]", "W2250297846", "full distribution"),
+            ("[E082]", "W4415540898", "highly optimized"),
+            ("[E112]", "W7163894534", "sway sampling"),
+            ("[E116]", "W7166804802", "synthetic speech"),
+        ]:
+            self.assertEqual(records[code]["work_id"], wid)
+            self.assertIn(phrase, records[code]["quote"])
+        stats = self.dashboard["stats"]
+        self.assertEqual((stats["separate_exploration"], stats["exploration_readable"]), (9, 9))
+        self.assertEqual(len(self.dashboard["repos"]), 3)
+        self.assertEqual(stats["ecosystem"]["excluded_upstream_count"], 19)
+        reg = next(c for c in stats["recovery"] if c["wid"] == "W4296415390")
+        self.assertTrue(any(q["page"] == 11 and "inspired by LGESQL" in q["quote"] for q in reg["excerpts"]))
 
     def test_stream_matches_verified_papers(self):
         rows = {row["edge_id"]: row for row in self.dashboard["rows"]}
         events = self.dashboard["run"]["events"]
         steps = [e for e in events if rows[e["edge_id"]]["binding"] == "bound"]
-        self.assertEqual(len(steps), 141)
+        self.assertEqual(len(steps), 147)
         self.assertEqual(len(set(e["edge_id"] for e in steps)), 36)
         for edge_id, row in rows.items():
             actions = [e["action"] for e in events if e["edge_id"] == edge_id]

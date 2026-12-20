@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 from typing import Any, Callable, Literal, Sequence
 import unicodedata
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -76,6 +77,7 @@ class AuthoritativeHonorRecord(StrictModel):
             self.verification_status == "verified_official"
             and bool(self.source_url and self.source_url.strip().startswith(("https://", "http://")))
             and self.quote_verified_against_source is True
+            and bool(self.source_page_sha256)
             and len(self.verbatim_quote.strip()) >= 15
         )
 
@@ -168,6 +170,8 @@ def _locate_author_on_page1(
     if not audit_pages.pages:
         return None
     p1_text = audit_pages.pages[0].normalized_page_text
+    # Ignore names in acknowledgements, body citations and the abstract.
+    front = re.split(r"(?i)\babstract\b|摘\s*要\s*[：:]", p1_text, maxsplit=1)[0][:1800]
     sl = ground_quote(
         author_name,
         audit_pages,
@@ -175,8 +179,11 @@ def _locate_author_on_page1(
         allow_full_scan_fallback=False,
         allow_fuzzy=False,
     )
-    if sl is not None and sl.page == 1:
-        return (sl.char_start, sl.char_end)
+    if sl is not None and sl.page == 1 and sl.char_end <= len(front):
+        before = front[sl.char_start-1:sl.char_start] if sl.char_start else ""
+        after = front[sl.char_end:sl.char_end+1]
+        if not before.isalpha() and not after.isalpha():
+            return (sl.char_start, sl.char_end)
 
     f_tokens = [
         t
@@ -203,8 +210,11 @@ def _locate_author_on_page1(
         + r"(?![A-Za-z])",
         re.IGNORECASE,
     )
-    m = pat.search(p1_text)
-    return (m.start(), m.end()) if m else None
+    for m in pat.finditer(front):
+        tokens = normalize_person_name(m[0]).split()
+        if tokens and tokens[0] == f_tokens[0] and tokens[-1] == f_tokens[-1]:
+            return (m.start(), m.end())
+    return None
 
 
 def audit_person_attributions_for_version(
@@ -269,8 +279,9 @@ def audit_person_attributions_for_version(
             if ym:
                 version_year = int(ym.group(1))
                 break
-    if version_year is None and citing_work.year:
-        version_year = citing_work.year
+    # Catalog publication year is not proof of the date of this particular version.
+    if not citing_version.date_range.date_from:
+        version_year = None
 
     new_evidences: list[Evidence] = []
     attributions: list[PersonAttribution] = []
@@ -284,6 +295,22 @@ def audit_person_attributions_for_version(
         honor_matches = honor_registry.lookup_candidates(author_name)
         matched_span = _locate_author_on_page1(author_name, audit_pages)
 
+        # Only resolve initials through explicit aliases in a unique, corroborated
+        # roster record. Never infer a full name from just first initial + surname.
+        if matched_span is None and honor_matches:
+            options = {
+                (rec.person_id, span)
+                for rec in honor_matches if rec.is_publishable_official_evidence()
+                and any(strip_diacritics(kw).lower() in p1_low for kw in rec.affiliation_keywords if kw.strip())
+                and normalize_person_name(author_name) in {
+                    normalize_person_name(n) for n in [rec.canonical_name, *rec.name_aliases]
+                }
+                for span in [_locate_author_on_page1(rec.canonical_name, audit_pages)]
+                if span and span[0] < 1600 and not re.search(r"(?i)\babstract\b", p1_text[:span[0]])
+            }
+            if len(options) == 1:
+                person_id, matched_span = options.pop()
+                honor_matches = [r for r in honor_matches if r.person_id == person_id]
         if matched_span is None:
             if honor_matches:
                 candidate_matched_cnt += 1
@@ -311,14 +338,19 @@ def audit_person_attributions_for_version(
             if (
                 not rec.affiliation_keywords
                 or any(strip_diacritics(kw).lower() in p1_low for kw in rec.affiliation_keywords)
-                or printed_fellow
             ):
-                if rec.is_publishable_official_evidence():
+                if (rec.is_publishable_official_evidence()
+                        and rec.source_url.split("#")[0] != (audit_pages.source_url or "").split("#")[0]):
                     verified_record = rec
                     break
                 if unverified_candidate_rec is None:
                     unverified_candidate_rec = rec
 
+        if verified_record and len({r.person_id for r in honor_matches
+                                    if r.is_publishable_official_evidence()
+                                    and (not r.affiliation_keywords or any(
+                                        strip_diacritics(k).lower() in p1_low for k in r.affiliation_keywords))}) > 1:
+            verified_record = None
         if honor_matches and verified_record is None and not printed_fellow:
             if unverified_candidate_rec is not None:
                 ambiguities.append(
@@ -346,7 +378,8 @@ def audit_person_attributions_for_version(
             if author_name not in extra_requested_names:
                 continue
 
-        verified_identity_cnt += 1
+        if verified_record:
+            verified_identity_cnt += 1
         cs, ce = matched_span
         line_start = p1_text.rfind("\n", 0, cs) + 1
         line_end = p1_text.find("\n", ce)
@@ -397,60 +430,11 @@ def audit_person_attributions_for_version(
         role_cn = "第一作者" if role in {"first_author", "single_author"} else "共同作者"
 
         if verified_record is None and printed_fellow:
-            honor_ev_id = f"ev:honor_byline:{edge.edge_id}:{ver_slug}:{slot_idx}"
-            new_evidences.append(
-                Evidence(
-                    evidence_id=honor_ev_id,
-                    kind="honor",
-                    work_id=None,
-                    version_id=None,
-                    source_url=audit_pages.source_url,
-                    locator=EvidenceLocator(
-                        kind="pdf_char_range",
-                        page=1,
-                        char_start=slice_start,
-                        char_end=slice_end,
-                        normalizer_version=audit_pages.normalizer_version,
-                        page_text_sha256=p1.text_sha256,
-                        note=f"Printed {printed_fellow} designation in paper byline",
-                    ),
-                    quote=byline_quote,
-                    content_sha256=audit_pages.content_sha256,
-                    verified=True,
-                    metadata={"awarded_year": version_year},
-                )
-            )
-            support_group = [byline_ev_id, honor_ev_id]
-            if version_date_evidence_id:
-                support_group.insert(1, version_date_evidence_id)
-            temp_byline: Literal["prior_or_concurrent", "unknown_award_date"] = (
-                "prior_or_concurrent" if version_year is not None else "unknown_award_date"
-            )
-            attributions.append(
-                PersonAttribution(
-                    attribution_id=f"attr:{edge.edge_id}:{ver_slug}:{slot_idx}",
-                    edge_id=edge.edge_id,
-                    person_id=f"person:{_slug(author_name)}",
-                    person_name=author_name,
-                    version_id=audit_pages.version_id,
-                    role=role,
-                    honor=printed_fellow,
-                    awarded_at=str(version_year) if version_year else None,
-                    temporal_relation=temp_byline,
-                    text=f"该版施引论文{role_cn} {author_name} 署名标注为 {printed_fellow}（共同署名不自动代表个人推荐）。",
-                    support_sets=[support_group],
-                )
-            )
-            verified_sources.append(
-                {
-                    "person_name": author_name,
-                    "honor": printed_fellow,
-                    "awarded_at": str(version_year) if version_year else None,
-                    "temporal_relation": temp_byline,
-                    "source_url": audit_pages.source_url,
-                    "checked_at": "in_paper_byline",
-                }
-            )
+            ambiguities.append({
+                "author_name": author_name, "candidate_honors": [printed_fellow],
+                "reason": "printed_honor_needs_independent_source",
+                "byline_evidence_id": byline_ev_id,
+            })
             continue
 
         if verified_record is not None:
@@ -669,11 +653,11 @@ def identify_core_author_slots(
         is_corr = any(sym in trailing for sym in ("*", "†", "‡", "§", "✉")) or "correspond" in local_line
         is_first = orig_idx == 0
         is_last = total >= 2 and orig_idx == total - 1
-        if is_first or is_last or is_corr:
+        if _detect_printed_fellow(p1_text[ce:ce+55]):
+            core.insert(0, (orig_idx, cleaned, span))
+        elif is_first or is_last or is_corr:
             core.append((orig_idx, cleaned, span))
-        if len(core) >= max_core_authors:
-            break
-    return core
+    return core[:max_core_authors]
 
 
 _HEADER_NOISE_SUBSTRINGS: tuple[str, ...] = (
@@ -742,6 +726,28 @@ def _extract_author_affiliation_hint(
     return ""
 
 
+def _independent_page(source: dict[str, Any], paper_url: str | None) -> bool:
+    url = str(source.get("source_url") or "")
+    if source.get("provider") not in {"author_official_homepage", "society_directory"}:
+        return False
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        return False
+    return (parts.scheme == "https" and bool(host)
+            and url.split("#")[0] != (paper_url or "").split("#")[0]
+            and not parts.path.lower().endswith(".pdf")
+            and not re.search(r"(?:^|\.)(?:arxiv|wikipedia|wikidata|openalex)\.org$", host))
+
+
+def _honor_quote_matches(author: str, title: str, quote: str) -> bool:
+    words = set(re.findall(r"\w+", normalize_person_name(quote)))
+    required = normalize_person_name(author).split()
+    return bool(required and required[-1] in words and required[0] in words
+                and all(token in words for token in re.findall(r"\w+", title.lower())))
+
+
 async def verify_core_authors_online_honors_async(
     *,
     edge: CitationEdge,
@@ -775,8 +781,9 @@ async def verify_core_authors_online_honors_async(
             if ym:
                 version_year = int(ym.group(1))
                 break
-    if version_year is None and citing_work.year:
-        version_year = citing_work.year
+    # Catalog publication year is not proof of the date of this particular version.
+    if not citing_version.date_range.date_from:
+        version_year = None
 
     already_verified_norms = {
         normalize_person_name(a.person_name or a.person_id)
@@ -810,7 +817,7 @@ async def verify_core_authors_online_honors_async(
         aff_hint = _extract_author_affiliation_hint(
             author_name, raw_citing_row, p1_text, author_span_end=ce
         )
-        ckey = hashlib.sha256(f"{n_norm}|{aff_hint.lower()[:80]}".encode("utf-8")).hexdigest()[:24]
+        ckey = hashlib.sha256(f"v3|{n_norm}|{aff_hint.lower()[:80]}|{citing_work.work_id}".encode("utf-8")).hexdigest()[:24]
 
         cached_entry: dict[str, Any] | None = None
         if session_cache is not None and ckey in session_cache:
@@ -858,6 +865,9 @@ async def verify_core_authors_online_honors_async(
             verified_honor_payload: dict[str, Any] | None = None
             llm_evaluated_ok = False
 
+            # Discovery snippets, self-declared profiles and knowledge graphs
+            # are leads only. Verify a retrieved primary page, not a search hit.
+            sources = [s for s in sources if _independent_page(s, audit_pages.source_url)]
             if sources:
                 src_blocks = "\n\n".join(
                     f"[Source {i}] provider={s['provider']} | url={s['source_url']}\n{s['text']}"
@@ -900,10 +910,12 @@ async def verify_core_authors_online_honors_async(
                         s_url = str(chosen_src.get("source_url") or "").strip()
                         s_txt = str(chosen_src.get("text") or "")
                         # Deterministic Hard Check 1: exact verbatim quote containment in retrieved source text!
-                        if s_url.startswith(("https://", "http://")) and _quote_exists_verbatim_in_source(j.verbatim_quote, s_txt):
+                        if (_quote_exists_verbatim_in_source(j.verbatim_quote, s_txt)
+                                and (not recognized_honors or j.honor_title.strip() in recognized_honors)
+                                and _honor_quote_matches(author_name, j.honor_title, j.verbatim_quote[:480])):
                             verified_honor_payload = {
                                 "honor_title": j.honor_title.strip(),
-                                "awarded_year": j.awarded_year if (j.awarded_year and 1900 <= j.awarded_year <= 2100) else None,
+                                "awarded_year": j.awarded_year if (j.awarded_year and 1900 <= j.awarded_year <= 2100 and re.findall(r"\b(?:19|20)\d{2}\b", j.verbatim_quote[:480]) == [str(j.awarded_year)]) else None,
                                 "source_url": s_url,
                                 "provider": str(chosen_src.get("provider") or "web"),
                                 "verbatim_quote": j.verbatim_quote.strip()[:480],
@@ -941,6 +953,8 @@ async def verify_core_authors_online_honors_async(
         if not isinstance(vh, dict) or not vh.get("honor_title") or not vh.get("source_url") or not vh.get("verbatim_quote"):
             continue
 
+        if recognized_honors and vh["honor_title"] not in recognized_honors:
+            continue
         # Deterministic Hard Check 2: temporal relation vs THIS edge's version_year
         award_yr = vh.get("awarded_year")
         if not isinstance(award_yr, int) or version_year is None:

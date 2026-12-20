@@ -9,6 +9,9 @@ Stages:
 """
 from __future__ import annotations
 
+from .defaults import DEFAULTS
+from .discovery import identity_keys
+
 import asyncio
 from datetime import datetime, timezone
 import hashlib
@@ -89,6 +92,7 @@ from .prompts import (
 )
 from .publication import (
     PublicationPolicy,
+    archival_publication_policy,
     derive_atomic_report_items,
     evaluate as evaluate_publication,
 )
@@ -168,6 +172,8 @@ class ReplayVerificationResult(StrictModel):
     published_attribution_ids: list[str] = Field(default_factory=list)
     published_report_item_ids: list[str] = Field(default_factory=list)
     pdf_audit: SnapshotPdfAuditResult | None = None
+    # PDF audit only: per reference-sourced exploration result, whether its entry was re-resolved in the parent PDF.
+    exploration_reference_links: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 
 def current_git_commit() -> str:
@@ -200,7 +206,7 @@ def build_gateway_config(contract: StudyInputContract) -> GatewayConfig:
     """Build dual-endpoint `GatewayConfig` honoring `.env` overrides and `contract.model`."""
     load_dotenv(REPO_ROOT / ".env", interpolate=False)
     m = contract.model
-    text_url = os.getenv(m.base_url_env) or os.getenv("LLM_BASE_URL") or "https://models.sjtu.edu.cn/api/v1"
+    text_url = os.getenv(m.base_url_env) or os.getenv("LLM_BASE_URL") or DEFAULTS["base_url"]
     text_key = os.getenv(m.api_key_env) or os.getenv("LLM_API_KEY") or "EMPTY"
     text_model = os.getenv("LLM_MODEL") or m.model_name
     env_rpm = os.getenv("LLM_RPM_LIMIT")
@@ -396,6 +402,7 @@ def load_blind_set_isolation_audit(
 
         out: dict[str, set[str]] = {}
         edge_cnt = 0
+        blocked_keys = set()
         for idx, item in enumerate(doc["items"]):
             if not isinstance(item, dict):
                 raise ValueError(f"Malformed entry at items[{idx}] in {lp.name}.")
@@ -403,6 +410,7 @@ def load_blind_set_isolation_audit(
             cid = str(item.get("citing_work_id") or "").strip()
             if not tid or not cid:
                 raise ValueError(f"Missing target_work_id/citing_work_id at items[{idx}] in {lp.name}.")
+            blocked_keys.update(identity_keys(item))
             out.setdefault(tid, set()).add(cid)
             edge_cnt += 1
 
@@ -421,11 +429,12 @@ def load_blind_set_isolation_audit(
             "lock_source_kind": kind,
             "lock_manifest_sha256": lock_sha,
             "locked_citing_edges_total": edge_cnt,
+            "identity_key_hashes": sorted(blocked_keys),
             "locked_citing_ids_by_target_counts": {t: len(s) for t, s in sorted(out.items())},
             "excluded_candidates_by_target": {},
             "excluded_candidates_total": 0,
             "historical_contact_disclosure": (
-                "本次正式运行严格剔除全部 27 条锁定盲测引用边；早期版本快照在锁定清单生成前曾接触部分同源文献，"
+                f"本次正式运行依据 {edge_cnt} 条锁定盲测引用边排除施引文献；早期版本快照在锁定清单生成前曾接触部分同源文献，"
                 "正式盲测结论仅以冻结锁之后的独立 blind_eval 为准。"
             ),
         }
@@ -710,7 +719,7 @@ async def investigate_edge_clean(
         pub = evaluate_publication(
             [],
             all_evs,
-            PublicationPolicy(require_l4_for_strong_claims=enable_l4_verifier),
+            PublicationPolicy(require_independent_honor_source=True, require_l4_for_strong_claims=enable_l4_verifier),
             attributions=raw_attrs,
             edges=[out_edge],
             versions=[citing_version],
@@ -811,7 +820,7 @@ async def investigate_edge_clean(
         pub = evaluate_publication(
             [],
             all_evs,
-            PublicationPolicy(require_l4_for_strong_claims=enable_l4_verifier),
+            PublicationPolicy(require_independent_honor_source=True, require_l4_for_strong_claims=enable_l4_verifier),
             attributions=raw_attrs,
             edges=[out_edge],
             versions=[citing_version],
@@ -838,6 +847,7 @@ async def investigate_edge_clean(
             doc=doc,
             gateway=gateway,
             aliases=aliases,
+            contributions=contributions,
         )
     else:
         # Ablation Group C (`autonomous_no_verifier`): deterministic projection only, zero L4 calls
@@ -1051,7 +1061,9 @@ async def investigate_edge_clean(
         )
         for c in raw_claims
     )
-    if allow_network and out_edge.overlap != "self_citation" and has_positive_approved:
+    printed_lead = any(x.get("reason") == "printed_honor_needs_independent_source"
+                       for x in id_audit.homonym_or_affiliation_ambiguities)
+    if allow_network and out_edge.overlap != "self_citation" and (has_positive_approved or printed_lead):
         online_evs, online_attrs, id_audit, online_q = await verify_core_authors_online_honors_async(
             edge=out_edge,
             citing_work=citing_work,
@@ -1088,6 +1100,7 @@ async def investigate_edge_clean(
         raw_claims,
         all_evs,
         PublicationPolicy(
+            require_independent_honor_source=True,
             require_l4_for_strong_claims=enable_l4_verifier,
             enforce_semantics_projection_consistency=True,
         ),
@@ -1189,6 +1202,7 @@ async def run_study_async(
     zero_config_seed: ZeroConfigScholarSeed | None = None,
     on_event: Callable[[AgentEvent], None] | None = None,
     is_resume: bool = False,
+    explore_per_target: int = 0,
 ) -> StudyRunSummary:
     """Execute or resume a complete 4-stage citation investigation study and export frozen 7-file snapshot."""
     from .experiments import investigate_edge_external_baseline, resolve_experiment_mode_kwargs
@@ -1200,6 +1214,10 @@ async def run_study_async(
     )
     eff_study_id = study_id or datetime.now(timezone.utc).strftime("study_%Y%m%dT%H%M%SZ")
     study_dir = eff_out_root / eff_study_id
+    if not 0 <= explore_per_target <= 5:
+        raise ValueError("explore_per_target must be in [0, 5]")
+    if not is_resume and (study_dir / "study.sqlite3").exists():
+        raise FileExistsError("Study already exists. Use resume or choose a fresh study ID.")
     study_dir.mkdir(parents=True, exist_ok=True)
     ledger = StudyLedger(study_dir / "study.sqlite3")
     eff_allow_net = allow_pdf_network and source_mode != "offline" and os.getenv("AGENT_OFFLINE_ONLY") != "1"
@@ -1208,17 +1226,20 @@ async def run_study_async(
     try:
         if is_resume:
             contract, saved_opts = ledger.load_contract(eff_study_id)
-            source_mode = saved_opts.get("source_mode", source_mode)
+            explore_per_target = int(saved_opts.get("explore_per_target", 0))
+            offline_requested = source_mode == "offline" or not allow_pdf_network
+            source_mode = "offline" if offline_requested else saved_opts.get("source_mode", source_mode)
             allow_pdf_network = bool(saved_opts.get("allow_pdf_network", allow_pdf_network))
             experiment_mode = str(saved_opts.get("experiment_mode", experiment_mode))
             exp_cfg = resolve_experiment_mode_kwargs(experiment_mode, equal_budget_tokens=equal_budget_tokens)  # type: ignore[arg-type]
             exp_spec = exp_cfg["spec"]
             eff_allow_net = allow_pdf_network and source_mode != "offline" and os.getenv("AGENT_OFFLINE_ONLY") != "1"
             gw_cfg = build_gateway_config(contract)
-            gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
+            gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client, cache_only=not eff_allow_net and gateway_client is None)
         else:
             run_opts = {
                 "source_mode": source_mode,
+                "explore_per_target": explore_per_target,
                 "allow_pdf_network": allow_pdf_network,
                 "experiment_mode": experiment_mode,
             }
@@ -1229,7 +1250,7 @@ async def run_study_async(
                 load_dotenv(REPO_ROOT / ".env", interpolate=False)
                 ledger.init_ephemeral_study(eff_study_id)
                 boot_gw_cfg = GatewayConfig.from_env(thinking_by_role={"scholar_compiler": False})
-                gateway = LLMGateway(boot_gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
+                gateway = LLMGateway(boot_gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client, cache_only=not eff_allow_net and gateway_client is None)
                 contract = await compile_study_contract_with_llm_async(
                     eff_seed,
                     gateway=gateway,
@@ -1239,14 +1260,14 @@ async def run_study_async(
                 ledger.update_study_contract(eff_study_id, contract, run_options=run_opts)
                 await gateway.aclose()
                 gw_cfg = build_gateway_config(contract)
-                gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
+                gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client, cache_only=not eff_allow_net and gateway_client is None)
             else:
                 contract = load_study_input(config_path)
                 ledger.init_or_load_study(eff_study_id, contract, run_options=run_opts)
                 gw_cfg = build_gateway_config(contract)
-                gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client)
+                gateway = LLMGateway(gw_cfg, ledger, study_id=eff_study_id, text_client=gateway_client, cache_only=not eff_allow_net and gateway_client is None)
 
-        tools_mode: Literal["auto", "shared", "live"] = "shared" if source_mode in {"offline", "shared"} else "auto"
+        tools_mode = "shared" if not eff_allow_net or source_mode == "shared" else source_mode
         adapter = ScholarMaterialAdapter(
             mode=tools_mode,
             shared_dir=shared_dir,
@@ -1255,6 +1276,10 @@ async def run_study_async(
             cache_dir=cache_dir,
         )
         honor_registry = load_honor_registry(contract.notable_scholar_policy.honor_registry_path)
+        recognized = set(contract.notable_scholar_policy.recognized_honors)
+        if recognized:
+            honor_registry = honor_registry.model_copy(
+                update={"records": [rec for rec in honor_registry.records if rec.honor in recognized]})
         scholar_names = [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
         sha_cache_idx = index_pdf_cache_by_sha256(cache_dir)
         secrets_to_scrub = [s for s in (gw_cfg.text.api_key, gw_cfg.effective_vision.api_key) if s and s != "EMPTY"]
@@ -1374,6 +1399,8 @@ async def run_study_async(
             )
 
             # ── Stage 2: Target Material Acquisition & 1-Shot Contribution Extraction ──
+            if not selection_plan.selected_work_ids:
+                raise ValueError("No verified representative work. Cannot publish an empty study.")
             for tid in selection_plan.selected_work_ids:
                 t_raw = raw_by_id[tid]
                 t_work = paper_dict_to_work(t_raw, role="target")
@@ -1432,6 +1459,8 @@ async def run_study_async(
             # ── Stage 3: Stratified Sampling, Material Acquisition & Concurrent Investigation ──
             if exp_spec.formal_report_eligible:
                 locked_blind_by_target, blind_set_isolation_audit = load_blind_set_isolation_audit(eff_out_root)
+                if explore_per_target and not blind_set_isolation_audit["enabled"]:
+                    raise ValueError("Missing blind-set exclusion metadata")
             else:
                 locked_blind_by_target = {}
                 blind_set_isolation_audit = None
@@ -1440,6 +1469,13 @@ async def run_study_async(
                 c_res = adapter.get_citations(tid, limit=contract.citation_sampling.per_seed_query_limit)
                 raw_cits = list(c_res.get("citing") or [])
                 upstream_index_totals[tid] = int(c_res.get("index_total") or len(raw_cits))
+                # Exclude locked works before enrichment and model prompts too.
+                locked_for_t = set().union(*locked_blind_by_target.values())
+                locked_keys = set((blind_set_isolation_audit or {}).get("identity_key_hashes", []))
+                locked_for_t.update(row["id"] for row in raw_cits if row.get("id") and
+                                    identity_keys(row) & locked_keys)
+                excluded_by_target[tid] = len({str(r["id"]) for r in raw_cits if r.get("id")} & locked_for_t)
+                raw_cits = [row for row in raw_cits if row.get("id") not in locked_for_t]
                 shared_snips = adapter.load_shared_snippets_by_citing(tid)
                 # Refresh target preprint range if `get_citations` hydrated `seed.arxiv_id` from session/shared bundle
                 if target_ranges.get(tid, (None, None))[1] is None:
@@ -1456,11 +1492,6 @@ async def run_study_async(
                     study_id=eff_study_id,
                 )
                 raw_citing_by_target[tid] = {str(r["id"]): r for r in raw_cits if r.get("id")}
-                locked_for_t = locked_blind_by_target.get(tid) or set()
-                if locked_for_t:
-                    excluded_by_target[tid] = len({str(r["id"]) for r in raw_cits if r.get("id")} & locked_for_t)
-                else:
-                    excluded_by_target[tid] = 0
                 sampling_plans[tid] = await sample_citations_for_target_async(
                     target_work=works_map[tid],
                     contributions=contribs_by_target[tid],
@@ -1568,6 +1599,13 @@ async def run_study_async(
                     source_run_id=eff_study_id,
                 )
 
+                # The trace keeps url (candidate URL, or the provider for a query) and detail, so a
+                # failed acquisition can be read as host × status × stage without inference.
+                ledger.upsert_record(study_id=eff_study_id, kind="acquisition_trace", record_key=edge_id,
+                    payload={"attempts": [a.model_dump(include={"stage", "url", "outcome", "detail", "http_status"})
+                                          for a in acq.attempts],
+                             "access": acq.access_status, "queries": acq.external_queries_used,
+                             "fetches": acq.fulltext_fetches_used})
                 t_pub_r, t_pre_r = target_ranges[tid]
                 c_range = acq.version.date_range if acq.version else (
                     DateRange(date_from=f"{c_work.year:04d}-01-01", date_to=f"{c_work.year:04d}-12-31", date_basis="year_bound")
@@ -1705,7 +1743,7 @@ async def run_study_async(
         pre_pub = evaluate_publication(
             all_claims,
             all_evidences,
-            PublicationPolicy(require_l4_for_strong_claims=bool(exp_cfg["enable_l4_verifier"])),
+            PublicationPolicy(require_independent_honor_source=True, require_l4_for_strong_claims=bool(exp_cfg["enable_l4_verifier"])),
             attributions=all_attributions,
             edges=edges_list,
             versions=list(versions_map.values()),
@@ -1740,6 +1778,8 @@ async def run_study_async(
                     remaining_fulltext_fetches=rem_fetches,
                     max_supplement=contract.citation_sampling.max_supplement_pairs_per_work,
                 )
+                rem_reqs = max(0, rem_reqs - 2 * len(updated_sp.supplement_sample))
+                rem_fetches = max(0, rem_fetches - len(updated_sp.supplement_sample))
                 sampling_plans[tid] = updated_sp
                 for srow in updated_sp.supplement_sample:
                     supp_tasks.append(_process_sampled_row(tid, srow))
@@ -1754,6 +1794,7 @@ async def run_study_async(
             all_claims,
             all_evidences,
             PublicationPolicy(
+                require_independent_honor_source=True,
                 require_l4_for_strong_claims=bool(exp_cfg["enable_l4_verifier"]),
                 enforce_semantics_projection_consistency=True,
             ),
@@ -1792,6 +1833,7 @@ async def run_study_async(
             all_claims,
             all_evidences,
             PublicationPolicy(
+                require_independent_honor_source=True,
                 require_l4_for_strong_claims=bool(exp_cfg["enable_l4_verifier"]),
                 enforce_semantics_projection_consistency=True,
             ),
@@ -1818,6 +1860,66 @@ async def run_study_async(
                 cache_dir=Path(cache_dir),
             )
 
+        # Freeze main inputs before optional one-hop exploration. Never call
+        # _absorb_outcomes on exploratory edges or let them change a denominator.
+        formal_works, formal_versions = list(works_map.values()), list(versions_map.values())
+        discovery_data = None
+        if explore_per_target and exp_spec.formal_report_eligible:
+            from .discovery import as_exploration_sample, plan_exploration, trace_leads
+            locked, check = load_blind_set_isolation_audit(eff_out_root)
+            if not check["enabled"] or not blind_set_isolation_audit or check["lock_manifest_sha256"] != blind_set_isolation_audit["lock_manifest_sha256"]:
+                raise ValueError("Blind-set lock changed since sampling")
+            excluded = set().union(*locked.values())
+            plan = ledger.list_records(eff_study_id, "exploration_plan").get("one_hop")
+            if plan is None:
+                paths = index_pdf_cache_by_sha256(cache_dir)
+                leads = trace_leads(final_pub.claims, edges_map, all_evidences, paths)
+                plan = await plan_exploration(
+                    plans=sampling_plans, leads=leads, raw=raw_citing_by_target,
+                    works=works_map, excluded=excluded, cutoff=contract.scope.citation_cutoff_date,
+                    cap=explore_per_target, allow_network=eff_allow_net,
+                    blocked_keys=check.get("identity_key_hashes", []),
+                    reserve_query=lambda: ledger.record_external_usage(eff_study_id, external_queries=1))
+                ledger.upsert_record(study_id=eff_study_id, kind="exploration_plan",
+                                     record_key="one_hop", payload=plan)
+            results = []
+            for item in plan["queue"]:
+                tid, row = item["target_id"], item["row"]
+                cid = row["id"]
+                if cid in excluded or cid in works_map or identity_keys(row).intersection(check.get("identity_key_hashes", [])):
+                    raise ValueError("Exploration candidate is locked or duplicated")
+                record = dict(target_id=tid, citing_work_id=cid, source=item["source"],
+                              parent_evidence_id=item["parent_evidence_id"],
+                              parent_marker=item.get("parent_marker"))
+                results.append(record)
+                budget = ledger.get_budget_snapshot(eff_study_id)
+                if (f"edge:{tid}<-{cid}" not in cached_outcomes and
+                    (budget.used_requests + 2 > contract.budget.max_llm_requests or
+                     budget.used_input_tokens >= contract.budget.max_input_tokens or
+                     budget.used_output_tokens >= contract.budget.max_output_tokens)):
+                    record["stop"] = "budget_exhausted"
+                    continue
+                raw_citing_by_target[tid][cid] = row
+                out = await _process_sampled_row(tid, as_exploration_sample(item))
+                target_refs = {ev.evidence_id for ev in target_evs_by_target[tid]}
+                primary_evidence = [ev for ev in out.evidence if ev.evidence_id not in target_refs]
+                extra = evaluate_publication(
+                    out.claims, [*target_evs_by_target[tid], *primary_evidence],
+                    PublicationPolicy(require_independent_honor_source=True, require_l4_for_strong_claims=True,
+                                      enforce_semantics_projection_consistency=True),
+                    attributions=out.attributions, edges=[out.edge], versions=list(versions_map.values()))
+                record.update(work=works_map[cid].model_dump(mode="json"),
+                              edge=out.edge.model_dump(mode="json"),
+                              version=out.citing_version.model_dump(mode="json") if out.citing_version else None,
+                              evidence=[e.model_dump(mode="json") for e in primary_evidence],
+                              events=[e.model_dump(mode="json") for e in out.events],
+                              claims=[c.model_dump(mode="json") for c in extra.claims if c.status == "published"],
+                              attributions=[a.model_dump(mode="json") for a in extra.attributions if a.status == "published"],
+                              stop=out.stop_reason or out.edge.stop_reason or "completed")
+            discovery_data = dict(schema_version=1, cohort="exploratory", included_in_metrics=False,
+                                  cap_per_target=explore_per_target, decisions=plan["decisions"],
+                                  leads=plan["leads"], results=results)
+
         # Normalize global event sequence numbers
         norm_events = [
             ev.model_copy(update={"sequence": idx, "event_id": f"evt:{idx:04d}"})
@@ -1841,8 +1943,10 @@ async def run_study_async(
             contributions=all_contributions,
             sampling_plans=sampling_plans,
             upstream_index_totals=upstream_index_totals,
-            works=list(works_map.values()),
-            versions=list(versions_map.values()),
+            works=formal_works,
+            versions=formal_versions,
+            discovery_data=discovery_data,
+            acquisition_trace=ledger.list_records(eff_study_id, "acquisition_trace"),
             edges=edges_list,
             evidences=all_evidences,
             publication=final_pub,
@@ -1853,7 +1957,7 @@ async def run_study_async(
             identity_audits_by_edge=identity_audits,
             git_dirty=current_git_dirty(),
             agent_source_sha256=src_sha,
-            extra_manifest_meta=exp_cfg["extra_manifest_meta"],
+            extra_manifest_meta={**exp_cfg["extra_manifest_meta"], "honor_source_policy": "independent_v1"},
             ecosystem_data=ecosystem_data,
             effective_model_name=gw_cfg.text.model_name,
             effective_vision_model_name=gw_cfg.effective_vision.model_name,
@@ -1895,7 +1999,10 @@ def replay(
     verify_pdf_slices: bool = False,
     cache_dir: Path | str = CACHE,
 ) -> ReplayVerificationResult:
-    """Strictly offline snapshot replay recomputing L5 publication & coverage parity."""
+    """Strictly offline snapshot replay recomputing L5 publication & coverage parity.
+
+    A frozen snapshot is validated as it was adjudicated, so the L5 semantic gate stays off.
+    """
     snap_dir = Path(output_root) / study_id / "agent" / snapshot_id
     if not snap_dir.is_dir():
         raise FileNotFoundError(f"Snapshot directory not found: {snap_dir}")
@@ -1918,10 +2025,12 @@ def replay(
         # backward-compatible offline replay for historical pre-refactor snapshots without hardcoded study IDs.
         enforce_modern_proj = manifest.get("architecture") == "clean_tool_calling"
         require_l4 = manifest.get("experiment_mode") != "autonomous_no_verifier"
+        # Archival policy: a frozen snapshot is checked as it was adjudicated, semantic gate off.
         recomputed_pub = evaluate_publication(
             ev_bundle.claims,
             ev_bundle.evidence,
-            PublicationPolicy(
+            archival_publication_policy(
+                require_independent_honor_source=manifest.get("honor_source_policy") == "independent_v1",
                 require_l4_for_strong_claims=require_l4,
                 enforce_semantics_projection_consistency=enforce_modern_proj,
             ),
@@ -2016,6 +2125,17 @@ def replay(
                 if saved_gs.get(k) != recomp_gs.get(k)
             }
 
+        exploration_links: dict[str, dict[str, Any]] = {}
+        if verify_pdf_slices and (snap_dir / "exploration.json").is_file():
+            # The PDF audit also re-resolves each reference-sourced exploration result in its parent PDF.
+            from .audit import index_pdf_cache_by_sha256
+            from .discovery import validate_exploration
+
+            exploration = json.loads((snap_dir / "exploration.json").read_text(encoding="utf-8"))
+            exploration_links = validate_exploration(
+                exploration, ev_bundle, paths_by_sha=index_pdf_cache_by_sha256(cache_dir)
+            )
+
         pdf_audit: SnapshotPdfAuditResult | None = None
         if verify_pdf_slices:
             pdf_audit = verify_snapshot_pdf_slices(
@@ -2041,4 +2161,5 @@ def replay(
             published_attribution_ids=recomputed_pub.published_attribution_ids,
             published_report_item_ids=recomputed_pub.published_report_item_ids,
             pdf_audit=pdf_audit,
+            exploration_reference_links=exploration_links,
         )

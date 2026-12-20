@@ -1,4 +1,4 @@
-"""Offline audit for the 19 December study. No gold or model predictions required."""
+"""Offline audit for the V3.2 study. No gold or model predictions required."""
 import csv
 import hashlib
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs"
-SNAP = OUT / "sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+SNAP = OUT / "sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
 TARGETS = {"W4412945617": "F5-TTS", "W2115101920": "HIS", "W3175488485": "LGESQL"}
 ACTIONS = {"adopt", "extend", "reuse_resource"}
 ARMS = ["A_restricted", "B_open_tools", "C_open_tools_with_obs"]
@@ -77,10 +77,22 @@ def experiments():
     recovery = [
         dict(wid=item["citing_work_id"], title=item["citing_title"], pages=item["expected_evidence_pages"],
              restricted_context=item["controlled_perturbation"],
+             excerpts=[quote for claim in item["arms"]["B_open_tools"]["claims"] if claim["approved"]
+                       for quote in claim["quotes"] if quote["page"] in item["expected_evidence_pages"]],
              recovered=[item["arms"][name]["recovered_expected_evidence"] for name in ARMS])
         for item in harness["cases"]
     ]
     return arms, l4, cases, recovery
+
+
+def target_positive(claim):
+    """Mirror agent.metrics for the frozen study without importing Agent dependencies."""
+    if claim["sentiment"] != "positive":
+        return False
+    if claim.get("semantics") is None:
+        return bool((claim.get("sentiment_target") or "").strip()) or claim["action"] == "evaluate"
+    evaluation = claim["semantics"].get("evaluation") or {}
+    return evaluation.get("target") == "target_work" and evaluation.get("polarity") == "positive"
 
 
 def audit():
@@ -90,6 +102,9 @@ def audit():
     plans = read(SNAP / "selection.json")["sampling_plans"]
     events = read(SNAP / "events.json")["events"]
     ecosystem = read(SNAP / "ecosystem.json")
+    exploration = read(SNAP / "exploration.json")
+    require(exploration["included_in_metrics"] is False and exploration["snapshot_id"] == SNAP.name,
+            "Unexpected exploration scope")
     works = {w["work_id"]: w for w in bundle["works"]}
     versions = {v["version_id"]: v for v in bundle["versions"]}
     records = {a["evidence_id"]: a for a in bundle["evidence"]}
@@ -141,6 +156,7 @@ def audit():
                 require(claim["support_sets"], eid)
                 item = pick(claim, "claim_id", "text", "action", "sentiment",
                             "support_sets", "limiting_evidence_ids")
+                item["positive"] = target_positive(claim)
                 item["review"] = [pick(check, "gate_action", "evaluated_subject",
                                        "evaluation_phrase_verbatim", "evaluation_subject_alignment", "reason")
                                   for check in claim["review"] if check["layer"] == "L4_semantic"
@@ -156,13 +172,15 @@ def audit():
                               claims=claims, people=people, trace=trace,
                               notable=edge["overlap"] != "self_citation" and any(
                                   a["temporal_relation"] == "prior_or_concurrent" for a in people),
+                              included=any(a["action"] in ACTIONS or a["positive"] for a in claims),
                               used=any(a["action"] in ACTIONS for a in claims),
                               **pick(works[wid], "title", "year", "authors")))
         f = next(r["funnel"] for r in coverage["per_representative_work"] if r["target_work_id"] == target)
         measured = dict(selected_total_denominator=len(group), selected_supplement=sum(r["extra"] for r in group),
                         fulltext_accessible=sum(r["access"] == "ok" for r in group),
                         reference_bound=sum(r["binding"] == "bound" for r in group),
-                        substantive_positive_citing_works=sum(r["used"] for r in group))
+                        substantive_positive_citing_works=sum(r["included"] for r in group),
+                        notable_scholar_positive_citing_works=sum(r["included"] and r["notable"] for r in group))
         require(all(f[key] == n for key, n in measured.items()), name)
         counts.append(dict(name=name, reason=plan["supplement_reason"], **f))
         rows.extend(group)
@@ -170,11 +188,16 @@ def audit():
     require(len(ids) == len(rows) == len(bundle["edges"]), "Expected unique papers")
     blind = read(OUT / "p2_semantics/blind_material_lock_27.json")["items"]
     require(ids.isdisjoint(b["citing_work_id"] for b in blind), "Hold-out overlap")
+    separate = exploration["results"]
+    require(ids.isdisjoint(x["citing_work_id"] for x in separate), "Exploration overlaps formal sample")
     arms, l4, targeted, recovery = experiments()
     stats = dict(study=bundle["study_id"], snapshot=bundle["snapshot_id"], absent=missing,
                  works=counts, access=Counter(r["access"] for r in rows),
                  actions=Counter(a["action"] for a in bundle["claims"]),
                  evidence=Counter(a["kind"] for a in records.values()), retractions=len(removed),
+                 separate_exploration=len(separate),
+                 exploration_readable=sum(x["edge"]["access"] == "ok" for x in separate),
+                 included=sum(r["included"] for r in rows),
                  claims=sum(len(r["claims"]) for r in rows), trace_events=len(events),
                  people=Counter(a["temporal_relation"] for a in bundle["attributions"]),
                  strict_use=sum(r["used"] and r["chronology"] == "strict_post_publication" for r in rows),
@@ -185,19 +208,26 @@ def audit():
                  blind_total=len(blind), blind_readable=sum(bool(b["locked_material"]["readable_for_annotation"]) for b in blind),
                  arms=arms, l4=l4, targeted=targeted, recovery=recovery)
     require(stats["claims"] == len(bundle["claims"]), "Unlinked claims")
+    require(stats["included"] == coverage["global_summary"]["independent_substantive_positive_citing_works"],
+            "Tier 1/2 coverage")
     facts = coverage["stratified_fact_summary"]
     require(stats["strict_use"] == facts["strict_post_pub_substantive_usage_or_reuse_works"], "Chronology")
     for field, flag in [("verified_notable_coauthor_works", lambda r: r["notable"]),
                         ("substantive_usage_or_reuse_works", lambda r: r["used"]),
-                        ("explicit_positive_evaluation_works", lambda r: any(a["sentiment"] == "positive"
-                                                                            for a in r["claims"])),
+                        ("explicit_positive_evaluation_works", lambda r: any(a["positive"] for a in r["claims"])),
                         ("notable_coauthor_with_substantive_positive_works",
-                         lambda r: r["used"] and r["notable"])]:
+                         lambda r: r["included"] and r["notable"])]:
         n = sum(flag(r) for r in rows)
         require(facts[field] == n, field)
         stats[field] = n
     repos = [pick(z, "repo_id", "url", "category_zh", "metrics_summary", "rationale_zh")
              for z in ecosystem["repositories"]]
+    counts = pick(ecosystem, "total_links_extracted", "official_artifacts_count",
+                  "community_derivatives_count", "excluded_upstream_count")
+    require(len(repos) == counts["official_artifacts_count"] + counts["community_derivatives_count"]
+            and len(repos) + counts["excluded_upstream_count"] == counts["total_links_extracted"],
+            "Repository totals differ")
+    stats["ecosystem"] = counts
     return dict(stats=stats, rows=rows, evidence=evidence, repos=repos,
                 items={r["item_id"]: r["text"] for r in bundle["report_items"]})
 

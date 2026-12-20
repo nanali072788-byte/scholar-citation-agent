@@ -10,11 +10,15 @@ Hard architectural invariants:
 5. `PersonAttribution` never counts as a substantive positive citation on its own, never infers
    personal endorsement from co-authorship, and never retroactively projects future honors onto
    earlier paper versions.
+6. One deterministic semantic gate (joint attribution consistency) restricts a claim before the
+   ordinary checks run. The restriction is a `L5_publication` `RESTRICT_SCOPE` event naming the rule
+   and the shared evaluation wording, and it survives re-evaluation.
 """
 from __future__ import annotations
 
 import re
-from typing import Iterable, Sequence
+import unicodedata
+from typing import Any, Iterable, Mapping, Sequence
 
 from pydantic import Field
 
@@ -28,6 +32,7 @@ from .contracts import (
     VerificationRecord,
     WorkVersion,
     check_claim_semantics_projection_consistency,
+    project_semantics_to_legacy,
 )
 
 CITING_PAPER_EVIDENCE_KINDS: frozenset[str] = frozenset(
@@ -42,9 +47,16 @@ POSITIVE_SUBSTANTIVE_ACTIONS: frozenset[str] = frozenset(
     {"adopt", "extend", "evaluate", "reuse_resource"}
 )
 
+# L5 semantic-gate records keep this prefix so they survive re-evaluation, like `restrict_scope_once`.
+SEMANTIC_GATE_CHECK_PREFIX = "semantic_gate"
+
 
 class PublicationPolicy(StrictModel):
-    """Deterministic policy switches for L5 publication & offline replay."""
+    """Deterministic policy switches for L5 publication & offline replay.
+
+    `enforce_joint_attribution_consistency` defaults on for new runs. Validation of a frozen snapshot
+    under its archival policy turns it off explicitly (see `archival_publication_policy`).
+    """
 
     forbid_excerpt_only_evidence: bool = True
     require_citing_version_compatibility: bool = True
@@ -57,7 +69,17 @@ class PublicationPolicy(StrictModel):
     forbid_invalid_chronology: bool = True
     exclude_self_citations_from_notable_positive: bool = True
     enforce_semantics_projection_consistency: bool = False
+    enforce_joint_attribution_consistency: bool = True
     require_authoritative_semantics: bool = False
+    require_independent_honor_source: bool = False
+
+
+def archival_publication_policy(**overrides: Any) -> PublicationPolicy:
+    """Policy for validating a frozen snapshot as it was adjudicated: the L5 semantic gate is off.
+
+    A new run adjudicates with the default policy, where the gate is on.
+    """
+    return PublicationPolicy(enforce_joint_attribution_consistency=False, **overrides)
 
 
 class SupportSetDiagnostic(StrictModel):
@@ -83,6 +105,173 @@ class PublicationResult(StrictModel):
     substantive_positive_claim_ids: list[str]
     substantive_positive_citing_work_ids: list[str]
     notable_scholar_positive_citing_work_ids: list[str]
+
+
+# ---------------------------------------------------------------------------
+# L5 semantic gate (pure, offline): joint attribution consistency
+# ---------------------------------------------------------------------------
+
+
+def _norm(text: str | None) -> str:
+    """Case-folded alphanumeric key; tolerant of hyphen, spacing and case glitches."""
+    return "".join(c for c in unicodedata.normalize("NFKC", text or "").casefold() if c.isalnum())
+
+
+def _evaluation_phrase(claim: Claim) -> str:
+    """The wording an evaluation rests on: L4's grounded verbatim phrase, else the recorded basis."""
+    for record in reversed(claim.review):
+        if record.layer == "L4_semantic" and (record.evaluation_phrase_verbatim or "").strip():
+            return record.evaluation_phrase_verbatim.strip()
+    evaluation = claim.semantics.evaluation if claim.semantics is not None else None
+    return (evaluation.basis or "").strip() if evaluation is not None else ""
+
+
+def _shares_phrase(first: str, second: str) -> bool:
+    """Two wordings are one evaluation when they are equal, or long enough for one to contain the other."""
+    if not first or not second:
+        return False
+    return first == second or (min(len(first), len(second)) >= 12 and (first in second or second in first))
+
+
+_EVALUATION_BODY_KINDS: frozenset[str] = frozenset({"body", "caption", "table", "footnote", "visual_region"})
+
+
+def _evidence_overlaps(first: Evidence, second: Evidence) -> bool:
+    """True when two citing-paper body/text evidences are identical or overlap in page/span location."""
+    if first.evidence_id == second.evidence_id:
+        return True
+    if first.work_id and second.work_id and first.work_id != second.work_id:
+        return False
+    if first.version_id and second.version_id and first.version_id != second.version_id:
+        return False
+    loc_a, loc_b = first.locator, second.locator
+    if loc_a.page is None or loc_b.page is None or loc_a.page != loc_b.page:
+        return False
+    if (
+        loc_a.char_start is not None
+        and loc_a.char_end is not None
+        and loc_b.char_start is not None
+        and loc_b.char_end is not None
+    ):
+        return loc_a.char_start < loc_b.char_end and loc_b.char_start < loc_a.char_end
+    return True
+
+
+def _evaluation_body_evidences(
+    claim: Claim,
+    shared_key: str,
+    active_evidence: Mapping[str, Evidence],
+) -> list[Evidence]:
+    """Citing-paper body evidences supporting a claim's evaluation (never date/reference/contribution)."""
+    seen: set[str] = set()
+    body_evs: list[Evidence] = []
+    for group in claim.support_sets:
+        for eid in group:
+            if eid in seen:
+                continue
+            seen.add(eid)
+            ev = active_evidence.get(eid)
+            if ev is not None and ev.kind in _EVALUATION_BODY_KINDS:
+                body_evs.append(ev)
+    if shared_key:
+        matched = [ev for ev in body_evs if shared_key in _norm(ev.quote)]
+        if matched:
+            return matched
+    return body_evs
+
+
+def _shares_evaluation_evidence(
+    first: Claim,
+    second: Claim,
+    first_phrase: str,
+    second_phrase: str,
+    active_evidence: Mapping[str, Evidence] | None,
+) -> bool:
+    if active_evidence is None:
+        return True
+    shared_key = first_phrase if len(first_phrase) <= len(second_phrase) else second_phrase
+    evs_a = _evaluation_body_evidences(first, shared_key, active_evidence)
+    evs_b = _evaluation_body_evidences(second, shared_key, active_evidence)
+    return any(_evidence_overlaps(a, b) for a in evs_a for b in evs_b)
+
+
+def gate_joint_attribution(
+    claims: Sequence[Claim],
+    active_evidence: Mapping[str, Evidence] | None = None,
+) -> dict[str, tuple[Claim, VerificationRecord]]:
+    """Same edge, same evaluation wording, overlapping evaluation body evidence: one target for the group.
+
+    Two claims on one edge that rest on the same evaluation wording and overlapping body evidence
+    cannot disagree about whether it evaluates the target alone or several cited works jointly.
+    Independent evaluations on different pages or disjoint spans do not interfere. Only a
+    `target_work` claim is rewritten; it takes the target its sibling already has.
+    """
+    evaluated = [c for c in claims if c.semantics is not None and c.semantics.evaluation is not None]
+    phrases = {c.claim_id: _norm(_evaluation_phrase(c) or c.semantics.evaluation.basis) for c in evaluated}
+    decisions: dict[str, tuple[Claim, VerificationRecord]] = {}
+    for claim in evaluated:
+        evaluation = claim.semantics.evaluation
+        siblings = [
+            s
+            for s in evaluated
+            if s.claim_id != claim.claim_id
+            and s.semantics.evaluation.target != evaluation.target
+            and _shares_phrase(phrases[claim.claim_id], phrases[s.claim_id])
+            and _shares_evaluation_evidence(claim, s, phrases[claim.claim_id], phrases[s.claim_id], active_evidence)
+        ]
+        if evaluation.target != "target_work" or not siblings:
+            continue
+        sibling_targets = {s.semantics.evaluation.target for s in siblings}
+        unified = (
+            "joint_cited_works"
+            if "joint_cited_works" in sibling_targets
+            else next(iter(sibling_targets)) if len(sibling_targets) == 1
+            else "unspecified"
+        )
+        phrase = _evaluation_phrase(claim) or evaluation.basis
+        restricted = claim.model_copy(deep=True)
+        restricted.semantics.evaluation.target = unified
+        restricted.action, restricted.sentiment, restricted.sentiment_target = project_semantics_to_legacy(restricted.semantics)
+        decisions[claim.claim_id] = (
+            restricted,
+            VerificationRecord(
+                target_object_id=claim.claim_id,
+                layer="L5_publication",
+                check_name=f"{SEMANTIC_GATE_CHECK_PREFIX}_joint_attribution",
+                verdict="RESTRICT_SCOPE",
+                reason=f"joint_attribution_unified:same_evaluation_phrase;shared_with={sorted(s.claim_id for s in siblings)};target={unified}",
+                counterexample=phrase,
+                gate_action="joint_attribution_unified",
+                evaluation_phrase_verbatim=phrase,
+                evaluation_subject_alignment="joint_multiple_works" if unified == "joint_cited_works" else unified,
+            ),
+        )
+    return decisions
+
+
+def _apply_semantic_gate(
+    claims: Sequence[Claim],
+    edges_map: Mapping[str, CitationEdge],
+    active_evidence: Mapping[str, Evidence],
+    policy: PublicationPolicy,
+) -> tuple[dict[str, Claim], dict[str, list[VerificationRecord]]]:
+    """Run the enabled gate per edge. Returns gated copies and the records earned in this pass.
+
+    Only claims still eligible to publish are gated; an already abstained or withdrawn claim is left
+    for the ordinary checks so a weaker reading never rescues it.
+    """
+    by_edge: dict[str, list[Claim]] = {}
+    if policy.enforce_joint_attribution_consistency:
+        for claim in claims:
+            if claim.semantics is not None and claim.status in {"candidate", "published"} and claim.edge_id in edges_map:
+                by_edge.setdefault(claim.edge_id, []).append(claim)
+    gated: dict[str, Claim] = {}
+    records: dict[str, list[VerificationRecord]] = {}
+    for group in by_edge.values():
+        for claim_id, (restricted, record) in gate_joint_attribution(group, active_evidence).items():
+            gated[claim_id] = restricted
+            records[claim_id] = [record]
+    return gated, records
 
 
 def _extract_four_digit_year(value: str | int | None) -> int | None:
@@ -267,6 +456,11 @@ def _validate_support_set_compatibility(
 
     if require_byline and "byline" not in kinds_present:
         failures.append("missing_byline_evidence")
+    if require_honor and policy.require_independent_honor_source:
+        paper_urls = {(e.source_url or "").split("#")[0] for e in evidences if e.kind == "byline"}
+        if not any(e.kind == "honor" and e.locator.kind == "web_snapshot" and e.source_url
+                   and e.source_url.split("#")[0] not in paper_urls for e in evidences):
+            failures.append("missing_independent_honor_source")
     if require_honor and "honor" not in kinds_present:
         failures.append("missing_honor_evidence")
 
@@ -285,15 +479,26 @@ def _evaluate_claim(
     edges_map: dict[str, CitationEdge],
     policy: PublicationPolicy,
     was_removal_run: bool,
+    *,
+    gate_records: Sequence[VerificationRecord] = (),
 ) -> tuple[Claim, str | None]:
-    """Return evaluated copy of `claim` and its winning `citing_version_id` (if published)."""
+    """Return evaluated copy of `claim` and its winning `citing_version_id` (if published).
+
+    `gate_records` are the semantic-gate events earned in this pass; earlier ones are kept below.
+    """
     item = claim.model_copy(deep=True)
-    # Strip previous L5 adjudication outputs so `evaluate()` is strictly idempotent across multi-pass runs & replay
+    # Strip previous L5 adjudication outputs so `evaluate()` is strictly idempotent across multi-pass runs & replay.
+    # A semantic-gate restriction is a fact about how the claim was narrowed, so it is kept like `restrict_scope_once`.
     item.review = [
         r
         for r in item.review
-        if not (r.layer == "L5_publication" and r.check_name != "restrict_scope_once")
+        if not (
+            r.layer == "L5_publication"
+            and r.check_name != "restrict_scope_once"
+            and not r.check_name.startswith(SEMANTIC_GATE_CHECK_PREFIX)
+        )
     ]
+    item.review.extend(gate_records)
     prior_status = item.status
     edge = edges_map.get(item.edge_id)
     target_work_id = edge.target_work_id if edge else None
@@ -658,6 +863,10 @@ def _evaluate_attribution(
             item.version_id, versions_map, win_evidences
         )
 
+        if policy.require_independent_honor_source and version_year is None and item.temporal_relation == "prior_or_concurrent":
+            item.status = "abstained"
+            item.reason = "missing_version_date_for_honor"
+            return item
         if award_year is None and item.temporal_relation == "prior_or_concurrent":
             item.status = "rejected"
             item.reason = "missing_award_date_cannot_infer_contemporaneous_honor"
@@ -865,12 +1074,18 @@ def evaluate(
     }
     edges_map: dict[str, CitationEdge] = {e.edge_id: e for e in edges}
     versions_map: dict[str, WorkVersion] = {v.version_id: v for v in versions}
+    gated_claims, gate_records = _apply_semantic_gate(claims, edges_map, active_evidence, active_policy)
 
     evaluated_claims: list[Claim] = []
     claim_winning_versions: dict[str, str | None] = {}
     for c in claims:
         ev_claim, win_ver = _evaluate_claim(
-            c, active_evidence, edges_map, active_policy, was_removal_run
+            gated_claims.get(c.claim_id, c),
+            active_evidence,
+            edges_map,
+            active_policy,
+            was_removal_run,
+            gate_records=gate_records.get(c.claim_id, ()),
         )
         evaluated_claims.append(ev_claim)
         claim_winning_versions[ev_claim.claim_id] = win_ver
