@@ -91,6 +91,10 @@ function showFormal() {
     $('#main').innerHTML = ecosystemPage();
     return;
   }
+  if (typeof renderStoryPage === 'function') {
+    renderStoryPage();
+    return;
+  }
   $('#main').innerHTML = `${opening()}
  <section class="card library" id="formal-list" tabindex="-1" aria-label="施引论文筛选结果"><div class="bar"><h2>施引论文 <small id="f-count" aria-live="polite"></small></h2>
  <div class="tools"><label class="search">${icon('search', 17)}<input type="search" id="f-query" aria-label="搜索正式样本" name="papers" autocomplete="off" placeholder="搜索论文、作者或 E 编号…" value="${esc(state.query)}"></label>

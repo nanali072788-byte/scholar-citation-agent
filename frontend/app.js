@@ -72,13 +72,13 @@ paths.overview = paths.graph;
 paths.reader = paths.library;
 paths.agent = paths.graph;
 const tabs = {
-  formal: '调研总览',
+  formal: '端到端演示',
   works: '代表作探索',
   pool: '抽样与候选池',
-  reader: '证据阅读',
+  reader: '全量数据与阅读器',
   scholars: '知名学者署名',
   agent: 'Agent 过程',
-  lab: '实验评测',
+  lab: '实验与方法审计',
   overview: '候选图谱',
   library: '候选文库',
   audit: '书目核查',
@@ -98,7 +98,7 @@ const field = (label, key, items) =>
     .join('')}</select>${icon('chevron', 15)}</label>`;
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'night' : 'day';
-  $('meta[name=theme-color]').content = dark ? '#0c2225' : '#ffffff';
+  $('meta[name=theme-color]').content = dark ? '#111315' : '#FAF9F5';
   const name = dark ? '切换浅色模式' : '切换深色模式';
   $('#theme').innerHTML = icon(dark ? 'sun' : 'moon', 19);
   $('#theme').title = name;
@@ -472,12 +472,19 @@ function route() {
   if (to === 'agent' && studies.some((r) => r.wid === focus)) agentWid = focus;
   render();
   window.scrollTo(0, 0);
-  if (tab === 'formal' && ['claims', 'papers', 'network', 'stream'].includes(focus))
-    $('#flow').scrollIntoView({ block: 'start' });
+  if (tab === 'formal' && ['claims', 'papers', 'network', 'stream'].includes(focus)) {
+    const target =
+      focus === 'stream'
+        ? $('#stage-02') || $('#flow')
+        : focus === 'papers'
+          ? $('#stage-03') || $('#flow')
+          : $('#macro-panel') || $('#flow');
+    target?.scrollIntoView({ block: 'start' });
+  }
   $('#main').focus({ preventScroll: true });
   if (tab === 'formal' && drill && discovery.actual.ids.includes(focus))
-    $('#formal-list').scrollIntoView({ block: 'start' });
-  if (tab === 'pool' && focus === 'preview') $('.catalog').scrollIntoView({ block: 'start' });
+    ($('#stage-03') || $('#formal-list'))?.scrollIntoView({ block: 'start' });
+  if (tab === 'pool' && focus === 'preview') $('.catalog')?.scrollIntoView({ block: 'start' });
   if (tab === 'scholars' && focus) $('.credit.chosen')?.scrollIntoView({ block: 'center' });
 }
 window.onhashchange = route;
@@ -502,7 +509,7 @@ function showSources() {
  ${link(scholar.profile, '上海交通大学教师主页')}`,
   );
 }
-$('#sources').onclick = showSources;
+if ($('#sources')) $('#sources').onclick = showSources;
 function highlight(s) {
   const t = s.snippet,
     m = s.marker;

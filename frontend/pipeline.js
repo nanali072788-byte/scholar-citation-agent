@@ -207,12 +207,38 @@ function decisionDetail(info, stage) {
 }
 
 function switchSample(r, selector) {
+  if (!r) return;
   if (r.binding === 'bound') displayExample(paperKey(r));
   else {
     unavailablePaper = r;
-    $('#flow').innerHTML = flowChart();
+    if ($('#stage-pipeline')) $('#stage-pipeline').innerHTML = eventStream();
+    else if ($('#flow')) $('#flow').innerHTML = flowChart();
   }
+  if (typeof syncPipeDemoPills === 'function') syncPipeDemoPills(r.wid);
   $(selector)?.focus({ preventScroll: true });
+}
+function selectPipelineDemo(wid, focusNode) {
+  const r = studies.find((x) => x.wid === wid);
+  if (!r) return;
+  if (r.binding === 'bound') {
+    unavailablePaper = null;
+    activeKey = paperKey(r);
+  } else {
+    unavailablePaper = r;
+  }
+  const host = $('#stage-pipeline');
+  if (host) {
+    host.innerHTML = eventStream();
+    if (focusNode) {
+      const targetBtn = host.querySelector(`[data-node="${focusNode}"]`);
+      if (targetBtn) {
+        host.querySelectorAll('[data-node]').forEach((b) => b.setAttribute('aria-pressed', b === targetBtn));
+        const det = host.querySelector('.pipe-details');
+        if (det) det.innerHTML = decisionDetail(paperActivity(specimen()), focusNode);
+      }
+    }
+  }
+  if (typeof syncPipeDemoPills === 'function') syncPipeDemoPills(wid);
 }
 document.addEventListener('change', (e) => {
   if (e.target.id === 'feed-paper')

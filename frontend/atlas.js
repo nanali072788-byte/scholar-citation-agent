@@ -29,7 +29,7 @@ $('#closeNav').innerHTML = icon('close', 20);
 $('#closeNav').onclick = () => $('#dimmer').click();
 const toolbox = $('.toolbox');
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('.toolbox summary')) toolbox.open = false;
+  if (toolbox && !e.target.closest('.toolbox summary')) toolbox.open = false;
   const home = e.target.closest('.site-header a[href^="#"]');
   if (home && home.hash === location.hash && !e.metaKey && !e.ctrlKey) {
     window.scrollTo({
@@ -38,21 +38,24 @@ document.addEventListener('click', (e) => {
     });
   }
   if (e.target.closest('[data-explore]')) {
-    $('#flow').scrollIntoView({
+    const target = $('#stage-01') || $('#flow');
+    target?.scrollIntoView({
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
-    $('#flow').focus({ preventScroll: true });
+    target?.focus({ preventScroll: true });
   }
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && toolbox.open) {
+  if (e.key === 'Escape' && toolbox?.open) {
     toolbox.open = false;
-    toolbox.querySelector('summary').focus();
+    toolbox.querySelector('summary')?.focus();
   }
 });
-toolbox.addEventListener('focusout', (e) => {
-  if (e.relatedTarget && !toolbox.contains(e.relatedTarget)) toolbox.open = false;
-});
+if (toolbox) {
+  toolbox.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !toolbox.contains(e.relatedTarget)) toolbox.open = false;
+  });
+}
 $('#dimmer').onclick = () => {
   railOpen(false);
   menu.focus();
@@ -71,26 +74,29 @@ $('#rail').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && document.body.classList.contains('nav-open')) $('#dimmer').click();
 });
-$('#sources').innerHTML = icon('info', 18) + '数据来源与口径';
-$('#resources').innerHTML = '<button id="exportData">' + icon('down', 17) + '导出数据</button>';
-$('#exportData').onclick = showExport;
-$('#openReport').innerHTML = runFile('report.html', '阅读报告');
-$('#export').innerHTML = icon('down', 17) + '导出报告';
-$('#export').onclick = () => {
+if ($('#sources')) $('#sources').innerHTML = icon('info', 18) + '数据来源与口径';
+if ($('#resources')) {
+  $('#resources').innerHTML = '<button id="exportData">' + icon('down', 17) + '导出数据</button>';
+  $('#exportData').onclick = showExport;
+}
+if ($('#openReport')) $('#openReport').innerHTML = runFile('report.html', '阅读报告');
+$('#export').innerHTML = icon('down', 16) + '报告与导出';
+function openReportModal() {
   const download = (key, label, cls = '') =>
     run.files[key]
-      ? `<a download href="${esc(run.files[key])}" class="${cls}">${icon('down', 16)}${label}</a>`
+      ? `<a download href="${esc(run.files[key])}" class="${cls}">${icon('down', 15)}${label}</a>`
       : '';
   modal(
-    '导出调研报告',
+    '报告与数据导出',
     `<div class="report-menu">
     <h3>俞凯（Kai Yu）代表作学术引用调研报告</h3>
-    <p>引用检索截至 ${esc(run.scope.citation_cutoff_date)}</p>
-    <div class="links">${download('report.pdf', '下载 PDF', 'primary')}${download('report.html', '下载 HTML', 'outline')}${runFile('report.html', '阅读报告')}</div>
-    <h4>原始运行与核验材料</h4>
+    <p>V3.2 冻结快照（<code>${esc(stats.snapshot)}</code>） · 引用检索截至 ${esc(run.scope.citation_cutoff_date)}</p>
+    <div class="links">${runFile('report.html', '阅读 HTML 报告')}${download('report.pdf', '下载 PDF 报告', 'primary')}${download('report.html', '下载 HTML', 'outline')}${btn('导出当前页 JSON / CSV', 'openexport', '', 'outline')}</div>
+    <h4>原始快照与分层核验文件</h4>
     <div class="links">${download('evidence_table.csv', '证据表 CSV')}${download('evidence.json', '证据 JSON')}${download('coverage.json', '覆盖统计')}${download('impact.json', '分层统计')}${download('exploration.json', '独立探索')}${download('acquisition.json', '获取记录')}${download('ecosystem.json', '开源生态')}${download('events.json', '过程记录')}${download('input.json', '调查输入')}</div></div>`,
   );
-};
+}
+$('#export').onclick = openReportModal;
 // A strand per sampled paper. Hollow endpoints mark papers without a verified citation.
 function originalLinks() {
   const bundles = groups.map((g, k) => {
@@ -118,9 +124,15 @@ function originalLinks() {
 }
 function shell() {
   document.body.dataset.tab = tab;
+  const primaryActive =
+    tab === 'lab'
+      ? 'lab'
+      : ['reader', 'overview', 'library', 'audit'].includes(tab)
+        ? 'reader'
+        : 'formal';
   const navItem = (id) =>
-    `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(id, 19)}${tabs[id]}</a>`;
-  $('#navigation').innerHTML = ['formal', 'works', 'reader', 'agent', 'lab'].map(navItem).join('');
+    `<a href="#${id}" ${id === primaryActive ? 'aria-current="page"' : ''}>${icon(id, 18)}${tabs[id]}</a>`;
+  $('#navigation').innerHTML = ['formal', 'reader', 'lab'].map(navItem).join('');
   document.title = 'CiteAtlas · ' + tabs[tab] + ' · 俞凯';
   railOpen(false);
 }
@@ -346,8 +358,12 @@ function setFlowFocus(node) {
 }
 function filterPapers(target, kind) {
   Object.assign(state, { target, kind, query: '' });
-  for (const key of Object.keys(state)) $('#f-' + key).value = state[key];
-  showList();
+  if ($('#stage-03') && typeof syncStoryFilter === 'function') {
+    syncStoryFilter(target, kind);
+    return;
+  }
+  for (const key of Object.keys(state)) if ($('#f-' + key)) $('#f-' + key).value = state[key];
+  if ($('#f-results')) showList();
   setFlowFocus();
   const example = papersMatching().find((r) => r.claims.length);
   if (example)
@@ -357,11 +373,11 @@ function filterPapers(target, kind) {
         example.claims.find((c) => c.action === kind),
       ),
     );
-  $('#formal-list').scrollIntoView({
+  $('#formal-list')?.scrollIntoView({
     block: 'start',
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
   });
-  $('#formal-list').focus({ preventScroll: true });
+  $('#formal-list')?.focus({ preventScroll: true });
 }
 // One paper per position. The selected claim determines the excerpt and its page.
 const portfolios = groups.map((g, k) => {
@@ -423,8 +439,9 @@ function feature() {
 function displayExample(key, focus) {
   unavailablePaper = null;
   activeKey = key;
-  $('#case').innerHTML = feature();
-  if (flowMode === 'stream') $('#flow').innerHTML = flowChart();
+  if ($('#case')) $('#case').innerHTML = feature();
+  if ($('#stage-pipeline')) $('#stage-pipeline').innerHTML = eventStream();
+  else if (flowMode === 'stream' && $('#flow')) $('#flow').innerHTML = flowChart();
   if (focus) $('#case ' + focus)?.focus({ preventScroll: true });
 }
 document.addEventListener('change', (e) => {
@@ -671,6 +688,10 @@ document.addEventListener('click', (e) => {
   }
   if ('to' in d || 'from' in d)
     filterPapers(groups[d.from]?.name || '', d.to || (flowMode === 'claims' ? 'bound' : ''));
+  if ('openexport' in d) {
+    showExport();
+    return;
+  }
   if ('onehop' in d) showOneHop();
   if ('stat' in d) {
     if (d.stat === 'claims') claimIndex();
