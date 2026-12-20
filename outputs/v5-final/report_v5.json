@@ -145,7 +145,7 @@
   },
   "sections": {
     "executive": {
-      "abstract": "本报告以俞凯教授为调研对象，基于 OpenAlex、Semantic Scholar、ACL Anthology、arXiv、ISCA Archive、ORCID 及官方教师主页等多源数据，对其 2006 至 2026 年间的学术成果进行系统梳理。经学者消歧与代表作遴选，最终确定 3 篇代表作，覆盖语音处理、口语对话系统及自然语言理解与评测三个研究方向。通过分层抽样与线索增补，共纳入 45 篇施引文献，其中 36 篇可获取全文。报告逐一分析各代表作差异化的引用形态与技术影响格局：F5-TTS 作为非自回归语音合成骨干，其扩散路径与评测协议被广泛采纳；HIS 模型作为口语对话系统概率范式奠基，其引用脉络体现历史定位；LGESQL 在图增强文本到 SQL 解析中的组件级复用与基线固化特征显著。在严格口径下，全体抽样合并纳入 10 篇，排除团队自引后为 9 篇，进一步排除作者重叠后仍为 9 篇，最终经严格发表后无重叠口径保留 7 篇。结论限于实际核查的可读版本，旨在为学术影响力评估提供实证参考。",
+      "abstract": "本研究选取俞凯的 3 篇代表作，分层抽取 45 篇后续施引文献并核读其中 36 篇全文。分作品看，F5-TTS 纳入 8 篇；The Hidden Information State model 在可读样本中未见正向纳入记录；LGESQL 纳入 2 篇。合并方法采用、扩展、资源复用与明确正面评价后，共纳入 10 篇，排除团队自引后为 9 篇，进一步限定未见作者重合且严格晚于代表作正式发表后保留 7 篇。全部结论严格限定于本次实际核查的可读施引版本。",
       "keywords": [
         "引用语境",
         "学术影响",
@@ -155,7 +155,7 @@
         "学者消歧"
       ],
       "method_intro": "本节基于 OpenAlex、Semantic Scholar、ACL Anthology、arXiv、ISCA Archive、ORCID 及官方教师主页等多源数据，对俞凯教授进行身份确权。结合其在上海交通大学（2012 年至今）与剑桥大学（2002 至 2012 年）的任职经历，从 484 条索引记录中筛选出 50 条候选文献，经机构字段与高频合作者交叉验证，确认归属 47 篇，另有 3 篇因机构缺失或合作者重叠不足暂存待核。最终按研究方向遴选 3 篇代表作，详见表 2。",
-      "sampling_note": "本节采用三层初抽与线索增补策略：首先按代表作各抽取 15 篇施引文献，再依据引用网络补充 9 篇，共纳入 45 篇，其中 36 篇可获全文。实质正向影响需明确采用或扩展，基线、背景及缺全文文献仅作参照。对于超参数或配置沿用，按原口径保留计数，并在正文与表注中单列其配置沿用边界，不等同于完整模型采用。非承诺性提及予以过滤，详见图 1 与表 3。",
+      "sampling_note": "按学者署名线索、技术贡献线索和随机抽样分层，合计初抽 36 篇，增补 9 篇。按施引作品去重后共 45 篇，其中 36 篇可读。纳入方法采用或扩展、资源复用及明确正面评价。仅沿用配置者按原口径计入并单列。一般对比和背景介绍不计入，缺少全文者保留在抽样分母中。",
       "units_audit": {
         "exec:abstract": {
           "accepted": true,
@@ -233,7 +233,7 @@
               },
               {
                 "unit_id": "W4412945617:s2:u2",
-                "text": "在架构层面，JoyVoice 在其 Flow Matching 组件中直接采用了 F5-TTS 的 Diffusion Transformer（DiT）架构，规模约 3 亿参数。这一直接复用不仅验证了 DiT 在语音生成中的有效性，也推动了 F5-TTS 核心组件在长上下文多说话人对话合成场景中的跨系统扩散。评测协议方面，Streaming Sequence-to-Sequence Learning 与 MegaTTS 3 均沿用了 F5-TTS 的评估框架，包括数据集、文本规范化、ASR 模型及说话人相似度代码，体现了其从模型到评测标准的纵深影响。",
+                "text": "JoyVoice 在流匹配组件中采用 F5-TTS 的 DiT 架构。Streaming Sequence-to-Sequence Learning 沿用其评测流程，包括文本规范化、ASR 模型和相似度计算代码。MegaTTS 3 则明确沿用了 LibriSpeech-PC 测试集。",
                 "claim_ids": [
                   "claim:edge:W4412945617<-W7117158752:1",
                   "claim:edge:W4412945617<-W4415337281:2",
@@ -267,7 +267,7 @@
             "units": [
               {
                 "unit_id": "W4412945617:s3:u1",
-                "text": "在资源复用层面，MegaTTS 3 在困难句子鲁棒性实验中使用了 F5-TTS 的官方 checkpoint，并借助其 Hugging Face 页面提供的 E2-TTS 推理 API 生成基线结果。这种对官方模型与推理资源的直接调用，反映了 F5-TTS 作为开源系统在后续研究中的可复现性与工具属性，也为其在零样本语音合成评测中的广泛采用提供了实证基础。",
+                "text": "MegaTTS 3 在困难句子实验中调用了 F5-TTS 的官方检查点及 E2-TTS 推理接口，生成对照结果。这与沿用测试集属于同一篇施引论文，统计时只计一次。",
                 "claim_ids": [
                   "claim:edge:W4412945617<-W4416416061:3"
                 ],
@@ -287,7 +287,7 @@
             "units": [
               {
                 "unit_id": "W4412945617:s_self_patch:patch",
-                "text": "在团队后续研究中，Pseudo-Autoregressive Neural Codec Language（PALLE）将 F5-TTS 作为实验基线进行系统比较。该工作明确指出，F5-TTS 是经过高度优化的全非自回归流匹配系统，其开源检查点在 LibriSpeech test-clean 零样本 TTS 任务中表现出稳健的鲁棒性。PALLE 在跨句任务中与 F5-TTS 进行对比，后者 WER-W 为 2.25、WER-H 为 2.77、SIM-o 为 0.705、RTF 为 0.15，主观评估 SMOS 为 4.04、CMOS 为-0.20。基于这一明确评价，PALLE 被纳入分析，其声称在相似度上超越 F5-TTS 且推理速度提升 2 倍，但基线比较本身不计作方法采用。",
+                "text": "团队自引论文 PALLE 称 F5-TTS 经过高度优化。作者同时报告 PALLE 在鲁棒性相当的情况下语音相似度更高、推理速度更快。这里纳入的是对 F5-TTS 优化程度的明确肯定，基线对比本身不计作方法采用。",
                 "claim_ids": [
                   "claim:edge:W4412945617<-W4415540898:2"
                 ],
@@ -320,7 +320,7 @@
               },
               {
                 "unit_id": "W4412945617:s4:u2",
-                "text": "在评测协议层面，Streaming Sequence-to-Sequence Learning 与 Continuous Audio Language Models 均沿用 F5-TTS 的评估框架，包括 LibriSpeech test-clean 数据集、文本规范化、ASR 模型（whisper-large-v3）及说话人相似度代码。这种协议复用不仅保证了跨系统结果的可比性，也反映出 F5-TTS 在评测标准化方面的隐性贡献。",
+                "text": "Streaming Sequence-to-Sequence Learning 和 Continuous Audio Language Models 在 LibriSpeech 测试中列出 F5-TTS 的对照结果。这里只记录实验比较，评测资源的使用另按具体证据判断。",
                 "claim_ids": [
                   "claim:edge:W4412945617<-W4415337281:1",
                   "claim:edge:W4412945617<-W4415058125:1"
@@ -347,7 +347,7 @@
             ]
           }
         ],
-        "exploratory_note": "探索性样本中，QualiSpeech 将 F5-TTS 作为数据生成源之一，用于合成语音样本以补充数据集；MovieBench 将其作为音频定制实验的对比基线，并报告其取得最佳性能。两者均不计入正向纳入统计。"
+        "exploratory_note": "QualiSpeech 的生成模型名单仍需复核。MovieBench 在音频定制实验中将 F5-TTS 用作基线。两篇均属独立探索。"
       },
       "W2115101920": {
         "work_id": "W2115101920",
@@ -431,7 +431,7 @@
             "units": [
               {
                 "unit_id": "W3175488485:s1:u1",
-                "text": "LGESQL 作为骨干模型被 STAR 直接采纳并扩展至上下文相关设置。STAR 在实验中明确选择 LGESQL 作为基础模型，理由是其在单轮设定下表现优越；为适配 SPARC 与 COSQL 数据集，STAR 将历史与当前话语拼接作为输入，从而将 LGESQL 从单轮解析推广到多轮对话场景。这一改造保留了 LGESQL 的图编码结构，仅调整输入组织方式，体现了从架构到任务适配的完整技术移植。",
+                "text": "STAR 以表现优异为由选用 LGESQL 作为基础模型，将历史与当前话语拼接后输入，以处理多轮对话。原文能够确认输入方式的调整，无法据此断定图编码器经过改造。",
                 "claim_ids": [
                   "claim:edge:W3175488485<-W4385573280:1"
                 ],
@@ -489,7 +489,7 @@
               },
               {
                 "unit_id": "W3175488485:s2:u3",
-                "text": "在其余可读文献中，Semantic Enhanced Text-to-SQL Parsing、HIE-SQL、S2SQL、STAR、RESDSQL 等多篇研究亦在相关工作综述或实验基线对比中提及 LGESQL，将其作为领域脉络或方法参照，未涉及直接架构改造或组件复用，均不计入正向影响纳入统计。",
+                "text": "这些段落仅作背景介绍或基线比较。STAR 的基础模型采用及 Semantic Enhanced Text-to-SQL Parsing 的配置沿用另有原文支持，两篇仍按各自的使用证据纳入。",
                 "claim_ids": [
                   "claim:edge:W3175488485<-W4290927888:1",
                   "claim:edge:W3175488485<-W4226490385:1",
@@ -535,7 +535,7 @@
         {
           "unit_id": "disc:cw:2",
           "title": "开源杠杆与评测扩散",
-          "text": "开源生态的杠杆效应在 F5-TTS 与 LGESQL 间呈现显著差异。F5-TTS 官方仓库获 15,771 Stars，其 sway sampling 技术被 VoxCPM2 直接采用，评测协议（LibriSpeech-PC、whisper-large-v3）被 DSM-TTS、MegaTTS 3 复用，形成“代码+评测”双重扩散；LGESQL 仓库 Stars 仅 157，但其作为基线被 S2SQL、STAR 等广泛对比，扩散路径更依赖基准榜单而非代码复用。这种差异反映：高星仓库未必带来更深的方法采纳，而评测协议的标准化反而可能成为跨代际影响的关键通道。",
+          "text": "VoxCPM2 采用了 F5-TTS 的推理采样策略，MegaTTS 3 沿用了测试集。LGESQL 在 S2SQL 中用作比较基线，在 STAR 中用作基础模型。仓库关注度和论文中的实际使用分别统计。",
           "claim_ids": [
             "claim:edge:W4412945617<-W7163894534:3",
             "claim:edge:W4412945617<-W4415337281:2",
@@ -789,5 +789,9 @@
       "error": null
     }
   ],
-  "checksum": "35e63c73880bc7ff9b4cda0904b00109f24d04400c1eda3d03bbb01f802e5912"
+  "editorial_review": {
+    "original_commit": "dccc836",
+    "reason": "按 V3.2 抽样、正向纳入及原文证据校正摘要、抽样、使用范围与探索说明。units_audit 和 calls 保留生成时的记录，不代表对编辑后文字的复核。"
+  },
+  "checksum": "f87ab1373b077ed8413d1efe6aa659239dd41e6b1967e087a020eb4118cf07a9"
 }
