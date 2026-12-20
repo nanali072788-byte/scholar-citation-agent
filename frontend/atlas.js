@@ -18,12 +18,41 @@ menu.innerHTML = icon('menu', 22);
 function railOpen(open) {
   document.body.classList.toggle('nav-open', open);
   $('#rail').inert = mobileRail.matches && !open;
+  $('.site-header .brand').inert = menu.inert = open;
   $('#dimmer').hidden = !open;
   menu.setAttribute('aria-expanded', String(open));
   $('.mast').inert = $('#main').inert = open;
   if (open) ($('#navigation a[aria-current]') || $('#navigation a')).focus();
 }
 menu.onclick = () => railOpen(true);
+$('#closeNav').innerHTML = icon('close', 20);
+$('#closeNav').onclick = () => $('#dimmer').click();
+const toolbox = $('.toolbox');
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.toolbox summary')) toolbox.open = false;
+  const home = e.target.closest('.site-header a[href^="#"]');
+  if (home && home.hash === location.hash && !e.metaKey && !e.ctrlKey) {
+    window.scrollTo({
+      top: 0,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }
+  if (e.target.closest('[data-explore]')) {
+    $('#flow').scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+    $('#flow').focus({ preventScroll: true });
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && toolbox.open) {
+    toolbox.open = false;
+    toolbox.querySelector('summary').focus();
+  }
+});
+toolbox.addEventListener('focusout', (e) => {
+  if (e.relatedTarget && !toolbox.contains(e.relatedTarget)) toolbox.open = false;
+});
 $('#dimmer').onclick = () => {
   railOpen(false);
   menu.focus();
@@ -62,17 +91,36 @@ $('#export').onclick = () => {
     <div class="links">${download('evidence_table.csv', '证据表 CSV')}${download('evidence.json', '证据 JSON')}${download('coverage.json', '覆盖统计')}${download('events.json', '过程记录')}${download('input.json', '调查输入')}</div></div>`,
   );
 };
+// A strand per sampled paper. Hollow endpoints mark papers without a verified citation.
 function originalLinks() {
-  return `<div class="explore-entry"><div class="scope-path originals"><strong>代表作原文</strong>${groups.map((g) => link(g.seed.pdf_url, g.name, 'original-link')).join('')}</div></div>`;
+  const bundles = groups.map((g, k) => {
+    const rows = studies.filter((r) => r.k === k);
+    const start = 58 + k * 112;
+    const wires = rows
+      .map((r, i) => {
+        const n = (i + 0.5) / rows.length - 0.5;
+        const end = start + 92 * n;
+        const bend = [203, -187, -153][k] + n * 158;
+        const d = `M 10 ${start} C 172 ${start} 166 ${start + bend} 291 ${start + bend * 0.53} S 376 ${end} 464 ${end}`;
+        return `<path class="strand" d="${d}"><title>${esc(r.title)} · ${r.binding === 'bound' ? '已核实引用' : '未核实引用'}</title></path>
+        ${i % 3 === 1 ? `<path class="pulse" pathLength="100" style="--delay:-${(i * 0.32 + k).toFixed(2)}s" d="${d}"/>` : ''}
+        <rect class="${r.binding === 'bound' ? 'solid' : ''}" x="462" y="${end - 2}" width="4" height="4"/>`;
+      })
+      .join('');
+    return `<g class="c${k}">${wires}<circle cx="10" cy="${start}" r="6"/></g>`;
+  });
+  return `<div class="originals" aria-label="代表作原文">
+    <div class="work-links">${groups.map((g) => link(g.seed.pdf_url, g.name, 'original-link')).join('')}</div>
+    <svg viewBox="0 0 474 340" role="img" aria-label="每条线代表一篇抽样论文，实心方块表示已核实引用，空心方块表示未核实">
+      ${bundles.join('')}
+    </svg>
+  </div>`;
 }
 function shell() {
   document.body.dataset.tab = tab;
-  const official = ['formal', 'works', 'pool', 'reader', 'scholars', 'agent', 'lab'].includes(tab);
   const navItem = (id) =>
     `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}>${icon(id, 19)}${tabs[id]}</a>`;
   $('#navigation').innerHTML = ['formal', 'works', 'reader', 'agent', 'lab'].map(navItem).join('');
-  $('#current').innerHTML =
-    `<span>${official ? '学者引用调研' : '补充文库'}${icon('right', 15)}</span><strong>${tabs[tab]}</strong>`;
   document.title = 'CiteAtlas · ' + tabs[tab] + ' · 俞凯';
   railOpen(false);
 }
@@ -196,7 +244,7 @@ function chartHeader() {
     network: '学者关系',
     stream: 'Agent 运行流',
   };
-  return `<div class="pair flow-head"><h2>${flowMode === 'network' ? '引用关系' : flowMode === 'stream' ? '核查过程' : '引用分布'}</h2><div class="flow-controls">${Object.entries(
+  return `<div class="pair flow-head"><h2>${flowMode === 'network' ? '引用关系' : flowMode === 'stream' ? 'Agent 调研路径' : '引用分布'}</h2><div class="flow-controls">${Object.entries(
     options,
   )
     .map(
@@ -373,6 +421,7 @@ function feature() {
  <div class="case-actions">${readLink(k, icon('reader', 17) + '施引原文 ' + codeOf(k) + ' · 第 ' + e.page + ' 页', 'primary')}<a href="#agent/${r.wid}">决策过程</a>${btn('模拟撤证', 'withdraw', codeOf(k), 'quiet')}</div>`;
 }
 function displayExample(key, focus) {
+  unavailablePaper = null;
   activeKey = key;
   $('#case').innerHTML = feature();
   if (flowMode === 'stream') $('#flow').innerHTML = flowChart();
@@ -496,8 +545,17 @@ function claimIndex() {
 
 function opening() {
   const bound = studies.filter((r) => r.binding === 'bound').length;
-  return `<section class="subject"><div><h1>俞凯 <span>Kai Yu</span>${link(scholar.profile, '<span class="sr">查看学者主页</span>', 'profile')}</h1>
- <div class="byline">${icon('school', 16)} 上海交通大学 <span>截至 ${esc(run.scope.citation_cutoff_date.replaceAll('-', '.'))}</span></div></div>
+  return `<section class="subject">
+   <div class="identity">
+    <h1>俞凯 <span lang="en">Kai Yu</span>${link(scholar.profile, '<span class="sr">查看学者主页</span>', 'profile')}<br>学术引用图谱</h1>
+    <div class="byline">上海交通大学 <span>检索截至 ${esc(run.scope.citation_cutoff_date.replaceAll('-', '.'))}</span></div>
+    <div class="entry-actions">
+      <button class="primary" data-explore>探索引用 ${icon('arrow', 21)}</button>
+      <a href="#reader">阅读原文证据</a>
+    </div>
+   </div>
+   ${originalLinks()}
+  </section>
  <div class="facts">${[
    [studies.length, '抽样论文', ''],
    [bound, '核实引用', 'bound'],
@@ -508,9 +566,8 @@ function opening() {
      ([value, name, filter]) =>
        `<button data-stat="${filter}"><b>${value}</b><span>${name}</span></button>`,
    )
-   .join('')}</div></section>
- ${originalLinks()}
- <div class="spread"><section class="card" id="flow">${flowChart()}</section><section class="card" id="case" aria-live="polite">${feature()}</section></div>
+   .join('')}</div>
+ <div class="spread"><section class="card" id="flow" tabindex="-1">${flowChart()}</section><section class="card" id="case" aria-live="polite">${feature()}</section></div>
  <div class="underchart"><a class="people-link" href="#pool">抽样与候选池 · ${discovery.pool.length} 篇 ${icon('right', 15)}</a>
  <a class="people-link" href="#pool/preview">补充原文 · ${withSnippets.length} 篇 ${icon('right', 15)}</a>
  <button data-gaps>未获全文 ${studies.length - bound} 篇 ${icon('right', 15)}</button></div>`;
@@ -556,6 +613,7 @@ document.addEventListener('click', (e) => {
   if (d.distribution || 'matrix' in d) {
     if ('matrix' in d) asTable = !asTable;
     else {
+      if (flowMode !== d.distribution) unavailablePaper = null;
       flowMode = d.distribution;
       history.replaceState(null, '', '#formal/' + flowMode);
     }

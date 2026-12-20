@@ -9,9 +9,11 @@ python3 frontend/build.py
 python3 frontend/serve.py
 ```
 
-打开 [调研总览](http://127.0.0.1:8765/) 或直接双击 `outputs/CiteAtlas.html`。服务只监听本机，按 Ctrl+C 退出。重新生成原页图片后，重启服务以更新允许访问的文件列表。基础版可查看原文摘录、引用关系和调查过程。外部论文链接需要网络。
+打开 [调研总览](http://127.0.0.1:8765/) 或直接双击 `outputs/CiteAtlas.html`。服务只监听本机，按 Ctrl+C 退出。拉取更新后重新构建 HTML，再刷新浏览器。原先使用了 `--pages` 或 `--review` 时，重建也要保留相应参数。新增原页图片后，重启服务以更新允许访问的文件列表。基础版可查看原文摘录、引用关系和调查过程。外部论文链接需要网络。
 
-“阅读报告”和“导出报告”直接使用 [B 层交付的 v2](../docs/report-handoff.md)。构建程序校验快照中的 `report.html` 和 `report.pdf`，保留原文件。侧栏下方的“导出数据”按所在页面及筛选条件导出。
+首页三组线分别对应三篇代表作。每条线代表一篇抽样论文，实心端点表示已核实引用，空心端点表示未核实。点击代表作名称打开原文，点击“探索引用”进入图表。页面跟随系统的减少动态效果设置。
+
+“阅读报告”和“导出报告”直接使用 [B 层交付的 v2](../docs/report-handoff.md)。构建程序校验快照中的 `report.html` 和 `report.pdf`，保留原文件。顶部“更多工具”里的“导出数据”按所在页面及筛选条件导出。
 
 ## 演示与核验
 
@@ -26,13 +28,13 @@ python3 frontend/serve.py
 
 [抽样与候选池](http://127.0.0.1:8765/outputs/CiteAtlas.html#pool) 展示 269 篇候选中的 45 篇正式样本和 224 篇未抽取论文。后者有 [36 篇补充材料](http://127.0.0.1:8765/outputs/CiteAtlas.html#pool/preview) 可查 77 段原文，均不计入正式结论。
 
-侧栏“数据来源与口径”可打开候选图谱、文库和书目核查。它们读取 [共享样本](../data/shared/) 中的 75 篇论文，64 篇定位到 149 处正文，另排除 53 处标记。该样本与正式调查分开统计。详见 [数据核查说明](../docs/audit.md)。
+顶部“更多工具”里的“数据来源与口径”可打开候选图谱、文库和书目核查。它们读取 [共享样本](../data/shared/) 中的 75 篇论文，64 篇定位到 149 处正文，另排除 53 处标记。该样本与正式调查分开统计。详见 [数据核查说明](../docs/audit.md)。
 
 ## 交互式核查
 
-在调研总览选择 [Agent 运行流](http://127.0.0.1:8765/outputs/CiteAtlas.html#formal/stream)，可以按原始事件顺序查看每篇已核实论文的核查流程。点击步骤展开说明与证据，切换论文时引用实例同步更新。本机工作台有联网任务时，会单独显示实时进度。
+在调研总览点击“探索引用”，选择 [Agent 运行流](http://127.0.0.1:8765/outputs/CiteAtlas.html#formal/stream)，可在图内切换 3 篇代表作及 45 篇施引论文。点选流程节点可查看该篇的核查结果。每格是一篇施引论文，虚框表示未获全文。流动方块表示本篇涉及的步骤，虚线表示未触发的分支。动效可以暂停。图中连线表示流程关系，实际操作顺序可在“完整决策”中查看。本机工作台有联网任务时，会单独显示实时进度。
 
-点击“查看完整决策”或从侧栏进入 Agent 过程。先选代表作和施引论文，再点选核对文献、阅读原文或查看判断。可切换同一篇论文中的不同段落，打开对应原页，或查看缺少某条证据会影响哪些结论。全文不可得的样本单独展示获取情况与停止原因。
+点击“完整决策”或从主导航进入 Agent 过程。先选代表作和施引论文，再点选核对文献、阅读原文或查看判断。可切换同一篇论文中的不同段落，打开对应原页，或查看缺少某条证据会影响哪些结论。全文不可得的样本单独展示获取情况与停止原因。
 
 原始操作记录中的 `#134` 表示整个调查的第 134 次操作，`E082` 表示证据表中的一条记录。两套编号分别计数。
 
@@ -47,7 +49,7 @@ python3 frontend/serve.py
 - 离线复验调用 `python -m agent replay --offline` 核对清单与覆盖统计，不产生新研究记录。单篇 PDF 的字符区间核验仍在原图谱的 Agent 页。
 - 俞凯预设支持调整年份、引用截止日期、初抽数、补查上限与模型请求上限。初抽按学者线索、贡献线索、随机抽样三层均分，余数依次分配。自定义学者使用 Agent 的最小身份输入，在线生成范围与研究方向，抽样和预算沿用项目配置。离线校验只核对输入格式与约束。
 
-联网运行需按 [Agent 配置](../agent/README.md) 在仓库根目录设置 `.env`，再启动服务。默认模式只开放离线任务。
+联网运行需按 [Agent 配置](../agent/README.md) 设置 `LLM_BASE_URL`、`LLM_MODEL` 和 `LLM_API_KEY`，可写入仓库根目录的本机 `.env` 或在启动服务的同一终端设置。确认 `AGENT_OFFLINE_ONLY` 未设为 `1`，再用下方命令启动服务。默认模式只开放离线任务。
 
 ```sh
 .venv/bin/python frontend/serve.py --allow-live
@@ -77,6 +79,6 @@ python3.12 -m venv .venv
 
 ## 维护
 
-[build.py](build.py) 按 `STYLES` 和 `SCRIPTS` 的顺序将各模块嵌入 [template.html](template.html)。修改源文件后重新构建。运行 `python3 -m unittest discover -s frontend` 验证看板，统计与依赖检查见 [离线评测](../evaluation/README.md)。
+[build.py](build.py) 按 `STYLES` 和 `SCRIPTS` 的顺序将各模块嵌入 [template.html](template.html)。[journal.css](journal.css) 控制首页、导航与滚动动效。[pipeline.js](pipeline.js) 和 [pipeline.css](pipeline.css) 负责运行流。工作台的 `studio.html`、`studio.css` 和 `studio.js` 由本机服务单独提供。修改源文件后重新构建。运行 `python3 -m unittest discover -s frontend` 验证看板，统计与依赖检查见 [离线评测](../evaluation/README.md)。
 
-英文字体 Instrument Sans 随附 [SIL Open Font License](assets/OFL.txt)，中文采用系统字体。代表作图案为 SVG 插图。界面设计参考 [Taste Skill](https://github.com/Leonxlnx/taste-skill) 和 UI/UX Pro Max。
+英文字体 Instrument Sans 随附 [SIL Open Font License](assets/OFL.txt)，中文采用系统字体。代表作图案为 SVG 插图。页面布局与动效参考 [Elicit](https://elicit.com/)，设计工具包括 [Taste Skill](https://github.com/Leonxlnx/taste-skill) 和 UI/UX Pro Max。

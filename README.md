@@ -19,7 +19,11 @@ python3 frontend/build.py
 python3 frontend/serve.py
 ```
 
-打开 [调研总览](http://127.0.0.1:8765/) 或直接双击生成的 `outputs/CiteAtlas.html`。在“学者关系”中选择 CapSpeech，可定位 E113 的原文摘录。PDF 原页高亮需要另备版本一致的缓存，详见 [看板构建与演示](frontend/README.md)。运行 `python3 evaluation/analyze.py` 可复算覆盖统计与证据依赖，详见 [评测说明](evaluation/README.md)。
+打开 [CiteAtlas 调研总览](http://127.0.0.1:8765/)，点击“探索引用”查看分布。选择 [Agent 运行流](http://127.0.0.1:8765/outputs/CiteAtlas.html#formal/stream)，切换论文或点击流程节点，可核对当次调查的证据与决策。以 CapSpeech 为例，点击 [E113](http://127.0.0.1:8765/outputs/CiteAtlas.html#reader/E113) 可读第 7 页的原文摘录。
+
+- **离线展示**可直接双击生成的 `outputs/CiteAtlas.html`。拉取前端更新后请重新运行构建命令。PDF 原页高亮需另备版本匹配的缓存，详见[看板构建与演示](frontend/README.md)。
+- **调研工作台**通过[本机服务](http://127.0.0.1:8765/studio)查看运行记录。默认关闭联网调研，启动新任务前请按[工作台说明](frontend/README.md#调研工作台)配置模型和启动参数。
+- **离线评测**可运行 `python3 evaluation/analyze.py` 复算覆盖统计与证据依赖，详见[评测说明](evaluation/README.md)。
 
 ## 直接取样例
 

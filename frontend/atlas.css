@@ -1,4 +1,4 @@
-/* Structural surfaces: persistent navigation, reading canvas, citation diagram. */
+/* Structural surfaces: navigation drawer, reading canvas, citation diagram. */
 :root {
   --bg: #f5f7f8;
   --ink: #192934;
@@ -79,15 +79,6 @@ input {
   z-index: 12;
   overflow: auto;
 }
-#rail .brand {
-  padding: 0 10px;
-  min-height: 78px;
-  font-size: 26px;
-  letter-spacing: -1px;
-  font-weight: 710;
-  color: var(--ink);
-  gap: 9px;
-}
 #navigation {
   display: grid;
   height: auto;
@@ -96,16 +87,6 @@ input {
   width: 100%;
   justify-content: stretch;
   order: 0;
-}
-#navigation > span {
-  font-size: 12px;
-  font-weight: 550;
-  padding: 20px 14px 5px;
-  color: var(--sub);
-}
-#navigation > span:not(:first-child) {
-  margin-top: 16px;
-  border-top: 1px solid var(--line);
 }
 #navigation a,
 .rail-end a,
@@ -146,21 +127,11 @@ input {
   font-size: 14px;
 }
 
-.canvas {
-  margin-left: var(--rail);
-}
 .wrap {
   width: calc(100% - var(--gutter) * 2);
   max-width: 1490px;
   margin-inline: auto;
 }
-.mast {
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-}
-.mast .wrap,
-#current,
-#current > span,
 .byline,
 .subject,
 .facts,
@@ -172,26 +143,10 @@ input {
   display: flex;
   align-items: center;
 }
-.mast .wrap {
-  height: 66px;
-  gap: 12px;
-}
-.mast .actions {
-  gap: 16px;
-}
-#current,
-#current > span {
-  gap: 10px;
-}
-#current > span,
 .byline,
 .case-label,
 .underchart {
   color: var(--muted);
-}
-#current strong {
-  font-size: 15px;
-  font-weight: 600;
 }
 #openReport a {
   color: var(--ink);
@@ -771,10 +726,6 @@ input:focus-visible {
     white-space: nowrap;
     padding-inline: 10px;
   }
-  #rail .brand {
-    font-size: 22px;
-    padding-inline: 8px;
-  }
   .spread {
     gap: 14px;
     grid-template-columns: minmax(0, 1.32fr) minmax(310px, 1fr);
@@ -865,15 +816,6 @@ input:focus-visible {
     width: 40px;
     height: 40px;
   }
-  .canvas {
-    margin-left: 0;
-  }
-  #current > span {
-    display: none;
-  }
-  .mast .wrap {
-    gap: 5px;
-  }
   .spread {
     grid-template-columns: 1fr;
   }
@@ -904,12 +846,6 @@ input:focus-visible {
 @media (max-width: 720px) {
   :root {
     --gutter: 15px;
-  }
-  .mast .wrap {
-    height: 59px;
-  }
-  .mast .actions {
-    gap: 9px;
   }
   .mast #openReport {
     display: none;

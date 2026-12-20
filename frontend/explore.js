@@ -191,8 +191,7 @@ function bindInvestigation(r) {
   show(phase, false);
 }
 
-// A recorded investigation stays bound to the adjacent paper. A live job, when
-// available, gets a separate status line and never changes this evidence.
+// Derive paper-specific decisions from the snapshot, independently of live jobs.
 function activitySteps(r, key) {
   const ref = idsOf(r).find((k) => records[k].kind === 'reference_entry');
   const description =
@@ -235,8 +234,14 @@ function activitySteps(r, key) {
         ];
       case 'l4_falsification': {
         const claim = r.claims.find((c) => e.reason.includes('claim=' + c.claim_id + ' '));
-        const k = claim ? paperKey(r, claim) : key;
         const review = claim?.review.find((v) => e.reason.includes(v.gate_action));
+        const phrase = review?.evaluation_phrase_verbatim;
+        const k =
+          claim && phrase
+            ? supports(claim).find(
+                (id) => records[id].kind === 'body' && records[id].quote.includes(phrase),
+              ) || paperKey(r, claim)
+            : paperKey(r, claim) || key;
         const decision = {
           l4_evaluation_gate_downgrade: '评价降为中性',
           l4_evaluation_approved: '保留明确评价',
@@ -251,7 +256,7 @@ function activitySteps(r, key) {
               '。'
             : highlights.find((h) => h.code === codeOf(k))?.why ||
               (claim ? readingText(claim) : '核对原文能否支持针对目标工作的判断。');
-        return ['audit', '复核证据', decision || '核查评价对象', reason, [k]];
+        return ['audit', '复核证据', decision || '核查评价对象', reason, [k], phrase];
       }
       case 'online_honor_verification': {
         const people = r.people.filter((p) => isEligible(r, p));
@@ -272,46 +277,6 @@ function activitySteps(r, key) {
     }
   });
 }
-function eventStream() {
-  const r = rowFor(activeKey);
-  const steps = activitySteps(r, activeKey);
-  const review = steps.findIndex((s) => s[0] === 'audit');
-  const current = review < 0 ? steps.length - 1 : review;
-  const name = highlights.find(h=>h.code===codeOf(activeKey))?.name || r.title.split(':')[0];
-  const papers = portfolios.flat();
-  return `<div class="run-feed">
- <div class="now-running" role="status" hidden></div>
- <div class="run-caption"><span>已完成 · ${steps.length} 步</span><label>${esc(r.target)}<span> / </span><b title="${esc(r.title)}">${esc(name)}</b>${icon('chevron', 14)}
- <select id="feed-paper" aria-label="切换核查论文">${papers.map((x) => `<option value="${x.wid}" ${x === r ? 'selected' : ''}>${x.target} / ${esc(x.title)}</option>`).join('')}</select></label></div>
- <ol class="run-steps">${steps
-   .map(
-     ([symbol, title, summary, body, refs], i) => `<li style="--order:${i}">
- <button data-event-step="${i}" aria-expanded="${i === current}" aria-controls="progress-note-${i}">
- <span class="action-icon">${icon(symbol, 17)}</span><strong>${esc(title)}</strong><span class="step-result">${esc(summary)}</span>${icon('chevron', 15)}</button>
- <div id="progress-note-${i}" class="step-note" ${i === current ? '' : 'hidden'}><p>${esc(body)}</p><div>${refs.map(evidenceLink).join('')}</div></div>
- </li>`,
-   )
-   .join('')}</ol>
- </div>
- <div class="flow-foot"><span>${r.extra ? '补查' : '初查'} · ${bodyKeys(r).length} 处正文证据</span><a href="#agent/${r.wid}/decision/${codeOf(activeKey)}">查看完整决策 ${icon('right', 14)}</a></div>`;
-}
-document.addEventListener('change', (e) => {
-  if (e.target.id !== 'feed-paper') return;
-  const r = studies.find((x) => x.wid === e.target.value);
-  displayExample(paperKey(r));
-  $('#feed-paper').focus({ preventScroll: true });
-});
-document.addEventListener('click', (e) => {
-  const button = e.target.closest('[data-event-step]');
-  if (!button) return;
-  const expand = button.getAttribute('aria-expanded') !== 'true';
-  for (const b of document.querySelectorAll('[data-event-step]')) {
-    const open = b === button && expand;
-    b.setAttribute('aria-expanded', open);
-    document.getElementById(b.getAttribute('aria-controls')).hidden = !open;
-  }
-});
-
 // This loop only reads the local service while the stream tab is visible.
 if (location.protocol === 'http:' && location.hostname === '127.0.0.1') {
   let watching;

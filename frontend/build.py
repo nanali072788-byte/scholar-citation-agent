@@ -1,4 +1,4 @@
-"""Build a portable, offline citation browser from the shared sample (Python 3.9+)."""
+"""Build CiteAtlas from the formal snapshot and shared samples (Python 3.9+)."""
 import argparse
 import json
 import sys
@@ -11,8 +11,11 @@ from evaluation.scope import selection_summary
 from frontend.reader import add_pages, enrich
 
 # Preserve the cascade and the order of the dashboard's shared JavaScript bindings.
-STYLES = ("assets/font.css", "style.css", "desk.css", "atlas.css", "scope.css", "explore.css")
-SCRIPTS = ("app.js", "formal.js", "desk.js", "atlas.js", "scope.js", "explore.js")
+STYLES = (
+    "assets/font.css", "style.css", "desk.css", "atlas.css",
+    "scope.css", "explore.css", "pipeline.css", "journal.css",
+)
+SCRIPTS = ("app.js", "formal.js", "desk.js", "atlas.js", "scope.js", "explore.js", "pipeline.js")
 
 WORKS = [
     ("W4412945617", "F5-TTS", "语音合成"),

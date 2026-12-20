@@ -6,16 +6,6 @@
   min-height: 41px;
   padding-block: 8px;
 }
-#rail .brand {
-  min-height: 65px;
-}
-#navigation > span {
-  padding-top: 13px;
-}
-.subject {
-  padding-bottom: 15px;
-}
-.scope-path,
 .trial-menu,
 .catalog-controls,
 .policy-line > div {
@@ -24,17 +14,6 @@
   align-items: center;
   gap: 10px;
 }
-.scope-path {
-  margin: 0 0 21px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.scope-path :is(a, button) {
-  gap: 8px;
-  min-height: 28px;
-  font-weight: 500;
-}
-.scope-path :is(a, button):hover,
 .scope-title:hover,
 .policy-line button:hover {
   color: var(--green);
@@ -323,13 +302,6 @@
     grid-column: 1/-1;
     grid-row: 2;
   }
-  .scope-path {
-    gap: 4px;
-    font-size: 13px;
-  }
-  .scope-path :is(a, button) {
-    gap: 4px;
-  }
   .catalog-controls h2 {
     width: 100%;
   }
@@ -433,12 +405,6 @@
   .trial blockquote {
     font-size: 17px;
   }
-  .scope-path {
-    margin-bottom: 12px;
-  }
-  .scope-path :is(a, button) {
-    font-size: 12px;
-  }
   .work-choices {
     gap: 10px;
   }
@@ -498,18 +464,8 @@
 #navigation {
   margin-top: 18px;
 }
-.originals {
-  column-gap: 22px;
-}
-.originals strong {
-  font-weight: 550;
-}
-.originals a,
 .paper-title .inline-credit {
   color: var(--green);
-}
-.originals .original-link {
-  font-weight: 620;
 }
 .featured-author {
   display: flex;
@@ -535,15 +491,6 @@
   padding-top: 20px;
 }
 @media (max-width: 640px) {
-  .originals {
-    column-gap: 12px;
-  }
-  .originals .original-link {
-    font-size: 13px;
-  }
-  .originals strong {
-    font-size: 12px;
-  }
   .underchart {
     flex-wrap: wrap;
   }
