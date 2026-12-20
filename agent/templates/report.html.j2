@@ -616,8 +616,58 @@
     {% if fp %} · {{ fp | join(' · ') }}{% endif %}
   </div>
 {% endmacro %}
-<div class="page-sheet">
+{% macro gap_table(rep) %}
+      <!-- 第四档（完整展开紧凑三线表） -->
+      {% if rep.gaps %}
+      <h4>第四档 · 尚待核验的施引文献（共 {{ rep.gaps | length }} 篇，保留于抽样分母）</h4>
+      <table class="booktabs compact">
+        <colgroup>
+          <col style="width: 36%;" />
+          <col style="width: 14%;" />
+          <col style="width: 22%;" />
+          <col style="width: 28%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>施引文献（年份）</th>
+            <th>抽样来源</th>
+            <th>核查状态细分</th>
+            <th>具体披露原因</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in rep.gaps %}
+          <tr>
+            <td>{{ g.citing_title }}（{{ g.citing_year or "—" }}）</td>
+            <td>{{ g.sample_group_zh }}</td>
+            <td><strong>{{ g.gap_category_zh }}</strong><div class="cell-subnote">{{ g.access_zh }} / {{ g.binding_zh }}</div></td>
+            <td>
+              {{ g.reason_zh }}
+              {% if g.badges %}{% for b in g.badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if rep.gap_coverage_note %}
+      <p class="footnote">{{ rep.gap_coverage_note }}</p>
+      {% endif %}
+      {% endif %}
+{% endmacro %}
+{% if paper %}{% include "academic.html.j2" %}{% endif %}
+<div class="page-sheet" id="records">
 
+  {% if paper %}
+  <header class="doc-header">
+    <h2>补充材料　调查过程与证据索引</h2>
+    <p>以下按原始分档列出核查记录，保留已发布主张原文。独立探索的结果另列，不计入正文统计。</p>
+    <nav aria-label="补充材料目录">
+      <a href="#article">返回正文</a><a href="#decisions">调查决策</a><a href="#protocol">统计口径</a>
+      <a href="#claim-index">主张与分档</a><a href="#evidence-index">原文证据</a>
+      {% if exploration and exploration.evidence %}<a href="#extra-index">探索证据</a>{% endif %}
+    </nav>
+  </header>
+  {% else %}
   <!-- ==================== 学术题头 ==================== -->
   <header class="doc-header">
     <div class="doc-kicker">学者代表作学术影响力深度调研报告</div>
@@ -1022,42 +1072,7 @@
       </table>
       {% endif %}
 
-      <!-- 第四档（完整展开紧凑三线表） -->
-      {% if rep.gaps %}
-      <h4>第四档 · 尚待核验的施引文献（共 {{ rep.gaps | length }} 篇，保留于抽样分母）</h4>
-      <table class="booktabs compact">
-        <colgroup>
-          <col style="width: 36%;" />
-          <col style="width: 14%;" />
-          <col style="width: 22%;" />
-          <col style="width: 28%;" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th>施引文献（年份）</th>
-            <th>抽样来源</th>
-            <th>核查状态细分</th>
-            <th>具体披露原因</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for g in rep.gaps %}
-          <tr>
-            <td>{{ g.citing_title }}（{{ g.citing_year or "—" }}）</td>
-            <td>{{ g.sample_group_zh }}</td>
-            <td><strong>{{ g.gap_category_zh }}</strong><div class="cell-subnote">{{ g.access_zh }} / {{ g.binding_zh }}</div></td>
-            <td>
-              {{ g.reason_zh }}
-              {% if g.badges %}{% for b in g.badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}{% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% if rep.gap_coverage_note %}
-      <p class="footnote">{{ rep.gap_coverage_note }}</p>
-      {% endif %}
-      {% endif %}
+      {{ gap_table(rep) }}
     </div>
     {% endfor %}
   </section>
@@ -1106,9 +1121,10 @@
   </section>
   {% endif %}
 
+  {% endif %}
   <!-- ==================== 五、智能体由证据触发的自主决策与核验纠偏 ==================== -->
   <section class="report-section">
-    <h2>{% if ecosystem and ecosystem.repositories %}五{% else %}四{% endif %}、智能体由证据触发的自主决策与核验纠偏</h2>
+    {% if paper %}<h2 id="decisions">调查决策与复核记录</h2>{% else %}<h2>{% if ecosystem and ecosystem.repositories %}五{% else %}四{% endif %}、智能体由证据触发的自主决策与核验纠偏</h2>{% endif %}
     <p class="indent">
       本系统除采用固定流程保障文献抓取、版本去重与坐标回钉的可复现性外，在面对作者重名存疑、正文引文分散、褒奖主语歧义、头衔授予时序边界及全文获取受阻等中间证据时，由智能体与确定性门控协同作出自主决策。以下案例均直接提炼自本次冻结运行的过程事件与核验日志。
     </p>
@@ -1273,7 +1289,7 @@
 
   <!-- ==================== 六、调研口径、方法局限与可复验审计信息 ==================== -->
   <section class="report-section">
-    <h2>{% if ecosystem and ecosystem.repositories %}六{% else %}五{% endif %}、调研口径、方法局限与可复验审计信息</h2>
+    {% if paper %}<h2 id="protocol">统计口径、研究局限与复核方法</h2>{% else %}<h2>{% if ecosystem and ecosystem.repositories %}六{% else %}五{% endif %}、调研口径、方法局限与可复验审计信息</h2>{% endif %}
 
     <p class="doc-meta-line">
       <span>研究标识：<span class="mono">{{ study_id }}</span></span>
@@ -1402,12 +1418,20 @@
   </section>
 
   <section class="record-index">
-    <h2>附录甲　引用语境与逐条核查记录</h2>
+    <h2 id="claim-index">附录甲　引用语境与逐条核查记录</h2>
     {% for rep in rep_sections %}
     <h3 id="records-{{ rep.index }}">甲.{{ rep.index }}　{{ rep.short_title }}</h3>
-      <!-- 第三档（完整展开紧凑三线表，彻底消除 PDF 折叠死区） -->
+      {% set records = rep.tier1_claims + rep.tier2_claims + rep.tier3_claims if paper else rep.tier3_claims %}
+      {% if paper %}
+      {% set included = rep.tier1_claims + rep.tier2_claims %}
+      <div class="tiered-summary" data-target-id="{{ rep.work_id }}">
+        <span class="summary-positive-clause">第一、二档共 {{ included|length }} 条主张。{% for cl in included if cl.primary_badges %}{% set b=cl.primary_badges[0] %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</span>
+        <span class="summary-filtered-clause">{{ rep.tiered_filtered_clause | summary_links }}</span>
+      </div>
+      {% else %}
       <h4>第三档主张与证据（{{ rep.tier3_claims | length }} 条 / {{ rep.tier3_unique_works }} 篇）</h4>
-      {% if rep.tier3_claims %}
+      {% endif %}
+      {% if records %}
       <table class="booktabs compact">
         <colgroup>
           <col style="width: 26%;" />
@@ -1424,7 +1448,7 @@
           </tr>
         </thead>
         <tbody>
-          {% for cl in rep.tier3_claims %}
+          {% for cl in records %}
           <tr>
             <td>
               <strong>{{ cl.citing_title }}</strong>（{{ cl.citing_year or "—" }}）
@@ -1437,7 +1461,8 @@
               {% endfor %}
             </td>
             <td>
-              <strong>{{ cl.annotation.label }}</strong>
+              {% if paper %}<div>第{{ "一二三"[cl.tier-1] }}档</div>{% endif %}
+              <strong>{{ "配置沿用" if paper and cl.modification == "config_or_hyperparam" else cl.annotation.label }}</strong>
               <div class="cell-subnote">{{ cl.semantics_zh }}</div>
             </td>
             <td>
@@ -1455,15 +1480,16 @@
       </table>
       <p class="footnote">注：本表逐条保留原始判断，归因范围见各条说明。第三档主张不贡献第一、二档计数，同篇论文可另有采用主张。</p>
       {% else %}
-      <p class="meta-note">无第三档被过滤记录。</p>
+      <p class="meta-note">暂无相应主张。</p>
       {% endif %}
 
+      {% if paper %}{{ gap_table(rep) }}{% endif %}
     {% endfor %}
   </section>
 
   <!-- ==================== 附录：分组紧凑全量可复验原子证据索引 ==================== -->
   <section class="appendix-section">
-    <h2>附录乙　全量可复验原子证据索引（共 {{ evidence_total_count }} 条）</h2>
+    <h2 id="evidence-index">附录乙　全量可复验原子证据索引（共 {{ evidence_total_count }} 条）</h2>
     <p class="meta-note">
       以下编号与快照目录中的 <span class="mono">evidence.json</span> 及 <span class="mono">evidence_table.csv</span> 一一对应，按所属代表作及证据类型（正文摘录 / 学者署名与头衔核源 / 书目日期与目标元锚点）分组紧凑编排，供逐条回溯原始文献与哈希指纹。原始切片保留跨栏断词、脚注与截断，精读请按页码回查。
     </p>
@@ -1560,7 +1586,7 @@
 
   {% if exploration and exploration.evidence %}
   <section class="appendix-section">
-    <h2>附录丙　独立探索证据索引（共 {{ exploration.evidence | length }} 条，不计入正式统计）</h2>
+    <h2 id="extra-index">附录丙　独立探索证据索引（共 {{ exploration.evidence | length }} 条，不计入正式统计）</h2>
     <p class="meta-note">
       以下 <span class="mono">X</span> 编号在渲染时按 <span class="mono">exploration.json</span> 的顺序生成，与正式证据的 <span class="mono">[E##]</span> 编号互不混用。「父线索」指产生该探索线索的正式证据；引文回查结果据此可回到原文引用处。
     </p>

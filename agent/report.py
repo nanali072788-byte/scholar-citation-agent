@@ -1087,6 +1087,9 @@ def _build_agent_decision_highlights(
                 "target_short_title": _short_work_title(tw.title if tw else ""),
                 "citing_title": _short_work_title(cw.title if cw else cl.subject, max_len=52),
                 "citing_year": cw.year if cw else None,
+                "claim_id": cl.claim_id,
+                "phrase": phrase if cited else "",
+                "evaluated_subject": subject,
                 "trigger_zh": trigger_zh,
                 "event_id": event_id,
                 "refs": _badge_dicts([*cited, *cl.limiting_evidence_ids], evidence_map),
@@ -1810,8 +1813,18 @@ def _withdrawal_example(
     return None
 
 
-def render_report_view_html(view: StudyReportView) -> str:
-    """Pure Jinja2 HTML renderer taking an already-built `StudyReportView` (zero side effects)."""
+def render_report_view_html(view: StudyReportView, *, academic: dict | None = None) -> str:
+    context = _report_context(view, include_reader_links=academic is not None)
+    if academic is not None:
+        from .academic import compose
+        context["paper"] = compose(context, view, academic)
+    else:
+        context["paper"] = None
+    return _JINJA_ENV.get_template("report.html.j2").render(**context)
+
+
+def _report_context(view: StudyReportView, *, include_reader_links: bool = False) -> dict:
+    """Build a shared context for the full report and the academic edition."""
     contract = view.contract
     works_map = {w.work_id: w for w in view.works}
     versions = {v.version_id: v for v in view.versions}
@@ -1951,7 +1964,10 @@ def render_report_view_html(view: StudyReportView) -> str:
                             if e in ev_map and ev_map[e].version_id in versions), None)
             annotation = impact["claims"][cl.claim_id]
             vm_row = {
+                "claim_id": cl.claim_id,
                 "annotation": annotation,
+                "modification": cl.semantics.modification if cl.semantics else "",
+                "purpose": cl.semantics.purpose if cl.semantics else "",
                 "limit_badges": _badge_dicts(annotation["limiting_evidence_ids"], ev_map),
                 "read_version": f"{version.version_label}（{version.date_range.date_from}）"
                                 if version and version.date_range and version.date_range.date_from == version.date_range.date_to
@@ -2411,8 +2427,8 @@ def render_report_view_html(view: StudyReportView) -> str:
 
     id_catalog_audit = view.coverage.get("identity_catalog_audit") or {}
 
-    tpl = _JINJA_ENV.get_template("report.html.j2")
-    return tpl.render(
+    return dict(
+        reader_links={e.display_id: _evidence_link(e) for e in view.evidences} if include_reader_links else {},
         study_id=view.study_id,
         snapshot_id=view.snapshot_id,
         scholar_name=contract.disambiguation.primary_name,
@@ -3398,6 +3414,7 @@ def rerender_snapshot_report(
     snapshot_dir: Path | str,
     *,
     export_pdf: bool = True,
+    academic: dict | None = None,
     update_manifest: bool = True,
     output_html_path: Path | str | None = None,
     output_pdf_path: Path | str | None = None,
@@ -3416,7 +3433,10 @@ def rerender_snapshot_report(
     for name in _FROZEN_CORE_JSON_FILES:
         if name in recorded and recorded[name]["sha256"] != pre_digests.get(name):
             raise SnapshotValidationError(f"Frozen file missing or changed: {name}")
-    html_str = render_report_view_html(view)
+    is_academic = academic is not None
+    if is_academic and not (output_html_path or output_pdf_path):
+        raise SnapshotValidationError("Academic edition requires a separate output path")
+    html_str = render_report_view_html(view, academic=academic)
 
     ev_bundle = EvidenceBundleExport(
         study_id=view.study_id,
@@ -3445,6 +3465,13 @@ def rerender_snapshot_report(
     protected.update((sdir / key).resolve() for key in recorded if key not in {"report.html", "report.pdf"})
     if not in_place:
         protected.update((sdir / name).resolve() for name in ("report.html", "report.pdf"))
+    if is_academic:
+        for path in (target_html, target_pdf):
+            if path.resolve().is_relative_to(sdir.resolve()) or any(
+                (parent / "manifest.json").is_file() and (parent / "evidence.json").is_file()
+                for parent in path.resolve().parents
+            ):
+                raise SnapshotValidationError("Academic edition must be outside frozen snapshots")
     if target_html.resolve() == target_pdf.resolve() or protected.intersection(
         (target_html.resolve(), target_pdf.resolve())
     ):
