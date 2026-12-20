@@ -1,6 +1,6 @@
 # CiteAtlas 离线评测
 
-当前版本针对 2026 年 12 月 19 日正式运行 sjtu_yukai_20261219_final_complete 和快照 snap_20261219T025416Z。
+当前版本针对 V3.2 冻结展示运行 `sjtu_yukai_v32_showcase` 与快照 `snap_20261220T064442Z`（同时完整保留历史 V1 / V3.1 冻结快照不动）。
 
 ## 无密钥复算
 
@@ -17,7 +17,8 @@ python3 -m unittest discover -s frontend
 - [离线看板](../frontend/README.md) 的调研结果来自正式样本，候选图谱另读 data/shared。两套样本不能相加。
 - 构建会核对 manifest 中可用文件的 SHA-256。若本地缺少 report.html 或 report.pdf，会在 absent 中列出。若二者存在但内容不符则报错。数据文件缺失或哈希不符也会终止。
 - [评测脚本](analyze.py) 核对每个主张的同版本正文与参考条目，并独立计算逐条撤证后应撤回的主张、署名和报告条目。支持组内取交集，组间允许替代，限定证据也纳入依赖。纸面可追溯性无法替代对原始 PDF 的切片核验。
-- 实质使用按作品去重，采用、扩展、资源复用均计入。另列正式发表后且未发现作者重合的子集。知名学者参与排除自引，荣誉须同期或更早。署名不表示个人评价。
+- 统计口径严格遵循 `metrics_v2_unified_tier12`：按施引作品去重，**实质方法采用/资源复用**（`adopt` / `extend` / `reuse_resource`）共 9 篇；**一、二档正向施引文并集**（实质使用/复用 ∪ 独立明确正面评价）共 10 篇；其中正式发表后且未发现作者重合的严格独立子集共 7 篇（同步核对 `impact.json` 分层统计）。知名学者参与排除自引，荣誉须同期或更早（10 篇非自引论文，其中 2 篇进入一、二档正向）。署名不表示个人评价。
+- V3.2 新增的 `exploration.json`（9 篇独立探索，含 2 篇一、二档发现与 28 条 `X` 编号证据）严格标记 `included_in_metrics=false`，与正式 45 篇统计隔离披露；`acquisition.json` 与 `coverage.json` 中的失败原因及文献类型分布（`research=41 / survey=3 / monograph=1`）单独汇总。
 - 工具对照从四个案例重新统计找回、错误、轮数和三个普通样本的检索调用。token 使用量直接读取实验内的账本汇总。独立复核实验按已批准且评价对象为目标作品的明确正面评价计数。定向回归展示两条容易混淆的动作归属。没有重新在线跑模型或计算人工金标得分。
 
 ## 原始报告与完整回放
@@ -28,9 +29,10 @@ python3 -m unittest discover -s frontend
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt -r agent/requirements.txt
 export AGENT_OFFLINE_ONLY=1
-study=sjtu_yukai_20261219_final_complete
-snap=snap_20261219T025416Z
+study=sjtu_yukai_v32_showcase
+snap=snap_20261220T064442Z
 .venv/bin/python -m agent run-retraction --study "$study" --snapshot "$snap" --out-file outputs/evaluation/retraction-local.json
+.venv/bin/python -m agent run-retraction --study "$study" --snapshot "$snap" --exploration --out-file outputs/evaluation/exploration-retraction-local.json
 ```
 
 正式 HTML 与 PDF 使用 [B 层 v2](../docs/report-handoff.md)，随冻结快照提交。PDF 切片复核另需对应版本的论文缓存。材料齐全时执行以下命令。

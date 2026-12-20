@@ -182,11 +182,14 @@ async function task(name, data) {
 }
 function numbers(r) {
   const s = r.stats;
+  const used = s.substantive_usage_or_reuse_works ?? (s.substantive_usage_works + s.resource_reuse_works);
+  const tier12 = r.tier12 ?? used;
+  const strict = r.impact?.counts?.strict?.tier12;
   return `<div class="numbers">${[
     ['代表作', r.works.length ?? r.works],
     ['可读全文 / 施引论文', `${s.readable_fulltext_works} <em>/ ${s.deduplicated_citing_works}</em>`],
-    ['采用或扩展', s.substantive_usage_works],
-    ['资源复用', s.resource_reuse_works],
+    ['实质使用/复用', used],
+    ['一、二档正向', strict != null ? `${tier12} <em>(严格 ${strict})</em>` : tier12],
   ]
     .map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`)
     .join('')}</div>`;
@@ -412,12 +415,37 @@ function card(r, row) {
  }
  </details>`;
 }
+function oneHopSection(oh) {
+  if (!oh) return '';
+  const s = oh.summary;
+  const rows = (oh.results || [])
+    .map(
+      (item) => `<details class="paper"><summary>${esc(item.title)}<span class="muted">${esc(item.target)} · ${item.tier12 ? '一、二档发现' : '三档参考'}</span></summary>
+ ${(item.findings || [])
+   .map(
+     (f) =>
+       `<article><b>${esc(action[f.action] || f.action)}${f.sentiment === 'positive' ? ' · 正面评价' : ''}</b><p>${esc(f.text)}</p><small>${[...(f.anchors || []), ...(f.limiting_anchors || [])].map((a) => '[' + esc(a) + ']').join(' ')}</small></article>`,
+   )
+   .join('')}</details>`,
+    )
+    .join('');
+  return `<section class="panel"><details><summary>独立探索发现（${s.works} 篇 / ${s.tier12} 篇一、二档，不计入正式统计）</summary>
+ <p class="sub">本批次来自候补池独立探索（included_in_metrics = false），可读 ${s.readable} 篇、绑定 ${s.bound} 篇、主张 ${s.claims} 条、证据 ${s.evidence_count} 条（X 编号），严格隔离于上方正式 45 篇统计。</p>
+ ${rows}</details></section>`;
+}
+
 function resultView(r) {
   const groups = r.works.map((w) => group(r, w));
   const file = (name, title) =>
     r.files.includes(name)
       ? `<a class="btn" target="_blank" rel="noopener" href="${apiPath(r)}/${name}" ${name.startsWith('report') ? '' : 'download'}>${title}</a>`
       : '';
+  const acq = r.acquisition;
+  const litSummary = acq?.literature_types
+    ? Object.entries(acq.literature_types)
+        .map(([k, n]) => `${({ research: '研究论文', survey: '综述', monograph: '专著' }[k] || k)} ${n}`)
+        .join(' · ')
+    : '';
   main.innerHTML = `<div class="row"><div><h1>${esc(r.name)} · 引用调研</h1>${headline(r)}</div><div class="tools">${file('report.html', '原始报告')}<button class="primary" id="brief">导出简报</button></div></div>
  <section class="panel"><div class="row"><h2>影响力总览</h2><span class="muted">${r.scope.year_from} – ${r.scope.year_to}　·　引用截至 ${esc(r.scope.citation_cutoff_date)}</span></div>
  ${numbers(r)}
@@ -428,22 +456,27 @@ function resultView(r) {
        i,
      ) => `<div class="line"><strong><a href="#run/${r.id}/${i}">${esc(name)} ↓</a></strong>
  <progress aria-label="${esc(name)} 全文覆盖" value="${w.funnel.parsed_readable}" max="${w.funnel.selected_total_denominator || 1}"></progress>
- <span>可读 ${w.funnel.parsed_readable} / ${w.funnel.selected_total_denominator}</span><span class="pill">采用或扩展 ${w.stratified_summary.substantive_usage_works}</span></div>`,
+ <span>可读 ${w.funnel.parsed_readable} / ${w.funnel.selected_total_denominator}</span><span class="pill">一、二档 ${w.funnel.substantive_positive_citing_works} · 使用/复用 ${w.stratified_summary.substantive_usage_or_reuse_works}</span></div>`,
    )
    .join('')}
- <details><summary>筛选依据与原始文件</summary><p>${esc(r.rule)}每个方向按同源被引数排序，版本不累加。每篇计划初抽 ${r.sampling.initial_pairs_per_work} 篇，最多补查 ${r.sampling.max_supplement_pairs_per_work} 篇。模型调用上限 ${r.budget} 次。</p><div class="tools">
+ <details><summary>筛选依据与原始文件</summary><p>${esc(r.rule)}每个方向按同源被引数排序，版本不累加。每篇计划初抽 ${r.sampling.initial_pairs_per_work} 篇，最多补查 ${r.sampling.max_supplement_pairs_per_work} 篇。模型调用上限 ${r.budget} 次。${litSummary ? ` 文献类型：${litSummary}。` : ''}</p><div class="tools">
  ${[
    ['input.json', '输入'],
    ['selection.json', '选文'],
    ['evidence_table.csv', '证据表'],
    ['evidence.json', '证据 JSON'],
    ['coverage.json', '覆盖统计'],
+   ['impact.json', '分层统计'],
+   ['exploration.json', '独立探索'],
+   ['acquisition.json', '获取记录'],
+   ['ecosystem.json', '开源生态'],
    ['events.json', '过程记录'],
    ['manifest.json', '清单'],
    ['report.pdf', '原始 PDF'],
  ]
    .map((pair) => file(...pair))
    .join('')}</div></details></section>
+ ${oneHopSection(r.one_hop)}
  <section id="papers" class="panel"></section>`;
 
   $('#brief').onclick = () => brief(r, groups);

@@ -7,11 +7,21 @@ from contextlib import closing
 from datetime import date
 from urllib.parse import urlsplit
 
-from evaluation.analyze import OUT, ROOT, read, integrity
+from evaluation.analyze import (
+    OUT,
+    ROOT,
+    read,
+    integrity,
+    selection_disclosure,
+    summarize_acquisition,
+    summarize_exploration,
+    summarize_impact,
+)
 
 CONFIG = ROOT / "agent/config/sjtu.json"
 FILES = {"input.json", "selection.json", "coverage.json", "events.json", "evidence.json",
-         "manifest.json", "report.html", "report.pdf", "evidence_table.csv"}
+         "manifest.json", "report.html", "report.pdf", "evidence_table.csv",
+         "impact.json", "exploration.json", "acquisition.json", "ecosystem.json"}
 REQUIRED = {"input.json", "selection.json", "coverage.json", "events.json", "evidence.json"}
 INVALID = (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError)
 
@@ -93,10 +103,14 @@ def summary(key, folder):
     stats = coverage["stratified_fact_summary"]
     if not all(type(value) is int for value in stats.values()):
         raise ValueError("Unexpected metrics schema")
+    global_sum = coverage.get("global_summary") or {}
+    tier12 = global_sum.get("independent_substantive_positive_citing_works")
+    if type(tier12) is not int:
+        tier12 = stats["substantive_usage_or_reuse_works"]
     return dict(id=key, study=m["study_id"], snap=m["snapshot_id"], time=m["created_at"],
                 name=contract["scholar_seed"]["name"], scope=contract["scope"],
                 model=m.get("effective_model_name") or m.get("model_name"), schema=m["metrics_schema_version"],
-                works=len(coverage["per_representative_work"]), stats=stats,
+                works=len(coverage["per_representative_work"]), stats=stats, tier12=tier12,
                 files=sorted(files - set(missing)))
 
 
@@ -118,19 +132,23 @@ def detail(key, folder):
     result = summary(key, folder)
     bundle = read(folder / "evidence.json")
     selection = read(folder / "selection.json")
+    coverage = read(folder / "coverage.json")
     contract = read(folder / "input.json")["contract"]
     plan = selection["selection_plan"]
     result.update(sampling=contract["citation_sampling"], budget=contract["budget"]["max_llm_requests"],
-                  rule=plan["exploratory_disclosure"], directions=plan["direction_selections"],
+                  rule=selection_disclosure(plan), directions=plan["direction_selections"],
                   contributions=selection["contributions"],
-                  works=read(folder / "coverage.json")["per_representative_work"],
+                  works=coverage["per_representative_work"],
                   titles={w["work_id"]: w["title"] for w in bundle["works"]},
                   edges=[pick(r, "edge_id target_work_id citing_work_id access review_status binding "
                                  "chronology overlap stop_reason") for r in bundle["edges"]],
                   events=[pick(r, "sequence edge_id action source gap reason judgment_delta stop_reason")
                           for r in read(folder / "events.json")["events"]],
                   evidence={r["evidence_id"]: pick(r, "display_id kind work_id version_id source_url quote")
-                            | {"page": r["locator"].get("page")} for r in bundle["evidence"]})
+                            | {"page": r["locator"].get("page")} for r in bundle["evidence"]},
+                  impact=summarize_impact(folder),
+                  one_hop=summarize_exploration(folder, bundle["evidence"]),
+                  acquisition=summarize_acquisition(folder, coverage, {r["edge_id"] for r in bundle["edges"]}))
     claims = {r["claim_id"]: r for r in bundle["claims"] if r["status"] == "published"}
     people = {r["attribution_id"]: r for r in bundle["attributions"] if r["status"] == "published"}
     items = []

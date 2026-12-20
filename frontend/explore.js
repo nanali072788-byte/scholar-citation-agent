@@ -2,12 +2,12 @@
 function investigation(r, events) {
   const selected = paperKey(r);
   const cases = {
-    E082: '综述评价',
+    E020: '复核降级',
     E113: '方法改造',
-    E110: '局部采用',
+    E112: '局部采用',
     E116: '数据生成',
     E001: '背景提及',
-    E019: '基线比较',
+    E043: '方法采用',
   };
   const lead = Object.keys(cases).map((code) => rowFor(keysByCode.get(code)));
   const samples = lead.filter((x) => x.k === r.k);
@@ -110,18 +110,18 @@ function bindInvestigation(r) {
     const explanation = note?.why || claims.map(readingText).join(' ');
     const verdict =
       {
-        E082: '这句话没有单独肯定 F5-TTS',
-        E110: '只沿用了采样策略',
-        E113: '改造 F5-TTS 用于实验',
-        E019: '用 LGESQL 作基线比较',
+        E020: '既往榜单地位陈述，降为中性对比',
+        E112: '只沿用了采样策略',
+        E113: '改造 F5-TTS 用于实验并给予正面评价',
+        E043: '因表现优异选作 LGESQL 基座模型',
         E001: '提到 HIS 的研究背景',
         E116: '用模型生成数据',
       }[code] || kinds.join('、');
     const quote = note && rec.quote.includes(note.quote) ? quoteText(key) : esc(rec.quote);
-    const contextual = code === 'E082' && phase === 1;
+    const contextual = code === 'E020' && phase === 1;
     const contextView = contextual
-      ? `<details class="phrase-context"><summary>只看评价短语，能判断它在夸谁吗？</summary>
-       <blockquote lang="en">“${esc(note.focus)}”</blockquote><p>短语省略了评价对象。对照上方完整句子，主语是 <b>Flow-based models</b>，括号里的两项工作都是例子。</p></details>`
+      ? `<details class="phrase-context"><summary>看到 “SOTA model”，能否直接计为正面评价？</summary>
+       <blockquote lang="en">“${esc(note.focus)}”</blockquote><p>原句是在实验对比表格中交代当时的 SOTA 基线分数（72.0% / 75.1%），随后展示自身方法 S2SQL 取得更高准确率。独立复核将其归为客观榜单事实，降为中性。</p></details>`
       : '';
     const labelFor = (k) =>
       r.claims.some((c) => c.limiting_evidence_ids.includes(k))
@@ -140,8 +140,8 @@ function bindInvestigation(r) {
    <h3>${withdrawn ? '哪些结论会受影响？' : phase === 1 ? `原文怎样提到 ${esc(r.target)}？` : esc(verdict)}</h3>
    ${
      withdrawn
-       ? `<div class="lost"><b>暂时移除证据 ${code}</b><p>根据本次撤证实验，${loss.withdrawn_claim_ids.length} 条判断、${loss.withdrawn_attribution_ids.length} 条署名归因和 ${loss.withdrawn_report_item_ids.length} 条报告内容需要撤回。</p>${code === 'E082' ? '<p>关于这句话的背景引用判断将失去支持。同篇论文中另有证据的对比判断仍保留。</p>' : ''}</div>`
-       : `<blockquote lang="en">${code === 'E082' && phase === 2 ? quote.replace('Flow-based models', '<mark>Flow-based models</mark>') : quote}</blockquote>
+       ? `<div class="lost"><b>暂时移除证据 ${code}</b><p>根据本次撤证实验，${loss.withdrawn_claim_ids.length} 条判断、${loss.withdrawn_attribution_ids.length} 条署名归因和 ${loss.withdrawn_report_item_ids.length} 条报告内容需要撤回。</p>${code === 'E020' ? '<p>关于该处实验基线对比的判断将失去支持；同篇论文中由其他段落支撑的背景与定性对比判断仍保留。</p>' : ''}</div>`
+       : `<blockquote lang="en">${code === 'E020' && phase === 2 ? quote.replace('SOTA model', '<mark>SOTA model</mark>') : quote}</blockquote>
    ${phase === 2 ? `<p>${esc(explanation)}</p>` : contextView}`
    }
    <div class="proof-actions">

@@ -463,7 +463,7 @@ function route() {
   if (to === 'formal' && ['claims', 'papers', 'network', 'stream'].includes(focus)) flowMode = focus;
   if (to === 'formal' && discovery.actual.ids.includes(focus)) {
     const k = groups.findIndex((g) => g.seed.id === focus);
-    const kind = ['used', 'positive', 'notable'].includes(drill) ? drill : 'bound';
+    const kind = ['used', 'tier12', 'strictUse', 'positive', 'notable'].includes(drill) ? drill : 'bound';
     Object.assign(state, { target: groups[k].name, kind, query: '' });
     activeKey = paperKey(papersMatching()[0] || portfolios[k][0]);
   }
@@ -488,13 +488,16 @@ function modal(title, html) {
   detail.querySelector('[data-close]').focus();
 }
 function showSources() {
+  const s = run.selection;
+  const totalRecall = stats.works.reduce((n, w) => n + w.recalled_candidates, 0);
+  const oh = result.one_hop;
   modal(
     '数据来源与统计口径',
-    `<h3>俞凯 · 代表作被引调研</h3><p>调研结果取自 snap_20261219T025416Z。按施引作品去重，采用、扩展或复用资源记为实质使用。每篇可有多条主张。统计知名学者参与时排除自引，仅承认同期或更早的荣誉。</p><h4>引用分布</h4><p>色带宽度代表数量，颜色对应被引代表作。引用用途按主张计数，全文覆盖按施引论文去重。点色带、分类或表中数字可以筛选下方论文。未获全文的论文保留在分母内，用途未知。</p><h4>正式抽样与补充文库</h4><p>正式选文取自审查的 50 条记录，其中 47 篇已确认归属。三篇代表作共召回 300 条施引记录，去重和排除盲测后剩 269 篇，抽取 45 篇。另有 36 篇未抽取的论文在补充文库中有原文片段。</p><p>数据来自 OpenAlex 和 Semantic Scholar 采集记录。三篇代表作各取 25 条候选关系，最近复核日期为 ${date}。</p>
+    `<h3>俞凯 · 代表作被引调研</h3><p>调研结果取自 ${esc(stats.study)} / ${esc(stats.snapshot)}（<code>metrics_v2_unified_tier12</code>）。按施引作品去重：<b>实质使用/复用</b>（采用、扩展或复用资源）共 ${stats.used_works} 篇；<b>一、二档正向并集</b>（实质使用/复用 ∪ 独立明确正面评价）共 ${stats.tier12_works} 篇，其中正式发表后且未发现作者重合的<b>严格独立</b>子集为 ${stats.strict_tier12} 篇（与 <code>impact.json</code> 一致）。每篇可有多条主张（共 ${stats.claims} 条）。统计知名学者参与时排除自引，仅承认同期或更早的荣誉。</p><h4>引用分布</h4><p>色带宽度代表数量，颜色对应被引代表作。引用用途按主张计数，全文覆盖按施引论文去重。点色带、分类或表中数字可以筛选下方论文。未获全文的论文保留在分母内，用途未知。</p><h4>正式抽样、独立探索与补充文库</h4><p>正式选文取自审查的前 ${s.evaluated_prefix_count} 条记录，其中 ${s.confirmed_count} 篇已确认归属。三篇代表作共召回 ${totalRecall} 条施引记录，去重和排除盲测后剩 ${discovery.pool.length} 篇，抽取 ${studies.length} 篇。${oh ? `另从候补池独立探索 ${oh.summary.works} 篇（${oh.summary.tier12} 篇一、二档发现，编号 X001–X${String(oh.summary.evidence_count).padStart(3, '0')}），标记 <code>included_in_metrics=false</code>，不计入正式 45 篇统计。` : ''}另有 ${withSnippets.length} 篇未抽取论文在补充文库中有原文片段。</p><p>补充文库来自 OpenAlex 和 Semantic Scholar 采集记录。三篇代表作各取 25 条候选关系，最近复核日期为 ${date}。</p>
  <div class="links"><a href="#overview">候选图谱</a><a href="#library">候选文库</a><a href="#audit">书目核查</a></div>
  <h4>怎样读候选图谱？</h4><p>中心是作者，三个彩色大节点是代表作。外围每个节点代表一篇候选施引论文，论文引用对应的代表作。空间距离仅用于排版。点击彩色大节点查看代表作，点击小节点查看原文。</p>
  <h4>怎样统计？</h4><p>实心表示已按书目信息定位到正文，空心表示未定位。节点大小表示保留的引用片段数。一篇论文可有多个片段。时间轴按施引论文发表年份统计。</p>
- <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用这份样本。调研结果和实验评测另取 12 月 19 日正式快照及实验记录，45 篇与 75 篇不得合并统计。外部论文链接需要网络，在线版本的页码可能变化。</p>
+ <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用 75 篇共享样本。调研结果和实验评测另取 V3.2 冻结快照及实验记录，正式 ${studies.length} 篇、独立探索 ${oh ? oh.summary.works : 0} 篇与共享 75 篇均严格分口径统计，不得合并相加。外部论文链接需要网络，在线版本的页码可能变化。</p>
  ${link(scholar.profile, '上海交通大学教师主页')}`,
   );
 }

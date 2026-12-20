@@ -231,7 +231,8 @@ def main():
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.papers = {e["citing_work_id"] for e in read(SNAP / "evidence.json")["edges"]}
     files = [HOME, *[SNAP / name for name in ("report.html", "report.pdf", "input.json", "evidence.json", "selection.json",
-             "coverage.json", "events.json", "manifest.json", "evidence_table.csv")],
+             "coverage.json", "events.json", "manifest.json", "evidence_table.csv",
+             "impact.json", "exploration.json", "acquisition.json", "ecosystem.json") if (SNAP / name).is_file()],
              *(OUT / "CiteAtlas-pages").glob("*.jpg")]
     # Only serve PDFs linked from the generated dashboard, never arbitrary cache files.
     import re

@@ -4,7 +4,7 @@ from urllib.parse import quote
 import os
 import unicodedata
 
-from evaluation.analyze import SNAP, TARGETS, OUT, read, pick
+from evaluation.analyze import SNAP, TARGETS, OUT, read, pick, selection_disclosure
 from frontend.cache_sources import index
 
 
@@ -18,17 +18,20 @@ def enrich(result, output):
     manifest = read(SNAP / "manifest.json")
     selection = read(SNAP / "selection.json")["selection_plan"]
     events = read(SNAP / "events.json")["events"]
+    sel_meta = pick(selection, "exploratory_disclosure", "index_total", "evaluated_prefix_count",
+                    "confirmed_count", "held_ambiguous_count", "direction_selections")
+    sel_meta["exploratory_disclosure"] = selection_disclosure(selection)
     result["run"] = {
         "model": manifest["effective_model_name"], "used": manifest["budget_used"],
         "scope": inputs["scope"], "budget": inputs["budget"],
         "scholar": pick(inputs["scholar_seed"], "candidate_author_id", "profile", "affiliation"),
-        "selection": pick(selection, "exploratory_disclosure", "index_total", "evaluated_prefix_count",
-                          "confirmed_count", "held_ambiguous_count", "direction_selections"),
+        "selection": sel_meta,
         "events": [pick(e, "sequence", "edge_id", "source", "action", "reason", "cost",
                         "result_ids", "stop_reason", "gap", "judgment_delta") for e in events],
         "authors": {TARGETS[w["work_id"]]: w["authors"] for w in raw["works"] if w["work_id"] in TARGETS},
         "files": {name: relative(SNAP / name, output) for name in (
             "report.html", "report.pdf", "input.json", "events.json", "selection.json", "coverage.json",
+            "impact.json", "exploration.json", "acquisition.json", "ecosystem.json",
             "evidence_table.csv", "evidence.json", "manifest.json") if (SNAP / name).is_file()},
     }
     for e in raw["evidence"]:

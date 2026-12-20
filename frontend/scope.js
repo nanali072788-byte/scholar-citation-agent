@@ -57,7 +57,7 @@ function impactOverview() {
   const metrics = [
     ['bound', '核实正文', (r) => r.binding === 'bound'],
     ['used', '实质使用', (r) => r.used],
-    ['positive', '正面评价', isPositive],
+    ['tier12', '一、二档正向', (r) => r.tier12],
     ['notable', 'Fellow 署名', (r) => r.notable],
   ];
   const rows = groups.map(({ seed, name }, i) => {
@@ -71,7 +71,7 @@ function impactOverview() {
   });
   return `<section class="card research-panel impact"><div class="pair"><h2>代表作引用概览</h2><a href="#formal/network">学者关系图 ${icon('right', 14)}</a></div>
  <div class="impact-row impact-labels"><div>代表作原文</div>${metrics.map((m) => '<div>' + m[1] + '</div>').join('')}</div>
- ${rows.join('')}<small>按施引论文去重，同一篇可同时涉及使用、评价与署名。</small></section>`;
+ ${rows.join('')}<small>按施引论文去重（metrics_v2_unified_tier12）：实质使用/复用 ${stats.used_works} 篇，一、二档正向并集 ${stats.tier12_works} 篇（其中严格独立 ${stats.strict_tier12} 篇）。</small></section>`;
 }
 
 function worksPage() {
@@ -130,8 +130,13 @@ const groupNames = {
 };
 function samplingPanel() {
   const { profile, expanded } = discovery;
+  const totalAdded = profile.reduce((n, x) => n + x.added, 0);
+  const totalExtraBound = profile.reduce((n, x) => n + x.extra_bound, 0);
+  const litDesc = Object.entries(stats.literature_types || {})
+    .map(([k, n]) => `${litTypeLabels[k] || k} ${n} 篇`)
+    .join('、');
   return `<section class="card research-panel"><h2>每篇代表作初选 12 篇，最多补查 3 篇</h2>
- <p>每组检索上限为 100 篇。排除盲测材料、去重后形成候选池。点击代表作可筛选下方列表。</p>
+ <p>每组检索上限为 100 篇。排除盲测材料、去重后形成候选池。点击代表作可筛选下方列表。${litDesc ? `正式样本类型分布：${litDesc}。` : ''}</p>
  <div class="pool-summary">${profile.map((x, i) => `<button data-pool-target="${i}">${label(i)}<span>${x.pool} 篇候选　·　抽取 ${x.total} 篇</span><b>${x.bound} / ${x.total} 篇核实</b><i><em class="c${i}" style="width:${(100 * x.bound) / x.total}%"></em></i></button>`).join('')}</div>
  <details><summary>抽样依据与补查结果</summary>
  ${table(
@@ -147,7 +152,7 @@ function samplingPanel() {
      x.extra_bound,
    ]),
  )}
- <p>LGESQL 只有两条学者线索，空余名额转入随机层。三组均有尚未调查的技术线索，F5-TTS 和 HIS 还有学者线索。规则结合剩余预算决定补查。本次 HIS 补查 3 篇，未新增可核实正文。获取失败的论文仍计入分母。</p></details>
+ <p>LGESQL 仅有 2 条学者线索，空余名额转入随机层。三组初查后均有尚未核实的线索，规则结合剩余预算共补查 ${totalAdded} 篇，其中 ${totalExtraBound} 篇成功取得全文并绑定引用（F5-TTS ${profile[0].extra_bound} 篇、HIS ${profile[1].extra_bound} 篇、LGESQL ${profile[2].extra_bound} 篇）。获取失败的论文仍计入分母。</p></details>
  <details><summary>备选抽样方案</summary><p>每组首轮 ${expanded.initial_pairs_per_work} 篇（学者线索 6、技术线索 7、随机 7），另可补查 0–${expanded.max_supplement_pairs_per_work} 篇。三组最多 75 篇，重新抽取可能改变入选名单。配置已单独保存，本页只统计原始运行。</p></details></section>`;
 }
 function poolPage() {

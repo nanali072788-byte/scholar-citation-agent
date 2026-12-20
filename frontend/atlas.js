@@ -88,7 +88,7 @@ $('#export').onclick = () => {
     <p>引用检索截至 ${esc(run.scope.citation_cutoff_date)}</p>
     <div class="links">${download('report.pdf', '下载 PDF', 'primary')}${download('report.html', '下载 HTML', 'outline')}${runFile('report.html', '阅读报告')}</div>
     <h4>原始运行与核验材料</h4>
-    <div class="links">${download('evidence_table.csv', '证据表 CSV')}${download('evidence.json', '证据 JSON')}${download('coverage.json', '覆盖统计')}${download('events.json', '过程记录')}${download('input.json', '调查输入')}</div></div>`,
+    <div class="links">${download('evidence_table.csv', '证据表 CSV')}${download('evidence.json', '证据 JSON')}${download('coverage.json', '覆盖统计')}${download('impact.json', '分层统计')}${download('exploration.json', '独立探索')}${download('acquisition.json', '获取记录')}${download('ecosystem.json', '开源生态')}${download('events.json', '过程记录')}${download('input.json', '调查输入')}</div></div>`,
   );
 };
 // A strand per sampled paper. Hollow endpoints mark papers without a verified citation.
@@ -137,7 +137,7 @@ const flowLabels = {
     background: '背景介绍',
     mention: '一般提及',
   },
-  papers: { used: '实质使用', otherBound: '其他已核实', unknown: '未获全文' },
+  papers: { tier12: '一、二档正向', otherBound: '其他已核实', unknown: '未获全文' },
 };
 function distribution(mode) {
   const labels = flowLabels[mode],
@@ -145,7 +145,7 @@ function distribution(mode) {
   const grid = groups.map((g) => Object.fromEntries(keys.map((k) => [k, 0])));
   for (const r of studies) {
     if (mode === 'claims') for (const c of r.claims) grid[r.k][c.action]++;
-    else grid[r.k][r.used ? 'used' : r.binding === 'bound' ? 'otherBound' : 'unknown']++;
+    else grid[r.k][r.tier12 ? 'tier12' : r.binding === 'bound' ? 'otherBound' : 'unknown']++;
   }
   const left = grid.map((x) => Object.values(x).reduce((a, b) => a + b, 0));
   const right = keys.map((k) => grid.reduce((n, row) => n + row[k], 0));
@@ -206,7 +206,7 @@ function network() {
     .join('');
   return `<div class="relations"><div class="net-labels"><span>代表作</span><span>施引论文</span><span>共同作者</span></div>
   <div class="net"><svg aria-hidden="true" viewBox="0 0 100 ${n}" preserveAspectRatio="none">${edges}</svg>${origins}${articles}${people}</div></div>
-  <div class="flow-foot"><span>${authors.size} 位 Fellow · ${qualifiedPapers.length} 篇论文 · ${qualifiedPapers.filter((r) => r.used).length} 篇实质使用</span><button data-stat="notable">查看论文 ${icon('right', 14)}</button></div>`;
+  <div class="flow-foot"><span>${authors.size} 位 Fellow · ${qualifiedPapers.length} 篇论文 · ${qualifiedPapers.filter((r) => r.tier12).length} 篇一、二档正向</span><button data-stat="notable">查看论文 ${icon('right', 14)}</button></div>`;
 }
 function personEvidence(index) {
   const name = creditRows[index].person.person_name;
@@ -314,7 +314,7 @@ function flowChart() {
  ${keys.map((key, i) => `<tr><th scope="row">${labels[key]}</th>${grid.map((counts, k) => `<td>${counts[key] ? `<button data-from="${k}" data-to="${key}" aria-label="${groups[k].name} ${labels[key]} ${counts[key]} ${unit}">${counts[key]}</button>` : '0'}</td>`).join('')}<td>${right[i]}</td></tr>`).join('')}</tbody></table>`;
   return `${chartHeader()}
  ${asTable ? matrix : chart}
- <div class="flow-foot"><span id="flow-hint" aria-live="polite">${flowMode === 'claims' ? '按主张统计，同一论文可有多种用途。' : '按论文去重。实质使用含采用、扩展及资源复用。'}</span>
+ <div class="flow-foot"><span id="flow-hint" aria-live="polite">${flowMode === 'claims' ? '按主张统计，同一论文可有多种用途。' : `按论文去重。一、二档正向 ${stats.tier12_works} 篇（含实质使用/复用 ${stats.used_works} 篇，严格独立 ${stats.strict_tier12} 篇）。`}</span>
  <button data-plan>抽样过程 ${icon('right', 14)}</button></div>`;
 }
 function setFlowFocus(node) {
@@ -495,7 +495,7 @@ function peoplePage(wid) {
   $('#main').innerHTML =
     `<div class="desk-head"><h1>知名学者署名</h1><p>${distinctPeople} 位学者　·　${qualifiedPapers.length} 篇施引论文</p></div>
  <section class="card credit-panel"><h2>署名与引用依据</h2>
- <p>仅计入非自引论文，且学者在该论文版本发表时已具备相应荣誉。${qualifiedPapers.filter((r) => r.used).length} 篇涉及实质使用，${notablePositive} 篇有明确正面评价，两项可重叠。引用和评价归于论文，不能据此认定某位合著者本人的态度。</p>
+ <p>仅计入非自引论文，且学者在该论文版本发表时已具备相应荣誉。${qualifiedPapers.filter((r) => r.used).length} 篇涉及实质使用/复用，${qualifiedPapers.filter((r) => r.tier12).length} 篇进入一、二档正向，${notablePositive} 篇有明确正面评价，各项可重叠。引用和评价归于论文，不能据此认定某位合著者本人的态度。</p>
  ${order.map(entry).join('')}</section>
  <details class="card credit-panel excluded-credits"><summary>未计入的 ${rejected.length} 条署名记录</summary>${rejected.map(entry).join('')}</details>`;
 }
@@ -543,8 +543,50 @@ function claimIndex() {
   );
 }
 
+function showOneHop() {
+  const oh = result.one_hop;
+  if (!oh) return;
+  const s = oh.summary;
+  const evMap = new Map((oh.evidence || []).map((e) => [e.anchor, e]));
+  const ret = oh.retraction
+    ? ` · 撤证复核 ${oh.retraction.triggers_fired} / ${oh.retraction.results_tested} 触发`
+    : '';
+  const items = (oh.results || [])
+    .map((r) => {
+      const cls = r.tier12 ? '一、二档发现' : '三档参考';
+      const claims = (r.findings || [])
+        .map((f) => {
+          const refs = [...(f.anchors || []), ...(f.limiting_anchors || [])]
+            .map((a) => {
+              const ev = evMap.get(a);
+              const quote = ev ? ` p.${ev.page ?? '—'}: ${ev.quote}` : '';
+              return `<span title="${esc(quote)}">[${esc(a)}]${ev?.page ? ' p.' + ev.page : ''}</span>`;
+            })
+            .join(' ');
+          return `<p><b>${esc(purpose[f.action] || f.action)}${f.sentiment === 'positive' ? ' · 正面评价' : ''}</b>　${esc(f.text)}<br><small>${refs}</small></p>`;
+        })
+        .join('');
+      return `<article><div class="meta">${esc(r.target)} · ${esc(r.citing_work_id)} · ${r.year || '—'} · ${cls}</div><h4>${esc(r.title)}</h4><p>${esc((r.authors || []).slice(0, 6).join(', '))}${r.authors?.length > 6 ? ' 等' : ''} · ${esc(overlap[r.overlap] || r.overlap || '')}</p>${claims || '<p>未发布主张。</p>'}</article>`;
+    })
+    .join('');
+  const evList = (oh.evidence || [])
+    .map(
+      (e) =>
+        `<article><div class="pair"><b>${esc(e.display_id)} · ${esc(types[e.kind] || e.kind)}${e.page ? ' · 第 ' + e.page + ' 页' : ''}</b>${link(e.source_url, '原文来源')}</div><small>${esc(e.target)} · ${esc(e.citing_title)}</small><blockquote>${esc(e.quote)}</blockquote></article>`,
+    )
+    .join('');
+  modal(
+    '独立探索发现（不计入正式统计）',
+    `<p><strong>统计隔离声明</strong>：本批次来自候补池的独立探索（每代表作上限 ${oh.cap_per_target ?? 3} 篇），<code>included_in_metrics = false</code>，严格独立于正式 45 篇抽样统计，不得相加。</p>
+ <p>共探索 ${s.works} 篇，可读 ${s.readable} 篇，绑定 ${s.bound} 篇，产出 ${s.claims} 条主张，其中 <b>${s.tier12} 篇一、二档正向发现</b>（<code>X001–X${String(s.evidence_count).padStart(3, '0')}</code> 共 ${s.evidence_count} 条证据${ret}）。</p>
+ ${items}
+ <details><summary>查看独立探索 X 编号证据表（${s.evidence_count} 条）</summary>${evList}</details>`,
+  );
+}
+
 function opening() {
   const bound = studies.filter((r) => r.binding === 'bound').length;
+  const oh = result.one_hop;
   return `<section class="subject">
    <div class="identity">
     <h1>俞凯 <span lang="en">Kai Yu</span>${link(scholar.profile, '<span class="sr">查看学者主页</span>', 'profile')}<br>学术引用图谱</h1>
@@ -559,8 +601,8 @@ function opening() {
  <div class="facts">${[
    [studies.length, '抽样论文', ''],
    [bound, '核实引用', 'bound'],
-   [stats.claims, '引用主张', 'claims'],
-   [studies.filter((r) => r.used).length, '实质使用', 'used'],
+   [stats.used_works, '实质使用/复用', 'used'],
+   [stats.tier12_works, '一、二档正向', 'tier12'],
  ]
    .map(
      ([value, name, filter]) =>
@@ -568,7 +610,10 @@ function opening() {
    )
    .join('')}</div>
  <div class="spread"><section class="card" id="flow" tabindex="-1">${flowChart()}</section><section class="card" id="case" aria-live="polite">${feature()}</section></div>
- <div class="underchart"><a class="people-link" href="#pool">抽样与候选池 · ${discovery.pool.length} 篇 ${icon('right', 15)}</a>
+ <div class="underchart"><button data-stat="claims">引用主张 · ${stats.claims} 条 ${icon('right', 15)}</button>
+ <button data-stat="strictUse">严格独立一二档 · ${stats.strict_tier12} 篇 ${icon('right', 15)}</button>
+ ${oh ? `<button data-onehop>独立探索 · ${oh.summary.works} 篇（另计） ${icon('right', 15)}</button>` : ''}
+ <a class="people-link" href="#pool">抽样与候选池 · ${discovery.pool.length} 篇 ${icon('right', 15)}</a>
  <a class="people-link" href="#pool/preview">补充原文 · ${withSnippets.length} 篇 ${icon('right', 15)}</a>
  <button data-gaps>未获全文 ${studies.length - bound} 篇 ${icon('right', 15)}</button></div>`;
 }
@@ -625,6 +670,7 @@ document.addEventListener('click', (e) => {
   }
   if ('to' in d || 'from' in d)
     filterPapers(groups[d.from]?.name || '', d.to || (flowMode === 'claims' ? 'bound' : ''));
+  if ('onehop' in d) showOneHop();
   if ('stat' in d) {
     if (d.stat === 'claims') claimIndex();
     else filterPapers('', d.stat);

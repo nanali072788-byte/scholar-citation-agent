@@ -38,10 +38,21 @@ class StudioTests(unittest.TestCase):
     def test_published_only(self):
         r = studio.detail("example", SNAP)
         self.assertEqual(len(r["works"]), 3)
-        self.assertEqual(len(r["items"]), 65)
-        self.assertEqual(len(r["events"]), 150)
+        self.assertEqual(len(r["items"]), 72)
+        self.assertEqual(len(r["events"]), 156)
         self.assertEqual(r["stats"]["deduplicated_citing_works"], 45)
         self.assertEqual(r["stats"]["readable_fulltext_works"], 36)
+        self.assertEqual(r["stats"]["substantive_usage_or_reuse_works"], 9)
+        self.assertEqual(r["tier12"], 10)
+        self.assertTrue(r["rule"])
+        for sidecar in ("impact.json", "exploration.json", "acquisition.json", "ecosystem.json"):
+            self.assertIn(sidecar, r["files"])
+        self.assertEqual(r["impact"]["counts"]["all"]["tier12"], 10)
+        self.assertEqual(r["impact"]["counts"]["strict"]["tier12"], 7)
+        self.assertFalse(r["one_hop"]["included_in_metrics"])
+        self.assertEqual(r["one_hop"]["summary"]["works"], 9)
+        self.assertEqual(r["one_hop"]["summary"]["tier12"], 2)
+        self.assertEqual(r["acquisition"]["literature_types"], dict(research=41, survey=3, monograph=1))
         links = {v["edge"] for v in r["items"] if v["action"]}
         self.assertEqual(links, {e["edge_id"] for e in r["edges"] if e["binding"] == "bound"})
         for i in r["items"]:
