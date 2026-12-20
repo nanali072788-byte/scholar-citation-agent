@@ -191,7 +191,7 @@ function decisionDetail(info, stage) {
         '作者身份核验',
         honor?.[3] || '本篇没有在线荣誉核验记录。可在学者关系图中查看已核实的署名。',
         evidence(honor?.[4] || []) +
-          '<a href="#formal/network">学者关系</a><a href="#lab/ecosystem">开源仓库</a>',
+          '<a href="#formal/network">学者关系</a><a href="#formal/ecosystem">开源仓库</a>',
       );
     case 'rule':
       return detail(

@@ -2201,8 +2201,9 @@ def _deterministic_executive(dossier: dict[str, Any]) -> dict[str, Any]:
             f"结合任职机构时间窗与合作网络确认 {sel['confirmed_count']} 篇归属，对 {sel['held_ambiguous_count']} 篇存在机构或元数据存疑的文献暂存待核，按研究方向选取代表作且版本不重复累加。"
         ),
         sampling_note=editorial_text(
-            f"针对每篇代表作，系统先按知名学者署名线索、技术贡献线索与随机抽样构成初抽样本（共 {g['initial_works']} 篇），再依据中间未核实线索增补 {g['supplement_works']} 篇。"
-            f"正文精读严格区分实质采用扩展、资源复用、明确正面评价与一般基线对比或背景综述；仅参照超参数配置者在正文与表注中单列说明，缺少全文者保留于抽样分母。"
+            f"按学者署名线索、技术贡献线索和随机抽样分层，合计初抽 {g['initial_works']} 篇，增补 {g['supplement_works']} 篇。"
+            f"按施引作品去重后共 {g['citing_works_total']} 篇，其中 {g['fulltext_accessible']} 篇可读。"
+            "纳入方法采用或扩展、资源复用及明确正面评价。仅沿用配置者按原口径计入并单列。一般对比和背景介绍不计入，缺少全文者保留在抽样分母中。"
         ),
     )
 
@@ -2627,7 +2628,12 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
     rep_bib_nums = {w["work_id"]: cite_work(w["work_id"]) for w in dossier["works"]}
 
     sections_src = validated["sections"] if validated else None
-    executive = sections_src["executive"] if sections_src else _deterministic_executive(dossier)
+    # Keep counts in the abstract and sampling paragraph tied to the same data as Tables 3 and 6.
+    executive = _deterministic_executive(dossier)
+    if sections_src:
+        for key in ("keywords", "method_intro"):
+            if key in sections_src["executive"]:
+                executive[key] = sections_src["executive"][key]
     discussion = sections_src["discussion"] if sections_src else _deterministic_discussion(dossier)
 
     # Track rich metadata per anchor for hover tooltips and the print-only core evidence appendix
@@ -2809,8 +2815,8 @@ def compose(ctx: dict[str, Any], view: Any, cache: dict[str, Any] | None) -> dic
                 exploratory_anchors=[
                     a
                     for e in w["exploratory_highlights"]
-                    for a in e.get("anchors", [])[:2]
-                ][:3],
+                    for a in e.get("anchors", [])
+                ],
             )
         )
 

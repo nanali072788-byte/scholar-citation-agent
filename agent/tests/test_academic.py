@@ -36,6 +36,17 @@ from backend.storage import ROOT
 
 
 class AcademicV5Tests(unittest.TestCase):
+    def test_published_v32_report_matches_snapshot(self) -> None:
+        source = ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
+        folder = ROOT / "outputs/v5-final"
+        view, _ = load_report_view_from_snapshot(source)
+        cache = json.loads((folder / "report_v5.json").read_text(encoding="utf-8"))
+        report = render_report_view_html(view, academic=cache)
+        self.assertEqual(report, (folder / "report.html").read_text(encoding="utf-8"))
+        self.assertIn("初抽 36 篇，增补 9 篇", report)
+        self.assertIn("共 45 篇，其中 36 篇可读", report)
+        self.assertIn('href="#ev-X018"', report.split('class="exp-note"', 1)[1].split("</p>", 1)[0])
+
     def test_quote_cleaning_removes_inline_urls_and_footnote_digits(self) -> None:
         raw_url = (
             "Compared to the highly optimized ModelA, ModelB matches its robustness, "

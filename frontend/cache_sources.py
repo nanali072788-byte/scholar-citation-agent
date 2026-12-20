@@ -14,16 +14,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from evaluation.analyze import SNAP, ROOT, read
 
 CACHE = ROOT / "data/cache"
-HOSTS = ("arxiv.org", "aclanthology.org", "proceedings.mlr.press", "hal.science")
+HOSTS = ("arxiv.org", "aclanthology.org", "proceedings.mlr.press", "hal.science",
+         "api.repository.cam.ac.uk", "proceedings.neurips.cc")
 
 
 def index():
     return {hashlib.sha256(p.read_bytes()).hexdigest(): p for p in CACHE.rglob("*.pdf") if not p.is_symlink()}
 
 
-def sources(candidates=False):
+def sources(candidates=False, exploration=False):
     queue = {}
-    for item in read(SNAP / "evidence.json")["evidence"]:
+    evidence = read(SNAP / "evidence.json")["evidence"]
+    if exploration:
+        for result in read(SNAP / "exploration.json")["results"]:
+            evidence.extend(result["evidence"])
+    for item in evidence:
         sha = item["content_sha256"]
         if not sha:
             continue
@@ -76,7 +81,9 @@ def collect(host, pending):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--candidates", action="store_true", help="Also fetch the shared candidate PDFs")
-    queue = sources(cli.parse_args().candidates)
+    cli.add_argument("--exploration", action="store_true", help="Include the separate exploration PDFs for audit")
+    args = cli.parse_args()
+    queue = sources(args.candidates, args.exploration)
     available = index()
     pending = {sha: urls for sha, urls in queue.items() if sha not in available}
     with ThreadPoolExecutor(len(HOSTS)) as pool:
