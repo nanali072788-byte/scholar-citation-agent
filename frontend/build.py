@@ -8,14 +8,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from evaluation.analyze import OUT, ROOT, TARGETS, audit, read
 from evaluation.scope import selection_summary
+from frontend.benchmark import attach as attach_benchmark
 from frontend.reader import add_pages, enrich
 
 # Preserve the cascade and the order of the dashboard's shared JavaScript bindings.
 STYLES = (
     "assets/font.css", "style.css", "desk.css", "atlas.css",
-    "scope.css", "explore.css", "pipeline.css", "journal.css",
+    "scope.css", "explore.css", "pipeline.css", "journal.css", "lab.css",
 )
-SCRIPTS = ("app.js", "formal.js", "desk.js", "atlas.js", "scope.js", "explore.js", "pipeline.js")
+SCRIPTS = ("app.js", "formal.js", "desk.js", "atlas.js", "scope.js", "explore.js", "pipeline.js", "lab.js")
 
 WORKS = [
     ("W4412945617", "F5-TTS", "语音合成"),
@@ -49,14 +50,18 @@ def bundle(files):
     return "\n".join((HERE / name).read_text(encoding="utf-8") for name in files)
 
 
-def build(output, pages=False, review=None):
+def build(output, pages=False, review=None, comparison=None):
     data = read_bundle(HERE.parent / "data/shared")
     results = audit()
     results["exploration"] = selection_summary(results["rows"])
     if review:
         from evaluation.review_summary import summarize
         lock = read(OUT / "p2_semantics/blind_material_lock_27.json")
-        results["stats"]["review"] = summarize(review, lock, ROOT)
+        # Review HTML predates adjudication. Use its excerpt checks, never its provisional labels.
+        audit_checks = summarize(review, lock, ROOT)
+        results["stats"]["review"] = {k: audit_checks[k] for k in
+                                     ("total", "readable", "pages", "excerpts", "matched")}
+    attach_benchmark(results, comparison, pages)
     raw = enrich(results, output)
     if pages:
         add_pages(output, raw, results, data)
@@ -78,5 +83,6 @@ if __name__ == "__main__":
     cli.add_argument("--out", type=Path, default=HERE.parent / "outputs/CiteAtlas.html")
     cli.add_argument("--pages", action="store_true", help="Verify PDF slices and create local page images")
     cli.add_argument("--review", type=Path, help="Local review HTML. Embed aggregate checks only.")
+    cli.add_argument("--comparison", type=Path, help="Local scored directory. Include post-review details only in the demo.")
     args = cli.parse_args()
-    build(args.out, args.pages, args.review)
+    build(args.out, args.pages, args.review, args.comparison)

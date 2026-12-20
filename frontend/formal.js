@@ -91,6 +91,10 @@ function showFormal() {
     $('#main').innerHTML = labPage();
     return;
   }
+  if (location.hash === '#formal/ecosystem') {
+    $('#main').innerHTML = ecosystemPage();
+    return;
+  }
   $('#main').innerHTML = `${opening()}
  <section class="card library" id="formal-list" tabindex="-1" aria-label="施引论文筛选结果"><div class="bar"><h2>施引论文 <small id="f-count" aria-live="polite"></small></h2>
  <div class="tools"><label class="search">${icon('search', 17)}<input type="search" id="f-query" aria-label="搜索正式样本" name="papers" autocomplete="off" placeholder="搜索论文、作者或 E 编号…" value="${esc(state.query)}"></label>
@@ -218,18 +222,8 @@ function plan() {
  <p>记录来源为 selection.json 中的 sampling_plans。补查是一项规则决策，模型逐篇阅读的动作另见运行记录。</p>`,
   );
 }
-function labPage() {
-  const a = stats.arms,
-    review = stats.review;
-  const panels = {
-    search: '找回原文',
-    judgment: '评价归属',
-    loss: '撤证检查',
-    review: '人工审计',
-    ecosystem: '开源线索',
-  };
-  const selected = location.hash.split('/')[1];
-  const current = Object.hasOwn(panels, selected) ? selected : 'search';
+function moduleExperiment(current) {
+  const a = stats.arms;
   const metric = (number, label) => `<div><b>${number}</b><span>${label}</span></div>`;
   const lead = (title, insight) => `<h2>${title}</h2><p class="takeaway">${insight}</p>`;
   const main = {
@@ -289,44 +283,18 @@ function labPage() {
  <div class="links">${readLink(keysByCode.get('E082'), '查看 E082 原文', 'primary')}<a href="#agent/W4416037241">回看复核决定 ${icon('right', 16)}</a></div>
  <details><summary>两篇容易混淆的论文 · 定向回归</summary>${stats.targeted.map((r, i) => `<article><b>${i === 0 ? '设计启发与方法采用' : '综述作者与第三方系统'}</b>${r.claims.map((c) => `<p>${esc(c.statement_zh)}</p><small>${purpose[c.action]} · 第 ${esc(c.pages.join('、'))} 页 · ${esc(r.wid)}</small>`).join('')}</article>`).join('')}</details>`,
     loss: () => `${lead('逐条撤证后，系统撤回了所有失去依据的结论', '每次只撤回一条记录，再从原始快照开始下一次检查。系统输出与按证据依赖关系单独复算的结果一致。')}
- <div class="outcomes">${metric(stats.retractions, '逐条撤证检查') + metric(stats.claims, '关联同版本正文与书目的主张') + metric(verifiedCount, '本机已核验的 PDF 字符区间')}</div>
+ <div class="outcomes">${metric(stats.retractions, '逐条撤证检查') + metric(stats.claims, '关联同版本正文与书目的主张') + metric(verifiedCount ? verifiedCount + ' / ' + allKeys.filter(k => records[k].locator.kind === 'pdf_char_range').length : '未加载', '本机构建时复验的 PDF 字符区间')}</div>
  <h3>用 CapSpeech 比较两次撤证</h3><p>移除正文 E113，相关方法扩展判断失去依据。移除荣誉 E184，受影响的是学者署名归因和对应报告条目。</p>
  <div class="f-buttons">${btn('撤回正文 E113', 'simulate', '[E113]', 'primary')}${btn('撤回荣誉 E184', 'simulate', '[E184]', 'outline')}</div>
  <p>这个实验检验证据与结论的关联是否正确，不能证明模型读懂了每一句话。</p>`,
-    review:
-      () => `${lead(review ? review.matched + ' / ' + review.excerpts + ' 段摘录可回查到原页' : '锁定材料中有 ' + stats.blind_readable + ' 篇可读', '审计样本与正式调查分开统计。核验范围包括 PDF 版本、页码和摘录文字。')}
- <div class="outcomes">${metric(stats.blind_readable + ' / ' + stats.blind_total, '可读论文') + metric(((100 * stats.blind_readable) / stats.blind_total).toFixed(1) + '%', '材料覆盖率') + metric(stats.blind_total - stats.blind_readable, '覆盖损失')}</div>
- ${
-   review
-     ? `<h3>人工审计 · 原页核验</h3>
- <p>${review.readable} 份 PDF 的文件哈希与锁定清单一致。共检查 ${review.pages} 个原页，${review.matched} / ${review.excerpts} 段摘录可在对应页匹配。比对时统一大小写、空格、连字符和表格分隔符。</p>
- <p>${review.judgments} 组判断中有 ${review.pending} 组待仲裁，另有 ${review.unbound} 篇可读论文未能绑定目标引用。下表不含待仲裁项。</p>
- <details><summary>查看复核稿中的 ${Object.values(review.actions).reduce((n, v) => n + v, 0)} 组判断</summary>${table(
-   ['引用用途', '记录数'],
-   Object.entries(review.actions).map(([k, n]) => [flowLabels.claims[k], n]),
- )}</details>`
-     : ''
- }
- `,
-    ecosystem: () =>
-      `${lead('22 条链接中有 4 条值得跟进', '保留 2 个官方项目、2 条社区线索，排除 18 条上游依赖。仓库活动不能证明已有产业使用。')}${result.repos.map((r) => `<article>${link(r.url, esc(r.repo_id))}<small>${esc(r.category_zh)}　${esc(r.metrics_summary)}</small><p>${esc(r.rationale_zh)}</p></article>`).join('')}`,
   };
-  return (
-    scopeHead('实验评测', '分项结果 · 各实验样本单独统计') +
-    `<div class="trial-menu">${Object.entries(panels)
-      .map(
-        ([id, name]) =>
-          `<a href="#lab/${id}" ${current === id ? 'aria-current="page"' : ''}>${name}</a>`,
-      )
-      .join('')}</div>
- <section class="card research-panel trial">${main[current]()}</section>`
-  );
+  return main[current]();
 }
 
 function exportFormal() {
   const list = papersMatching();
   modal(
-    '导出正式数据',
+    tab === 'lab' ? '导出评测数据' : '导出正式数据',
     tab === 'lab'
       ? btn('评测汇总 JSON', 'fdownload', 'metrics', 'primary')
       : `<p>当前筛选共有 ${list.length} 篇。导出包含匹配论文的全部主张。</p>${list.length ? `<div class="f-buttons">${btn('论文与证据 JSON', 'fdownload', 'json', 'primary')}${btn('论文汇总 CSV', 'fdownload', 'csv', 'outline')}</div>` : '请调整筛选条件。'}`,

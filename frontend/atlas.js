@@ -570,6 +570,7 @@ function opening() {
  <div class="spread"><section class="card" id="flow" tabindex="-1">${flowChart()}</section><section class="card" id="case" aria-live="polite">${feature()}</section></div>
  <div class="underchart"><a class="people-link" href="#pool">抽样与候选池 · ${discovery.pool.length} 篇 ${icon('right', 15)}</a>
  <a class="people-link" href="#pool/preview">补充原文 · ${withSnippets.length} 篇 ${icon('right', 15)}</a>
+ <a class="people-link" href="#formal/ecosystem">开源生态 · ${result.repos.length} 条线索 ${icon('right', 15)}</a>
  <button data-gaps>未获全文 ${studies.length - bound} 篇 ${icon('right', 15)}</button></div>`;
 }
 function paperLine(r) {

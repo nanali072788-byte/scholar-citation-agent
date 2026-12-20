@@ -454,6 +454,7 @@ function render() {
 }
 function route() {
   if (detail.open) detail.close();
+  if (location.hash === '#lab/ecosystem') history.replaceState(null, '', '#formal/ecosystem');
   const [to, focus, drill] = location.hash.slice(1).split('/');
   tab = Object.hasOwn(tabs, to) ? to : 'formal';
   if (to === 'pool')
@@ -494,7 +495,7 @@ function showSources() {
  <div class="links"><a href="#overview">候选图谱</a><a href="#library">候选文库</a><a href="#audit">书目核查</a></div>
  <h4>怎样读候选图谱？</h4><p>中心是作者，三个彩色大节点是代表作。外围每个节点代表一篇候选施引论文，论文引用对应的代表作。空间距离仅用于排版。点击彩色大节点查看代表作，点击小节点查看原文。</p>
  <h4>怎样统计？</h4><p>实心表示已按书目信息定位到正文，空心表示未定位。节点大小表示保留的引用片段数。一篇论文可有多个片段。时间轴按施引论文发表年份统计。</p>
- <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用这份样本。调研结果和实验评测另取 12 月 19 日正式快照及实验记录，45 篇与 75 篇不得合并统计。外部论文链接需要网络，在线版本的页码可能变化。</p>
+ <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用这份样本。正式调研使用 12 月 19 日快照中的 45 篇。系统对照另有 27 篇锁定材料，模块实验各自计数。不同样本不得合并统计。外部论文链接需要网络，在线版本的页码可能变化。</p>
  ${link(scholar.profile, '上海交通大学教师主页')}`,
   );
 }

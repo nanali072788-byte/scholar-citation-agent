@@ -96,6 +96,27 @@ class DashboardTest(unittest.TestCase):
                     positive.add(row["wid"])
         self.assertEqual((len(names), len(papers), len(positive)), (6, 7, 1))
 
+    def test_scored_sample_is_separate_and_reconciles(self):
+        score = self.dashboard["stats"]["benchmark"]
+        papers = self.dashboard["labPapers"]
+        self.assertEqual([p["index"] for p in papers], list(range(1, 28)))
+        self.assertEqual(sum(p["status"] == "ok" for p in papers), 19)
+        self.assertEqual(sum(score["actions"].values()), 37)
+        self.assertEqual(score["actions"]["background"], 20)
+        self.assertTrue(all(set(p) == {"index", "title", "work", "status"} for p in papers))
+        self.assertEqual(set(score["groups"]), {"D", "E1", "E2"})
+        for group in score["groups"].values():
+            counts = group["counts"]
+            self.assertEqual(len(counts), len(papers))
+            self.assertEqual([v is not None for v in counts], [p["status"] == "ok" for p in papers])
+            gold, pred, hits, grounded = map(sum, zip(*(x for x in counts if x)))
+            self.assertEqual((gold, hits, grounded), (37, group["action"]["tp"], group["evidence"]["tp"]))
+            self.assertEqual(pred, hits + group["action"]["fp"])
+            self.assertEqual(pred, grounded + group["evidence"]["fp"])
+            self.assertLessEqual(group["strict"]["tp"], grounded)
+            self.assertEqual(counts[7][0], 0)
+            self.assertEqual(counts[19][0], 1)
+
     def test_recovery_breakdown(self):
         stats = self.dashboard["stats"]
         self.assertEqual(len(stats["recovery"]), 4)

@@ -81,7 +81,7 @@ function pagePreview(v, loading = 'lazy') {
   const overlay = v.rects
     .map(([x, y, w, h]) => `<i style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></i>`)
     .join('');
-  return `<div class="pair paper-tools"><b>PDF 第 ${v.page} 页</b>${localLink(v.pdf + '#page=' + v.page, '本机 PDF')}<button class="quiet" data-magnify aria-pressed="false">${icon('plus', 15)}放大</button></div>
+  return `<div class="pair paper-tools"><b>PDF 第 ${v.page} 页</b>${v.pdf ? localLink(v.pdf + '#page=' + v.page, '本机 PDF') : ''}<button class="quiet" data-magnify aria-pressed="false">${icon('plus', 15)}放大</button></div>
  <div class="page-window"><div class="sheet"><img src="${esc(v.image)}" loading="${loading}" alt="引用原页 · 第 ${v.page} 页">${overlay}</div></div>
 `;
 }

@@ -1,0 +1,511 @@
+{
+  "lock": "abf5a1266a40afad8a52871752e89537ed6dacb59bb05d42f575bb395f568a06",
+  "gold": "254d953d995ffa4c71b45d9047dc570ca0b6dd03bb32e319460bf8339af6809b",
+  "actions": {
+    "compare": 12,
+    "background": 20,
+    "reuse_resource": 1,
+    "adopt": 1,
+    "mention": 2,
+    "extend": 1
+  },
+  "groups": {
+    "D": {
+      "study": "sjtu_locked_d_20261220",
+      "frozen": "2ce1847fe0c58929fe165d97555e68f0afecccdfced098899993a64d73432a61",
+      "counts": [
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          2,
+          2,
+          2
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          4,
+          2,
+          2,
+          2
+        ],
+        [
+          2,
+          2,
+          2,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          3,
+          3,
+          3
+        ],
+        null,
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        null,
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          1
+        ],
+        null,
+        null,
+        null,
+        [
+          2,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          3,
+          3,
+          2
+        ],
+        [
+          5,
+          7,
+          5,
+          5
+        ],
+        null,
+        null,
+        null
+      ],
+      "action": {
+        "tp": 27,
+        "fp": 3,
+        "fn": 10,
+        "precision": 0.9,
+        "recall": 0.7297,
+        "f1": 0.806
+      },
+      "evidence": {
+        "tp": 25,
+        "fp": 5,
+        "fn": 12,
+        "precision": 0.8333,
+        "recall": 0.6757,
+        "f1": 0.7463
+      },
+      "strict": {
+        "tp": 25,
+        "fp": 5,
+        "fn": 12,
+        "precision": 0.8333,
+        "recall": 0.6757,
+        "f1": 0.7463
+      },
+      "by_action": {
+        "adopt": 1.0,
+        "extend": 1.0,
+        "reuse_resource": 1.0,
+        "compare": 0.8571,
+        "background": 0.7895,
+        "mention": "not_applicable"
+      },
+      "located": 30,
+      "calls": 68,
+      "tokens": 1350500,
+      "missed": 1
+    },
+    "E1": {
+      "study": "sjtu_locked_e1_20261220",
+      "frozen": "24e876ac77ca537395974f9f18db036d94ecbf9c7d95f98b33f41df99d10eb13",
+      "counts": [
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          4,
+          1,
+          1,
+          0
+        ],
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          0
+        ],
+        null,
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        null,
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          0,
+          0
+        ],
+        null,
+        null,
+        null,
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          6,
+          1,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          0,
+          0
+        ],
+        null,
+        null,
+        null
+      ],
+      "action": {
+        "tp": 7,
+        "fp": 12,
+        "fn": 30,
+        "precision": 0.3684,
+        "recall": 0.1892,
+        "f1": 0.25
+      },
+      "evidence": {
+        "tp": 0,
+        "fp": 19,
+        "fn": 37,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "strict": {
+        "tp": 0,
+        "fp": 19,
+        "fn": 37,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "by_action": {
+        "adopt": 0.4,
+        "extend": 0.0,
+        "reuse_resource": 0.6667,
+        "compare": 0.4348,
+        "background": 0.0,
+        "mention": "not_applicable"
+      },
+      "located": 19,
+      "calls": 19,
+      "tokens": 15895,
+      "missed": 0
+    },
+    "E2": {
+      "study": "sjtu_locked_e2_20261220",
+      "frozen": "91d09d1b633ec0e960b1173d0318d0f2baf000000e77e4dd923b1539c4005a60",
+      "counts": [
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          2,
+          2,
+          2,
+          2
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          4,
+          3,
+          3,
+          2
+        ],
+        [
+          2,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          3,
+          1,
+          1,
+          1
+        ],
+        null,
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0
+        ],
+        null,
+        [
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          3,
+          0,
+          0,
+          0
+        ],
+        null,
+        null,
+        null,
+        [
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          1,
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          4,
+          2,
+          1
+        ],
+        [
+          5,
+          4,
+          1,
+          0
+        ],
+        null,
+        null,
+        null
+      ],
+      "action": {
+        "tp": 15,
+        "fp": 9,
+        "fn": 22,
+        "precision": 0.625,
+        "recall": 0.4054,
+        "f1": 0.4918
+      },
+      "evidence": {
+        "tp": 12,
+        "fp": 12,
+        "fn": 25,
+        "precision": 0.5,
+        "recall": 0.3243,
+        "f1": 0.3934
+      },
+      "strict": {
+        "tp": 11,
+        "fp": 13,
+        "fn": 26,
+        "precision": 0.4583,
+        "recall": 0.2973,
+        "f1": 0.3606
+      },
+      "by_action": {
+        "adopt": "not_applicable",
+        "extend": "not_applicable",
+        "reuse_resource": 0.6667,
+        "compare": 0.6923,
+        "background": 0.3846,
+        "mention": 0.0
+      },
+      "located": 23,
+      "calls": 19,
+      "tokens": 26153,
+      "missed": 4
+    }
+  },
+  "details_hash": "22383a8eaabd5ffc48066ab02715147d9e0f0b54719a13c19c6a649409b9b01a",
+  "model_name": "deepseek-chat",
+  "temperature": 0.0,
+  "git_commit": "e6630b2",
+  "prompt_bundle_sha256": "82a1d3f677be6e54e599a2e639fd98dc27f7e68c24a1ad46bac7ad69863aa5c8"
+}
