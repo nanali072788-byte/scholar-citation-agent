@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 from evaluation.analyze import SNAP, OUT, read, integrity
 from frontend.cache_sources import index
 from frontend import studio
+from frontend.reader import SHOWCASE_REPORTS
 
 HOME = OUT / "CiteAtlas.html"
 ASSETS = {"/studio": "studio.html", "/studio.css": "studio.css", "/studio.js": "studio.js"}
@@ -230,7 +231,7 @@ def main():
     STATE["live"] = args.allow_live and live_ready()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.papers = {e["citing_work_id"] for e in read(SNAP / "evidence.json")["edges"]}
-    files = [HOME, *[SNAP / name for name in ("report.html", "report.pdf", "input.json", "evidence.json", "selection.json",
+    files = [HOME, *SHOWCASE_REPORTS.values(), *[SNAP / name for name in ("report.html", "report.pdf", "input.json", "evidence.json", "selection.json",
              "coverage.json", "events.json", "manifest.json", "evidence_table.csv",
              "impact.json", "exploration.json", "acquisition.json", "ecosystem.json") if (SNAP / name).is_file()],
              *(OUT / "CiteAtlas-pages").glob("*.jpg")]

@@ -649,7 +649,7 @@ def write_handoff_stats(snapshot_dir: Path | str, out_path: Path | str) -> str:
 
     g = coverage.get("global_summary") or {}
     lines = [
-        f"# 交接统计 · {manifest.get('study_id')} / {manifest.get('snapshot_id')}",
+        f"# 运行统计 · {manifest.get('study_id')} / {manifest.get('snapshot_id')}",
         "",
         "由 `python -m agent handoff-stats` 从冻结快照生成；每个数字后的「来源」是快照内的文件与字段。"
         "只读 `manifest.json`、`coverage.json`、`exploration.json`，不改动快照。",

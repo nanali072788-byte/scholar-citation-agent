@@ -271,7 +271,7 @@ class AcademicV5Tests(unittest.TestCase):
         self.assertTrue(any(s.scope_kind != "positive_impact" for s in norm.works[0].subsections))
 
     def test_cache_validation_rejects_tampering_and_missing_tier12(self) -> None:
-        source = ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        source = ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
         view, _ = load_report_view_from_snapshot(source)
         ctx = _report_context(view, include_reader_links=True)
         dossier = build_dossier(ctx, view)
@@ -335,7 +335,7 @@ class AcademicV5Tests(unittest.TestCase):
             validate_v5_cache(bad_sum, dossier)
 
     def test_offline_fallback_protection_and_standalone_html(self) -> None:
-        source = ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        source = ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
         with self.assertRaises(SnapshotValidationError):
             rerender_snapshot_report(source, academic={}, export_pdf=False)
 
@@ -443,7 +443,7 @@ class AcademicV5Tests(unittest.TestCase):
         self.assertEqual(sorted(all_anchors), ["E010", "E020", "E030"])
 
     def test_v51_core_appendix_anchors_and_zero_body_pdf_links(self) -> None:
-        source = ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        source = ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
         view, _ = load_report_view_from_snapshot(source)
         ctx = _report_context(view, include_reader_links=True)
         paper = compose(ctx, view, {})

@@ -11,9 +11,9 @@ python3 frontend/serve.py
 
 打开 [调研总览](http://127.0.0.1:8765/) 或直接双击 `outputs/CiteAtlas.html`。服务只监听本机，按 Ctrl+C 退出。拉取更新后重新构建 HTML，再刷新浏览器。原先使用了 `--pages`、`--review` 或 `--comparison` 时，重建也要保留相应参数。新增原页图片后，重启服务以更新允许访问的文件列表。基础版可查看原文摘录、引用关系和调查过程。外部论文链接需要网络。
 
-首页三组线分别对应三篇代表作。每条线代表一篇抽样论文，实心端点表示已核实引用，空心端点表示未核实。点击代表作名称打开原文，点击“探索引用”进入图表。页面跟随系统的减少动态效果设置。
+从首页进入俞凯完整案例演示后，三组线分别对应三篇代表作。每条线代表一篇抽样论文，实心端点表示已核实引用，空心端点表示未核实。点击代表作名称打开原文，点击“探索引用”进入图表。页面跟随系统的减少动态效果设置。
 
-“阅读报告”和“导出报告”直接使用 [V3.2 冻结快照](../outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/) 中的正式交付物。构建程序校验快照中的全部核心文件与侧车文件（含 `impact.json`、`exploration.json`、`acquisition.json`、`ecosystem.json`、`report.html`、`report.pdf`），保留原文件。顶部“更多工具”里的“导出数据”按所在页面及筛选条件导出。
+俞凯案例的阅读和导出使用 [V5 HTML](../outputs/v5-final/report.html) 和 [V5 PDF](../outputs/v5-final/report.pdf)。证据和过程记录仍来自 [V3.2 冻结快照](../outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/)。构建程序校验快照中的全部核心文件与侧车文件（含 `impact.json`、`exploration.json`、`acquisition.json`、`ecosystem.json`、`report.html`、`report.pdf`），保留原文件。顶部“更多工具”里的“导出数据”按所在页面及筛选条件导出。
 
 ## 演示与核验
 
@@ -30,7 +30,7 @@ python3 frontend/serve.py
 
 [抽样与候选池](http://127.0.0.1:8765/outputs/CiteAtlas.html#pool) 展示 271 篇候选中的 45 篇正式样本（含 36 初选 + 9 补查，文献类型分布 `research=41 / survey=3 / monograph=1`）和 226 篇未抽取论文。后者有 [41 篇补充材料](http://127.0.0.1:8765/outputs/CiteAtlas.html#pool/preview) 可查 91 段原文，均不计入正式结论。
 
-顶部“更多工具”里的“数据来源与口径”可打开候选图谱、文库和书目核查。它们读取 [共享样本](../data/shared/) 中的 75 篇论文，64 篇定位到 149 处正文，另排除 53 处标记。该样本与正式调查分开统计。详见 [数据核查说明](../docs/audit.md)。
+顶部“更多工具”里的“数据来源与口径”可打开候选图谱、文库和书目核查。它们读取 [共享样本](../data/shared/) 中的 75 篇论文，64 篇定位到 149 处正文，另排除 53 处标记。该样本与正式调查分开统计。详见 [数据核查脚本](../backend/audit.py)。
 
 ## 三组评测与本地演示
 

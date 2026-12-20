@@ -23,10 +23,10 @@
 
 CiteAtlas 沿着代表作的后续施引文献获取公开全文，在精读正文并核对参考文献条目后，将每条判断绑定到锁定 PDF 版本的具体页码与字符位置，再交由独立复核模型和确定性逻辑规则完成裁决。读者可以从调研报告或交互看板中的任意一条结论，直接追溯到原文句子、书目条目与学者名录来源。
 
-- **正向采用与撤证联动**：在 [上海交大俞凯调研报告](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.pdf) 中，施引论文 *CapSpeech* 第 7 页（`E113`）明确采用并扩展了 `F5-TTS` 架构，参考文献条目 `E231` 核验了引文指向，首页署名 `E132` 与官方名录 `E187` 分别支持知名学者身份归因。在看板或离线脚本中单独撤除其中任意一条证据，对应的主张或署名归因都会确定性回退。
+- **正向采用与撤证联动**：在 [上海交大俞凯调研报告](outputs/v5-final/report.pdf) 中，施引论文 *CapSpeech* 第 7 页（`E113`）明确采用并扩展了 `F5-TTS` 架构，参考文献条目 `E231` 核验了引文指向，首页署名 `E132` 与官方名录 `E187` 分别支持知名学者身份归因。在看板或离线脚本中单独撤除其中任意一条证据，对应的主张或署名归因都会确定性回退。
 - **独立复核抑制误判**：施引论文 *S2SQL* 第 4 页（`E020`）提及 `LGESQL + ELECTRA` 在隐藏测试集上的既往最优成绩。经隐藏初判结果的异构复核模型核查后，系统将其判定为既往榜单性能陈述而非独立正面评价，最终仅归入中性基线对比，避免虚增正向结论。
 
-完整数据见冻结快照中的 [证据索引表](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence_table.csv) 与 [静态 HTML 报告](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.html)。
+完整数据见 [证据索引表](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence_table.csv) 与 [V5 HTML 报告](outputs/v5-final/report.html)。
 
 ---
 
@@ -34,7 +34,7 @@ CiteAtlas 沿着代表作的后续施引文献获取公开全文，在精读正�
 
 - **多源采集与书目消歧**：联合 OpenAlex、Semantic Scholar、DBLP 与公开预印本/会议库获取代表作及施引文献，通过同姓年份竞争检测与参考文献条目绑定排除误配引文；无法取得公开全文的样本保留在统计分母中，不静默丢弃或私下替换。
 - **全文精读与原文坐标回钉**：智能体按需调用全文检索、翻页阅读与视觉区域查看工具阅读 PDF，所有引文摘录回钉至锁定文件的精确字符区间 `[s, e)` 并写入 SHA-256 校验清单，支持断网逐字节复验。
-- **异构盲审复核与无模型裁决**：由探索模型（`aispeech-qwen3.8-27b`）与异构独立复核模型（`deepseek-chat`）分离初读与复核职责，复核阶段隐藏初判结论；最终发布交由合取范式（DNF）逻辑规则与跨主张一致性门禁执行，不依赖模型临场打分。
+- **异构盲审复核与无模型裁决**：由探索模型（`aispeech-qwen3.8-27b`）与异构独立复核模型（`deepseek-chat`）分离初读与复核职责，复核阶段隐藏初判结论；最终发布交由析取范式（DNF）逻辑规则与跨主张一致性门禁执行，不依赖模型临场打分。
 - **学者荣誉核源与开源生态过滤**：仅依据同期或更早的官方名录（如 ACL / ISCA / IEEE Fellow 公开名单）与论文首页署名完成身份归因，且明确区分“作者署名”与“个人背书”；从正文中提取的代码仓库经实时元数据核验，自动区分官方成果、社区衍生与通用框架上游依赖。
 - **离线单文件看板与本机工作台**：内置 CiteAtlas 交互审计看板，仅需 Python 标准库即可离线构建并查看，支持原地模拟撤证、敏感度口径切换、本机 PDF 原页高亮以及历史快照对比与新建调研。
 
@@ -53,11 +53,11 @@ CiteAtlas 沿着代表作的后续施引文献获取公开全文，在精读正�
 
 | 目录 | 解决的问题 | 关键入口与文档 |
 | --- | --- | --- |
-| [backend/](backend/) | 如何查询学者候选作品、采集施引元数据，并在存在同名同年份干扰时完成正文引文与参考文献消歧？ | `backend.discover` / `backend.collect` / `backend.audit` · [数据核查记录](docs/audit.md) |
+| [backend/](backend/) | 如何查询学者候选作品、采集施引元数据，并在存在同名同年份干扰时完成正文引文与参考文献消歧？ | `backend.discover` / `backend.collect` / `backend.audit` · [数据核查脚本](backend/audit.py) |
 | [agent/](agent/) | 如何在预算与盲测隔离约束下获取公开全文、自主精读、执行异构盲审复核与确定性发布，并导出可离线审计的快照？ | `python -m agent` · [调研智能体文档](agent/README.md) |
 | [evaluation/](evaluation/) | 如何在无密钥环境下复算覆盖率、分层敏感度与单证据撤回依赖，并保证样本口径不混淆？ | `evaluation/analyze.py` · [离线评测文档](evaluation/README.md) |
 | [frontend/](frontend/) | 如何把冻结快照与对照评测组装为单文件交互看板，支持原地撤证推演、本机 PDF 原页高亮与多轮结果对比？ | `frontend/build.py` / `frontend/serve.py` · [CiteAtlas 看板文档](frontend/README.md) |
-| [config/](config/) · [data/shared/](data/shared/) · `outputs/` | 存放目标学者配置、共享样本数据以及按时间戳冻结的调研快照、报告成品与离线实验记录。 | [共享数据说明](docs/shared.md) · [数据接口说明](docs/api.md) |
+| [config/](config/) · [data/shared/](data/shared/) · `outputs/` | 存放目标学者配置、共享样本数据以及按时间戳冻结的调研快照、报告成品与离线实验记录。 | [输出说明](outputs/README.md) · [数据接口](backend/main.py) |
 
 ---
 
@@ -83,7 +83,7 @@ CiteAtlas 沿着代表作的后续施引文献获取公开全文，在精读正�
 
 ### 2. 27 篇锁定盲测集三组对照评测
 
-为检验多轮精读与原文回钉机制的实际收益，我们在独立锁定、与正式 45 篇完全零重叠的 **27 篇盲测样本**（19 篇公开全文可读，经小组独立标注与裁决形成 **37 条共识主张**）上进行了三组对照实验，使用同一核验模型（`deepseek-chat`，`temperature = 0.0`），冻结聚合指标保存在 [frontend/assets/benchmark.json](frontend/assets/benchmark.json)：
+为检验多轮精读与原文回钉机制的实际收益，我们在独立锁定、与正式 45 篇完全零重叠的 **27 篇盲测样本**（19 篇公开全文可读，经人工核对形成 **37 条共识主张**）上进行了三组对照实验，使用同一核验模型（`deepseek-chat`，`temperature = 0.0`），冻结聚合指标保存在 [frontend/assets/benchmark.json](frontend/assets/benchmark.json)：
 
 | 对照系统 | 用途 Precision | 用途 Recall | 用途 F1 | 证据对齐 F1 | 原页回放复验 F1 | 正文可定位 | 模型调用数 | Token 消耗 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -105,7 +105,7 @@ CiteAtlas 沿着代表作的后续施引文献获取公开全文，在精读正�
 
 无需安装第三方依赖，也无需配置模型密钥或联网：
 
-- **直接阅读学术报告**：打开仓库内置的 [PDF 调研报告](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.pdf) 或 [静态 HTML 报告](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.html)。
+- **直接阅读学术报告**：打开仓库内置的 [PDF 调研报告](outputs/v5-final/report.pdf) 或 [静态 HTML 报告](outputs/v5-final/report.html)。
 - **启动 CiteAtlas 交互看板**：在仓库根目录使用 Python 3.9+ 标准库运行以下两条命令：
 
 ```bash
@@ -122,7 +122,7 @@ Windows PowerShell 将 `python3` 替换为 `python` 即可。启动后浏览器�
 
 ### 2. 本机 PDF 原页高亮与调研工作台
 
-如需在看板中直接查看 **293 处本机 PDF 原页高亮**，或通过 `/studio` 页面对比多次历史调研与发起新任务，请准备 Python 3.12 环境并安装项目依赖：
+如需在看板中直接查看 **本机 PDF 原页高亮**，或通过 `/studio` 页面对比多次历史调研与发起新任务，请准备 Python 3.12 环境并安装项目依赖：
 
 ```bash
 # macOS / Linux（Windows 请将 .venv/bin/python 替换为 .\.venv\Scripts\python.exe）
@@ -163,9 +163,9 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent render-report \
   --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z \
   --out-html outputs/preview/report.html
 
-# 全仓 190 项离线单元测试（evaluation 8 + frontend 23 + agent 125 + backend 34）
-python3 -m unittest evaluation.test_analyze -v
-python3 -m unittest discover -s frontend -v
+# 全仓 195 项离线单元测试（evaluation 11 + frontend 23 + agent 127 + backend 34）
+.venv/bin/python -m unittest discover -s evaluation -v
+.venv/bin/python -m unittest discover -s frontend -v
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -v
 .venv/bin/python -m unittest discover -s tests -v
 ```
@@ -181,7 +181,7 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -
 | 交付文件 | 内容说明 |
 | --- | --- |
 | [report.pdf](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.pdf) · [report.html](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.html) | 俞凯教授跨方向学术影响调研正式报告（同源 A4 PDF 与离线 HTML） |
-| [精简学术版 PDF](outputs/v5-final/report.pdf) · [HTML](outputs/v5-final/report.html) · [统计核验](outputs/handoff/handoff_stats_sjtu_yukai_v32_showcase_snap_20261220T064442Z.md) | 基于同一冻结快照排版的学术报告与逐项来源统计汇总 |
+| [V5 学术版 PDF](outputs/v5-final/report.pdf) · [HTML](outputs/v5-final/report.html) · [统计核验](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/coverage.json) | 基于同一冻结快照排版的学术报告与逐项来源统计汇总 |
 | [evidence_table.csv](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence_table.csv) · [evidence.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence.json) | 56 条已发布主张、16 条署名归因与 233 条原子证据明细 |
 | [impact.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/impact.json) · [coverage.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/coverage.json) | 四档敏感度去重统计、漏斗覆盖率、文献类型与失败原因汇总 |
 | [exploration.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/exploration.json) · [ecosystem.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/ecosystem.json) · [acquisition.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/acquisition.json) | 独立候补探索隔离结果、开源仓库归属分类与逐篇全文获取日志 |
@@ -190,10 +190,10 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -
 ### 模块与专题文档
 
 - **子模块文档**：[调研智能体使用与复现](agent/README.md) · [离线评测与扩样配置](evaluation/README.md) · [CiteAtlas 看板与工作台](frontend/README.md)
-- **专题记录**：[书目消歧与数据核查](docs/audit.md) · [共享数据与调用方式](docs/shared.md) · [数据接口规范](docs/api.md) · [协作与开发约定](docs/team.md) · [早期报告与案例说明](docs/report-handoff.md)
+- **专题记录**：[书目消歧与数据核查](backend/audit.py) · [共享数据](data/shared/) · [数据接口](backend/main.py) · [报告与证据索引](outputs/README.md)
 
 <details>
-<summary>数据采集服务、最小开发样例与历史冻结快照入口（点击展开）</summary>
+<summary>数据采集服务、最小开发样例与冻结快照入口（点击展开）</summary>
 
 #### 1. 独立数据采集命令与本机查询接口
 
@@ -218,9 +218,9 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -
 - 共享候选数据：[50 条候选作品](data/shared/candidates.json) · [三篇代表作与两组开发样例](data/shared/)
 - 最小零依赖样例：[20 条候选作品](examples/candidates.json) · [单条可回查引用样例](examples/input.json) · [早期离线演示](examples/reference/)（`python -m examples.reference.demo`）
 
-#### 3. 历史冻结快照（仅作过程追溯）
+#### 3. 冻结快照（仅作过程追溯）
 
-- 早期基线快照：[outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/](outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/)（45 篇抽样 / 36 篇可读 / 52 条主张 / 234 条证据）
+- [V3.2 原始运行快照](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/)（45 篇抽样 / 36 篇可读 / 56 条主张 / 233 条证据）
 
 </details>
 

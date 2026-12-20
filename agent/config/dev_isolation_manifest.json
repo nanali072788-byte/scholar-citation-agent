@@ -19,7 +19,7 @@
         "arXiv:1809.08267v3",
         "10.1561/1500000074"
       ],
-      "reason": "StateNet B/C contract fixture & live regression sample; all versions (v1..v3 & FnTIR journal) excluded from blind evaluation."
+      "reason": "StateNet contract fixture & live regression sample; all versions (v1..v3 & FnTIR journal) excluded from blind evaluation."
     },
     {
       "isolation_id": "DEV_CASE_CAPSPEECH",

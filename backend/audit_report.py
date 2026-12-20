@@ -87,7 +87,7 @@ tr[data-state=待核] mark{background:#ffebb1}a{text-underline-offset:4px}tr:hov
 </style><header><span>上海交通大学 · 俞凯 / 正文引用核查</span>
 <h1>9 处 Chen et al.，哪两处指向 F5-TTS？</h1>
 <p>Qwen2.5-Omni 的参考文献第 15 页将目标工作列为 2024c。第 7 页的两个后缀分别指向其他工作，第 9 页的五处引用对应 MinMo。第 13 页的两处表格标记与目标条目吻合。引用用途和评价仍需结合全文判断。</p></header>
-<nav><select id="scope" aria-label="筛选范围"><option value="case">答辩案例 · Qwen2.5-Omni</option>
+<nav><select id="scope" aria-label="筛选范围"><option value="case">核查案例 · Qwen2.5-Omni</option>
 <option value="all">所有标记</option>@OPTIONS@</select>
 <input id="query" aria-label="搜索" placeholder="搜索论文、标记或片段"><strong id="count"></strong></nav>
 <table><thead><tr><th>处理依据</th><th>施引论文</th><th>正文附近的原文</th><th>原文</th><th>文献表</th></tr></thead>

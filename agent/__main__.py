@@ -46,7 +46,7 @@ from .sources import (
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m agent",
-        description="学术引用核查智能体（B 层）",
+        description="学术引用核查智能体",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

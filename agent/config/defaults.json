@@ -55,7 +55,7 @@
     "dev_contact_identifiers": []
   },
   "acquisition": {
-    "_comment": "B 层获取上限与同主机限速。max_pdf_mib：V3.1 实测最大开放 PDF 为 38,514,535 B（36.7 MiB），原 25 MiB 上限将其拒之门外；host_min_interval_seconds：同主机两次请求的最小间隔（秒），未列出的主机用 default_host_min_interval_seconds；retry_after_max_wait_seconds：429/503 时愿意按 Retry-After 等待并重试一次的上限，超过则不重试、只让同主机后续请求避让。",
+    "_comment": "全文获取上限与同主机限速。max_pdf_mib 为单个 PDF 的大小上限（MiB）；host_min_interval_seconds：同主机两次请求的最小间隔（秒），未列出的主机用 default_host_min_interval_seconds；retry_after_max_wait_seconds：429/503 时愿意按 Retry-After 等待并重试一次的上限，超过则不重试、只让同主机后续请求避让。",
     "max_pdf_mib": 48,
     "host_min_interval_seconds": {
       "api.semanticscholar.org": 1.1,

@@ -37,7 +37,7 @@ class ExtensibleModel(BaseModel):
 
 
 class BackendScholarSeedConfig(ExtensibleModel):
-    """Mirrors upstream `config/scholar.json` without mutating Layer A files."""
+    """Mirrors upstream `config/scholar.json` without mutating source files."""
 
     name: str = Field(min_length=1)
     english_name: str = Field(min_length=1)

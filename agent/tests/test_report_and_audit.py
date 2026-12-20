@@ -175,18 +175,18 @@ class TestReportAndAudit(unittest.TestCase):
             self.assertTrue(rep.coverage_matches_snapshot)
             self.assertEqual(rep.published_claim_ids, ["claim:1"])
 
-    def test_historical_f9_final_passes_offline_replay_and_audit_snapshot(self) -> None:
-        f9_snap = REPO_ROOT / "outputs" / "sjtu_yukai_20261216_f9_final" / "agent" / "snap_20261216T131851Z"
-        if not f9_snap.is_dir():
-            self.skipTest("f9_final historical snapshot not present")
-        rep = replay("sjtu_yukai_20261216_f9_final", "snap_20261216T131851Z", offline=True)
+    def test_showcase_offline_replay_and_missing_pdf_cache(self) -> None:
+        from agent.audit import PdfSliceVerificationError
+
+        study, snapshot = "sjtu_yukai_v32_showcase", "snap_20261220T064442Z"
+        rep = replay(study, snapshot, offline=True)
         self.assertTrue(rep.manifest_valid)
         self.assertTrue(rep.coverage_matches_snapshot)
-        self.assertEqual(len(rep.published_claim_ids), 35)
-
-        audit = verify_snapshot_pdf_slices("sjtu_yukai_20261216_f9_final", "snap_20261216T131851Z", strict=True, offline=True)
-        self.assertTrue(audit.ok)
-        self.assertEqual(audit.verified_pdf_evidences, audit.total_pdf_evidences)
+        self.assertTrue(rep.coverage_matches_current_metrics)
+        self.assertEqual(len(rep.published_claim_ids), 56)
+        with tempfile.TemporaryDirectory() as empty_cache:
+            with self.assertRaises(PdfSliceVerificationError):
+                verify_snapshot_pdf_slices(study, snapshot, cache_dir=Path(empty_cache), strict=True, offline=True)
 
     def test_source_digest_and_blind_isolation_manifest(self) -> None:
         sha, files = compute_agent_source_sha256()
@@ -450,7 +450,7 @@ class TestReportAndAudit(unittest.TestCase):
 
     def test_report_publication_failure_preserves_frozen_outputs(self) -> None:
         import shutil
-        source = REPO_ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        source = REPO_ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
         with tempfile.TemporaryDirectory() as tmp:
             snap = Path(tmp) / "copy"
             shutil.copytree(source, snap)
@@ -464,7 +464,7 @@ class TestReportAndAudit(unittest.TestCase):
 
     def test_report_links_gate_explanations_and_withdrawal(self) -> None:
         from agent.report import load_report_view_from_snapshot, render_report_view_html
-        source = REPO_ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        source = REPO_ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
         view, _ = load_report_view_from_snapshot(source)
         rendered = render_report_view_html(view)
         # The archived renderer is frozen. Check the current renderer for determinism
@@ -474,16 +474,16 @@ class TestReportAndAudit(unittest.TestCase):
         ids = re.findall(r' id="([^"]+)"', rendered)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertFalse(set(re.findall(r'href="#([^"]+)"', rendered)) - set(ids))
-        self.assertIn("inferior performance", rendered.split("evt:0133")[0])
+        self.assertRegex(rendered, r"the SOTA model LGESQL \+ ELECTRA[^\n]+#ev-E020[^\n]+evt:0155")
         self.assertNotIn("褒奖短语主语错位", rendered)
-        self.assertIn("evt:0138", rendered)
+        self.assertIn("基线对比 / 中性陈述", rendered.split("evt:0155", 1)[1][:250])
         self.assertIn("2506.02863v2#page=7", rendered)
-        self.assertIn("代表作使用外部基准", rendered)
+        self.assertIn("官方发布 / 下游衍生", rendered)
         self.assertIn("种子 20261215", rendered)
         self.assertRegex(rendered, r'summary-positive-clause">[^<]*<a href="#ev-E')
-        experiment = REPO_ROOT / "outputs/experiments/retraction_sjtu_yukai_20261219_final_complete_snap_20261219T025416Z.json"
+        experiment = REPO_ROOT / "outputs/experiments/retraction_sjtu_yukai_v32_showcase_snap_20261220T064442Z.json"
         rows = {r["removed_display_id"]: r for r in json.loads(experiment.read_text())["transitions"]}
-        for key in ("[E113]", "[E133]", "[E184]"):
+        for key in ("[E113]", "[E132]", "[E187]"):
             row = rows[key]
             flags = ["撤回" if row[f"withdrawn_{kind}_ids"] else "保留" for kind in ("claim", "attribution")]
             self.assertRegex(rendered, re.escape(key) + r"</a> [^<]+</td><td>" + "</td><td>".join(flags) + "</td>")
@@ -515,28 +515,18 @@ class TestReportAndAudit(unittest.TestCase):
             self.assertFalse(raw_git["human_labels_included"])
             self.assertEqual(len(raw_git["source_lock_manifest_sha256"]), 64)
 
-        # 2. Historical v1 snapshot replays with coverage_matches_snapshot=True and CLI exit code 0,
-        #    while --strict-current-metrics returns exit code 2 when v1 != v2!
-        v1_snap = REPO_ROOT / "outputs" / "sjtu_yukai_20261217_v31_final" / "agent" / "snap_20261217T081940Z"
-        if v1_snap.is_dir():
-            r_v1 = replay("sjtu_yukai_20261217_v31_final", "snap_20261217T081940Z", offline=True, verify_pdf_slices=False)
-            self.assertEqual(r_v1.snapshot_metrics_schema_version, METRICS_SCHEMA_V1)
-            self.assertEqual(r_v1.current_metrics_schema_version, CURRENT_METRICS_SCHEMA_VERSION)
-            self.assertTrue(r_v1.coverage_matches_snapshot)
-            self.assertFalse(r_v1.coverage_matches_current_metrics)
-            self.assertIn("independent_substantive_positive_citing_works", r_v1.coverage_diff_fields)
-
-            rc_ok = cli_main(["replay", "--study", "sjtu_yukai_20261217_v31_final", "--snapshot", "snap_20261217T081940Z", "--offline"])
-            self.assertEqual(rc_ok, 0)
-            rc_strict = cli_main([
-                "replay",
-                "--study", "sjtu_yukai_20261217_v31_final",
-                "--snapshot", "snap_20261217T081940Z",
-                "--offline",
-                "--strict-current-metrics",
-            ])
-            self.assertEqual(rc_strict, 2)
-
+        # Test strict CLI behavior even when only the current snapshot is distributed.
+        from agent.run import ReplayVerificationResult
+        previous = ReplayVerificationResult(
+            study_id="test_study", snapshot_id="test_snapshot",
+            snapshot_metrics_schema_version=METRICS_SCHEMA_V1,
+            current_metrics_schema_version=CURRENT_METRICS_SCHEMA_VERSION,
+            coverage_matches_snapshot=True, coverage_matches_current_metrics=False,
+        )
+        args = ["replay", "--study", previous.study_id, "--snapshot", previous.snapshot_id, "--offline"]
+        with patch("agent.__main__.replay", return_value=previous):
+            self.assertEqual(cli_main(args), 0)
+            self.assertEqual(cli_main([*args, "--strict-current-metrics"]), 2)
 
     def test_exploration_report_views_and_disclosure(self) -> None:
         """V3.2 report fixes: the disclosure count, the exploration summary, X evidence anchors, a repeated title."""
@@ -635,15 +625,13 @@ class TestReportAndAudit(unittest.TestCase):
             with self.assertRaises(SnapshotValidationError):
                 check_html_and_json_consistency(ev_bundle=bundle, coverage_obj=coverage, html_text=html_text, extra_anchors=extra)
 
-        # 5. The V3.1 snapshot, when present, renders whole with the fixes and stays self-consistent.
-        snap = REPO_ROOT / "outputs" / "study_20261219T172348Z" / "agent" / "snap_20261219T174420Z"
-        if not snap.is_dir():
-            self.skipTest("V3.1 snapshot not present")
+        # Check the published snapshot as well as the synthetic cases.
+        snap = REPO_ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
         report_view, _manifest = load_report_view_from_snapshot(snap)
         html = render_report_view_html(report_view)
         self.assertNotIn("Text-to-: A Graph-Guided", html)
-        self.assertIn("按被引量降序前 64 条前缀快照", html)
-        self.assertIn("审计前 64 篇候选文献", html)
+        self.assertIn("按被引量降序前 50 条前缀快照", html)
+        self.assertIn("审计前 50 篇候选文献", html)
         exploration = json.loads((snap / "exploration.json").read_text(encoding="utf-8"))
         anchors = exploration_anchors(exploration)
         self.assertTrue(anchors)
@@ -659,8 +647,8 @@ class TestReportAndAudit(unittest.TestCase):
         xview = build_exploration_view(exploration, report_view.evidences, action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH)
         summary = xview["summary"]
         self.assertIn(f"独立探索</td><td>{summary['works']}</td><td>{summary['readable']}</td><td>{summary['tier12']}</td><td>{summary['claims']}</td>", table)
-        # V3.1 explored 9 works, 3 of them with a tier-1/2 claim; those figures never enter the formal row above.
-        self.assertEqual((summary["works"], summary["readable"], summary["tier12"], summary["claims"]), (9, 9, 3, 14))
+        # Exploration figures must stay separate from the formal sample.
+        self.assertEqual((summary["works"], summary["readable"], summary["tier12"], summary["claims"]), (9, 9, 2, 9))
         self.assertLessEqual(summary["tier12"], len(summary["key_findings"]))
         self.assertEqual(formal["independent_citing_works_total"], 45)
 

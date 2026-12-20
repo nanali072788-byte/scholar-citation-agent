@@ -12,7 +12,8 @@ dist/
 
 # Local runs and paper cache (the published snapshot is already tracked)
 runs/
-outputs/
+/outputs/*
+!/outputs/README.md
 data/cache/
 *.pdf
 *.sqlite*

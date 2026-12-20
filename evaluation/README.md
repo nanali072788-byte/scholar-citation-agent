@@ -1,6 +1,6 @@
 # CiteAtlas 离线评测
 
-当前版本针对 V3.2 冻结展示运行 `sjtu_yukai_v32_showcase` 与快照 `snap_20261220T064442Z`（同时完整保留历史 V1 / V3.1 冻结快照不动）。
+当前版本针对 V3.2 冻结展示运行 `sjtu_yukai_v32_showcase` 与快照 `snap_20261220T064442Z`。
 
 ## 无密钥复算
 
@@ -35,7 +35,7 @@ snap=snap_20261220T064442Z
 .venv/bin/python -m agent run-retraction --study "$study" --snapshot "$snap" --exploration --out-file outputs/evaluation/exploration-retraction-local.json
 ```
 
-正式 HTML 与 PDF 使用 [B 层 v2](../docs/report-handoff.md)，随冻结快照提交。PDF 切片复核另需对应版本的论文缓存。材料齐全时执行以下命令。
+[V5 阅读版与 V3.2 原始报告](../outputs/README.md)使用同一批证据。PDF 切片复核另需对应版本的论文缓存。材料齐全时执行以下命令。
 
 ```sh
 .venv/bin/python -m agent replay --study "$study" --snapshot "$snap" --offline
@@ -44,7 +44,7 @@ snap=snap_20261220T064442Z
 
 ## 盲测隔离
 
-评测程序只使用锁定清单核对正式样本 ID 和可读数量，不加载预测或填写标注。盲测材料的可读状态来自清单，不代表本机已有 PDF。候选图谱与盲测有交集，标注前不要让评阅者浏览看板。只分发隔离工作台与对应 PDF，登记已接触情况，完成独立标注和裁决后再由评分者使用冻结预测。后续评分入口见 [B 的运行说明](../agent/README.md)。不要提交密钥、缓存、盲测预测或未定稿标注。
+评测程序只使用锁定清单核对正式样本 ID 和可读数量，不加载预测或填写标注。盲测材料的可读状态来自清单，不代表本机已有 PDF。候选图谱与盲测有交集，标注前不要让评阅者浏览看板。只分发隔离工作台与对应 PDF，登记已接触情况，完成独立标注和裁决后再由评分者使用冻结预测。后续评分入口见 [智能体运行说明](../agent/README.md)。不要提交密钥、缓存、盲测预测或未定稿标注。
 
 ## 扩样配置与原始快照分离
 

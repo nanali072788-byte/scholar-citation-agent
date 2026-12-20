@@ -1,8 +1,8 @@
-"""Study input loader and thin Layer A (`ScholarTools`) adapter (`agent/sources.py`).
+"""Study input loader and thin backend (`ScholarTools`) adapter (`agent/sources.py`).
 
 Responsibilities:
 1. Load & validate `a study configuration` (or custom scholar config) + `config/scholar.json`
-   into `StudyInputContract` without modifying Layer A files.
+   into `StudyInputContract` without modifying input files.
 2. Wrap `backend.tools.scholar.ScholarTools` cleanly while enforcing strict `(citing_id, target_id)`
    parameter order on `get_citation_contexts`.
 3. Map raw OpenAlex/shared paper rows to `Work` records using canonical DOI normalization.
@@ -604,7 +604,7 @@ def paper_dict_to_work(
 
 
 class ScholarMaterialAdapter:
-    """Thin adapter around upstream Layer A `ScholarTools` with strict parameter-order checks."""
+    """Thin adapter around upstream `ScholarTools` with strict parameter-order checks."""
 
     def __init__(
         self,

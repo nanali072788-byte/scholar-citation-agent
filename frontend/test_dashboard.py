@@ -171,7 +171,9 @@ class DashboardTest(unittest.TestCase):
     def test_report_delivery_and_original_links(self):
         from evaluation.analyze import SNAP
         files = self.dashboard["run"]["files"]
-        for name in ("report.pdf", "report.html", "impact.json", "exploration.json",
+        for name in ("report.pdf", "report.html"):
+            self.assertTrue(files[name].endswith(f"/v5-final/{name}"))
+        for name in ("impact.json", "exploration.json",
                      "acquisition.json", "ecosystem.json"):
             self.assertTrue(files[name].endswith(f"/{SNAP.name}/{name}"))
         records = self.dashboard["evidence"].values()

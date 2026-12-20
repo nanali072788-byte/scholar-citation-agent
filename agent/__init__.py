@@ -1,4 +1,4 @@
-"""Scholarly Citation Investigation Agent (Layer B) — Clean Native Tool-Calling Architecture."""
+"""Scholarly Citation Investigation Agent."""
 from __future__ import annotations
 
 from .audit import (

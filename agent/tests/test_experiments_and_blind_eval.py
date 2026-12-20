@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import pymupdf
 
@@ -34,14 +35,12 @@ from agent.parser import parse_pdf_document
 
 
 class TestExperimentsAndBlindEval(unittest.TestCase):
-    def test_deterministic_retraction_on_f9_final_snapshot(self) -> None:
-        f9_snap = REPO_ROOT / "outputs" / "sjtu_yukai_20261216_f9_final" / "agent" / "snap_20261216T131851Z"
-        if not f9_snap.is_dir():
-            self.skipTest("f9_final snapshot not present")
+    def test_deterministic_retraction_on_showcase_snapshot(self) -> None:
+        showcase = REPO_ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
         with tempfile.TemporaryDirectory() as tmp:
             out_file = Path(tmp) / "retraction.json"
             rep = run_deterministic_retraction_experiment(
-                f9_snap,
+                showcase,
                 evidence_ids_to_test=["[E001]", "[E010]"],
                 output_path=out_file,
             )
@@ -60,7 +59,17 @@ class TestExperimentsAndBlindEval(unittest.TestCase):
             )
 
         # Stratified paired case selection MUST span all 3 target directions rather than 3 edges from 1 target
-        cases = load_paired_cases_from_snapshot(f9_snap, max_cases=3)
+        # Exercise stratification without requiring the private paper cache.
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(load_paired_cases_from_snapshot(showcase, cache_dir=tmp), [])
+            pdf = Path(tmp) / "sample.pdf"
+            with pymupdf.open() as doc:
+                doc.new_page().insert_text((72, 72), "Synthetic document for sampling tests.")
+                doc.save(pdf)
+            evidence = json.loads((showcase / "evidence.json").read_bytes())["evidence"]
+            index = {e["content_sha256"]: pdf for e in evidence if e.get("content_sha256")}
+            with patch("agent.experiments.index_pdf_cache_by_sha256", return_value=index):
+                cases = load_paired_cases_from_snapshot(showcase, max_cases=3, cache_dir=tmp)
         self.assertEqual(len(cases), 3)
         self.assertEqual(len({c.edge.target_work_id for c in cases}), 3)
 

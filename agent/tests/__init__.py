@@ -1,4 +1,4 @@
-"""Offline deterministic test package for Layer B (`agent/tests`).
+"""Offline deterministic test package for the agent (`agent/tests`).
 
 Importing `agent.tests` activates the offline zero-network socket guard so offline tests
 never access the network even when `.env` is configured in the repository root.

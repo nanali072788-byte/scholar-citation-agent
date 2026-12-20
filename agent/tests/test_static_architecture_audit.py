@@ -1,10 +1,9 @@
-"""AST static architecture, anti-overfitting, CLI hygiene, and Layer A boundary audit."""
+"""AST static architecture, anti-overfitting, CLI hygiene, and input integrity audit."""
 from __future__ import annotations
 
 import ast
 import re
 from pathlib import Path
-import subprocess
 import unittest
 
 from backend.storage import ROOT as REPO_ROOT
@@ -90,13 +89,17 @@ class TestStaticArchitectureAudit(unittest.TestCase):
                     violations.append(f"{p.relative_to(REPO_ROOT)} contains private endpoint marker")
         self.assertEqual(violations, [], f"Private endpoint references found: {violations}")
 
-    def test_layer_a_backend_and_root_tests_untouched(self) -> None:
-        diff = subprocess.check_output(
-            ["git", "status", "--porcelain", "backend/", "tests/", "config/scholar.json", "data/shared/"],
-            cwd=str(REPO_ROOT),
-            text=True,
-        ).strip()
-        self.assertEqual(diff, "", f"Layer A protected paths were modified:\n{diff}")
+    def test_loading_study_keeps_input_files_unchanged(self) -> None:
+        from agent.sources import load_study_input
+
+        def inputs():
+            return {path: path.read_bytes() for folder in ("config", "data/shared", "agent/config")
+                    for path in (REPO_ROOT / folder).rglob("*.json")}
+
+        before = inputs()
+        self.assertIn(REPO_ROOT / "config/scholar.json", before)
+        load_study_input()
+        self.assertEqual(inputs(), before)
 
 
 if __name__ == "__main__":

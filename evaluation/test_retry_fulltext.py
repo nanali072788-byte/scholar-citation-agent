@@ -14,9 +14,18 @@ class FrozenRetryTest(unittest.TestCase):
         dl.assert_not_called()
 
     def test_only_original_failure_requested(self):
-        from evaluation.analyze import OUT
-        legacy = OUT / "sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
-        with patch("evaluation.retry_fulltext.SNAP", legacy), patch("evaluation.retry_fulltext.download_authorized_open_pdf",
+        from evaluation.analyze import SNAP, read
+
+        # Simulate one failed direct URL without changing the frozen files.
+        bundle = read(SNAP / "evidence.json")
+        selection = read(SNAP / "selection.json")
+        edge = next(e for e in bundle["edges"] if e["access"] != "ok")
+        edge["access"] = "download_failed"
+        plan = selection["sampling_plans"][edge["target_work_id"]]
+        row = next(r for r in plan["initial_sample"] + plan["supplement_sample"]
+                   if r["citing_work_id"] == edge["citing_work_id"])
+        row["pdf_url"] = "https://arxiv.org/pdf/2507.09862"
+        with patch("evaluation.retry_fulltext.read", side_effect=[bundle, selection]), patch("evaluation.retry_fulltext.download_authorized_open_pdf",
                    return_value=(None, {"outcome": "payload_too_large", "http_status": 200})) as dl:
             report = retry(download=True)
         self.assertEqual(len(report["rows"]), 9)

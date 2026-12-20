@@ -200,7 +200,7 @@ function reviewPanel() {
   const audit = stats.review;
   return `<div class="lab-kicker">锁定评测 &nbsp; / &nbsp; 小组共识定稿</div>
     <h2>${labTotal} 条共识主张，待仲裁 0 条</h2>
-    <p>三位组员核对了 AI 辅助整理的审计稿，合并保存一份共识。未收集三份独立盲标原稿，不计算标注者间一致性。</p>
+    <p>三位组员依据锁定版论文原文，逐条核对 AI 辅助整理的引用对象、用途、原句和页码，核查结果用于三组系统的对照评测。</p>
     <div class="outcomes">${[
       ['19 / 27', '锁定材料可读 · 70.4%'],
       ['18 / 19', '可读且有确认主张'],

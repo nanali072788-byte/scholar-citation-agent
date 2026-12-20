@@ -8,6 +8,9 @@ from evaluation.analyze import SNAP, TARGETS, OUT, read, pick, selection_disclos
 from frontend.cache_sources import index
 
 
+SHOWCASE_REPORTS = {name: OUT / "v5-final" / name for name in ("report.html", "report.pdf")}
+
+
 def relative(path, output):
     return quote(os.path.relpath(path, output.parent), safe="/.-_")
 
@@ -30,10 +33,14 @@ def enrich(result, output):
                         "result_ids", "stop_reason", "gap", "judgment_delta") for e in events],
         "authors": {TARGETS[w["work_id"]]: w["authors"] for w in raw["works"] if w["work_id"] in TARGETS},
         "files": {name: relative(SNAP / name, output) for name in (
-            "report.html", "report.pdf", "input.json", "events.json", "selection.json", "coverage.json",
+            "input.json", "events.json", "selection.json", "coverage.json",
             "impact.json", "exploration.json", "acquisition.json", "ecosystem.json",
             "evidence_table.csv", "evidence.json", "manifest.json") if (SNAP / name).is_file()},
     }
+    for name, path in SHOWCASE_REPORTS.items():
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        result["run"]["files"][name] = relative(path, output)
     for e in raw["evidence"]:
         result["evidence"][e["evidence_id"]].update(pick(e, "work_id", "locator", "content_sha256"))
     for row in result["rows"]:

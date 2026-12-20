@@ -480,15 +480,15 @@ class TestDiscovery(TestCase):
     def test_impact_snapshot_invariants(self):
         from agent.audit import REPO_ROOT
 
-        source = REPO_ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
+        source = REPO_ROOT / "outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z"
         bundle = EvidenceBundleExport.model_validate_json((source / "evidence.json").read_bytes())
         impact = project(bundle, json.loads((source / "ecosystem.json").read_bytes()))
         self.assertEqual(len(impact["edges"]), 45)
-        self.assertEqual(len(impact["claims"]), 52)
-        self.assertEqual(impact["direction_counts"], {"official": 2, "upstream": 1, "downstream": 1})
-        self.assertEqual([impact["counts"][k]["tier12"] for k in ("all", "non_self", "strict")], [6, 5, 3])
-        self.assertEqual(impact["counts"]["all"]["limitation_flag"], 10)
-        self.assertEqual(impact["counts"]["all"]["semantic_negative"], 2)
+        self.assertEqual(len(impact["claims"]), 56)
+        self.assertEqual(impact["direction_counts"], {"official": 2, "downstream": 1})
+        self.assertEqual([impact["counts"][k]["tier12"] for k in ("all", "non_self", "strict")], [10, 9, 7])
+        self.assertEqual(impact["counts"]["all"]["limitation_flag"], 8)
+        self.assertEqual(impact["counts"]["all"]["semantic_negative"], 3)
         self.assertTrue(
             all(
                 not a["award_year"]

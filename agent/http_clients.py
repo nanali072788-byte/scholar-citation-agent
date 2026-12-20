@@ -1109,7 +1109,7 @@ def _openalex_work_to_paper_dict(
     scholar_author_ids: set[str] | None = None,
     scholar_affiliation: str = "",
 ) -> dict[str, Any]:
-    """Convert a raw OpenAlex Work JSON object into Layer-B `paper_dict` schema without touching `backend/`."""
+    """Convert a raw OpenAlex Work JSON object into agent `paper_dict` schema without touching `backend/`."""
     oa = row.get("best_oa_location") or {}
     wid = str(row.get("id") or "").rstrip("/").rsplit("/", 1)[-1]
     urls: list[str] = []
