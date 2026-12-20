@@ -1604,6 +1604,139 @@ class TestInvestigatorAndVerifier(unittest.IsolatedAsyncioTestCase):
             # Smuggled number 1.42% in `scope` was NOT allowed through the numeric bound check!
             self.assertNotIn("1.42", by_act_c["compare"].statement_zh)
 
+    async def test_l4_prompt_includes_target_contributions_metadata(self) -> None:
+        from agent.contracts import Contribution
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pdf_path = Path(tmp) / "contrib_l4.pdf"
+            pdf = pymupdf.open()
+            p1 = pdf.new_page()
+            p1.insert_textbox(
+                pymupdf.Rect(40, 40, 550, 760),
+                "Follow-up Study\nBob Lee\n"
+                "We directly adopt AlphaNet [1] as the synthesis backbone in Section 3.\n",
+            )
+            p2 = pdf.new_page()
+            p2.insert_textbox(
+                pymupdf.Rect(40, 110, 550, 760),
+                "References\n\n[1] Jane Doe. 2024. AlphaNet: Fast Synthesis. In Proc. ACL.\n",
+                fontsize=12,
+            )
+            pdf.save(str(pdf_path))
+            pdf.close()
+
+            target = Work(work_id="W1", title="AlphaNet: Fast Synthesis", authors=["Jane Doe"], year=2024, role="target")
+            citing = Work(work_id="W2", title="Follow-up Study", authors=["Bob Lee"], year=2025, role="citing")
+            doc = parse_pdf_document(pdf_path, work_id="W2", version_id="v1")
+            binding = bind_target_reference(doc, target)
+
+            seen_l4_prompts: list[str] = []
+            none_eval = {
+                "polarity": "none",
+                "phrase_verbatim": None,
+                "subject_verbatim": None,
+                "alignment": "none",
+                "is_objective_ranking": False,
+                "attribution_type": "none",
+                "evidence_page": None,
+            }
+            submit_payload = {
+                "claims": [
+                    {
+                        "object": "AlphaNet backbone",
+                        "operation": "use",
+                        "purpose": "proposed_system_backbone",
+                        "modification": "none",
+                        "scope": "Section 3",
+                        "statement_zh": "该论文直接采用 AlphaNet 作为主干模型。",
+                        "evidence_quotes": [{"page": 1, "quote": "We directly adopt AlphaNet [1] as the synthesis backbone in Section 3."}],
+                    }
+                ]
+            }
+            l4_resp_payload = {"verdict": "SUPPORTED", "reason": "Confirmed.", "extracted_evaluation": none_eval}
+
+            class _CaptureClient:
+                def __init__(self) -> None:
+                    self.chat = self
+                    self.completions = self
+
+                async def create(self, **kwargs):  # type: ignore[no-untyped-def]
+                    if kwargs.get("tools"):
+                        raw = {
+                            "choices": [
+                                {
+                                    "finish_reason": "tool_calls",
+                                    "message": {
+                                        "content": "",
+                                        "tool_calls": [
+                                            {
+                                                "id": "call_sub",
+                                                "type": "function",
+                                                "function": {"name": "submit_findings", "arguments": json.dumps(submit_payload)},
+                                            }
+                                        ],
+                                    },
+                                }
+                            ],
+                            "usage": {"prompt_tokens": 100, "completion_tokens": 40},
+                        }
+                    else:
+                        seen_l4_prompts.append(kwargs["messages"][-1]["content"])
+                        raw = {
+                            "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(l4_resp_payload)}}],
+                            "usage": {"prompt_tokens": 120, "completion_tokens": 30},
+                        }
+                    return type("Resp", (), {"model_dump": lambda self, mode="json": raw})()
+
+                async def close(self) -> None:
+                    return None
+
+            ledger = StudyLedger(Path(tmp) / "contrib_l4.sqlite3")
+            ledger.init_ephemeral_study(
+                "s_contrib",
+                BudgetConfig(max_llm_requests=10, reserved_l4_review_requests=0, reserved_report_synthesis_requests=0),
+            )
+            gw = LLMGateway(
+                GatewayConfig(text=EndpointConfig(base_url="http://mock/v1", api_key="EMPTY", model_name="m1")),
+                ledger,
+                study_id="s_contrib",
+                text_client=_CaptureClient(),  # type: ignore[arg-type]
+            )
+            inv = await investigate_paper(
+                edge_id="edge:W1<-W2",
+                target=target,
+                citing=citing,
+                doc=doc,
+                binding=binding,
+                gateway=gw,
+                ledger=ledger,
+                study_id="s_contrib",
+                aliases=["AlphaNet"],
+            )
+            contribs = [
+                Contribution(
+                    contribution_id="contrib:W1:1",
+                    work_id="W1",
+                    name="AlphaNet",
+                    kind="model",
+                    aliases=["AlphaNet", "ANet"],
+                    generic_mechanisms=["diffusion", "Transformer"],
+                )
+            ]
+            ver = await verify_investigation_findings(
+                investigation=inv,
+                target=target,
+                citing=citing,
+                doc=doc,
+                gateway=gw,
+                aliases=["AlphaNet"],
+                contributions=contribs,
+            )
+            self.assertEqual(len(ver), 1)
+            self.assertEqual(len(seen_l4_prompts), 1)
+            self.assertIn("Declared Primary Technical Contributions:", seen_l4_prompts[0])
+            self.assertIn("AlphaNet (kind=model; aliases=AlphaNet, ANet; generic_mechanisms=diffusion, Transformer)", seen_l4_prompts[0])
+
 
 if __name__ == "__main__":
     unittest.main()

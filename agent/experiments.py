@@ -1644,6 +1644,7 @@ async def run_frozen_candidate_l4_ablation(
                 doc=c.parsed_doc,
                 gateway=main_gw,
                 aliases=aliases,
+                contributions=c.contributions,
             )
             arm_blind = _serialize_verified_arm(blind_res)
 
@@ -1656,6 +1657,7 @@ async def run_frozen_candidate_l4_ablation(
                     doc=c.parsed_doc,
                     gateway=hetero_gw,
                     aliases=aliases,
+                    contributions=c.contributions,
                 )
                 arm_hetero: dict[str, Any] = _serialize_verified_arm(het_res)
             else:

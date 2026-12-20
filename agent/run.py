@@ -847,6 +847,7 @@ async def investigate_edge_clean(
             doc=doc,
             gateway=gateway,
             aliases=aliases,
+            contributions=contributions,
         )
     else:
         # Ablation Group C (`autonomous_no_verifier`): deterministic projection only, zero L4 calls

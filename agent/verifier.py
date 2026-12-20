@@ -35,6 +35,7 @@ from .contracts import (
     CitationEvaluation,
     CitationSemantics,
     ClaimActionKind,
+    Contribution,
     SentimentKind,
     Work,
     project_semantics_to_legacy,
@@ -664,6 +665,7 @@ async def verify_investigation_findings(
     gateway: LLMGateway,
     verify_all_claims: bool = False,
     aliases: Sequence[str] = (),
+    contributions: Sequence[Contribution] = (),
 ) -> list[VerifiedClaimResult]:
     """Run L2 projection + blind debiased L4 verification + required Task B + deterministic evaluation gate."""
     if not investigation.grounded_findings:
@@ -741,11 +743,23 @@ async def verify_investigation_findings(
             else ""
         )
 
+        contrib_lines = [
+            f"  - {c.name} (kind={c.kind}; aliases={', '.join(c.aliases) or '(none)'}; "
+            f"generic_mechanisms={', '.join(c.generic_mechanisms) or '(none)'})"
+            for c in contributions
+        ]
+        contrib_block = (
+            "- Declared Primary Technical Contributions:\n" + "\n".join(contrib_lines) + "\n"
+            if contrib_lines
+            else ""
+        )
+
         user_prompt = (
             f"## Target Paper (X)\n"
             f"- Title: {target.title}\n"
             f"- Authors: {', '.join((target.authors or [])[:6])}\n"
-            f"- Year: {target.year or 'unknown'}\n\n"
+            f"- Year: {target.year or 'unknown'}\n"
+            f"{contrib_block}\n"
             f"## Citing Paper (Y)\n"
             f"- Title: {citing.title}\n"
             f"- Bound Target Markers: {', '.join(investigation.binding.target_markers) or '(none)'}\n"
