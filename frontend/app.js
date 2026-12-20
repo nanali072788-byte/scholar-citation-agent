@@ -72,13 +72,16 @@ paths.overview = paths.graph;
 paths.reader = paths.library;
 paths.agent = paths.graph;
 const tabs = {
-  formal: '端到端演示',
+  workspace: '工作台',
+  formal: '俞凯案例演示',
+  lab: '实验与基准评测',
+  run: '历史调研记录',
+  compare: '历史记录对比',
   works: '代表作探索',
   pool: '抽样与候选池',
-  reader: '全量数据与阅读器',
-  scholars: '知名学者署名',
-  agent: 'Agent 过程',
-  lab: '实验与方法审计',
+  reader: '全文证据阅读器',
+  scholars: '著名学者署名',
+  agent: '单篇核查过程',
   overview: '候选图谱',
   library: '候选文库',
   audit: '书目核查',
@@ -98,7 +101,7 @@ const field = (label, key, items) =>
     .join('')}</select>${icon('chevron', 15)}</label>`;
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'night' : 'day';
-  $('meta[name=theme-color]').content = dark ? '#111315' : '#FAF9F5';
+  $('meta[name=theme-color]').content = dark ? '#0F1215' : '#FAFAFB';
   const name = dark ? '切换浅色模式' : '切换深色模式';
   $('#theme').innerHTML = icon(dark ? 'sun' : 'moon', 19);
   $('#theme').title = name;
@@ -430,6 +433,10 @@ function audit() {
 }
 function render() {
   shell();
+  if (tab === 'workspace' && typeof workspacePage === 'function') return workspacePage();
+  if (tab === 'run' && typeof runDetailPage === 'function')
+    return runDetailPage(location.hash.split('/')[1] || '');
+  if (tab === 'compare' && typeof compareRunsPage === 'function') return compareRunsPage();
   if (tab === 'works') return worksPage();
   if (tab === 'pool') return poolPage();
   if (tab === 'scholars') return peoplePage(location.hash.split('/')[1]);
@@ -456,7 +463,7 @@ function route() {
   if (detail.open) detail.close();
   if (location.hash === '#lab/ecosystem') history.replaceState(null, '', '#formal/ecosystem');
   const [to, focus, drill] = location.hash.slice(1).split('/');
-  tab = Object.hasOwn(tabs, to) ? to : 'formal';
+  tab = Object.hasOwn(tabs, to) ? to : 'workspace';
   if (to === 'pool')
     Object.assign(journal, { stage: focus === 'preview' ? 'preview' : '', seed: '', search: '' });
   if (to === 'formal' && !discovery.actual.ids.includes(focus))
@@ -473,17 +480,24 @@ function route() {
   render();
   window.scrollTo(0, 0);
   if (tab === 'formal' && ['claims', 'papers', 'network', 'stream'].includes(focus)) {
+    if (focus === 'stream' && $('#pipe-collapse')) $('#pipe-collapse').open = true;
+    if ((focus === 'claims' || focus === 'network') && $('#macro-drawer')) {
+      storyState.macroMode = focus === 'network' ? 'network' : 'claims';
+      $('#macro-drawer').open = true;
+      const host = $('#ca-macro-host');
+      if (host) host.innerHTML = renderMacroInner();
+    }
     const target =
       focus === 'stream'
-        ? $('#stage-02') || $('#flow')
+        ? $('#pipe-collapse') || $('#demo-mechanism')
         : focus === 'papers'
-          ? $('#stage-03') || $('#flow')
-          : $('#macro-panel') || $('#flow');
+          ? $('#demo-audit')
+          : $('#macro-drawer') || $('#demo-mechanism');
     target?.scrollIntoView({ block: 'start' });
   }
   $('#main').focus({ preventScroll: true });
   if (tab === 'formal' && drill && discovery.actual.ids.includes(focus))
-    ($('#stage-03') || $('#formal-list'))?.scrollIntoView({ block: 'start' });
+    $('#demo-audit')?.scrollIntoView({ block: 'start' });
   if (tab === 'pool' && focus === 'preview') $('.catalog')?.scrollIntoView({ block: 'start' });
   if (tab === 'scholars' && focus) $('.credit.chosen')?.scrollIntoView({ block: 'center' });
 }
@@ -501,11 +515,9 @@ function showSources() {
   const oh = result.one_hop;
   modal(
     '数据来源与统计口径',
-    `<h3>俞凯 · 代表作被引调研</h3><p>调研结果取自 ${esc(stats.study)} / ${esc(stats.snapshot)}（<code>metrics_v2_unified_tier12</code>）。按施引作品去重：<b>实质使用/复用</b>（采用、扩展或复用资源）共 ${stats.used_works} 篇；<b>一、二档正向并集</b>（实质使用/复用 ∪ 独立明确正面评价）共 ${stats.tier12_works} 篇，其中正式发表后且未发现作者重合的<b>严格独立</b>子集为 ${stats.strict_tier12} 篇（与 <code>impact.json</code> 一致）。每篇可有多条主张（共 ${stats.claims} 条）。统计知名学者参与时排除自引，仅承认同期或更早的荣誉。</p><h4>引用分布</h4><p>色带宽度代表数量，颜色对应被引代表作。引用用途按主张计数，全文覆盖按施引论文去重。点色带、分类或表中数字可以筛选下方论文。未获全文的论文保留在分母内，用途未知。</p><h4>正式抽样、独立探索与补充文库</h4><p>正式选文取自审查的前 ${s.evaluated_prefix_count} 条记录，其中 ${s.confirmed_count} 篇已确认归属。三篇代表作共召回 ${totalRecall} 条施引记录，去重和排除盲测后剩 ${discovery.pool.length} 篇，抽取 ${studies.length} 篇。${oh ? `另从候补池独立探索 ${oh.summary.works} 篇（${oh.summary.tier12} 篇一、二档发现，编号 X001–X${String(oh.summary.evidence_count).padStart(3, '0')}），标记 <code>included_in_metrics=false</code>，不计入正式 45 篇统计。` : ''}另有 ${withSnippets.length} 篇未抽取论文在补充文库中有原文片段。</p><p>补充文库来自 OpenAlex 和 Semantic Scholar 采集记录。三篇代表作各取 25 条候选关系，最近复核日期为 ${date}。</p>
+    `<h3>俞凯 · 代表作被引调研</h3><p>按施引作品去重统计：<b>方法采用、扩展或资源复用</b>共 ${stats.used_works} 篇；<b>实质正向引用</b>（方法采用/扩展/资源复用与独立明确正面评价之并集）共 ${stats.tier12_works} 篇，其中正式发表后且未发现作者重合的<b>严格独立</b>子集为 ${stats.strict_tier12} 篇。每篇可有多条主张（共 ${stats.claims} 条）。统计著名学者共同署名时排除自引，仅承认同期或更早的荣誉。</p><h4>正式抽样、独立探索与补充文库</h4><p>正式选文取自审查的前 ${s.evaluated_prefix_count} 条记录，其中 ${s.confirmed_count} 篇已确认归属。三篇代表作共召回 ${totalRecall} 条施引记录，去重并排除盲测锁定集后剩 ${discovery.pool.length} 篇，抽取 ${studies.length} 篇。${oh ? `另从候补池开展独立探索 ${oh.summary.works} 篇（发现 ${oh.summary.tier12} 篇实质正向引用，独立编号 X001–X${String(oh.summary.evidence_count).padStart(3, '0')}），严格独立于正式 45 篇统计。` : ''}另有 ${withSnippets.length} 篇未抽取论文在补充文库中有原文片段。</p>
  <div class="links"><a href="#overview">候选图谱</a><a href="#library">候选文库</a><a href="#audit">书目核查</a></div>
- <h4>怎样读候选图谱？</h4><p>中心是作者，三个彩色大节点是代表作。外围每个节点代表一篇候选施引论文，论文引用对应的代表作。空间距离仅用于排版。点击彩色大节点查看代表作，点击小节点查看原文。</p>
- <h4>怎样统计？</h4><p>实心表示已按书目信息定位到正文，空心表示未定位。节点大小表示保留的引用片段数。一篇论文可有多个片段。时间轴按施引论文发表年份统计。</p>
- <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用 75 篇共享样本。正式调研使用 V3.2 冻结快照中的 ${studies.length} 篇（另含 ${oh ? oh.summary.works : 0} 篇独立探索，不计入正式统计）。系统对照另有 ${stats.blind_total} 篇锁定材料（${stats.blind_readable} 篇可读），模块实验各自计数。不同样本均严格分口径统计，不得合并相加。外部论文链接需要网络，在线版本的页码可能变化。</p>
+ <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用 75 篇共享样本。正式调研使用固定分母中的 ${studies.length} 篇（另含 ${oh ? oh.summary.works : 0} 篇独立候补探索，不计入正式统计）。系统对照另有 ${stats.blind_total} 篇锁定材料（${stats.blind_readable} 篇可读），模块实验各自计数。不同样本均严格分口径统计，不得合并相加。</p>
  ${link(scholar.profile, '上海交通大学教师主页')}`,
   );
 }
@@ -544,7 +556,7 @@ function openPaper(p) {
  ${p.excluded.length ? `<h4>排除记录 · ${p.excluded.length}</h4>${p.excluded.map((s) => `<div class="exclude"><div class="pair"><b>${esc(s.marker)}</b>${pdf(s.page)}</div>${esc(reasons[s.reason] || s.reason)}${s.expected ? '，目标标签为 ' + esc(s.expected) : ''}${s.competing_title ? ' · ' + esc(s.competing_title) : ''}</div>`).join('')}` : ''}
  ${p.pending.length ? '<p>另有 ' + p.pending.length + ' 个标记待核。</p>' : ''}
  <p>以上为对 ${g.name} 的书目核查结果。请结合论文全文判断具体用途。</p>
- <details><summary>文献版本与来源</summary><p>复核日期 ${g.date}<br>被引论文 ${esc(g.seed.title)}<br>PDF SHA-256 · ${esc(p.sha256 || '未获取')}</p></details>`,
+ <details><summary>文献版本与核验指纹 ⓘ</summary><p>复核日期 ${g.date}<br>被引论文 ${esc(g.seed.title)}<br>文件指纹 · ${esc(p.sha256 || '未获取')}</p></details>`,
   );
 }
 function openSeed(k) {

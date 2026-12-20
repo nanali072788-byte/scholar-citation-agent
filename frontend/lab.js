@@ -69,7 +69,7 @@ function labTable(title, header, rows) {
 
 function scoreOverview() {
   return `<div class="lab-lead"><div>
-    <div class="lab-kicker">三组系统对照 &nbsp; / &nbsp; ${esc(bench.model_name)}</div>
+    <div class="lab-kicker">三组系统对照 · 锁定盲测基准</div>
     <h2>引用用途识别与原文对齐</h2>
     <p>锁定 <b>${stats.blind_total}</b> 篇，<b>${stats.blind_readable}</b> 篇可读，按小组确认的 <b>${labTotal}</b> 条主张评分。其余 ${stats.blind_total - stats.blind_readable} 篇只计覆盖损失。</p>
     </div><a class="lab-jump" href="#lab/review">查看评分规则 ${icon('right', 16)}</a></div>
@@ -136,10 +136,10 @@ function scoreOverview() {
     )}
     <p>“—”表示该组没有此类预测，精确率与 F1 无定义。采用、扩展、资源复用各仅 1 条，样本较少。</p>
   </details>
-  <details><summary>运行记录与复验口径</summary>
-  <p>2026 年 12 月 20 日，致远一号 · ${esc(bench.model_name)}，温度 ${bench.temperature}，代码版本 ${esc(bench.git_commit)}。三组预测冻结后才与共识配对。原始指标与额外回放复验分列。</p>
+  <details><summary>核验指纹与复验记录 ⓘ</summary>
+  <p>2026 年 12 月 20 日冻结批次（温度 ${bench.temperature}），三组预测锁定后才与小组共识配对。原始指标与额外回放复验分列。</p>
   ${table(
-    ['组别', '运行 ID', '预测 SHA-256 前 12 位'],
+    ['组别', '运行记录', '预测校验指纹'],
     labCodes.map((c) => [c, bench.groups[c].study, bench.groups[c].frozen.slice(0, 12)]),
   )}
   <a class="lab-jump" href="#lab/loss">查看回放复验 ${icon('right', 15)}</a></details>`;

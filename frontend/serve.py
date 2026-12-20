@@ -172,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(studio.history())
         if url == "/":
             self.send_response(302)
-            self.send_header("Location", "/outputs/CiteAtlas.html#formal")
+            self.send_header("Location", "/outputs/CiteAtlas.html#workspace")
             self.end_headers()
             return
         if url.startswith("/api/runs/"):

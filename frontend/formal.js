@@ -236,7 +236,7 @@ function moduleExperiment(current) {
       () => `${lead('开放检索后，多找到了 1 篇论文的关键证据', '同样四篇论文，比较三种阅读方式。测试时人为隐藏了 RegHNT 的附录，观察系统能否主动找回关键句。')}
  <div class="outcomes">${a.map((arm, i) => metric(arm.effective_evidence_recovered_count + ' / 4', ['仅看初始材料', '允许检索与翻页', '再提示阅读缺口'][i])).join('')}</div>
  <h3>RegHNT 第 11 页的关键句</h3><p>RegHNT 最初只提供前 9 页。受限组只找到参考条目。另外两组检索全文，在第 11 页附录 B 找到与 LGESQL 相关的设计启发句。</p>
- ${regHntKey ? `<blockquote lang="en">“${esc(records[regHntKey].quote)}”</blockquote><div class="links">${readLink(regHntKey, '核对第 11 页 · ' + codeOf(regHntKey), 'primary')}</div>` : '<p class="takeaway">该消融实验使用独立冻结实验记录，RegHNT 未在 V3.2 正式 45 篇抽样名单内，下表展示四篇消融对照结果。</p>'}
+ ${regHntKey ? `<blockquote lang="en">“${esc(records[regHntKey].quote)}”</blockquote><div class="links">${readLink(regHntKey, '核对第 11 页 · ' + codeOf(regHntKey), 'primary')}</div>` : '<p class="takeaway">该消融实验使用独立冻结实验记录，RegHNT 未在当前正式 45 篇抽样名单内，下表展示四篇消融对照结果。</p>'}
  <p>该对照表明开放全文检索与翻页工具能找回初始上下文截断区之外的关键引用证据。</p>
  <details class="experiment-cases"><summary>查看四篇论文的逐篇结果</summary>${table(
    ['施引论文', '预期证据页', '受限', '开放工具', '开放工具与反馈'],
@@ -282,8 +282,8 @@ function moduleExperiment(current) {
  )}
 
  <p>两组分别发布 3 条和 17 条主张。表中是其中明确评价目标论文的数量，不能用多少判断哪个设置更准确。</p>
- <h3>V3.2 实例 · S2SQL（W4221161254）</h3>
- <p>原文第 4 页称 LGESQL + ELECTRA 为当时的 SOTA 基线模型并列出准确率。异构 L4 复核判定该措辞属于既往榜单客观事实，将其降为中性对比。</p>
+ <h3>实例 · S2SQL（LGESQL 施引论文）</h3>
+ <p>原文第 4 页称 LGESQL + ELECTRA 为当时的 SOTA 基线模型并列出准确率。独立交叉复核判定该措辞属于既往榜单客观事实，将其降为中性对比。</p>
  <div class="links">${readLink(keysByCode.get('E020'), '查看 E020 原文', 'primary')}<a href="#agent/W4221161254">回看复核决定 ${icon('right', 16)}</a></div>
  <details><summary>两篇容易混淆的论文 · 定向回归</summary>${stats.targeted.map((r, i) => `<article><b>${i === 0 ? '设计启发与方法采用' : '综述作者与第三方系统'}</b>${r.claims.map((c) => `<p>${esc(c.statement_zh)}</p><small>${purpose[c.action]} · 第 ${esc(c.pages.join('、'))} 页 · ${esc(r.wid)}</small>`).join('')}</article>`).join('')}</details>`,
     loss: () => `${lead('逐条撤证后，系统撤回了所有失去依据的结论', '每次只撤回一条记录，再从原始快照开始下一次检查。系统输出与按证据依赖关系单独复算的结果一致。')}

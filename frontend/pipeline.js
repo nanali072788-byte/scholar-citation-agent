@@ -107,7 +107,7 @@ function eventStream() {
  <div class="pc publication">
  <h3>规则发布</h3>
  <div class="instrument">
- <button class="gate ${bound ? '' : 'skipped'}" data-node="rule" aria-pressed="false"><b>DNF</b><small>证据规则</small></button>
+ <button class="gate ${bound ? '' : 'skipped'}" data-node="rule" aria-pressed="false"><b>校验</b><small>证据链门控</small></button>
  <span class="mini-arrow">↓</span>
  ${pipeNode(start, 'report', '调研报告', bound ? r.claims.length + ' 条判断' : '仅计入覆盖', 'output')}
  </div></div>
@@ -193,7 +193,7 @@ function decisionDetail(info, stage) {
       );
     case 'rule':
       return detail(
-        '证据规则 · DNF',
+        '证据链校验',
         '至少有一组证据完整、通过核验且版本兼容，这条判断才可发布。点击模拟撤证，查看去掉所选原文后的变化。',
         loss + '<a href="#lab/loss">离线审计</a>',
       );

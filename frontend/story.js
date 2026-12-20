@@ -1,4 +1,5 @@
-// Stage 1: 5-stage end-to-end narrative homepage & Master-Detail evidence workbench.
+// Full-Width TraceCite-Inspired Case Demo (#formal) with Real PDF Highlights, Retraction & Playback.
+// Strictly zero engineering codenames in visible UI.
 const storyState = {
   sensitivity: 'all',
   cohort: 'tier12',
@@ -6,21 +7,35 @@ const storyState = {
   selectedWid: 'W7164819714',
   claimIdx: 0,
   evCode: null,
+  detailTab: 'verify', // 'verify' | 'steps' | 'retract'
   retractCode: null,
   macroMode: 'claims',
   macroTable: false,
   ecoFilter: 'all',
   pipeWid: 'W4221161254',
+  replayActive: false,
+  replayPaused: false,
+  replayIdx: 0,
+  replayTimer: null,
 };
 
 const SENS_META = [
   ['all', '全部'],
-  ['non_self', '非自引'],
-  ['no_overlap', '无重合'],
+  ['non_self', '排除自引'],
+  ['no_overlap', '无作者重合'],
   ['strict', '严格独立'],
 ];
-
 const WORK_ORDER = ['F5-TTS', 'LGESQL', 'HIS'];
+const PLAYBACK_ACT = {
+  bind_target_reference: '书目绑定',
+  search_paper: '检索正文',
+  read_pages: '扩读原页',
+  submit_findings: '整理结论',
+  l4_falsification: '独立交叉复核',
+  online_honor_verification: '核验学者荣誉',
+  acquire_unavailable: '全文受阻留分母',
+};
+const edgeById = new Map(studies.map((r) => [r.edge_id, r]));
 
 function matchesSensitivity(r, sens = storyState.sensitivity) {
   if (!r.tier12) return false;
@@ -67,8 +82,9 @@ function syncStoryFilter(target, kind) {
   storyState.search = target || '';
   const list = storyFilteredRows();
   const match =
-    list.find((r) => (!target || r.target === target) && (!purpose[kind] || r.claims.some((c) => c.action === kind))) ||
-    list[0];
+    list.find(
+      (r) => (!target || r.target === target) && (!purpose[kind] || r.claims.some((c) => c.action === kind)),
+    ) || list[0];
   if (match) {
     storyState.selectedWid = match.wid;
     storyState.claimIdx = purpose[kind]
@@ -77,191 +93,248 @@ function syncStoryFilter(target, kind) {
     storyState.evCode = null;
     storyState.retractCode = null;
   }
-  renderStage03Dynamic();
-  $('#stage-03')?.scrollIntoView({
-    block: 'start',
-    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-  });
+  renderAuditDynamic();
+  $('#demo-audit')?.scrollIntoView({ block: 'start' });
 }
 
 function syncPipeDemoPills(wid) {
   storyState.pipeWid = wid;
-  document.querySelectorAll('[data-pipe-demo]').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.pipeDemo === wid));
-  });
 }
 
-function renderHeroStage() {
-  const { scope, budget, used } = run;
+/* ---------- Live Playback driven by real events.json ---------- */
+function stopReplayTimer() {
+  if (storyState.replayTimer) {
+    clearInterval(storyState.replayTimer);
+    storyState.replayTimer = null;
+  }
+}
+
+function renderReplayBanner() {
+  const host = $('#ca-replay-host');
+  if (!host) return;
+  if (!storyState.replayActive) {
+    host.innerHTML = '';
+    return;
+  }
+  const evs = run.events;
+  const idx = Math.min(storyState.replayIdx, evs.length - 1);
+  const ev = evs[idx];
+  const row = edgeById.get(ev.edge_id);
+  const pct = Math.round(((idx + 1) / evs.length) * 100);
+  const done = idx >= evs.length - 1 && storyState.replayPaused;
+  const shortTitle = row ? row.title.split(':')[0] : '施引文献';
+  host.innerHTML = `<div class="ca-replay-bar" role="status" aria-live="polite">
+    <div class="ca-replay-top">
+      <strong style="font-size:13.5px"><span class="mono" style="color:var(--accent);margin-right:8px">${idx + 1}/${evs.length}</span>${done ? '已完成全部真实核查记录回放' : `${esc(row?.target || '')} · ${esc(shortTitle)} — ${PLAYBACK_ACT[ev.action] || '核查步骤'}`}</strong>
+      <div class="ca-replay-ctls">
+        ${done ? '<button data-replay-ctl="restart">重新回放</button>' : `<button data-replay-ctl="toggle">${storyState.replayPaused ? '继续' : '暂停'}</button>`}
+        <button data-replay-ctl="skip">直达核验台</button>
+        <button data-replay-ctl="close">关闭</button>
+      </div>
+    </div>
+    <div class="ca-replay-track"><div class="ca-replay-fill" style="width:${pct}%"></div></div>
+    <div class="pair" style="font-size:12.5px;color:var(--muted)">
+      <span>${esc(acts[ev.action]?.[1] || '逐篇核验引用依据并记录可追溯证据。')}</span>
+      ${row && row.binding === 'bound' ? `<button data-jump-paper="${esc(row.wid)}" style="color:var(--accent);font-weight:600;font-size:12.5px">在核验台查看此篇 →</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function startReplay() {
+  stopReplayTimer();
+  storyState.replayActive = true;
+  storyState.replayPaused = false;
+  storyState.replayIdx = 0;
+  renderReplayBanner();
+  storyState.replayTimer = setInterval(() => {
+    if (storyState.replayPaused || !$('#ca-replay-host')) {
+      if (!$('#ca-replay-host')) stopReplayTimer();
+      return;
+    }
+    if (storyState.replayIdx >= run.events.length - 1) {
+      storyState.replayPaused = true;
+      stopReplayTimer();
+      renderReplayBanner();
+      return;
+    }
+    storyState.replayIdx += 1;
+    renderReplayBanner();
+  }, 420);
+}
+
+/* ---------- Screen 1: TraceCite-Style Clean Hero ---------- */
+function renderHero() {
+  const { scope } = run;
   const bound = studies.filter((r) => r.binding === 'bound').length;
-  return `<section class="ed-hero" id="stage-00" data-stage-section="stage-00">
-    <div>
-      <div class="ed-kicker"><span>00</span><span>INPUT CONTRACT · ${esc(stats.snapshot)}</span></div>
-      <h1>俞凯<span class="en-sub" lang="en">Kai Yu</span><br>学术引用核验图谱</h1>
-      <p class="ed-lead">围绕代表作构建可追溯、可撤证、可复现的引文核查链路：每一条引用用途与学者署名均绑定至同版本 PDF 原页字符区间，并通过异构模型独立复核评价边界。</p>
-      <div class="contract-strip" aria-label="输入契约">
-        <span><b>学者</b><code>俞凯（SJTU）</code></span>
-        <span><b>时间窗</b><code>${scope.year_from}–${scope.year_to}</code></span>
-        <span><b>截止</b><code>${esc(scope.citation_cutoff_date.replaceAll('-', '.'))}</code></span>
-        <span><b>架构</b><code>${esc(run.model)} + 异构 L4</code></span>
-        <span><b>预算</b><code>${used.used_requests}/${budget.max_llm_requests}</code></span>
+  return `<section id="demo-hero">
+    <div class="ca-hero">
+      <div>
+        <span class="ca-pill-accent">学者案例演示 · 俞凯（上海交通大学）· ${scope.year_from}–${scope.year_to}</span>
+        <h1>沿着代表作追踪每一条<br>可回查原文的学术影响</h1>
+        <p class="ca-hero-sub">从跨方向选出的 3 篇代表作（F5-TTS、HIS、LGESQL）出发，在固定分母下逐篇核查后续施引全文，并将每条引用判断与著名学者共同署名锚定至同版本 PDF 原页。</p>
+        <div class="ca-causal" aria-label="核心结论指标">
+          <div class="ca-causal-item"><strong>${studies.length}</strong><span>篇正式抽样</span></div>
+          <span class="ca-causal-sep">→</span>
+          <div class="ca-causal-item"><strong>${bound}</strong><span>篇核实全文</span></div>
+          <span class="ca-causal-sep">→</span>
+          <div class="ca-causal-item is-accent"><strong>${stats.tier12_works}</strong><span>篇实质正向引用</span></div>
+        </div>
+        <div class="ca-causal-note">含 ${stats.used_works} 篇方法采用或资源复用与独立明确正面评价 · 其中 ${stats.strict_tier12} 篇为严格独立引用 · 共 ${stats.claims} 条主张与 ${allKeys.length} 条可撤证证据</div>
+        <div class="ca-hero-btns">
+          <button class="primary" data-jump-sec="demo-audit">进入证据核验台 ↓</button>
+          <button class="outline" data-replay-start>▶ 回放智能体运转</button>
+          ${run.files['report.html'] ? `<a class="outline" href="${esc(run.files['report.html'])}" target="_blank" rel="noopener">阅读正式报告 ↗</a>` : ''}
+        </div>
       </div>
-      <div class="ed-hero-actions">
-        <button class="primary" data-jump-stage="stage-01">按流程浏览 ↓</button>
-        <button class="outline" data-jump-stage="stage-03">直达核心结论</button>
+      <div class="ca-hero-visual">
+        ${originalLinks()}
+        <div class="ca-hero-cap">
+          <span>实心 ${bound} 篇已核实引用 · 空心 ${studies.length - bound} 篇未获全文（保留分母）</span>
+          <span>截止 ${esc(scope.citation_cutoff_date.replaceAll('-', '.'))}</span>
+        </div>
       </div>
     </div>
-    <div class="ed-hero-visual">
-      ${originalLinks()}
-      <div class="ed-hero-caption">
-        <span>三篇代表作 · 45 篇正式抽样（实心 ${bound} 篇已核实 · 空心 ${studies.length - bound} 篇未获全文）</span>
-        <span class="mono">norm-v2</span>
-      </div>
-    </div>
+    <div id="ca-replay-host"></div>
   </section>`;
 }
 
-function renderStage01() {
-  const s = run.selection;
-  const totalRecall = stats.works.reduce((n, w) => n + w.recalled_candidates, 0);
-  const bound = studies.filter((r) => r.binding === 'bound').length;
-  const initTotal = stats.works.reduce((n, w) => n + w.selected_initial, 0);
-  const suppTotal = stats.works.reduce((n, w) => n + w.selected_supplement, 0);
-  const { actual, baseline } = discovery;
-  const litList = Object.entries(stats.literature_types || {})
-    .map(([k, n]) => `<span class="meta-chip">${litTypeLabels[k] || k} <span class="mono">${n}</span></span>`)
-    .join('');
-  const failList = Object.entries(stats.access_failure_reasons || {})
-    .map(([k, n]) => `<span class="meta-chip">${failureLabels[k] || k} <span class="mono">${n}</span></span>`)
-    .join('');
+/* ---------- Screen 2: Evidence Verification Stage (Side-by-Side Quote | Real PDF) ---------- */
+function renderDetailTabBody(row, claim, activeEvKey) {
+  const rec = records[activeEvKey];
+  const activeCode = codeOf(activeEvKey);
+  const claimBodyKeys = supports(claim).filter((k) => records[k].kind === 'body');
+  const eligiblePeople = row.people.filter((p) => isEligible(row, p));
+  const fellowHonorKey = eligiblePeople
+    .flatMap((p) => p.evidence_ids)
+    .find((k) => records[k].kind === 'honor');
+  const fellowHonorCode = fellowHonorKey ? codeOf(fellowHonorKey) : null;
 
-  return `<section class="ed-stage" id="stage-01" data-stage-section="stage-01">
-    <div class="ed-prose">
-      <div class="ed-kicker"><span>01</span><span>DATA CLEANING · DISAMBIGUATION · STRATIFIED SAMPLING</span></div>
-      <h2>数据清洗、消歧与分层抽样</h2>
-      <p class="ed-lead">先在作者索引前缀中完成学者消歧与跨方向代表作遴选，再对施引文献执行去重、27 篇盲测隔离与分层补查；未能获取授权全文的论文严格保留在分母中，不作负例替换。</p>
+  if (storyState.detailTab === 'steps') {
+    const steps = activitySteps(row, activeEvKey);
+    return `<div class="ca-steps">
+      ${steps
+        .map(
+          (st, i) => `<div class="ca-step">
+            <span class="ca-step-num">${i + 1}</span>
+            <div>
+              <b>${esc(st[1])} · ${esc(st[2])}</b>
+              <p>${esc(st[3])}</p>
+            </div>
+          </div>`,
+        )
+        .join('')}
+      <div style="padding-top:4px;font-size:12.5px">
+        <a href="#agent/${esc(row.wid)}" style="font-weight:600">打开该篇完整核查轨迹 →</a>
+      </div>
+    </div>`;
+  }
+
+  if (storyState.detailTab === 'retract') {
+    const retractKey = storyState.retractCode ? keysByCode.get(storyState.retractCode) : null;
+    const retractEv = retractKey ? records[retractKey] : null;
+    const retractLoss = retractEv?.loss;
+    return `<div style="display:grid;gap:14px">
+      <p style="font-size:13.5px;color:var(--muted);line-height:1.6">
+        每条已发布结论都建立在同版本可验证证据链之上。点击下方按钮可就地模拟移除单条正文或荣誉依据，查看受影响的主张、署名归因与报告条目（不改动原始记录）。
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="ca-retract-btn" data-md-retract="${activeCode}" aria-pressed="${storyState.retractCode === activeCode}">
+          ${storyState.retractCode === activeCode ? '恢复正文依据 ' + activeCode : '模拟移除正文依据 ' + activeCode}
+        </button>
+        ${
+          fellowHonorCode
+            ? `<button class="ca-retract-btn" data-md-retract="${fellowHonorCode}" aria-pressed="${storyState.retractCode === fellowHonorCode}">
+                ${storyState.retractCode === fellowHonorCode ? '恢复荣誉依据 ' + fellowHonorCode : '模拟移除荣誉依据 ' + fellowHonorCode}
+              </button>`
+            : ''
+        }
+      </div>
+      ${
+        retractEv && retractLoss
+          ? `<div class="ca-retract-box" role="status">
+              <div class="pair">
+                <strong>假设移除 ${types[retractEv.kind]}（${esc(storyState.retractCode)}）后的撤回影响</strong>
+                <button class="quiet" data-md-retract="">恢复依据</button>
+              </div>
+              <div class="ca-retract-kpis">
+                <span>撤回主张：${retractLoss.withdrawn_claim_ids.length} 条</span>
+                <span>撤回署名归因：${retractLoss.withdrawn_attribution_ids.length} 条</span>
+                <span>撤回报告条目：${retractLoss.withdrawn_report_item_ids.length} 条</span>
+              </div>
+              <ul>${retractLoss.withdrawn_report_item_ids.map((id) => `<li>${esc(result.items[id] || '')}</li>`).join('')}</ul>
+            </div>`
+          : '<p style="font-size:12.5px;color:var(--sub)">当前证据链完整：点击上方模拟按钮即可查看逐条撤证影响。</p>'
+      }
+    </div>`;
+  }
+
+  const rv = claim.review?.[0];
+  const rvLabel = rv
+    ? {
+        l4_evaluation_gate_downgrade: '独立交叉复核：评价降为中性',
+        l4_evaluation_approved: '独立交叉复核：保留针对目标论文的明确评价',
+        l4_evaluation_confirmed_none: '独立交叉复核：未确认独立主观评价',
+      }[rv.gate_action] || '独立交叉复核'
+    : null;
+  const v = rec.view;
+  const isCharRange = rec.locator?.kind === 'pdf_char_range';
+
+  return `<div class="ca-split-verify">
+    <div class="ca-quote-col">
+      <div class="pair" style="font-size:12px;color:var(--muted)">
+        <span>正文第 <strong class="mono">${rec.page || '—'}</strong> 页 · 编号 <strong class="mono">${activeCode}</strong></span>
+        ${
+          claimBodyKeys.length > 1
+            ? `<div class="ca-ev-chips">${claimBodyKeys
+                .map(
+                  (k) =>
+                    `<button data-md-ev="${codeOf(k)}" aria-pressed="${codeOf(k) === activeCode}">${codeOf(k)} p.${records[k].page || '—'}</button>`,
+                )
+                .join('')}</div>`
+            : ''
+        }
+      </div>
+      <blockquote class="ca-quote-box" lang="en">${quoteText(activeEvKey)}</blockquote>
+      ${
+        rvLabel
+          ? `<div class="ca-review-note"><strong>${esc(rvLabel)}</strong>${rv.evaluation_phrase_verbatim ? `（原词 “${esc(rv.evaluation_phrase_verbatim)}”）` : ''}：${esc(rv.reason)}</div>`
+          : ''
+      }
+      <div class="ca-quote-foot">
+        <a href="#reader/${activeCode}">双栏阅读器打开 ${activeCode} →</a>
+        ${link(sourceURL(rec), '在线原文 p.' + (rec.page || '—'))}
+      </div>
     </div>
-    <div class="ed-wide funnel-stack">
-      <div class="funnel-band">
-        <div class="funnel-band-head">
-          <h3>选代表作 · 作者消歧与跨方向覆盖</h3>
-          <span class="mono" style="font-size:12px;color:var(--sub)">OpenAlex ${esc(run.scholar.candidate_author_id)}</span>
-        </div>
-        <div class="funnel-steps">
-          <div class="f-step"><span class="f-num">${s.index_total}</span><span class="f-label">索引作品</span><span class="f-sub">按同源被引降序快照</span></div>
-          <div class="f-step"><span class="f-num">${s.evaluated_prefix_count}</span><span class="f-label">审查前缀</span><span class="f-sub">逐篇核对学者归属</span></div>
-          <div class="f-step"><span class="f-num">${s.confirmed_count}</span><span class="f-label">确认归属</span><span class="f-sub">另有 <span class="mono">${s.held_ambiguous_count}</span> 篇归属搁置</span></div>
-          <div class="f-step is-accent"><span class="f-num">3</span><span class="f-label">跨方向代表作</span><span class="f-sub"><span class="w-tag c0"><i class="w-dot"></i>F5-TTS</span> · <span class="w-tag c1"><i class="w-dot"></i>HIS</span> · <span class="w-tag c2"><i class="w-dot"></i>LGESQL</span></span></div>
-        </div>
-        <details class="funnel-compare">
-          <summary>对照：按研究方向各选一篇 vs 纯被引前三 ${icon('chevron', 14)}</summary>
-          <div class="funnel-compare-grid">
-            <div class="funnel-compare-box">
-              <b>按方向各选一篇（本次采用）</b>
-              <p>${actual.ids.map((id) => `${esc(workNames(id))} (<span class="mono">${workIdMap.get(id).cited_by_count}</span>)`).join(' · ')}</p>
-              <p class="mono" style="margin-top:4px;color:var(--accent)">合计 ${actual.citations.toLocaleString('en-US')} 次被引 · 覆盖 ${actual.directions}/${discovery.directions.length} 个方向</p>
-            </div>
-            <div class="funnel-compare-box">
-              <b>纯被引前三基线</b>
-              <p>${baseline.ids.map((id) => `${esc(workNames(id))} (<span class="mono">${workIdMap.get(id).cited_by_count}</span>)`).join(' · ')}</p>
-              <p class="mono" style="margin-top:4px;color:var(--muted)">合计 ${baseline.citations.toLocaleString('en-US')} 次被引 · 仅覆盖 ${baseline.directions}/${discovery.directions.length} 个方向</p>
-            </div>
+
+    <div class="ca-pdf-col">
+      ${
+        v
+          ? pagePreview(v, 'eager')
+          : `<div style="padding:18px 12px;font-size:13px;color:var(--muted)">当前为轻量离线构建，未嵌入原页图片。${link(sourceURL(rec), '打开在线原页 p.' + (rec.page || '—'))}</div>`
+      }
+      <div class="ca-fp">
+        <details>
+          <summary>${v?.verified ? '✓ 原页文字已逐字核验 ⓘ' : '原页定位核验信息 ⓘ'}</summary>
+          <div class="ca-fp-box">
+            版本：${esc(rec.version_id || '来源记录')}${isCharRange ? ` · 偏移 [${rec.locator.char_start}, ${rec.locator.char_end})` : ''}${rec.content_sha256 ? ` · 指纹 ${esc(rec.content_sha256.slice(0, 16))}…` : ''}
           </div>
         </details>
       </div>
-
-      <div class="funnel-band">
-        <div class="funnel-band-head">
-          <h3>施引抽样与全文获取 · 盲测隔离与固定分母</h3>
-          <span class="mono" style="font-size:12px;color:var(--sub)">${bound}/${studies.length} 篇全文可读绑定</span>
-        </div>
-        <div class="funnel-steps cols-5">
-          <div class="f-step"><span class="f-num">${totalRecall}</span><span class="f-label">施引召回</span><span class="f-sub">三组上限各 100 篇</span></div>
-          <div class="f-step"><span class="f-num">-${stats.blind_total}</span><span class="f-label">剔除盲测集</span><span class="f-sub">锁定评估集零泄露</span></div>
-          <div class="f-step"><span class="f-num">${discovery.pool.length}</span><span class="f-label">去重候选池</span><span class="f-sub">三组无交叉重复</span></div>
-          <div class="f-step"><span class="f-num">${studies.length}</span><span class="f-label">正式抽样</span><span class="f-sub"><span class="mono">${initTotal}</span> 初抽 + <span class="mono">${suppTotal}</span> 补查</span></div>
-          <div class="f-step is-accent"><span class="f-num">${bound}/${studies.length}</span><span class="f-label">可读并绑定</span><span class="f-sub"><span class="mono">${studies.length - bound}</span> 篇未获全文留分母</span></div>
-        </div>
-        <div class="work-coverage-row">
-          ${discovery.profile
-            .map(
-              (p, i) => `<div class="wc-item c${i}">
-                <span class="w-tag"><i class="w-dot"></i>${groups[i].name} <small style="color:var(--sub)">(${groups[i].direction})</small></span>
-                <span class="mono">${p.bound}/${p.total} 可读 · 补查命中 ${p.extra_bound}/${p.added}</span>
-              </div>`,
-            )
-            .join('')}
-        </div>
-        <div class="meta-bar">
-          <div class="meta-bar-group">
-            <span><strong>文献类型</strong>：</span>${litList}
-            <span style="color:var(--line-strong)">|</span>
-            <span><strong>未获全文原因</strong>：</span>${failList}
-          </div>
-          <div class="meta-bar-links">
-            <a href="#pool">候选池 ${discovery.pool.length} 篇 →</a>
-            <a href="#works">代表作详情 →</a>
-            <button data-gaps>未获全文明细</button>
-          </div>
-        </div>
-      </div>
     </div>
-  </section>`;
-}
-
-function renderStage02() {
-  const demoRow = studies.find((r) => r.wid === storyState.pipeWid) || studies[0];
-  if (demoRow.binding === 'bound') {
-    unavailablePaper = null;
-    activeKey = paperKey(demoRow);
-  } else {
-    unavailablePaper = demoRow;
-  }
-  return `<section class="ed-stage" id="stage-02" data-stage-section="stage-02">
-    <div class="ed-prose">
-      <div class="ed-kicker"><span>02</span><span>AUTONOMOUS AGENT · HETEROGENEOUS L4 VERIFICATION</span></div>
-      <h2>智能体自主核查与异构复核</h2>
-      <p class="ed-lead">每篇施引论文先经确定性书目绑定，再由探索模型自主检索正文与扩读原页，随后交由异构 L4 模型盲审评价对象与适用边界，最后经 DNF 证据门控发布；点击下方示范案例或切换任意一篇即可追踪真实操作链。</p>
-    </div>
-    <div class="ed-wide">
-      <div class="demo-strip">
-        <div class="demo-pills" role="group" aria-label="一键示范案例">
-          <button class="demo-pill" data-pipe-demo="W4221161254" data-pipe-node="review" aria-pressed="${storyState.pipeWid === 'W4221161254'}">
-            <span class="mono">E020</span><span>S2SQL · 异构 L4 识别榜单 SOTA 降为中性</span>
-          </button>
-          <button class="demo-pill" data-pipe-demo="W7164819714" data-pipe-node="person" aria-pressed="${storyState.pipeWid === 'W7164819714'}">
-            <span class="mono">E113/E132/E187</span><span>CapSpeech · 方法改造 + IEEE Fellow 时序确权</span>
-          </button>
-        </div>
-        <a href="#agent/${esc(storyState.pipeWid)}" style="font-size:13px;font-weight:550">进入完整决策日志 →</a>
-      </div>
-      <div class="ed-pipe-host" id="stage-pipeline">${eventStream()}</div>
-    </div>
-  </section>`;
+  </div>`;
 }
 
 function renderDetailPane(row) {
   if (!row) {
-    return `<div class="md-detail"><p style="color:var(--muted)">当前筛选条件下没有匹配的施引论文，请切换上方敏感度口径或清空搜索词。</p></div>`;
+    return '<div class="ca-detail"><div class="ca-detail-body"><p style="color:var(--muted)">当前条件下无匹配论文，请切换口径或清空搜索词。</p></div></div>';
   }
-  const workIdx = row.k;
   if (row.access !== 'ok' || !row.claims.length) {
-    return `<div class="md-detail">
-      <div class="md-detail-head">
-        <div class="md-detail-top">
-          <span class="w-tag c${workIdx}"><i class="w-dot"></i>${esc(row.target)}</span>
-          <span class="mono">${esc(row.wid)} · ${row.year} · ${row.extra ? '补查' : '初选'}</span>
-        </div>
-        <h3>${esc(row.title)}</h3>
-        <div class="md-detail-links">
-          ${link('https://openalex.org/' + row.wid, 'OpenAlex 书目')}
-          <a href="#agent/${esc(row.wid)}">查看获取日志 →</a>
-        </div>
+    return `<div class="ca-detail">
+      <div class="ca-detail-head">
+        <div class="ca-detail-top"><h3>${esc(row.title)}</h3><span style="font-size:12px;color:var(--muted);flex:none">${esc(row.target)} · ${row.year}</span></div>
+        <div class="ca-boundary"><strong>${esc(missing[row.access] || '全文不可得')}</strong><span>保留在正式分母中，用途未知，不作负例。</span>${link('https://openalex.org/' + row.wid, '书目记录')}</div>
       </div>
-      <div class="md-boundary">
-        <strong>${esc(missing[row.access] || '全文不可得')} · 保留在正式分母中（不作负例）</strong>
-        <div>${accessNote(row)}</div>
-      </div>
+      <div class="ca-detail-body">${accessNote(row)}</div>
     </div>`;
   }
 
@@ -274,61 +347,48 @@ function renderDetailPane(row) {
     claimBodyKeys.find((k) => highlights.some((h) => h.code === codeOf(k))) ||
     claimBodyKeys[0] ||
     bodyKeys(row)[0];
-  const rec = records[activeEvKey];
-  const activeCode = codeOf(activeEvKey);
-  storyState.evCode = activeCode;
+  storyState.evCode = codeOf(activeEvKey);
 
   const eligiblePeople = row.people.filter((p) => isEligible(row, p));
-  const fellowHonorKey = eligiblePeople
-    .flatMap((p) => p.evidence_ids)
-    .find((k) => records[k].kind === 'honor');
-  const fellowHonorCode = fellowHonorKey ? codeOf(fellowHonorKey) : null;
-
-  // Build verification boundary items
-  const l4 = claim.review?.[0];
-  const l4Label = l4
-    ? {
-        l4_evaluation_gate_downgrade: 'L4 独立复核：评价降为中性',
-        l4_evaluation_approved: 'L4 独立复核：保留针对目标论文的明确评价',
-        l4_evaluation_confirmed_none: 'L4 独立复核：未确认独立主观评价',
-      }[l4.gate_action] || 'L4 独立复核'
-    : null;
-  const limitingKeys = claim.limiting_evidence_ids || [];
-
-  // Inline retraction view
-  const retractKey = storyState.retractCode ? keysByCode.get(storyState.retractCode) : null;
-  const retractEv = retractKey ? records[retractKey] : null;
-  const retractLoss = retractEv?.loss;
-
-  const chronoText =
-    row.chronology === 'strict_post_publication' ? '正式发表后' : '仅确认晚于预印本';
+  const chronoText = row.chronology === 'strict_post_publication' ? '正式发表后' : '仅确认晚于预印本';
   const overlapText = overlap[row.overlap] || row.overlap;
-  const sentimentText =
-    claim.sentiment === 'positive'
-      ? '明确正面评价'
-      : claim.sentiment === 'negative'
-        ? '局限/负面评价'
-        : '中性客观陈述';
+  const isPos =
+    ['adopt', 'extend', 'reuse_resource'].includes(claim.action) || claim.sentiment === 'positive';
+  const actionLabel =
+    (purpose[claim.action] || claim.action) + (claim.sentiment === 'positive' ? ' · 正面评价' : '');
 
-  const v = rec.view;
-  const isCharRange = rec.locator?.kind === 'pdf_char_range';
-
-  return `<div class="md-detail">
-    <div class="md-detail-head">
-      <div class="md-detail-top">
-        <span class="w-tag c${workIdx}"><i class="w-dot"></i>${esc(row.target)} · ${groups[workIdx].direction}</span>
-        <span class="mono">${esc(row.wid)} · ${row.year} · ${row.extra ? '补查样本' : '首轮初选'}</span>
+  return `<div class="ca-detail">
+    <div class="ca-detail-head">
+      <div class="ca-detail-top">
+        <h3 style="flex:1;min-width:0">${esc(row.title)}</h3>
+        <div class="ca-seg" role="tablist" aria-label="核验视图">
+          <button data-md-tab="verify" aria-pressed="${storyState.detailTab === 'verify'}">原文与原页</button>
+          <button data-md-tab="steps" aria-pressed="${storyState.detailTab === 'steps'}">核查步骤</button>
+          <button data-md-tab="retract" aria-pressed="${storyState.detailTab === 'retract'}">撤证检验</button>
+        </div>
       </div>
-      <h3>${esc(row.title)}</h3>
-      <div class="md-detail-links">
-        <span style="color:var(--muted)">${esc(row.authors.slice(0, 5).join(', '))}${row.authors.length > 5 ? ' 等' : ''}</span>
-        <a href="#reader/${activeCode}">双栏阅读器 ${activeCode} →</a>
-        <a href="#agent/${esc(row.wid)}">决策轨迹 →</a>
-        ${link(sourceURL(rec), '在线原文 p.' + (rec.page || '—'))}
+      <div class="ca-claim-line">
+        <span class="ca-tag-pos ${isPos ? '' : 'is-neutral'}">${esc(actionLabel)}</span>
+        <span>${esc(readingText(claim))}</span>
+      </div>
+      <div class="ca-boundary" role="note">
+        <span>${esc(row.target)} · ${row.year} · ${chronoText} · ${overlapText}</span>
+        ${eligiblePeople
+          .map((p) => {
+            const refs = p.evidence_ids
+              .filter((k) => ['byline', 'honor'].includes(records[k].kind))
+              .map(
+                (k) =>
+                  `<a href="#reader/${codeOf(k)}">${records[k].kind === 'byline' ? '署名' : '荣誉'} ${codeOf(k)}</a>`,
+              )
+              .join(' ');
+            return `<span>著名学者共同署名：${esc(p.person_name)}（${esc(p.honor)}，${esc(p.awarded_at)}）${refs}（共同署名不代表个人主观评价）</span>`;
+          })
+          .join('')}
       </div>
       ${
         row.claims.length > 1
-          ? `<div class="md-claim-tabs" role="tablist" aria-label="切换本篇主张">${row.claims
+          ? `<div class="ca-claim-chips" role="group" aria-label="切换本篇主张">${row.claims
               .map(
                 (c, i) =>
                   `<button data-md-claim="${i}" aria-pressed="${i === storyState.claimIdx}">主张 ${i + 1} · ${esc(purpose[c.action] || c.action)}</button>`,
@@ -337,118 +397,12 @@ function renderDetailPane(row) {
           : ''
       }
     </div>
-
-    <div class="md-claim-box">
-      <div class="md-claim-label">
-        <span class="md-badge ${['adopt', 'extend', 'reuse_resource'].includes(claim.action) || claim.sentiment === 'positive' ? 'is-tier12' : ''}">${esc(purpose[claim.action] || claim.action)}</span>
-        <span class="md-badge">${sentimentText}</span>
-        <span class="mono" style="font-size:11.5px;color:var(--sub)">${esc(claim.claim_id)}</span>
-      </div>
-      <p class="md-claim-text">${esc(readingText(claim))}</p>
-    </div>
-
-    <div class="md-boundary" role="note" aria-label="核验边界说明">
-      <div class="md-boundary-row">
-        <strong>核验边界</strong>
-        <span>时序：${chronoText}</span>
-        <span>·</span>
-        <span>作者关系：${overlapText}</span>
-        ${limitingKeys.length ? `<span>·</span><span>含限定证据：${limitingKeys.map((k) => `<a href="#reader/${codeOf(k)}" class="mono">[${codeOf(k)}]</a>`).join(' ')}</span>` : ''}
-      </div>
-      ${
-        l4Label
-          ? `<div><strong>${esc(l4Label)}</strong>${l4.evaluation_phrase_verbatim ? `（原词 “${esc(l4.evaluation_phrase_verbatim)}” · 对象 ${esc(l4.evaluated_subject || '—')}）` : ''} — ${esc(l4.reason)}</div>`
-          : ''
-      }
-      ${eligiblePeople
-        .map((p) => {
-          const refs = p.evidence_ids
-            .filter((k) => ['byline', 'honor'].includes(records[k].kind))
-            .map(
-              (k) =>
-                `<a href="#reader/${codeOf(k)}" class="mono">${records[k].kind === 'byline' ? '署名' : '荣誉'} [${codeOf(k)}]</a>`,
-            )
-            .join(' ');
-          return `<div><strong>Fellow 共同署名</strong>：${esc(p.person_name)}（${esc(p.honor)} · ${esc(p.awarded_at)}）${refs} — 共同署名仅证实作者参与该施引论文，不代表其个人对目标论文的主观评价。</div>`;
-        })
-        .join('')}
-    </div>
-
-    <div class="md-quote-block">
-      <div class="md-quote-bar">
-        <span class="mono">[${activeCode}] · 正文第 ${rec.page || '—'} 页 · ${esc(rec.version_id || '')}</span>
-        ${
-          claimBodyKeys.length > 1
-            ? `<div class="md-ev-switcher" role="group" aria-label="切换本主张正文证据">${claimBodyKeys
-                .map(
-                  (k) =>
-                    `<button data-md-ev="${codeOf(k)}" aria-pressed="${codeOf(k) === activeCode}">${codeOf(k)} p.${records[k].page || '—'}</button>`,
-                )
-                .join('')}</div>`
-            : ''
-        }
-      </div>
-      <blockquote class="md-quote-text" lang="en">${quoteText(activeEvKey)}</blockquote>
-    </div>
-
-    <div class="md-retract-bar">
-      <span class="mono">DNF 证据依赖 · 撤证可验证性</span>
-      <div class="md-retract-actions">
-        <button class="md-retract-btn" data-md-retract="${activeCode}" aria-pressed="${storyState.retractCode === activeCode}">
-          ${storyState.retractCode === activeCode ? '恢复正文 ' + activeCode : '模拟撤证 ' + activeCode}
-        </button>
-        ${
-          fellowHonorCode
-            ? `<button class="md-retract-btn" data-md-retract="${fellowHonorCode}" aria-pressed="${storyState.retractCode === fellowHonorCode}">
-                ${storyState.retractCode === fellowHonorCode ? '恢复荣誉 ' + fellowHonorCode : '模拟撤证荣誉 ' + fellowHonorCode}
-              </button>`
-            : ''
-        }
-      </div>
-    </div>
-
-    ${
-      retractEv && retractLoss
-        ? `<div class="md-retract-panel" role="status">
-            <div class="pair">
-              <strong>假设移除证据 <span class="mono">[${esc(storyState.retractCode)}]</span>（${types[retractEv.kind]}）</strong>
-              <button class="quiet" data-md-retract="">恢复证据</button>
-            </div>
-            <div class="md-retract-kpis">
-              <span>撤回主张：${retractLoss.withdrawn_claim_ids.length} 条</span>
-              <span>撤回署名归因：${retractLoss.withdrawn_attribution_ids.length} 条</span>
-              <span>撤回报告条目：${retractLoss.withdrawn_report_item_ids.length} 条</span>
-            </div>
-            <ul>${retractLoss.withdrawn_report_item_ids.map((id) => `<li><span class="mono">${esc(id)}</span> — ${esc(result.items[id] || '')}</li>`).join('')}</ul>
-          </div>`
-        : ''
-    }
-
-    <div class="md-pdf-frame">
-      <div class="md-pdf-meta">
-        <span>
-          ${
-            v?.verified
-              ? `<span class="md-pdf-badge">✓ norm-v2 已逐字核验</span>`
-              : isCharRange
-                ? `<span class="md-pdf-badge">快照字符区间已记录</span>`
-                : ''
-          }
-          ${isCharRange ? `<span class="mono" style="margin-left:8px">chars [${rec.locator.char_start}, ${rec.locator.char_end})</span>` : ''}
-        </span>
-        <span class="mono">${rec.content_sha256 ? 'SHA-256 ' + rec.content_sha256.slice(0, 12) : ''}</span>
-      </div>
-      ${
-        v
-          ? pagePreview(v, 'eager')
-          : `<p style="font-size:13px;color:var(--muted)">当前为轻量单文件构建；使用 <code>frontend/build.py --pages</code> 构建即可在此原地渲染本机 PDF 原页与淡麦黄字符定位框。${link(sourceURL(rec), '打开在线原页 p.' + (rec.page || '—'))}</p>`
-      }
-    </div>
+    <div class="ca-detail-body">${renderDetailTabBody(row, claim, activeEvKey)}</div>
   </div>`;
 }
 
 function renderMasterList(rows) {
-  const tier12Count = studies.filter((r) => matchesSensitivity(r)).length;
+  const posCount = studies.filter((r) => matchesSensitivity(r)).length;
   const boundCount = studies.filter((r) => r.binding === 'bound').length;
   const unavailCount = studies.filter((r) => r.access !== 'ok').length;
 
@@ -456,20 +410,25 @@ function renderMasterList(rows) {
     const items = rows.filter((r) => r.target === workName);
     if (!items.length) return '';
     const wIdx = groups.findIndex((g) => g.name === workName);
-    return `<div class="md-group">
-      <div class="md-group-title c${wIdx}"><span class="w-tag"><i class="w-dot"></i>${workName}</span><span class="mono">${items.length}</span></div>
+    return `<div>
+      <div class="ca-group-head c${wIdx}"><span class="w-tag"><i class="w-dot"></i>${workName}</span><span class="mono">${items.length}</span></div>
       ${items
         .map((r) => {
-          const actions = [...new Set(r.claims.map((c) => purpose[c.action] || c.action))];
-          const primaryLabel = r.access !== 'ok' ? missing[r.access] : actions.slice(0, 2).join(' / ');
+          const primaryWord =
+            r.access !== 'ok'
+              ? missing[r.access]
+              : purpose[
+                  (r.claims.find((c) => ['extend', 'adopt', 'reuse_resource'].includes(c.action)) ||
+                    r.claims.find((c) => c.sentiment === 'positive') ||
+                    r.claims[0])?.action
+                ] || '引用';
           const hasFellow = r.people.some((p) => isEligible(r, p));
-          return `<button class="md-item" data-md-select="${esc(r.wid)}" aria-current="${r.wid === storyState.selectedWid}">
-            <span class="md-item-title">${esc(r.title)}</span>
-            <span class="md-item-meta">
+          return `<button class="ca-item" data-md-select="${esc(r.wid)}" aria-current="${r.wid === storyState.selectedWid}" title="${esc(r.title)}">
+            <span class="ca-item-title">${esc(r.title.split(':')[0])}</span>
+            <span class="ca-item-meta">
               <span class="mono">${r.year}</span>
-              <span class="md-badge ${r.tier12 ? 'is-tier12' : ''}">${esc(primaryLabel)}</span>
-              ${hasFellow ? '<span class="md-badge is-fellow">Fellow</span>' : ''}
-              ${r.binding === 'bound' ? `<span class="mono">${bodyKeys(r).length} 处正文</span>` : ''}
+              <span>${esc(primaryWord)}</span>
+              ${hasFellow ? '<i class="ca-fellow-dot" title="含著名学者共同署名"></i>' : ''}
             </span>
           </button>`;
         })
@@ -477,20 +436,175 @@ function renderMasterList(rows) {
     </div>`;
   }).join('');
 
-  return `<div class="md-master">
-    <div class="md-master-head">
-      <div class="md-cohort-tabs" role="tablist" aria-label="论文分组">
-        <button data-md-cohort="tier12" aria-pressed="${storyState.cohort === 'tier12'}">一二档 (${tier12Count})</button>
+  return `<div class="ca-master">
+    <div class="ca-master-head">
+      <div class="ca-cohort-tabs" role="tablist" aria-label="论文筛选">
+        <button data-md-cohort="tier12" aria-pressed="${storyState.cohort === 'tier12'}">实质正向 (${posCount})</button>
         <button data-md-cohort="bound" aria-pressed="${storyState.cohort === 'bound'}">已核实 (${boundCount})</button>
         <button data-md-cohort="unavailable" aria-pressed="${storyState.cohort === 'unavailable'}">未获全文 (${unavailCount})</button>
       </div>
-      <input class="md-search" id="md-search-input" type="search" value="${esc(storyState.search)}" placeholder="筛选标题、作者或 E 编号…" aria-label="筛选审查列表">
+      <input class="ca-search" id="ca-search-input" type="search" value="${esc(storyState.search)}" placeholder="搜索标题、作者或编号…" aria-label="筛选施引论文">
     </div>
-    <div class="md-list">${grouped || '<p style="padding:18px 14px;font-size:13px;color:var(--muted)">无匹配文献。</p>'}</div>
+    <div class="ca-list">${grouped || '<p style="padding:16px 14px;font-size:13px;color:var(--muted)">无匹配文献。</p>'}</div>
   </div>`;
 }
 
-function renderMacroCard() {
+function renderAuditInner() {
+  const imp = result.impact?.counts || {};
+  const sensData = imp[storyState.sensitivity] || {
+    tier12: stats.tier12_works,
+    limitation_flag: 0,
+    semantic_negative: 0,
+  };
+  const rows = storyFilteredRows();
+  let selected = rows.find((r) => r.wid === storyState.selectedWid);
+  if (!selected && rows.length) {
+    selected = rows[0];
+    storyState.selectedWid = selected.wid;
+    storyState.claimIdx = 0;
+    storyState.evCode = null;
+    storyState.retractCode = null;
+  }
+  return `
+    <div class="ca-sens-bar" role="region" aria-label="统计口径敏感度切换">
+      <div class="ca-sens-tabs" role="group" aria-label="敏感度口径">
+        ${SENS_META.map(([key, name]) => {
+          const n = imp[key]?.tier12 ?? studies.filter((r) => matchesSensitivity(r, key)).length;
+          return `<button data-sens="${key}" aria-pressed="${storyState.sensitivity === key}">${name}<span class="mono">${n}</span></button>`;
+        }).join('')}
+      </div>
+      <div class="ca-sens-meta">含局限讨论 <span class="mono">${sensData.limitation_flag ?? 0}</span> 篇 · 负面评价 <span class="mono">${sensData.semantic_negative ?? 0}</span> 篇</div>
+    </div>
+    <div class="ca-audit-card" id="ca-audit-card">
+      ${renderMasterList(rows)}
+      ${renderDetailPane(selected)}
+    </div>`;
+}
+
+function renderAuditSection() {
+  return `<section id="demo-audit">
+    <div class="ca-sec-head">
+      <h2>点击施引论文，同屏核对原文短引、原页高亮与撤证影响</h2>
+      <p>左侧按代表作浏览正式抽样论文，上方切换自引、作者重合与发表时序口径；右侧同屏呈现中文结论、英文原句与本机 PDF 原页定位，并支持就地检验撤证影响。</p>
+    </div>
+    <div id="ca-audit-dynamic">${renderAuditInner()}</div>
+  </section>`;
+}
+
+function renderAuditDynamic() {
+  const box = $('#ca-audit-dynamic');
+  if (!box) return;
+  const focused = document.activeElement?.id === 'ca-search-input';
+  const pos = focused ? document.activeElement.selectionStart : null;
+  box.innerHTML = renderAuditInner();
+  if (focused && $('#ca-search-input')) {
+    const inp = $('#ca-search-input');
+    inp.focus();
+    if (pos != null) inp.setSelectionRange(pos, pos);
+  }
+}
+
+/* ---------- Screen 3: Open-Source Ecosystem & Independent Exploration ---------- */
+function renderEcoCards() {
+  const repos = result.repos || [];
+  const list = repos.filter((r) => {
+    if (storyState.ecoFilter === 'official') return r.category_zh.includes('官方');
+    if (storyState.ecoFilter === 'community') return r.category_zh.includes('社区');
+    return true;
+  });
+  return `<div class="ca-eco-grid">${list
+    .map(
+      (r) => `<div class="ca-eco-card">
+        <div class="pair">
+          <span class="ca-tag-pos ${r.category_zh.includes('官方') ? '' : 'is-neutral'}">${esc(r.category_zh)}</span>
+          ${link(r.url, 'GitHub')}
+        </div>
+        <div class="ca-eco-title">${esc(r.repo_id)}</div>
+        <small class="mono">${esc(r.metrics_summary)}</small>
+        <p>${esc(r.rationale_zh)}</p>
+      </div>`,
+    )
+    .join('')}</div>`;
+}
+
+function renderEcoAndExploration() {
+  const eco = stats.ecosystem_summary || {};
+  const offN = eco.official_artifacts_count ?? 0;
+  const comN = eco.community_derivatives_count ?? 0;
+  const excN = eco.excluded_upstream_count ?? 0;
+  const oh = result.one_hop;
+  const ohSum = oh?.summary;
+  const keyFindings = (oh?.results || []).filter((r) => r.tier12);
+  const otherFindings = (oh?.results || []).filter((r) => !r.tier12);
+
+  return `<section id="demo-ecosystem">
+    <div class="pair" style="flex-wrap:wrap;align-items:flex-end;gap:14px">
+      <div class="ca-sec-head" style="margin-bottom:0">
+        <h2>开源生态采集与独立候补探索</h2>
+        <p>从 ${eco.total_links_extracted ?? result.repos.length} 条开源链接中保留 ${offN + comN} 项官方成果与社区衍生（已自动排除 ${excN} 项通用上游依赖），同时在正式分母之外披露候补池独立探索发现。</p>
+      </div>
+      <div class="ca-seg" role="group" aria-label="筛选开源生态">
+        <button data-eco-filter="all" aria-pressed="${storyState.ecoFilter === 'all'}">全部 (${result.repos.length})</button>
+        <button data-eco-filter="official" aria-pressed="${storyState.ecoFilter === 'official'}">官方项目 (${offN})</button>
+        <button data-eco-filter="community" aria-pressed="${storyState.ecoFilter === 'community'}">社区衍生 (${comN})</button>
+      </div>
+    </div>
+    <div id="ca-eco-host">${renderEcoCards()}</div>
+
+    ${
+      oh
+        ? `<div class="ca-onehop-wrap">
+            <div class="pair" style="flex-wrap:wrap;gap:10px">
+              <h3 style="font-size:17px;font-weight:650">独立候补探索发现</h3>
+              <span class="ca-iso-pill">独立候补探索 · 不计入正式 45 篇统计</span>
+            </div>
+            <p style="font-size:13.5px;color:var(--muted);margin-top:6px">
+              从候补池额外抽查 <span class="mono">${ohSum.works}</span> 篇（全部可读绑定），发现 <strong style="color:var(--accent)">${ohSum.tier12} 篇实质正向引用</strong>${oh.retraction ? `，逐篇撤证复核 ${oh.retraction.triggers_fired}/${oh.retraction.results_tested} 触发` : ''}。
+            </p>
+            <div class="ca-two-col">
+              ${keyFindings
+                .map((r) => {
+                  const f = r.findings[0];
+                  const anchors = [...(f?.anchors || []), ...(f?.limiting_anchors || [])];
+                  return `<div class="ca-card-pad">
+                    <div class="pair">
+                      <span class="ca-tag-pos">${esc(r.target)} · ${esc(purpose[f?.action] || f?.action || '')}${f?.sentiment === 'positive' ? ' · 正面评价' : ''}</span>
+                      <span class="mono" style="font-size:12px;color:var(--sub)">${r.year || '—'}</span>
+                    </div>
+                    <h4>${esc(r.title)}</h4>
+                    <p>${esc(f?.text || '')}</p>
+                    <div class="mono" style="font-size:11.5px;color:var(--sub)">${anchors.map((a) => `[${esc(a)}]`).join(' ')}</div>
+                  </div>`;
+                })
+                .join('')}
+            </div>
+            <details class="ca-drawer">
+              <summary>展开其余 ${otherFindings.length} 篇探索文献及 ${ohSum.evidence_count} 条独立探索证据（X001–X${String(ohSum.evidence_count).padStart(3, '0')}）</summary>
+              <div class="ca-x-list">
+                ${otherFindings
+                  .map(
+                    (r) => `<div class="ca-x-row"><strong>${esc(r.title)}（${esc(r.target)} · ${esc(purpose[r.findings?.[0]?.action] || '提及')}）</strong><div style="color:var(--muted)">${esc(r.findings?.[0]?.text || '')}</div></div>`,
+                  )
+                  .join('')}
+                ${(oh.evidence || [])
+                  .map(
+                    (e) => `<div class="ca-x-row">
+                      <div class="pair"><span class="mono"><strong>${esc(e.display_id)}</strong> · ${esc(types[e.kind] || e.kind)}${e.page ? ' · 第 ' + e.page + ' 页' : ''}</span>${link(e.source_url, '原文来源')}</div>
+                      <small style="color:var(--sub)">${esc(e.citing_title)}</small>
+                      <blockquote lang="en">${esc(e.quote)}</blockquote>
+                    </div>`,
+                  )
+                  .join('')}
+              </div>
+            </details>
+          </div>`
+        : ''
+    }
+  </section>`;
+}
+
+/* ---------- Screen 4: Verification Mechanism, Funnels, Macro Charts & Delivery ---------- */
+function renderMacroInner() {
   flowMode = storyState.macroMode;
   asTable = storyState.macroTable;
   const body =
@@ -499,7 +613,7 @@ function renderMacroCard() {
       : (() => {
           const d = distribution('claims'),
             { labels, keys, grid, left, right, total, unit } = d;
-          const height = 270,
+          const height = 260,
             step = (height - (keys.length - 1) * 24 - 12) / total;
           const stack = (counts) => {
             let y = 6;
@@ -551,327 +665,171 @@ function renderMacroCard() {
           const matrix = `<table class="flow-table"><thead><tr><th>用途</th>${groups.map((g) => `<th>${g.name}</th>`).join('')}<th>合计</th></tr></thead><tbody>
             ${keys.map((key, i) => `<tr><th scope="row">${labels[key]}</th>${grid.map((counts, k) => `<td>${counts[key] ? `<button data-from="${k}" data-to="${key}">${counts[key]}</button>` : '0'}</td>`).join('')}<td class="mono">${right[i]}</td></tr>`).join('')}</tbody></table>`;
           return `${storyState.macroTable ? matrix : chart}
-            <div class="flow-foot"><span id="flow-hint">按 ${total} 条主张统计，同一论文可有多种用途；点击色带可在上方审查器定位对应论文。</span><button data-stat="claims">查看全部 ${stats.claims} 条主张索引 →</button></div>`;
+            <div class="flow-foot"><span id="flow-hint">按 ${total} 条主张统计，点击色带可在上方核验台定位对应论文。</span><button data-stat="claims">查看全部 ${stats.claims} 条主张索引 →</button></div>`;
         })();
-  return `<div class="macro-card" id="macro-panel">
-    <div class="pair flow-head">
-      <h3 style="font-size:16px;font-weight:600">${storyState.macroMode === 'network' ? `知名学者关系网（${distinctPeople} 位 Fellow · ${qualifiedPapers.length} 篇论文）` : `引用用途桑基图（${stats.claims} 条正式主张）`}</h3>
-      <div class="flow-controls">
-        <button data-macro-tab="claims" aria-pressed="${storyState.macroMode === 'claims'}">引用用途桑基图</button>
-        <button data-macro-tab="network" aria-pressed="${storyState.macroMode === 'network'}">Fellow 学者关系网</button>
-        ${storyState.macroMode === 'claims' ? `<button data-macro-table title="切换表格/桑基图">${icon(storyState.macroTable ? 'flow' : 'matrix', 16)}</button>` : ''}
+  return `<div class="ca-macro-body" id="macro-panel">
+    <div class="pair" style="margin-bottom:12px">
+      <strong style="font-size:15px">${storyState.macroMode === 'network' ? `著名学者关系网（${distinctPeople} 位学者 · ${qualifiedPapers.length} 篇论文）` : `引用用途流向图（${stats.claims} 条正式主张）`}</strong>
+      <div class="ca-seg">
+        <button data-macro-tab="claims" aria-pressed="${storyState.macroMode === 'claims'}">主张流向图</button>
+        <button data-macro-tab="network" aria-pressed="${storyState.macroMode === 'network'}">学者关系网</button>
+        ${storyState.macroMode === 'claims' ? `<button data-macro-table>${storyState.macroTable ? '流向视图' : '表格视图'}</button>` : ''}
       </div>
     </div>
     <div id="flow">${body}</div>
   </div>`;
 }
 
-function renderStage03Inner() {
-  const imp = result.impact?.counts || {};
-  const sensData = imp[storyState.sensitivity] || {
-    tier12: stats.tier12_works,
-    limitation_flag: 0,
-    semantic_negative: 0,
-  };
-  const rows = storyFilteredRows();
-  let selected = rows.find((r) => r.wid === storyState.selectedWid);
-  if (!selected && rows.length) {
-    selected = rows[0];
-    storyState.selectedWid = selected.wid;
-    storyState.claimIdx = 0;
-    storyState.evCode = null;
-    storyState.retractCode = null;
-  }
-  return `
-    <div class="sensitivity-bar" role="region" aria-label="impact.json 敏感度分层切换">
-      <div class="sens-tabs" role="group" aria-label="敏感度口径">
-        ${SENS_META.map(([key, name]) => {
-          const n = imp[key]?.tier12 ?? studies.filter((r) => matchesSensitivity(r, key)).length;
-          return `<button data-sens="${key}" aria-pressed="${storyState.sensitivity === key}">${name}<span class="mono">${n}</span></button>`;
-        }).join('')}
-      </div>
-      <div class="sens-meta">
-        <span>当前口径：局限讨论 <span class="mono">${sensData.limitation_flag ?? 0}</span> · 语义负面 <span class="mono">${sensData.semantic_negative ?? 0}</span></span>
-      </div>
-    </div>
-    <div class="md-workbench" id="md-workbench">
-      ${renderMasterList(rows)}
-      ${renderDetailPane(selected)}
-    </div>`;
-}
-
-function renderStage03() {
+function renderMechanismAndDelivery() {
+  const s = run.selection;
+  const totalRecall = stats.works.reduce((n, w) => n + w.recalled_candidates, 0);
   const bound = studies.filter((r) => r.binding === 'bound').length;
-  return `<section class="ed-stage" id="stage-03" data-stage-section="stage-03">
-    <div class="ed-prose">
-      <div class="ed-kicker"><span>03</span><span>VERIFIED FINDINGS · MASTER-DETAIL EVIDENCE WORKBENCH</span></div>
-      <h2>清洗后的核心产出与证据审查</h2>
-      <p class="ed-lead">严格遵循 <code>metrics_v2_unified_tier12</code> 统计口径。切换敏感度标签可实时查看自引、合著者重合与发表时序对核心结论的影响；点击左侧任意论文，即可原地核对英文原句、PDF 原页高亮与单条撤证后果。</p>
+  const unavail = studies.length - bound;
+  const { actual, baseline } = discovery;
+  const litDesc = Object.entries(stats.literature_types || {})
+    .map(([k, n]) => `${n} 篇${litTypeLabels[k] || k}`)
+    .join('、');
+  const failDesc = Object.entries(stats.access_failure_reasons || {})
+    .map(([k, n]) => `${n} 篇${failureLabels[k] || k}`)
+    .join('、');
+  const s2sqlEv = records[keysByCode.get('E020')];
+  const ohSum = result.one_hop?.summary;
+
+  return `<section id="demo-mechanism">
+    <div class="ca-sec-head">
+      <h2>核查机制、数据筛选与报告交付</h2>
+      <p>所有正面措辞与学者荣誉均经独立交叉复核；代表作遴选、盲测隔离与固定分母覆盖率全程透明可复现。</p>
     </div>
-    <div class="ed-wide">
-      <div class="causal-band" aria-label="核心因果漏斗指标">
-        <div class="causal-chain">
-          <div class="causal-node"><span class="c-num">${studies.length}</span><span class="c-lbl">正式抽样</span></div>
-          <span class="causal-arrow">→</span>
-          <div class="causal-node"><span class="c-num">${bound}</span><span class="c-lbl">核实全文</span></div>
-          <span class="causal-arrow">→</span>
-          <div class="causal-node is-accent"><span class="c-num">${stats.tier12_works}</span><span class="c-lbl">一、二档正向</span></div>
+
+    <div class="ca-two-col" style="margin-top:0">
+      <div class="ca-card-pad">
+        <div class="pair"><h4>S2SQL · 识别“SOTA 基线”为客观榜单事实</h4><span class="ca-tag-pos is-neutral">复核降为中性</span></div>
+        <blockquote class="ca-case-quote" lang="en">“${esc(s2sqlEv.quote)}”</blockquote>
+        <p>原句在实验对比中称 LGESQL + ELECTRA 为既往排行榜上的 SOTA 基线并列出分数，随后展示自身模型更高准确率。独立交叉复核判定其为客观榜单陈述而非主观赞扬，记为中性实验对比。</p>
+        <div class="pair" style="margin-top:auto"><small style="color:var(--sub)">LGESQL 施引论文 · 第 4 页</small><button data-jump-paper="W4221161254" style="color:var(--accent);font-weight:600;font-size:13px">在核验台查看此篇 →</button></div>
+      </div>
+
+      <div class="ca-card-pad">
+        <div class="pair"><h4>CapSpeech · 确认方法改造与学者荣誉时序</h4><span class="ca-tag-pos">实质正向 + 荣誉确权</span></div>
+        <blockquote class="ca-case-quote" lang="en">“In our adaptation, we remove the audio-prompt masking component and instead use <mark>cross-attention</mark> to incorporate caption-based style conditioning.”</blockquote>
+        <p>原文明确改造 F5-TTS 的结构并给出正面评价；同时核验合著者 Shrikanth Narayanan 的荣誉授予早于论文发表（并注明共同署名不代表个人主观评价）。</p>
+        <div class="pair" style="margin-top:auto"><small style="color:var(--sub)">F5-TTS 施引论文 · 第 7 页（正文）与第 1 页（署名）</small><button data-jump-paper="W7164819714" style="color:var(--accent);font-weight:600;font-size:13px">在核验台查看此篇 →</button></div>
+      </div>
+    </div>
+
+    <div class="ca-scale-box">
+      <div class="ca-scale-row">
+        <div class="ca-scale-head">
+          <strong>代表作遴选与学者消歧</strong>
+          <span><b class="mono">${s.index_total}</b> 索引 → 审查前 <b class="mono">${s.evaluated_prefix_count}</b> 条 → <b class="mono">${s.confirmed_count}</b> 确认归属（${s.held_ambiguous_count} 搁置） → <strong style="color:var(--accent)">3 篇跨方向代表作</strong></span>
         </div>
-        <div class="causal-aside">
-          <span><strong>${stats.used_works}</strong> 实质使用/复用</span>
-          <span>·</span>
-          <span><strong>${stats.strict_tier12}</strong> 严格独立</span>
-          <span>·</span>
-          <span><strong>${stats.claims}</strong> 条主张</span>
-          <span>·</span>
-          <span><strong>${allKeys.length}</strong> 条证据</span>
+        <div class="ca-scale-bar" aria-hidden="true">
+          <span class="seg-a" style="width:${Math.max(4, Math.round((3 / s.evaluated_prefix_count) * 100))}%"></span>
+          <span class="seg-b" style="width:${Math.round(((s.confirmed_count - 3) / s.evaluated_prefix_count) * 100)}%"></span>
+          <span class="seg-c" style="width:${Math.round((s.held_ambiguous_count / s.evaluated_prefix_count) * 100)}%"></span>
         </div>
       </div>
-      <div id="stage-03-dynamic">${renderStage03Inner()}</div>
-      <div id="stage-03-macro">${renderMacroCard()}</div>
+      <div class="ca-scale-row">
+        <div class="ca-scale-head">
+          <strong>施引抽样与全文获取</strong>
+          <span><b class="mono">${totalRecall}</b> 召回 → 剔除 <b class="mono">${stats.blind_total}</b> 篇盲测集 → <b class="mono">${discovery.pool.length}</b> 候选池 → <b class="mono">${studies.length}</b> 正式抽样 → <strong style="color:var(--accent)">${bound} 篇可读绑定</strong>（${unavail} 篇缺全文留分母）</span>
+        </div>
+        <div class="ca-scale-bar" aria-hidden="true">
+          <span class="seg-a" style="width:${Math.round((bound / studies.length) * 100)}%"></span>
+          <span class="seg-c" style="width:${Math.round((unavail / studies.length) * 100)}%"></span>
+        </div>
+      </div>
+      <div class="pair" style="font-size:13px;color:var(--muted);flex-wrap:wrap">
+        <span>正式样本含 ${litDesc}；未获全文的 ${unavail} 篇中 ${failDesc}。</span>
+        <div class="links"><a href="#pool">候选池 ${discovery.pool.length} 篇 →</a><a href="#works">代表作详情 →</a><button data-gaps style="color:var(--accent);font-weight:550">未获全文明细</button></div>
+      </div>
+      <details style="font-size:13px;color:var(--muted)">
+        <summary style="color:var(--accent);font-weight:550">对照：按研究方向各选一篇 vs 纯被引前三</summary>
+        <div style="margin-top:8px;display:grid;gap:4px">
+          <div><strong>按方向各选一篇（本次采用）</strong>：${actual.ids.map((id) => `${esc(workNames(id))}（${workIdMap.get(id).cited_by_count}）`).join('、')}，合计 ${actual.citations.toLocaleString('en-US')} 次被引，覆盖 ${actual.directions}/${discovery.directions.length} 个方向。</div>
+          <div><strong>纯被引前三基线</strong>：${baseline.ids.map((id) => `${esc(workNames(id))}（${workIdMap.get(id).cited_by_count}）`).join('、')}，合计 ${baseline.citations.toLocaleString('en-US')} 次被引，仅覆盖 ${baseline.directions}/${discovery.directions.length} 个方向。</div>
+        </div>
+      </details>
     </div>
+
+    <details class="ca-drawer" id="macro-drawer">
+      <summary>展开宏观分布（${stats.claims} 条主张流向图 / ${distinctPeople} 位著名学者关系网）</summary>
+      <div id="ca-macro-host"></div>
+    </details>
+
+    <details class="ca-drawer" id="pipe-collapse">
+      <summary>展开 45 篇完整运行流程图（逐篇切换查看检索、扩读与复核路径）</summary>
+      <div class="ca-pipe-host" id="stage-pipeline"></div>
+    </details>
+
+    <div class="ca-delivery">
+      <div>
+        <strong style="font-size:16px">完整报告与可复现数据包</strong>
+        <p style="font-size:13px;color:var(--muted);margin-top:2px">下载正式调研报告或原始结构化证据，或返回工作台对其他学者发起调研。</p>
+      </div>
+      <div class="links">
+        ${run.files['report.html'] ? `<a class="primary" href="${esc(run.files['report.html'])}" target="_blank" rel="noopener">阅读正式报告 ↗</a>` : ''}
+        ${run.files['report.pdf'] ? `<a class="outline" href="${esc(run.files['report.pdf'])}" download>下载 PDF ↓</a>` : ''}
+        <button class="outline" data-open-report-modal>导出数据包</button>
+        <a class="outline" href="#workspace">返回工作台新建调研</a>
+      </div>
+    </div>
+
+    <footer class="ca-footer">
+      <details class="ca-drawer">
+        <summary>数据口径与历史补充样本（75 篇共享样本 · 独立存档，不计入正式 45 篇）</summary>
+        <p style="margin-top:8px;line-height:1.7">
+          本系统严格区分四套样本：正式核验样本 <strong>${studies.length} 篇</strong>（${stats.tier12_works} 篇实质正向引用，含 ${stats.used_works} 篇方法采用或资源复用、${stats.strict_tier12} 篇严格独立）、独立候补探索 <strong>${ohSum?.works || 0} 篇</strong>、锁定基准评测 <strong>${stats.blind_total} 篇</strong>（见顶部「实验与基准评测」），以及历史共享样本 <strong>${papers.length} 篇</strong>（其中 ${withSnippets.length} 篇落于未抽取候补池，含 ${snippetCount} 段原文片段）。不同口径绝不相加。
+        </p>
+        <div class="ca-footer-links">
+          <a href="#works">代表作探索</a>
+          <a href="#pool">抽样与候选池 (${discovery.pool.length})</a>
+          <a href="#scholars">著名学者署名 (${distinctPeople} 位)</a>
+          <a href="#formal/ecosystem">开源生态独立视图</a>
+          <a href="#overview">历史候选图谱 (75)</a>
+          <a href="#library">历史候选文库</a>
+          <a href="#audit">书目核查</a>
+          <button data-show-sources>查看完整统计口径说明</button>
+        </div>
+      </details>
+    </footer>
   </section>`;
-}
-
-function renderStage03Dynamic() {
-  const box = $('#stage-03-dynamic');
-  if (!box) return;
-  const searchFocused = document.activeElement?.id === 'md-search-input';
-  const cursorPos = searchFocused ? document.activeElement.selectionStart : null;
-  box.innerHTML = renderStage03Inner();
-  if (searchFocused && $('#md-search-input')) {
-    const inp = $('#md-search-input');
-    inp.focus();
-    if (cursorPos != null) inp.setSelectionRange(cursorPos, cursorPos);
-  }
-}
-
-function renderEcoGrid() {
-  const repos = result.repos || [];
-  const filtered = repos.filter((r) => {
-    if (storyState.ecoFilter === 'official') return r.category_zh.includes('官方');
-    if (storyState.ecoFilter === 'community') return r.category_zh.includes('社区');
-    return true;
-  });
-  return `<div class="eco-grid">${filtered
-    .map(
-      (r) => `<div class="eco-card">
-        <div class="pair">
-          <span class="md-badge ${r.category_zh.includes('官方') ? 'is-tier12' : ''}">${esc(r.category_zh)}</span>
-          ${link(r.url, 'GitHub')}
-        </div>
-        <div class="eco-card-title">${esc(r.repo_id)}</div>
-        <small class="mono">${esc(r.metrics_summary)}</small>
-        <p>${esc(r.rationale_zh)}</p>
-      </div>`,
-    )
-    .join('')}</div>`;
-}
-
-function renderStage04() {
-  const oh = result.one_hop;
-  const ohSum = oh?.summary;
-  const keyFindings = (oh?.results || []).filter((r) => r.tier12);
-  const otherFindings = (oh?.results || []).filter((r) => !r.tier12);
-  const eco = stats.ecosystem_summary || {};
-  const officialCount = eco.official_artifacts_count ?? 0;
-  const communityCount = eco.community_derivatives_count ?? 0;
-  const excludedCount = eco.excluded_upstream_count ?? 0;
-  const downloadHref = (k) => (run.files[k] ? esc(run.files[k]) : '');
-
-  return `<section class="ed-stage" id="stage-04" data-stage-section="stage-04">
-    <div class="ed-prose">
-      <div class="ed-kicker"><span>04</span><span>EXPLORATORY DISCOVERIES · ECOSYSTEM · REPRODUCIBLE DELIVERY</span></div>
-      <h2>延伸发现、开源生态与报告交付</h2>
-      <p class="ed-lead">在正式 45 篇抽样边界之外，系统另行披露候补池独立探索与开源生态线索，并提供完整离线报告与机器可读核验数据包。</p>
-    </div>
-    <div class="ed-wide">
-      ${
-        oh
-          ? `<div class="ed-subblock">
-              <div class="ed-subhead">
-                <h3>独立探索发现（候补池外延核查）</h3>
-                <span class="iso-badge">included_in_metrics = false · 不计入正式 45 篇</span>
-              </div>
-              <p style="font-size:13.5px;color:var(--muted)">
-                每代表作探索上限 <span class="mono">${oh.cap_per_target}</span> 篇：共核查 <span class="mono">${ohSum.works}</span> 篇（可读 <span class="mono">${ohSum.readable}</span> · 绑定 <span class="mono">${ohSum.bound}</span> · 主张 <span class="mono">${ohSum.claims}</span> 条），检出 <strong style="color:var(--accent)">${ohSum.tier12} 篇一、二档正向发现</strong>，独立编号 <span class="mono">X001–X${String(ohSum.evidence_count).padStart(3, '0')}</span>${oh.retraction ? `，探索撤证复核 <span class="mono">${oh.retraction.triggers_fired}/${oh.retraction.results_tested}</span> 触发` : ''}。
-              </p>
-              <div class="onehop-grid">
-                ${keyFindings
-                  .map((r) => {
-                    const f = r.findings[0];
-                    const anchors = [...(f?.anchors || []), ...(f?.limiting_anchors || [])];
-                    return `<div class="onehop-card">
-                      <div class="pair">
-                        <span class="md-badge is-tier12">${esc(r.target)} · ${esc(purpose[f?.action] || f?.action || '')}${f?.sentiment === 'positive' ? ' · 正面评价' : ''}</span>
-                        <span class="mono" style="font-size:11.5px;color:var(--sub)">${esc(r.citing_work_id)} · ${r.year || '—'}</span>
-                      </div>
-                      <h4>${esc(r.title)}</h4>
-                      <p>${esc(f?.text || '')}</p>
-                      <div class="mono" style="font-size:11.5px;color:var(--accent)">${anchors.map((a) => `[${esc(a)}]`).join(' ')}</div>
-                    </div>`;
-                  })
-                  .join('')}
-              </div>
-              <details class="ed-drawer">
-                <summary>展开其余 ${otherFindings.length} 篇三档探索文献（背景/提及）</summary>
-                <div class="x-ev-list">
-                  ${otherFindings
-                    .map((r) => {
-                      const f = r.findings[0];
-                      return `<div class="x-ev-row">
-                        <div class="pair"><strong>${esc(r.title)}</strong><span class="mono">${esc(r.target)} · ${esc(purpose[f?.action] || '提及')}</span></div>
-                        <div style="color:var(--muted)">${esc(f?.text || '')}</div>
-                      </div>`;
-                    })
-                    .join('')}
-                </div>
-              </details>
-              <details class="ed-drawer">
-                <summary>查看独立探索 X 编号证据表（X001–X${String(ohSum.evidence_count).padStart(3, '0')}，共 ${ohSum.evidence_count} 条）</summary>
-                <div class="x-ev-list">
-                  ${(oh.evidence || [])
-                    .map(
-                      (e) => `<div class="x-ev-row">
-                        <div class="pair">
-                          <span class="mono"><strong>${esc(e.display_id)}</strong> · ${esc(types[e.kind] || e.kind)}${e.page ? ' · p.' + e.page : ''} · ${esc(e.target)}</span>
-                          ${link(e.source_url, '原文来源')}
-                        </div>
-                        <small style="color:var(--sub)">${esc(e.citing_title)}</small>
-                        <blockquote lang="en">${esc(e.quote)}</blockquote>
-                      </div>`,
-                    )
-                    .join('')}
-                </div>
-              </details>
-            </div>`
-          : ''
-      }
-
-      <div class="ed-subblock">
-        <div class="ed-subhead">
-          <div>
-            <h3>开源生态线索</h3>
-            <p style="font-size:13px;color:var(--muted);margin-top:2px">从 ${eco.total_links_extracted ?? result.repos.length} 条仓库/模型链接中保留 ${officialCount + communityCount} 项（已自动排除 ${excludedCount} 条上游通用依赖）。</p>
-          </div>
-          <div class="eco-filters" role="group" aria-label="筛选开源生态">
-            <button data-eco-filter="all" aria-pressed="${storyState.ecoFilter === 'all'}">全部 (${result.repos.length})</button>
-            <button data-eco-filter="official" aria-pressed="${storyState.ecoFilter === 'official'}">官方项目 (${officialCount})</button>
-            <button data-eco-filter="community" aria-pressed="${storyState.ecoFilter === 'community'}">社区衍生 (${communityCount})</button>
-            <a href="#formal/ecosystem" style="font-size:12.5px;margin-left:6px">独立页查看 →</a>
-          </div>
-        </div>
-        <div id="eco-grid-host">${renderEcoGrid()}</div>
-      </div>
-
-      <div class="ed-subblock">
-        <div class="ed-subhead">
-          <h3>报告与可复现交付</h3>
-          <span class="mono" style="font-size:12px;color:var(--sub)">${esc(stats.study)} / ${esc(stats.snapshot)}</span>
-        </div>
-        <div class="delivery-grid">
-          ${
-            downloadHref('report.html')
-              ? `<a class="delivery-item" href="${downloadHref('report.html')}" target="_blank" rel="noopener"><b>阅读 HTML 正式报告</b><small>V3.2 完整证据绑定报告</small><span class="mono" style="font-size:12px;color:var(--accent)">report.html ↗</span></a>`
-              : ''
-          }
-          ${
-            downloadHref('report.pdf')
-              ? `<a class="delivery-item" href="${downloadHref('report.pdf')}" download><b>下载 PDF 打印版</b><small>固定分页与引文附录</small><span class="mono" style="font-size:12px;color:var(--accent)">report.pdf ↓</span></a>`
-              : ''
-          }
-          <button class="delivery-item" data-open-report-modal>
-            <b>数据包与原始 JSON/CSV</b>
-            <small>evidence / impact / exploration / acquisition / coverage</small>
-            <span class="mono" style="font-size:12px;color:var(--accent)">打包与下载 →</span>
-          </button>
-          <a class="delivery-item" href="/studio">
-            <b>本地 Studio 工作台</b>
-            <small>历史运行对比、离线回放与新建调研（需本机服务）</small>
-            <span class="mono" style="font-size:12px;color:var(--accent)">/studio →</span>
-          </a>
-        </div>
-      </div>
-
-      <footer class="ed-footer">
-        <details>
-          <summary>数据口径与历史补充样本（75 篇共享样本 · 独立存档，不计入正式 45 篇）</summary>
-          <p style="margin-top:8px;line-height:1.7">
-            本看板严格隔离四套数据口径：正式冻结快照 <strong>${studies.length} 篇</strong>（<code>used=${stats.used_works} / tier12=${stats.tier12_works} / strict=${stats.strict_tier12}</code>）、独立探索 <strong>${ohSum?.works || 0} 篇</strong>（<code>included_in_metrics=false</code>）、锁定盲测基准 <strong>${stats.blind_total} 篇</strong>（见「实验与方法审计」）、以及历史共享样本 <strong>${papers.length} 篇</strong>（其中 ${withSnippets.length} 篇落于未抽取候补池，含 ${snippetCount} 段原文片段）。不同口径绝不相加。
-          </p>
-          <div class="ed-footer-links">
-            <a href="#works">代表作探索</a>
-            <a href="#pool">抽样与候选池 (${discovery.pool.length})</a>
-            <a href="#scholars">知名学者署名 (${distinctPeople} 位)</a>
-            <a href="#overview">历史候选图谱 (75)</a>
-            <a href="#library">历史候选文库</a>
-            <a href="#audit">书目核查</a>
-            <button data-show-sources>查看完整统计口径说明</button>
-          </div>
-        </details>
-      </footer>
-    </div>
-  </section>`;
-}
-
-let storyObserver = null;
-function bindStoryScrollSpy() {
-  if (storyObserver) storyObserver.disconnect();
-  const sections = [...document.querySelectorAll('[data-stage-section]')];
-  if (!sections.length || typeof IntersectionObserver === 'undefined') return;
-  storyObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((e) => e.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (!visible) return;
-      const id = visible.target.id;
-      document.querySelectorAll('.ed-rail button').forEach((b) => {
-        b.setAttribute('aria-current', String(b.dataset.jumpStage === id));
-      });
-    },
-    { rootMargin: '-22% 0px -58% 0px', threshold: [0.05, 0.25, 0.5] },
-  );
-  sections.forEach((el) => storyObserver.observe(el));
 }
 
 function renderStoryPage() {
-  const railSteps = [
-    ['stage-00', '00', '输入'],
-    ['stage-01', '01', '清洗抽样'],
-    ['stage-02', '02', '智能体核查'],
-    ['stage-03', '03', '结论与证据'],
-    ['stage-04', '04', '生态与交付'],
-  ];
-  $('#main').innerHTML = `
-    <div class="ed-rail-wrap">
-      <div class="ed-rail" role="navigation" aria-label="流程阶段锚点">
-        ${railSteps
-          .map(
-            ([id, num, label], i) =>
-              `${i ? '<span class="ed-rail-sep" aria-hidden="true">·</span>' : ''}<button data-jump-stage="${id}" aria-current="${i === 0}"><span class="mono">${num}</span><span>${label}</span></button>`,
-          )
-          .join('')}
-      </div>
-    </div>
-    <div class="ed-story">
-      ${renderHeroStage()}
-      ${renderStage01()}
-      ${renderStage02()}
-      ${renderStage03()}
-      ${renderStage04()}
-    </div>`;
-  // Focus L4 review node by default for S2SQL demo in Stage 02
-  if (storyState.pipeWid === 'W4221161254') {
-    selectPipelineDemo('W4221161254', 'review');
+  stopReplayTimer();
+  $('#main').innerHTML = `<div class="ca-demo">
+    ${renderHero()}
+    ${renderAuditSection()}
+    ${renderEcoAndExploration()}
+    ${renderMechanismAndDelivery()}
+  </div>`;
+  renderReplayBanner();
+
+  const pipeDetails = $('#pipe-collapse');
+  if (pipeDetails) {
+    pipeDetails.addEventListener('toggle', () => {
+      const host = $('#stage-pipeline');
+      if (pipeDetails.open && host && !host.innerHTML) {
+        selectPipelineDemo(storyState.pipeWid, 'review');
+      }
+    });
   }
-  bindStoryScrollSpy();
+  const macroDetails = $('#macro-drawer');
+  if (macroDetails) {
+    macroDetails.addEventListener('toggle', () => {
+      const host = $('#ca-macro-host');
+      if (macroDetails.open && host && !host.innerHTML) {
+        host.innerHTML = renderMacroInner();
+      }
+    });
+  }
 }
 
 document.addEventListener('input', (e) => {
-  if (e.target.id === 'md-search-input') {
+  if (e.target.id === 'ca-search-input') {
     storyState.search = e.target.value;
-    renderStage03Dynamic();
+    renderAuditDynamic();
   }
 });
 
@@ -879,32 +837,60 @@ document.addEventListener('click', (e) => {
   const btnEl = e.target.closest('button');
   if (!btnEl) return;
   const d = btnEl.dataset;
-  if (d.jumpStage) {
-    const el = document.getElementById(d.jumpStage);
-    el?.scrollIntoView({
-      block: 'start',
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-    document.querySelectorAll('.ed-rail button').forEach((b) => {
-      b.setAttribute('aria-current', String(b.dataset.jumpStage === d.jumpStage));
-    });
+  if ('replayStart' in d) {
+    startReplay();
     return;
   }
-  if (d.pipeDemo) {
-    selectPipelineDemo(d.pipeDemo, d.pipeNode || null);
+  if (d.replayCtl) {
+    if (d.replayCtl === 'toggle') {
+      storyState.replayPaused = !storyState.replayPaused;
+      renderReplayBanner();
+    } else if (d.replayCtl === 'restart') {
+      startReplay();
+    } else if (d.replayCtl === 'skip') {
+      stopReplayTimer();
+      storyState.replayActive = false;
+      renderReplayBanner();
+      $('#demo-audit')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (d.replayCtl === 'close') {
+      stopReplayTimer();
+      storyState.replayActive = false;
+      renderReplayBanner();
+    }
+    return;
+  }
+  if (d.jumpSec) {
+    document.getElementById(d.jumpSec)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  if (d.jumpPaper) {
+    const r = studies.find((x) => x.wid === d.jumpPaper);
+    if (r) {
+      storyState.cohort =
+        r.tier12 && matchesSensitivity(r) ? 'tier12' : r.binding === 'bound' ? 'bound' : 'unavailable';
+      storyState.search = '';
+      storyState.selectedWid = r.wid;
+      storyState.claimIdx =
+        r.wid === 'W4221161254' ? Math.max(0, r.claims.findIndex((c) => c.review.length)) : 0;
+      storyState.evCode = null;
+      storyState.retractCode = null;
+      storyState.detailTab = 'verify';
+      renderAuditDynamic();
+      $('#demo-audit')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     return;
   }
   if (d.sens) {
     storyState.sensitivity = d.sens;
     storyState.cohort = 'tier12';
     storyState.retractCode = null;
-    renderStage03Dynamic();
+    renderAuditDynamic();
     return;
   }
   if (d.mdCohort) {
     storyState.cohort = d.mdCohort;
     storyState.retractCode = null;
-    renderStage03Dynamic();
+    renderAuditDynamic();
     return;
   }
   if (d.mdSelect) {
@@ -912,38 +898,43 @@ document.addEventListener('click', (e) => {
     storyState.claimIdx = 0;
     storyState.evCode = null;
     storyState.retractCode = null;
-    renderStage03Dynamic();
+    renderAuditDynamic();
+    return;
+  }
+  if (d.mdTab) {
+    storyState.detailTab = d.mdTab;
+    renderAuditDynamic();
     return;
   }
   if (d.mdClaim !== undefined) {
     storyState.claimIdx = Number(d.mdClaim);
     storyState.evCode = null;
     storyState.retractCode = null;
-    renderStage03Dynamic();
+    renderAuditDynamic();
     return;
   }
   if (d.mdEv) {
     storyState.evCode = d.mdEv;
     storyState.retractCode = null;
-    renderStage03Dynamic();
+    renderAuditDynamic();
     return;
   }
   if (d.mdRetract !== undefined) {
     storyState.retractCode =
       !d.mdRetract || storyState.retractCode === d.mdRetract ? null : d.mdRetract;
-    renderStage03Dynamic();
+    renderAuditDynamic();
     return;
   }
   if (d.macroTab) {
     storyState.macroMode = d.macroTab;
-    const host = $('#stage-03-macro');
-    if (host) host.innerHTML = renderMacroCard();
+    const host = $('#ca-macro-host');
+    if (host) host.innerHTML = renderMacroInner();
     return;
   }
   if ('macroTable' in d) {
     storyState.macroTable = !storyState.macroTable;
-    const host = $('#stage-03-macro');
-    if (host) host.innerHTML = renderMacroCard();
+    const host = $('#ca-macro-host');
+    if (host) host.innerHTML = renderMacroInner();
     return;
   }
   if (d.ecoFilter) {
@@ -951,8 +942,8 @@ document.addEventListener('click', (e) => {
     document.querySelectorAll('[data-eco-filter]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.ecoFilter === d.ecoFilter));
     });
-    const host = $('#eco-grid-host');
-    if (host) host.innerHTML = renderEcoGrid();
+    const host = $('#ca-eco-host');
+    if (host) host.innerHTML = renderEcoCards();
     return;
   }
   if ('openReportModal' in d) {

@@ -17,12 +17,13 @@ const menu = $('#menuToggle');
 menu.innerHTML = icon('menu', 22);
 function railOpen(open) {
   document.body.classList.toggle('nav-open', open);
-  $('#rail').inert = mobileRail.matches && !open;
-  $('.site-header .brand').inert = menu.inert = open;
-  $('#dimmer').hidden = !open;
-  menu.setAttribute('aria-expanded', String(open));
-  $('.mast').inert = $('#main').inert = open;
-  if (open) ($('#navigation a[aria-current]') || $('#navigation a')).focus();
+  if ($('#rail')) $('#rail').inert = mobileRail.matches && !open;
+  if ($('.ca-topbar .brand')) $('.ca-topbar .brand').inert = open;
+  if (menu) menu.inert = open;
+  if ($('#dimmer')) $('#dimmer').hidden = !open;
+  menu?.setAttribute('aria-expanded', String(open));
+  if ($('#main')) $('#main').inert = open;
+  if (open) ($('#navigation a[aria-current]') || $('#navigation a'))?.focus();
 }
 menu.onclick = () => railOpen(true);
 $('#closeNav').innerHTML = icon('close', 20);
@@ -80,20 +81,20 @@ if ($('#resources')) {
   $('#exportData').onclick = showExport;
 }
 if ($('#openReport')) $('#openReport').innerHTML = runFile('report.html', '阅读报告');
-$('#export').innerHTML = icon('down', 16) + '报告与导出';
+$('#export').innerHTML = icon('down', 15) + '报告与导出';
 function openReportModal() {
   const download = (key, label, cls = '') =>
     run.files[key]
       ? `<a download href="${esc(run.files[key])}" class="${cls}">${icon('down', 15)}${label}</a>`
       : '';
   modal(
-    '报告与数据导出',
+    '导出报告与数据',
     `<div class="report-menu">
     <h3>俞凯（Kai Yu）代表作学术引用调研报告</h3>
-    <p>V3.2 冻结快照（<code>${esc(stats.snapshot)}</code>） · 引用检索截至 ${esc(run.scope.citation_cutoff_date)}</p>
-    <div class="links">${runFile('report.html', '阅读 HTML 报告')}${download('report.pdf', '下载 PDF 报告', 'primary')}${download('report.html', '下载 HTML', 'outline')}${btn('导出当前页 JSON / CSV', 'openexport', '', 'outline')}</div>
-    <h4>原始快照与分层核验文件</h4>
-    <div class="links">${download('evidence_table.csv', '证据表 CSV')}${download('evidence.json', '证据 JSON')}${download('coverage.json', '覆盖统计')}${download('impact.json', '分层统计')}${download('exploration.json', '独立探索')}${download('acquisition.json', '获取记录')}${download('ecosystem.json', '开源生态')}${download('events.json', '过程记录')}${download('input.json', '调查输入')}</div></div>`,
+    <p>正式核验样本 · 引用检索截至 ${esc(run.scope.citation_cutoff_date)}</p>
+    <div class="links">${runFile('report.html', '阅读 HTML 报告')}${download('report.pdf', '下载 PDF 报告', 'primary')}${download('report.html', '下载 HTML', 'outline')}${btn('导出当前视图 JSON / CSV', 'openexport', '', 'outline')}</div>
+    <h4>原始数据与核验文件包</h4>
+    <div class="links">${download('evidence_table.csv', '证据表 CSV')}${download('evidence.json', '完整证据包')}${download('coverage.json', '覆盖统计')}${download('impact.json', '敏感度分层')}${download('exploration.json', '独立候补探索')}${download('acquisition.json', '原文获取记录')}${download('ecosystem.json', '开源生态线索')}${download('events.json', '核查步骤日志')}${download('input.json', '调研输入配置')}</div></div>`,
   );
 }
 $('#export').onclick = openReportModal;
@@ -127,13 +128,21 @@ function shell() {
   const primaryActive =
     tab === 'lab'
       ? 'lab'
-      : ['reader', 'overview', 'library', 'audit'].includes(tab)
-        ? 'reader'
+      : ['workspace', 'run', 'compare'].includes(tab)
+        ? 'workspace'
         : 'formal';
-  const navItem = (id) =>
-    `<a href="#${id}" ${id === primaryActive ? 'aria-current="page"' : ''}>${icon(id, 18)}${tabs[id]}</a>`;
-  $('#navigation').innerHTML = ['formal', 'reader', 'lab'].map(navItem).join('');
-  document.title = 'CiteAtlas · ' + tabs[tab] + ' · 俞凯';
+  const navItems = [
+    ['workspace', '工作台'],
+    ['formal', '俞凯案例演示'],
+    ['lab', '实验与基准评测'],
+  ];
+  $('#navigation').innerHTML = navItems
+    .map(
+      ([id, text]) =>
+        `<a href="#${id}" ${id === primaryActive ? 'aria-current="page"' : ''}>${text}</a>`,
+    )
+    .join('');
+  document.title = 'CiteAtlas · ' + (tabs[tab] || '调研工作台');
   railOpen(false);
 }
 
@@ -358,7 +367,7 @@ function setFlowFocus(node) {
 }
 function filterPapers(target, kind) {
   Object.assign(state, { target, kind, query: '' });
-  if ($('#stage-03') && typeof syncStoryFilter === 'function') {
+  if ($('#demo-audit') && typeof syncStoryFilter === 'function') {
     syncStoryFilter(target, kind);
     return;
   }
@@ -593,8 +602,8 @@ function showOneHop() {
     )
     .join('');
   modal(
-    '独立探索发现（不计入正式统计）',
-    `<p><strong>统计隔离声明</strong>：本批次来自候补池的独立探索（每代表作上限 ${oh.cap_per_target ?? 3} 篇），<code>included_in_metrics = false</code>，严格独立于正式 45 篇抽样统计，不得相加。</p>
+    '独立候补探索（不计入正式统计）',
+    `<p><strong>统计隔离声明</strong>：本批次来自候补池的独立探索（每代表作上限 ${oh.cap_per_target ?? 3} 篇），严格独立于正式 45 篇抽样统计，不得相加。</p>
  <p>共探索 ${s.works} 篇，可读 ${s.readable} 篇，绑定 ${s.bound} 篇，产出 ${s.claims} 条主张，其中 <b>${s.tier12} 篇一、二档正向发现</b>（<code>X001–X${String(s.evidence_count).padStart(3, '0')}</code> 共 ${s.evidence_count} 条证据${ret}）。</p>
  ${items}
  <details><summary>查看独立探索 X 编号证据表（${s.evidence_count} 条）</summary>${evList}</details>`,

@@ -4,37 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#FAF9F5">
-<title>CiteAtlas · 俞凯学术引用图谱</title>
+<meta name="theme-color" content="#FAFAFB">
+<title>CiteAtlas · 学者引用调研工作台</title>
 <!--LICENSE-->
 <style>/*STYLES*/</style>
 </head>
 <body>
 <a class="skip" href="#main" id="skip">跳转到内容</a>
-<header class="site-header">
-<div class="wrap topline">
+<header class="ca-topbar">
+<div class="ca-topbar-inner">
+<div class="ca-top-left">
 <button id="menuToggle" aria-expanded="false" aria-controls="rail" aria-label="展开导航"></button>
-<a href="#formal" class="brand" translate="no" aria-label="CiteAtlas 首页">
-<svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
- <path fill="currentColor" d="M2 5.5 15.5 11v20L2 25.5z"/><path fill="currentColor" opacity=".8" d="M18 10 33 3v20l-15 7z"/>
+<a href="#workspace" class="brand" translate="no" aria-label="CiteAtlas 工作台首页">
+<svg width="26" height="26" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+ <path fill="currentColor" d="M2 5.5 15.5 11v20L2 25.5z"/><path fill="currentColor" opacity=".78" d="M18 10 33 3v20l-15 7z"/>
  <path d="M5 11q4 1.5 8 4M5 16q4 1.5 8 4M5 21q4 1.5 8 4M21 14l9-5M21 19l9-5M21 24l9-5" stroke="var(--bg)" stroke-width="1.65"/>
 </svg>CiteAtlas</a>
-<button id="dimmer" aria-label="收起导航" tabindex="-1" hidden></button>
-<div id="rail"><button id="closeNav" aria-label="收起导航"></button><nav aria-label="主导航" id="navigation"></nav>
 </div>
-<div class="mast">
-<div class="actions"><a class="studio-link" href="/studio" hidden>调研工作台</a><button class="primary ts-button" aria-label="报告与导出" id="export"></button><button id="theme" class="iconBtn"></button></div>
+<button id="dimmer" aria-label="收起导航" tabindex="-1" hidden></button>
+<div id="rail" class="ca-nav-wrap"><button id="closeNav" aria-label="收起导航"></button><nav aria-label="主导航" id="navigation" class="ca-nav"></nav></div>
+<div class="ca-top-right">
+<button class="ca-btn-ghost" aria-label="导出报告与数据" id="export"></button>
+<button id="theme" class="iconBtn" aria-label="切换深浅色"></button>
 </div>
 </div>
 </header>
-<div class="canvas">
-<main class="wrap" id="main" tabindex="-1"></main>
+<div class="canvas ca-canvas">
+<main class="ca-main" id="main" tabindex="-1"></main>
 </div>
 <dialog id="detail" aria-labelledby="detailTitle"></dialog>
 <div id="tip" role="tooltip" hidden></div>
 <script type="application/json" id="dataset"><!--DATA--></script>
 <script type="application/json" id="formalData"><!--RESULTS--></script>
 <script>/*SCRIPTS*/
-route();</script>
+route();
+if (typeof initWorkbench === 'function') initWorkbench();</script>
 </body>
 </html>

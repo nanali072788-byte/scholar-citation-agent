@@ -18,7 +18,7 @@ STYLES = (
 )
 SCRIPTS = (
     "app.js", "formal.js", "desk.js", "atlas.js", "scope.js",
-    "explore.js", "pipeline.js", "lab.js", "story.js",
+    "explore.js", "pipeline.js", "lab.js", "story.js", "workbench.js",
 )
 
 WORKS = [

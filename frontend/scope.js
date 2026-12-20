@@ -71,7 +71,7 @@ function impactOverview() {
   });
   return `<section class="card research-panel impact"><div class="pair"><h2>代表作引用概览</h2><a href="#formal/network">学者关系图 ${icon('right', 14)}</a></div>
  <div class="impact-row impact-labels"><div>代表作原文</div>${metrics.map((m) => '<div>' + m[1] + '</div>').join('')}</div>
- ${rows.join('')}<small>按施引论文去重（metrics_v2_unified_tier12）：实质使用/复用 ${stats.used_works} 篇，一、二档正向并集 ${stats.tier12_works} 篇（其中严格独立 ${stats.strict_tier12} 篇）。</small></section>`;
+ ${rows.join('')}<small>按施引论文去重统计：方法采用或资源复用 ${stats.used_works} 篇，实质正向引用并集 ${stats.tier12_works} 篇（其中严格独立 ${stats.strict_tier12} 篇）。</small></section>`;
 }
 
 function worksPage() {

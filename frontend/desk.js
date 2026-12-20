@@ -38,7 +38,7 @@ const highlights = [
     name: 'S2SQL',
     quote:
       'the accuracy of the SOTA model LGESQL + ELECTRA is 72.0% on the hidden test set, and 75.1% on the development set, while S 2SQL + ELECTRA can reach 72.1% test and 76.4 development accuracy.',
-    why: '原句在实验对比中称 LGESQL + ELECTRA 为既往排行榜上的 SOTA 基线模型。异构 L4 复核判定这属于客观榜单地位陈述而非主观赞扬，将其降为中性对比。',
+    why: '原句在实验对比中称 LGESQL + ELECTRA 为既往排行榜上的 SOTA 基线模型。独立交叉复核判定这属于客观榜单地位陈述而非主观赞扬，将其降为中性对比。',
     focus: 'the SOTA model LGESQL + ELECTRA',
   },
   {
@@ -207,8 +207,8 @@ function renderEvidence() {
  ${r ? btn('模拟撤证', 'withdraw', codeOf(key), 'quiet') : ''}</div>
  ${relatedWork}${linked.map((c) => `<article><b>${purpose[c.action]} · ${c.sentiment === 'positive' ? '系统判为正面评价' : '中性'}</b><p>${esc(readingText(c))}</p>${reviewNote(c)}</article>`).join('')}
  ${co.map((p) => `<article><b>${esc(p.person_name)} · ${esc(p.honor)}</b><p>${p.temporal_relation === 'prior_or_concurrent' ? '荣誉时间不晚于论文版本。' : '荣誉晚于该版本，不回溯。'}</p></article>`).join('')}
- <details class="coords"><summary>${v?.verified ? '已逐字核验 · norm-v2' : v ? '文件哈希一致 · 页级定位' : bound ? '快照定位 · 本机未复验' : '查看来源信息'}</summary>
- <p>${esc(e.version_id || '来源记录')} ${bound ? ' · 字符区间 [' + e.locator.char_start + ', ' + e.locator.char_end + ')' : ''}</p><small>${e.content_sha256 ? 'PDF SHA-256　' + esc(e.content_sha256) : esc(e.source_url)}</small></details>
+ <details class="coords"><summary>${v?.verified ? '原页文字已逐字核验 ⓘ' : v ? '原页文件一致 · 页级定位 ⓘ' : bound ? '已记录原页字符定位 ⓘ' : '查看来源信息 ⓘ'}</summary>
+ <p>${esc(e.version_id || '来源记录')} ${bound ? ' · 偏移 [' + e.locator.char_start + ', ' + e.locator.char_end + ')' : ''}</p><small>${e.content_sha256 ? '文件指纹　' + esc(e.content_sha256) : esc(e.source_url)}</small></details>
  </div><div class="read-image">${v ? pagePreview(v, 'eager') : `<h3>来源记录</h3>${link(sourceURL(e), e.page ? '打开原论文 · 第 ' + e.page + ' 页' : '查看来源')}`}</div></div>`;
   const active = $('.sibling .selected');
   if (active) active.parentElement.scrollLeft = active.offsetLeft - active.parentElement.offsetLeft;
@@ -389,6 +389,7 @@ document.addEventListener('click', (e) => {
 
 if (location.protocol === 'http:' && location.hostname === '127.0.0.1') {
   fetch('/api/status').then(r => r.json()).then(s => {
-    if (s.atlas && s.studio) document.querySelector('.studio-link').hidden = false;
+    const el = document.querySelector('.studio-link');
+    if (el && s.atlas && s.studio) el.hidden = false;
   }).catch(() => {});
 }
