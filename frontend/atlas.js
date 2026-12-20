@@ -615,6 +615,7 @@ function opening() {
  ${oh ? `<button data-onehop>独立探索 · ${oh.summary.works} 篇（另计） ${icon('right', 15)}</button>` : ''}
  <a class="people-link" href="#pool">抽样与候选池 · ${discovery.pool.length} 篇 ${icon('right', 15)}</a>
  <a class="people-link" href="#pool/preview">补充原文 · ${withSnippets.length} 篇 ${icon('right', 15)}</a>
+ <a class="people-link" href="#formal/ecosystem">开源生态 · ${result.repos.length} 条线索 ${icon('right', 15)}</a>
  <button data-gaps>未获全文 ${studies.length - bound} 篇 ${icon('right', 15)}</button></div>`;
 }
 function paperLine(r) {

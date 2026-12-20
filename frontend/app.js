@@ -454,6 +454,7 @@ function render() {
 }
 function route() {
   if (detail.open) detail.close();
+  if (location.hash === '#lab/ecosystem') history.replaceState(null, '', '#formal/ecosystem');
   const [to, focus, drill] = location.hash.slice(1).split('/');
   tab = Object.hasOwn(tabs, to) ? to : 'formal';
   if (to === 'pool')
@@ -497,7 +498,7 @@ function showSources() {
  <div class="links"><a href="#overview">候选图谱</a><a href="#library">候选文库</a><a href="#audit">书目核查</a></div>
  <h4>怎样读候选图谱？</h4><p>中心是作者，三个彩色大节点是代表作。外围每个节点代表一篇候选施引论文，论文引用对应的代表作。空间距离仅用于排版。点击彩色大节点查看代表作，点击小节点查看原文。</p>
  <h4>怎样统计？</h4><p>实心表示已按书目信息定位到正文，空心表示未定位。节点大小表示保留的引用片段数。一篇论文可有多个片段。时间轴按施引论文发表年份统计。</p>
- <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用 75 篇共享样本。调研结果和实验评测另取 V3.2 冻结快照及实验记录，正式 ${studies.length} 篇、独立探索 ${oh ? oh.summary.works : 0} 篇与共享 75 篇均严格分口径统计，不得合并相加。外部论文链接需要网络，在线版本的页码可能变化。</p>
+ <h4>证据边界</h4><p>候选图谱、候选文库、书目核查共用 75 篇共享样本。正式调研使用 V3.2 冻结快照中的 ${studies.length} 篇（另含 ${oh ? oh.summary.works : 0} 篇独立探索，不计入正式统计）。系统对照另有 ${stats.blind_total} 篇锁定材料（${stats.blind_readable} 篇可读），模块实验各自计数。不同样本均严格分口径统计，不得合并相加。外部论文链接需要网络，在线版本的页码可能变化。</p>
  ${link(scholar.profile, '上海交通大学教师主页')}`,
   );
 }
