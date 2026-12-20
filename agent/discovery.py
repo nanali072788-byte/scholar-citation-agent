@@ -14,9 +14,10 @@ import unicodedata
 import httpx
 
 from .bibliography import parse_references
+from .grounding import fold_ascii
 from .http_clients import normalize_doi, USER_AGENT, _openalex_work_to_paper_dict, is_offline_enforced
 from .parser import parse_pdf_document
-from .selection import SampledCitationRow, _row_exceeds_citation_cutoff
+from .selection import SampledCitationRow, _row_exceeds_citation_cutoff, row_literature_type
 
 # Deliberately include comparisons, failed replications and criticisms.
 _RELATION = re.compile(
@@ -65,6 +66,42 @@ def reference_title(raw: str) -> str | None:
     return m[1].strip(" .,") if m else None
 
 
+def _parsed_references(ev, paths_by_sha: dict[str, Path], cache: dict) -> tuple[list | None, str, str | None]:
+    """Reference entries of the PDF behind `ev`. The bytes are re-checked on every call; the parse runs once per hash."""
+    digest = ev.content_sha256
+    if not digest or digest not in paths_by_sha:
+        return None, "missing_pdf", None
+    path = paths_by_sha[digest]
+    if sha256(path.read_bytes()).hexdigest() != digest:
+        return None, "hash_mismatch", None
+    if digest not in cache:
+        try:
+            cache[digest] = parse_references(parse_pdf_document(path, work_id=ev.work_id, version_id=ev.version_id))
+        except Exception as exc:
+            return None, "parse_failed", type(exc).__name__
+    return cache[digest], "ok", None
+
+
+def resolve_reference(ev, marker, paths_by_sha: dict[str, Path], cache: dict) -> tuple[Any | None, str, str | None]:
+    """The one reference entry that `marker` (a number, or a surname with a year) denotes in the PDF behind `ev`.
+
+    Returns `(entry, status, error)`. `status` is `ok`, or why nothing could be resolved: `missing_pdf`,
+    `hash_mismatch`, `parse_failed`, `ambiguous_or_missing_reference`.
+    """
+    refs, status, error = _parsed_references(ev, paths_by_sha, cache)
+    if refs is None:
+        return None, status, error
+    matches = [
+        ref
+        for ref in refs
+        if (ref.ref_number,) == marker
+        or (ref.first_author_surname.casefold(), ref.year_label) == (marker[0].casefold(), marker[1] if len(marker) > 1 else "")
+    ]
+    if len(matches) != 1:
+        return None, "ambiguous_or_missing_reference", None
+    return matches[0], "ok", None
+
+
 def trace_leads(claims, edges, evidences, paths_by_sha: dict[str, Path]) -> list[dict]:
     """Follow a cited subject in the exact supported sentence, never the target reference."""
     by_id = {e.evidence_id: e for e in evidences}
@@ -92,71 +129,61 @@ def trace_leads(claims, edges, evidences, paths_by_sha: dict[str, Path]) -> list
                     status="missing_pdf",
                 )
                 leads.append(lead)
-                digest = ev.content_sha256
-                if not digest or digest not in paths_by_sha:
+                ref, status, error = resolve_reference(ev, marker, paths_by_sha, parsed)
+                if ref is None:
+                    if status != "missing_pdf":
+                        lead.update(status=status, **({"error": error} if error else {}))
                     continue
-                if digest not in parsed:
-                    try:
-                        path = paths_by_sha[digest]
-                        if sha256(path.read_bytes()).hexdigest() != digest:
-                            lead["status"] = "hash_mismatch"
-                            continue
-                        doc = parse_pdf_document(path, work_id=ev.work_id, version_id=ev.version_id)
-                        parsed[digest] = parse_references(doc)
-                    except Exception as exc:
-                        lead.update(status="parse_failed", error=type(exc).__name__)
-                        continue
-                matches = [
-                    ref
-                    for ref in parsed[digest]
-                    if (ref.ref_number,) == marker
-                    or (ref.first_author_surname.casefold(), ref.year_label)
-                    == (marker[0].casefold(), marker[1] if len(marker) > 1 else "")
-                ]
-                if len(matches) != 1:
-                    lead["status"] = "ambiguous_or_missing_reference"
-                    continue
-                ref = matches[0]
                 title = reference_title(ref.raw_text)
                 lead.update(
                     title=title,
                     page=ref.page,
                     year=ref.base_year,
                     reference=ref.raw_text,
+                    first_author=ref.first_author_surname,
                     status="pending_lookup" if title else "unresolved_title",
                 )
     return leads
 
 
-def _title_tokens(title: str) -> set[str]:
-    cleaned = re.sub(r"[-_/]+", " ", unicodedata.normalize("NFKC", title).casefold())
-    return {t for t in re.findall(r"[a-z0-9]+", cleaned) if len(t) >= 2}
+def _first_author_surname(name) -> str:
+    """Surname of a display name such as `Yunxin Xiang` or `Y. Xiang`, folded like a parsed reference entry."""
+    parts = [p for p in re.split(r"\s+", str(name or "").strip()) if p]
+    if not parts:
+        return ""
+    return fold_ascii(re.sub(r"[^A-Za-zÀ-ÖØ-öø-ÿ'’\-]", "", parts[-1])).casefold()
 
 
-def _titles_match_fuzzy(lead_title: str, row_title: str) -> bool:
-    lk, rk = title_key(lead_title), title_key(row_title)
-    if not lk or not rk:
-        return False
-    if lk == rk:
-        return True
-    if len(lk) < 20:
-        return False
-    # Handle upstream metadata glitches such as duplicated colon-delimited subtitles.
-    lt, rt = _title_tokens(lead_title), _title_tokens(row_title)
-    if len(lt) >= 5 and rt:
-        # Normalize concatenated hyphen-dropped OCR tokens like "text-tosql" vs "text-to-sql".
-        l_compact = "".join(sorted(lt))
-        r_compact = "".join(sorted(rt))
-        if l_compact == r_compact:
-            return True
-        union = lt | rt
-        if union and (len(lt & rt) / len(union)) >= 0.85:
-            return True
-        # Check if lead_key appears cleanly inside a duplicated OpenAlex title
-        # while covering nearly all unique tokens of row_title.
-        if len(lt & rt) >= max(5, int(0.8 * len(rt))) and len(lt & rt) >= int(0.8 * len(lt)):
-            return True
-    return False
+def _title_segments(title) -> set[str]:
+    """Normalized `: `-delimited segments long enough to identify a work."""
+    return {key for key in (title_key(part) for part in str(title or "").split(": ")) if len(key) >= 12}
+
+
+def _titles_match_segments(lead_title, row_title) -> bool:
+    """True when a `: `-delimited segment of one title equals a segment of the other after normalization.
+
+    Upstream titles sometimes repeat a colon-delimited subtitle, so segments are compared, not whole
+    strings. There is no token-overlap fallback.
+    """
+    return bool(_title_segments(lead_title) & _title_segments(row_title))
+
+
+def reference_match(lead, row) -> tuple[bool, dict]:
+    """Three-field validation of a candidate against a traced reference entry. All three must hold:
+
+    first-author surnames are equal, the years differ by at most one, and a title segment is equal.
+    """
+    lead_author = str(lead.get("first_author") or "").strip().casefold()
+    row_author = _first_author_surname((row.get("authors") or [""])[0])
+    try:
+        year_ok = lead.get("year") is not None and row.get("year") is not None and abs(int(lead["year"]) - int(row["year"])) <= 1
+    except (TypeError, ValueError):
+        year_ok = False
+    shared = sorted(_title_segments(lead.get("title")) & _title_segments(row.get("title")))
+    author_ok = bool(lead_author) and lead_author == row_author
+    return author_ok and year_ok and bool(shared), dict(
+        first_author=row_author, author_ok=author_ok, year=row.get("year"), year_ok=year_ok, shared_title_segments=shared
+    )
 
 
 def lookup_reference(lead, *, allow_network=False, http_get=None):
@@ -171,26 +198,25 @@ def lookup_reference(lead, *, allow_network=False, http_get=None):
         )
         if resp.status_code != 200:
             return None, f"http_{resp.status_code}"
-        exact_matches, fuzzy_matches = {}, {}
+        validated, candidates = {}, []
         for raw in resp.json()["results"]:
             row = _openalex_work_to_paper_dict(raw)
             if not re.fullmatch(r"W\d+", row["id"]):
                 continue
-            if (
-                not row["authors"]
-                or not row["year"]
-                or (lead.get("year") and abs(lead["year"] - row["year"]) > 1)
-            ):
-                continue
-            row["publication_date"] = raw.get("publication_date")
-            if title_key(row["title"]) == title_key(lead["title"]):
-                exact_matches[row["id"]] = row
-            elif _titles_match_fuzzy(lead["title"], row["title"]):
-                fuzzy_matches[row["id"]] = row
-        matches = exact_matches or fuzzy_matches
-        if len(matches) == 1:
-            return next(iter(matches.values())), "matched"
-        return None, "ambiguous_or_missing_metadata"
+            ok, detail = reference_match(lead, row)
+            candidates.append(dict(id=row["id"], three_fields_ok=ok, **detail))
+            if ok:
+                row["publication_date"] = raw.get("publication_date")
+                validated[row["id"]] = row
+        # The lookup is auditable from the persisted lead: how each candidate was judged.
+        lead["lookup"] = dict(method="first_author+year_within_1+title_segment", candidates=candidates)
+        if len(validated) != 1:
+            return None, "ambiguous_or_missing_metadata"
+        row = next(iter(validated.values()))
+        lead.update(
+            candidate_id=row["id"], matched_first_author=_first_author_surname(row["authors"][0]), matched_year=row["year"]
+        )
+        return row, "matched"
     except Exception as exc:
         return None, type(exc).__name__
 
@@ -208,9 +234,10 @@ def reserve_queue(plan):
             + int(any(x.lower() in {"method", "result"} for x in f.s2_intents))
         )
         available = f.source_availability in {"trusted_pdf_url", "doi_mappable_open_url"}
-        is_survey = bool(re.search(r"\b(?:survey|overview|review)\b", r.title or "", re.I))
+        # A survey or monograph reports other systems' use of the target; it is read after primary research.
+        is_secondary = row_literature_type(r) != "research"
         gap = min((abs(y - r.year) for y in years), default=0) if r.year else 0
-        return -int(available), int(is_survey), -signal, -min(5, gap), r.citing_work_id
+        return -int(available), int(is_secondary), -signal, -min(5, gap), r.citing_work_id
 
     return sorted(rows, key=rank)
 
@@ -259,6 +286,7 @@ async def plan_exploration(
                 source=source,
                 row=row,
                 parent_evidence_id=lead["evidence_id"] if lead else None,
+                parent_marker=list(lead["marker"]) if lead and lead.get("marker") else None,
             )
         )
         return "queued"
@@ -268,7 +296,13 @@ async def plan_exploration(
             if i >= len(pending[tid]):
                 continue
             lead = pending[tid][i]
-            candidates = [r for r in queues[tid] if title_key(r.title) == title_key(lead["title"])]
+            # A reserve row standing in for the traced entry must pass the same three fields.
+            candidates = [
+                r
+                for r in queues[tid]
+                if title_key(r.title) == title_key(lead["title"])
+                and reference_match(lead, dict(title=r.title, year=r.year, authors=list(r.authors)))[0]
+            ]
             if identity_keys(lead) & seen_keys:
                 lead["status"] = "excluded_or_duplicate"
                 continue
@@ -320,10 +354,16 @@ def as_exploration_sample(item):
     )
 
 
-def validate_exploration(data, bundle):
-    """Re-run publication checks against primary evidence, never secondary descriptions."""
+def validate_exploration(data, bundle, *, paths_by_sha=None):
+    """Re-run publication checks against primary evidence, never secondary descriptions.
+
+    A frozen snapshot is validated as it was adjudicated, so the L5 semantic gate stays off. A result
+    discovered through a reference entry is additionally re-resolved in its parent PDF when
+    `paths_by_sha` (content hash -> cached PDF) is supplied; without it the link is reported as not
+    re-verified. Returns `{citing_work_id: {status, error_kind, detail}}` for the reference-sourced results.
+    """
     from .contracts import CitationEdge, Claim, Evidence, PersonAttribution, WorkVersion
-    from .publication import PublicationPolicy, evaluate
+    from .publication import archival_publication_policy, evaluate
 
     if data.get("included_in_metrics") is not False or data.get("cohort") != "exploratory":
         raise ValueError("Exploratory records cannot enter formal metrics")
@@ -348,6 +388,9 @@ def validate_exploration(data, bundle):
         ):
             raise ValueError("Invalid parent for cross-paper trace")
         sources.add((edge.target_work_id, ev.evidence_id))
+    policy = archival_publication_policy(
+        require_l4_for_strong_claims=True, require_independent_honor_source=True, enforce_semantics_projection_consistency=True
+    )
     for item in data["results"]:
         tid, cid = item["target_id"], item["citing_work_id"]
         counts[tid] += 1
@@ -373,19 +416,60 @@ def validate_exploration(data, bundle):
         version = WorkVersion.model_validate(item["version"]) if item.get("version") else None
         if version and version.work_id != cid:
             raise ValueError("Mismatched citing version")
-        result = evaluate(
-            claims,
-            [e for e in bundle.evidence if e.work_id == tid] + evidence,
-            PublicationPolicy(
-                require_l4_for_strong_claims=True,
-                require_independent_honor_source=True,
-                enforce_semantics_projection_consistency=True,
-            ),
-            attributions=attrs,
-            edges=[edge],
-            versions=[version] if version else [],
-        )
+        shared = [e for e in bundle.evidence if e.work_id == tid] + evidence
+        versions = [version] if version else []
+        result = evaluate(claims, shared, policy, attributions=attrs, edges=[edge], versions=versions)
         if result.published_claim_ids != [c.claim_id for c in claims] or result.published_attribution_ids != [
             a.attribution_id for a in attrs
         ]:
             raise ValueError("Exploration publication parity failure")
+    return verify_reference_links(data, parents, paths_by_sha)
+
+
+def verify_reference_links(data, parents, paths_by_sha) -> dict[str, dict]:
+    """Re-parse each reference-sourced exploration result's entry in its parent PDF and check the work record.
+
+    Returns `{citing_work_id: {status, error_kind, detail}}`. `status` is `verified`, or `not_reverified`
+    when the parent PDF is unavailable, so a missing cache is reported and never silently passed. A marker
+    absent from the parent PDF, or an entry that contradicts the work record, raises `ValueError`.
+    """
+    leads = defaultdict(list)
+    for lead in data["leads"]:
+        leads[(lead["target_id"], lead["evidence_id"])].append(lead)
+    parsed: dict = {}
+    links: dict[str, dict] = {}
+    for item in data["results"]:
+        if item["source"] != "reference":
+            continue
+        cid = item["citing_work_id"]
+        parent = parents[item["parent_evidence_id"]]
+        candidates = leads[(item["target_id"], item["parent_evidence_id"])]
+        if item.get("parent_marker") is not None:
+            tied = [lead for lead in candidates if list(lead["marker"]) == list(item["parent_marker"])]
+            if not tied:
+                raise ValueError(f"Exploration result {cid} cites parent marker {item['parent_marker']} that no lead holds")
+            candidates = tied
+        record = links[cid] = dict(status="verified", error_kind=None, detail="")
+        if paths_by_sha is None:
+            record.update(status="not_reverified", error_kind="cache_missing", detail="no PDF cache index; link not re-verified")
+            continue
+        resolved, unresolved = [], []
+        for lead in candidates:
+            entry, status, _error = resolve_reference(parent, tuple(lead["marker"]), paths_by_sha, parsed)
+            if entry is None:
+                if status == "ambiguous_or_missing_reference":
+                    raise ValueError(f"Exploration reference marker {lead['marker']} not found in the parent PDF of {cid}")
+                unresolved.append(status)
+                continue
+            resolved.append(
+                reference_match(
+                    dict(first_author=entry.first_author_surname, year=entry.base_year, title=reference_title(entry.raw_text) or ""),
+                    dict(authors=item["work"]["authors"], year=item["work"]["year"], title=item["work"]["title"]),
+                )
+            )
+        if any(ok for ok, _detail in resolved):
+            continue
+        if resolved:
+            raise ValueError(f"Exploration reference link mismatch for {cid}: {[detail for _ok, detail in resolved]}")
+        record.update(status="not_reverified", error_kind=unresolved[0], detail="; ".join(sorted(set(unresolved))))
+    return links

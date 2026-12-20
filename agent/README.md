@@ -2,7 +2,7 @@
 
 基于学者配置自动完成代表作筛选、多源 PDF 获取与身份核验、原生 Tool Calling 全文精读、PDF 原文坐标回钉（`norm-v2`）、盲审 L4 复核、知名学者署名核源及 L5 确定性发布，输出同源静态 HTML 与 A4 PDF 调研报告与可离线复验的七文件冻结快照。全部代码位于 `agent/`，只读复用 A 层 `backend/`。
 
-新版的只读预览、独立探索、接口字段与重跑预算见 [B 层升级交接说明](B-v3-handoff.md)。
+新版本的独立探索、接口字段、交接统计与重跑预算见 [B 层升级交接说明](B-v3-handoff.md)。
 
 ## 核心流程
 
@@ -24,18 +24,21 @@
 
 ## 从冻结结果重渲染
 
-本仓库的[正式报告](../outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/report.pdf)与[交接说明](../docs/report-handoff.md)可直接阅读。安装依赖后，在仓库根目录执行以下命令即可预览。PDF 需要本地 Chrome 或 Edge，无需在线模型。
+V1 基线报告（[report.pdf](../outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/report.pdf)）与 V3.1 报告（[report.pdf](../outputs/study_20261219T172348Z/agent/snap_20261219T174420Z/report.pdf)）可直接阅读；[交接说明](../docs/report-handoff.md)写于 V1 交付时。安装依赖后，在仓库根目录执行以下命令即可把任一冻结快照重新渲染到新目录，原快照不变。PDF 需要本地 Chrome 或 Edge，无需在线模型。
 
 ```bash
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent render-report --study study_20261219T172348Z --snapshot snap_20261219T174420Z --out-html outputs/preview-v31/report.html
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent render-report --study sjtu_yukai_20261219_final_complete --snapshot snap_20261219T025416Z --out-html outputs/preview/report.html
 ```
 
-预览会并排生成 PDF。只需 HTML 时加 `--no-pdf`。移除 `--out-html outputs/preview/report.html` 会就地更新报告与清单中的两个摘要。浏览器版本、字体及打印时间可能改变 PDF 字节，原运行的模型、源码指纹和七份核心文件保持不变。
+预览会并排生成 PDF。只需 HTML 时加 `--no-pdf`。移除 `--out-html ...` 会就地更新报告与清单中的两个摘要。浏览器版本、字体及打印时间可能改变 PDF 字节，原运行的模型、源码指纹和七份核心文件保持不变。
 
 ```bash
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent replay --study sjtu_yukai_20261219_final_complete --snapshot snap_20261219T025416Z --offline --strict-current-metrics
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent audit-snapshot --study sjtu_yukai_20261219_final_complete --snapshot snap_20261219T025416Z --strict-current-metrics
 ```
+
+冻结快照始终按归档口径校验：回放、审计与撤证关闭 L5 语义门禁，所以 V1 与 V3.1 在新代码下的结果与归档时一致。`audit-snapshot` 同时在父 PDF 中重新解析每条引文回查结果的书目条目，并打印 `exploration_reference_links=<已核验>/<总数>`。
 
 ## 常用命令
 
@@ -52,6 +55,10 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent replay --study <STUDY_ID> --snaps
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent audit-snapshot --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --strict-current-metrics
 .venv/bin/python -m agent run-retraction --study <STUDY_ID> --snapshot <SNAPSHOT_ID>
 
+# 探索队列撤证审计（三种触发，结果写入独立文件，不改动正式撤证输出）与交接统计
+.venv/bin/python -B -m agent run-retraction --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --exploration
+.venv/bin/python -B -m agent handoff-stats --study <STUDY_ID> --snapshot <SNAPSHOT_ID>
+
 # 盲测预测、离线盲标工作台生成与金标评测
 .venv/bin/python scripts/render_blind_annotator.py
 .venv/bin/python -m agent predict-locked --lock outputs/p2_semantics/blind_material_lock_27.json --study <BLIND_STUDY_ID>
@@ -60,7 +67,7 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent audit-snapshot --study <STUDY_ID>
   --gold outputs/p2_semantics/blind_adjudicated_gold_27.json \
   --out-file outputs/blind_predictions/<BLIND_STUDY_ID>/locked_blind_evaluation_report.json
 
-# 单元测试（A 层 34 项 + B 层严格断网 71 项）
+# 单元测试（A 层 34 项 + B 层严格断网 110 项，2026-12-20 实测）
 .venv/bin/python -m unittest discover -s tests -v
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -v
 ```
@@ -82,6 +89,10 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -
 
 ## 交付基线与交接
 
-- **正式交付快照**：`outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/`（源码指纹 `ed7e624f2648`，口径 `metrics_v2_unified_tier12`）：45 条引用边（36 篇全文可读并书目绑定）、52 条发布主张、13 条知名学者署名归因；`audit-snapshot --strict-current-metrics` 退出码 `0`（39/39 PDF、185/185 切片复验通过），`run-retraction` 234/234 触发回撤，SQLite 全量 113/113 请求零错误，L4 9/9 首次 7 字段完整，0 占位符，27 篇盲测集 0 重叠。
+以下数字由 `python -m agent handoff-stats` 与 `audit-snapshot` 读出，逐项来源见该命令生成的 `handoff_stats.md`。
+
+- **V1 基线快照**：`outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z/`（源码指纹 `ed7e624f2648`，口径 `metrics_v2_unified_tier12`）：45 条引用边（36 篇全文可读并书目绑定）、52 条发布主张、13 条知名学者署名归因；`audit-snapshot --strict-current-metrics` 退出码 `0`（39/39 PDF、185/185 切片复验通过），`run-retraction` 234/234 触发回撤，27 篇盲测集 0 重叠。
+- **最新正式快照 V3.1**：`outputs/study_20261219T172348Z/agent/snap_20261219T174420Z/`（源码指纹 `c174453f0aca`，同一口径）：45 条引用边（34 篇全文可读；8 篇无开放链接、2 篇主机未授权、1 篇超过原 25 MiB 上限）、50 条发布主张、13 条署名归因、第一、二档 6 篇；独立探索 9 篇、14 条主张，其中 3 篇含第一、二档主张，不计入正式统计；`audit-snapshot --strict-current-metrics` 退出码 `0`（46/46 PDF、213/213 切片，引文回查链路 1/1 核验），`run-retraction` 214 条证据中 213 条触发回撤。
+- **V3.2 质量收束**：分支 `fix/v3.2-quality`，基线标签 `v3.1-as-run`。新代码尚未重跑正式实验；V1 与 V3.1 在新代码下回放、审计、撤证结果与归档一致。相对 V3.1 的变化：L5 只保留一条跨主张结构一致的门禁（同一条边、同一评价措辞的评价对象必须一致），三类语义误判改由提示词与 L4 处理；获取上限 25→48 MiB 并按主机限速，新增 ICLR、剑桥 Apollo、格拉斯哥 Enlighten 三个开放主机；报告修正代表作候选池条数、重复标题，并增加独立探索汇总表与 X 编号证据索引。
 - **交接给 C 组（零预测盲标材料）**：`outputs/p2_semantics/blind_material_lock_27.json`、`outputs/p2_semantics/blind_annotator_workbench.html` 及 `data/cache/` 下对应 19 篇可读 PDF（切勿附带 `outputs/blind_predictions/`）。
 - **交接给 A 组**：在 `data/shared/*.json` 中补齐缺失的 `publication_date` 精确日期字段，以进一步减少 `year_bound` 回退。

@@ -715,8 +715,10 @@ def acquire_and_register_work_material(
                 break
             queries_used += 1
             urls, code, detail = lookup(*args, allow_network=True, http_get=http_get)
+            # `url` names the provider here (e.g. `dblp:title`), so the trace reads host × status × stage directly.
             attempts.append(AcquisitionAttemptLog(stage="controlled_open_query", url=provider,
-                outcome="ok" if code == 200 else "query_failed", detail=detail if code == 200 else "provider_failed",
+                outcome="ok" if code == 200 else "query_failed",
+                detail=detail if code == 200 else f"provider_failed:{detail}",
                 http_status=code))
             for u, stg, note in urls:
                 if u in seen_urls or not resolve_authorized_open_pdf_url(u):
@@ -738,8 +740,10 @@ def acquire_and_register_work_material(
         stop = f"identity_{last_id_res.verdict}:{last_id_res.explanation[:140]}"
     elif any(a.outcome == "not_cached" for a in attempts):
         status, stop = "not_cached", "offline_pdf_not_cached"
-    elif any(a.outcome in {"download_failed", "invalid_pdf_response", "payload_too_large", "redirect_out_of_scope"} for a in attempts):
-        status, stop = "download_failed", attempts[-1].detail[:160]
+    elif any(a.outcome in {"download_failed", "invalid_pdf_response", "payload_too_large", "redirect_out_of_scope", "challenge_page"} for a in attempts):
+        # Name the download that failed, not a provider query that ran after it.
+        status = "download_failed"
+        stop = [a for a in attempts if a.outcome in {"download_failed", "invalid_pdf_response", "payload_too_large", "redirect_out_of_scope", "challenge_page"}][-1].detail[:160]
     elif had_unsupported:
         status, stop = "unsupported_source", "non_open_or_paywalled_source_url"
     else:

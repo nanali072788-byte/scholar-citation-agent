@@ -92,6 +92,7 @@ from .prompts import (
 )
 from .publication import (
     PublicationPolicy,
+    archival_publication_policy,
     derive_atomic_report_items,
     evaluate as evaluate_publication,
 )
@@ -171,6 +172,8 @@ class ReplayVerificationResult(StrictModel):
     published_attribution_ids: list[str] = Field(default_factory=list)
     published_report_item_ids: list[str] = Field(default_factory=list)
     pdf_audit: SnapshotPdfAuditResult | None = None
+    # PDF audit only: per reference-sourced exploration result, whether its entry was re-resolved in the parent PDF.
+    exploration_reference_links: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 
 def current_git_commit() -> str:
@@ -1595,8 +1598,10 @@ async def run_study_async(
                     source_run_id=eff_study_id,
                 )
 
+                # The trace keeps url (candidate URL, or the provider for a query) and detail, so a
+                # failed acquisition can be read as host × status × stage without inference.
                 ledger.upsert_record(study_id=eff_study_id, kind="acquisition_trace", record_key=edge_id,
-                    payload={"attempts": [a.model_dump(include={"stage", "outcome", "http_status"})
+                    payload={"attempts": [a.model_dump(include={"stage", "url", "outcome", "detail", "http_status"})
                                           for a in acq.attempts],
                              "access": acq.access_status, "queries": acq.external_queries_used,
                              "fetches": acq.fulltext_fetches_used})
@@ -1883,7 +1888,8 @@ async def run_study_async(
                 if cid in excluded or cid in works_map or identity_keys(row).intersection(check.get("identity_key_hashes", [])):
                     raise ValueError("Exploration candidate is locked or duplicated")
                 record = dict(target_id=tid, citing_work_id=cid, source=item["source"],
-                              parent_evidence_id=item["parent_evidence_id"])
+                              parent_evidence_id=item["parent_evidence_id"],
+                              parent_marker=item.get("parent_marker"))
                 results.append(record)
                 budget = ledger.get_budget_snapshot(eff_study_id)
                 if (f"edge:{tid}<-{cid}" not in cached_outcomes and
@@ -1992,7 +1998,10 @@ def replay(
     verify_pdf_slices: bool = False,
     cache_dir: Path | str = CACHE,
 ) -> ReplayVerificationResult:
-    """Strictly offline snapshot replay recomputing L5 publication & coverage parity."""
+    """Strictly offline snapshot replay recomputing L5 publication & coverage parity.
+
+    A frozen snapshot is validated as it was adjudicated, so the L5 semantic gate stays off.
+    """
     snap_dir = Path(output_root) / study_id / "agent" / snapshot_id
     if not snap_dir.is_dir():
         raise FileNotFoundError(f"Snapshot directory not found: {snap_dir}")
@@ -2015,10 +2024,11 @@ def replay(
         # backward-compatible offline replay for historical pre-refactor snapshots without hardcoded study IDs.
         enforce_modern_proj = manifest.get("architecture") == "clean_tool_calling"
         require_l4 = manifest.get("experiment_mode") != "autonomous_no_verifier"
+        # Archival policy: a frozen snapshot is checked as it was adjudicated, semantic gate off.
         recomputed_pub = evaluate_publication(
             ev_bundle.claims,
             ev_bundle.evidence,
-            PublicationPolicy(
+            archival_publication_policy(
                 require_independent_honor_source=manifest.get("honor_source_policy") == "independent_v1",
                 require_l4_for_strong_claims=require_l4,
                 enforce_semantics_projection_consistency=enforce_modern_proj,
@@ -2114,6 +2124,17 @@ def replay(
                 if saved_gs.get(k) != recomp_gs.get(k)
             }
 
+        exploration_links: dict[str, dict[str, Any]] = {}
+        if verify_pdf_slices and (snap_dir / "exploration.json").is_file():
+            # The PDF audit also re-resolves each reference-sourced exploration result in its parent PDF.
+            from .audit import index_pdf_cache_by_sha256
+            from .discovery import validate_exploration
+
+            exploration = json.loads((snap_dir / "exploration.json").read_text(encoding="utf-8"))
+            exploration_links = validate_exploration(
+                exploration, ev_bundle, paths_by_sha=index_pdf_cache_by_sha256(cache_dir)
+            )
+
         pdf_audit: SnapshotPdfAuditResult | None = None
         if verify_pdf_slices:
             pdf_audit = verify_snapshot_pdf_slices(
@@ -2139,4 +2160,5 @@ def replay(
             published_attribution_ids=recomputed_pub.published_attribution_ids,
             published_report_item_ids=recomputed_pub.published_report_item_ids,
             pdf_audit=pdf_audit,
+            exploration_reference_links=exploration_links,
         )

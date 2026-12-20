@@ -501,10 +501,14 @@ class DirectionSelectionSummary(StrictModel):
     gap_notice: str | None = None
 
 
+_EXPLORATORY_DISCLOSURE = (
+    "候选池取自 OpenAlex 作者索引按被引量降序前 {prefix} 条前缀快照，按探索性代表作选文披露，不外推被截断的年度分位。"
+)
+
+
 class RepresentativeSelectionPlan(StrictModel):
-    exploratory_disclosure: str = (
-        "候选池取自 OpenAlex 作者索引按被引量降序前 50 条前缀快照，按探索性代表作选文披露，不外推被截断的年度分位。"
-    )
+    # Unset on plans written after V3.1; the text is rebuilt from `evaluated_prefix_count` so it cannot drift.
+    exploratory_disclosure: str | None = None
     index_total: int
     evaluated_prefix_count: int
     confirmed_count: int
@@ -514,6 +518,16 @@ class RepresentativeSelectionPlan(StrictModel):
     direction_selections: list[DirectionSelectionSummary] = Field(default_factory=list)
     selected_work_ids: list[str] = Field(default_factory=list)
     audited_candidates: list[CandidateAuditRecord] = Field(default_factory=list)
+
+    def disclosure(self) -> str:
+        """The disclosure naming the audited prefix length.
+
+        V3.1 froze the text with a hard-coded "前 50 条" next to `evaluated_prefix_count=64`; such a plan
+        is rebuilt from its own count, a plan with a custom text keeps it.
+        """
+        if self.exploratory_disclosure and "前 50 条" not in self.exploratory_disclosure:
+            return self.exploratory_disclosure
+        return _EXPLORATORY_DISCLOSURE.format(prefix=self.evaluated_prefix_count)
 
 
 def select_representative_works(
@@ -877,6 +891,35 @@ class CandidateFeatures(StrictModel):
     source_availability: Literal["trusted_pdf_url", "doi_mappable_open_url", "unsupported_or_paywalled_url", "no_link"] = "no_link"
 
 
+LiteratureType = Literal["research", "survey", "monograph"]
+
+# A monograph series is named in the venue; its title usually carries no signal at all.
+_MONOGRAPH_SOURCE_RE = re.compile(r"\b(?:foundations and trends|synthesis lectures|now publishers|lecture notes in|synthesis lectures on)\b", re.I)
+_SURVEY_SOURCE_RE = re.compile(r"\b(?:computing surveys|communications surveys|surveys (?:and|&) tutorials)\b", re.I)
+_SURVEY_TITLE_RE = re.compile(
+    r"\bsurvey\b|\boverview\b|\btutorial\b|\bliterature review\b|\b(?:a|the) review\b(?:\s+of\b|\s+on\b)?|^review\b|:\s*review\b",
+    re.I,
+)
+
+
+def literature_type(title: str | None, *, work_type: str | None = None, source_name: str | None = None) -> LiteratureType:
+    """Survey or monograph by three signals: the work type, the venue's name, and the title.
+
+    OpenAlex types most computer-science surveys as `article`, so the type alone decides little. A
+    monograph can only be recognised by its series in the venue name.
+    """
+    if work_type == "book" or _MONOGRAPH_SOURCE_RE.search(source_name or ""):
+        return "monograph"
+    if work_type == "review" or _SURVEY_SOURCE_RE.search(source_name or "") or _SURVEY_TITLE_RE.search(title or ""):
+        return "survey"
+    return "research"
+
+
+def row_literature_type(row: Any) -> LiteratureType:
+    """A sampling row's literature type; rows frozen before the venue was recorded fall back to the title."""
+    return row.literature_type or literature_type(row.title)
+
+
 class AbstractEnrichmentResult(StrictModel):
     abstracts_by_citing: dict[str, str] = Field(default_factory=dict)
     mode: Literal["disabled", "offline_cache_only", "online_budgeted"] = "offline_cache_only"
@@ -1100,6 +1143,8 @@ class SampledCitationRow(StrictModel):
     dev_contact_disclosed: bool = False
     blind_test_eligible: bool = True
     dev_contact_note: str | None = None
+    # Unset on rows frozen before the venue and work type were recorded.
+    literature_type: LiteratureType | None = None
 
 
 class TargetCitationSamplingPlan(StrictModel):
@@ -1346,6 +1391,7 @@ def sample_citations_for_target(
                 honor_clues=list(h_clues),
                 contribution_clues=list(c_clues),
                 features=feats,
+                literature_type=literature_type(title, work_type=row.get("work_type"), source_name=row.get("source_name")),
             )
         )
 

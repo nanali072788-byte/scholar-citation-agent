@@ -13,7 +13,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from agent.acquisition import acquire_and_register_work_material
-from agent.contracts import CitationEdge, DateRange, EvidenceBundleExport, Work, WorkVersion
+from agent.contracts import CitationEdge, DateRange, Evidence, EvidenceBundleExport, EvidenceLocator, Work, WorkVersion
 from agent.discovery import (
     identity_keys,
     validate_exploration,
@@ -24,6 +24,7 @@ from agent.discovery import (
     trace_leads,
 )
 from agent.ecosystem import repository_direction
+from agent.experiments import run_deterministic_retraction_experiment, run_exploration_retraction_experiment
 from agent.honors import (
     AuthoritativeHonorRecord,
     HonorAuditRegistry,
@@ -215,18 +216,18 @@ class TestDiscovery(TestCase):
             title=TITLE,
             authorships=[{"author": {"display_name": "T Farmer"}}],
         )
-        lead = dict(title=TITLE, year=2022)
+        lead = dict(title=TITLE, year=2022, first_author="farmer")
 
-        def match(rows):
+        def match(rows, **lead_changes):
             return lookup_reference(
-                lead,
+                {**lead, **lead_changes},
                 allow_network=True,
                 http_get=lambda *a, **kw: NS(status_code=200, json=lambda: {"results": rows}),
-            )[0]
+            )
 
-        self.assertEqual(match([row])["id"], "W2")
-        self.assertIsNone(match([row, {**row, "id": "W3"}]))
-        self.assertIsNone(match([{**row, "title": "Another paper"}]))
+        self.assertEqual(match([row])[0]["id"], "W2")
+        self.assertIsNone(match([row, {**row, "id": "W3"}])[0])
+        self.assertIsNone(match([{**row, "title": "Another paper"}])[0])
         dup_row = dict(
             id="W4385569961",
             publication_year=2023,
@@ -236,6 +237,7 @@ class TestDiscovery(TestCase):
         g3r_lead = dict(
             title="G3r: A graph-guided generate-and-rerank framework for complex and cross-domain text-tosql generation",
             year=2023,
+            first_author="xiang",
         )
         matched_g3r, status_g3r = lookup_reference(
             g3r_lead,
@@ -244,6 +246,111 @@ class TestDiscovery(TestCase):
         )
         self.assertEqual(status_g3r, "matched")
         self.assertEqual(matched_g3r["id"], "W4385569961")
+
+    @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
+    def test_reference_lookup_needs_author_year_and_a_title_segment(self):
+        english = dict(
+            id="W5",
+            publication_year=2021,
+            title="Automatic Speech Recognition for English Children",
+            authorships=[{"author": {"display_name": "A Baevski"}}],
+        )
+        french = {**english, "id": "W6", "title": "Automatic Speech Recognition for French Children"}
+
+        def search(rows, **lead_changes):
+            lead = dict(title="Automatic Speech Recognition for English Children", year=2021, first_author="baevski")
+            row, status = lookup_reference(
+                {**lead, **lead_changes},
+                allow_network=True,
+                http_get=lambda *a, **kw: NS(status_code=200, json=lambda: {"results": rows}),
+            )
+            return (row["id"] if row else None), status
+
+        # A near-identical title is not a match: no token-overlap fallback remains.
+        self.assertEqual(search([french]), (None, "ambiguous_or_missing_metadata"))
+        self.assertEqual(search([english]), ("W5", "matched"))
+        self.assertEqual(search([english], first_author="lee"), (None, "ambiguous_or_missing_metadata"))
+        self.assertEqual(search([english], year=2019), (None, "ambiguous_or_missing_metadata"))
+        self.assertEqual(search([english], year=2022), ("W5", "matched"))
+        # A lead without a parsed first author cannot be confirmed and is not accepted.
+        self.assertEqual(search([english], first_author=""), (None, "ambiguous_or_missing_metadata"))
+
+        lead = dict(title="Automatic Speech Recognition for English Children", year=2021, first_author="baevski")
+        lookup_reference(lead, allow_network=True, http_get=lambda *a, **kw: NS(status_code=200, json=lambda: {"results": [french]}))
+        self.assertEqual(lead["lookup"]["method"], "first_author+year_within_1+title_segment")
+        self.assertEqual(lead["lookup"]["candidates"][0]["id"], "W6")
+        self.assertFalse(lead["lookup"]["candidates"][0]["three_fields_ok"])
+
+    def test_reference_link_is_re_resolved_in_the_parent_pdf(self):
+        entry = NS(
+            raw_text="[73] Y. Xiang, Q.-W. Zhang, X. Zhang, and et al., “G3r: A graph-guided generate-and-rerank "
+            "framework for complex and cross-domain text-tosql generation,” in Findings of ACL , 2023.",
+            page=19,
+            base_year=2023,
+            ref_number="73",
+            first_author_surname="xiang",
+            year_label="2023",
+        )
+        work = dict(
+            work_id="W4385569961",
+            title="G3R: A Graph-Guided Generate-and-Rerank Framework for Complex and Cross-domain Text-to-: A Graph-Guided "
+            "Generate-and-Rerank Framework for Complex and Cross-domain Text-to-SQL Generation",
+            authors=["Yanzheng Xiang", "Qianwen Zhang"],
+            year=2023,
+        )
+        with TemporaryDirectory() as tmp:
+            f = Path(tmp) / "p"
+            f.write_bytes(b"sample")
+            digest = sha256(f.read_bytes()).hexdigest()
+            parent = Evidence(
+                evidence_id="ev:body:p",
+                kind="body",
+                work_id="W9",
+                version_id="v9",
+                verified=True,
+                quote="Project [73] uses a method [7].",
+                content_sha256=digest,
+                locator=EvidenceLocator(kind="pdf_char_range", page=3),
+            )
+            edge = CitationEdge(edge_id="edge:W1<-W9", target_work_id="W1", citing_work_id="W9")
+            bundle = NS(edges=[edge], evidence=[parent], works=[NS(work_id="W1", role="target")])
+            lead = dict(
+                edge_id="edge:W1<-W9",
+                target_id="W1",
+                evidence_id="ev:body:p",
+                marker=["73"],
+                source_sha256=digest,
+                status="queued",
+            )
+            record = dict(target_id="W1", citing_work_id="W4385569961", source="reference", parent_evidence_id="ev:body:p",
+                          stop="budget_exhausted", work=work)
+
+            def check(data, paths):
+                with patch("agent.discovery.parse_pdf_document"), patch("agent.discovery.parse_references", return_value=[entry]):
+                    return validate_exploration(data, bundle, paths_by_sha=paths)["W4385569961"]
+
+            data = dict(included_in_metrics=False, cohort="exploratory", cap_per_target=3, leads=[lead], results=[record])
+            self.assertEqual(check(data, {digest: f}), dict(status="verified", error_kind=None, detail=""))
+            # Without a PDF cache the link is reported, not silently passed.
+            self.assertEqual(check(data, None)["status"], "not_reverified")
+            self.assertEqual(check(data, None)["error_kind"], "cache_missing")
+            self.assertEqual(check(data, {})["error_kind"], "missing_pdf")
+
+            # A replaced marker, title, year and entry content contradict the parent PDF.
+            tampered = dict(
+                data,
+                leads=[{**lead, "marker": ["999"], "title": "A different paper: nothing in common with the entry",
+                        "year": 2015, "reference": "[999] A. Nother, A different paper, 2015."}],
+            )
+            with self.assertRaises(ValueError):
+                check(tampered, {digest: f})
+            # An entry that resolves but contradicts the matched work record is a bibliographic mismatch.
+            other_work = {**record, "work": {**work, "authors": ["Someone Else", "Qianwen Zhang"]}}
+            with self.assertRaises(ValueError):
+                check({**data, "results": [other_work]}, {digest: f})
+            # A result naming a parent marker that no lead holds is unlinked.
+            with self.assertRaises(ValueError):
+                check({**data, "results": [{**record, "parent_marker": ["42"]}]}, {digest: f})
 
     @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
     def test_isolation_time_budget_and_order(self):
@@ -411,3 +518,144 @@ class TestDiscovery(TestCase):
                 resumed = asyncio.run(run_study_async(**args, is_resume=True))
             saved = json.loads((Path(resumed.snapshot_dir) / "exploration.json").read_text())
             self.assertEqual(saved["results"], discovery["results"])
+
+
+class TestExplorationRetraction(TestCase):
+    """`run-retraction --exploration`: three triggers per exploration result, each outcome computed."""
+
+    @staticmethod
+    def _snapshot(root):
+        """A frozen snapshot with two formal claims and one exploration claim resting on first-hand evidence."""
+        target, formal, discovered = "W1", "W9", "W5"
+        formal_version, discovered_version = "arXiv:2401.00001v1", "arXiv:2402.00002v1"
+
+        def ev(eid, kind, work, version, quote, page=1):
+            locator = (
+                EvidenceLocator(kind="pdf_char_range", page=page, char_start=10, char_end=10 + len(quote))
+                if kind != "date"
+                else EvidenceLocator(kind="metadata_record", note="test")
+            )
+            return Evidence(evidence_id=eid, kind=kind, work_id=work, version_id=version, locator=locator, quote=quote)
+
+        def edge(citing, version):
+            return CitationEdge(
+                edge_id=f"edge:{target}<-{citing}", target_work_id=target, citing_work_id=citing, version_ids=[version],
+                access="ok", binding="bound", chronology="strict_post_publication", overlap="no_overlap_found",
+            )
+
+        def claim(edge_id, number, semantics, support):
+            from agent.contracts import VerificationRecord, project_semantics_to_legacy
+
+            claim_id = f"claim:{edge_id}:{number}"
+            action, sentiment, sentiment_target = project_semantics_to_legacy(semantics)
+            return dict(
+                claim_id=claim_id, edge_id=edge_id, subject="Citing work", action=action, object=semantics.object,
+                scope=semantics.scope, sentiment=sentiment, sentiment_target=sentiment_target, text="该论文引用了目标工作。",
+                support_sets=[support], semantics=semantics.model_dump(mode="json"), status="published", reason="supported_by_set_0",
+                review=[VerificationRecord(target_object_id=claim_id, layer="L4_semantic", check_name="debiased_l4_verifier",
+                                           verdict="SUPPORTED", reason="supported").model_dump(mode="json")],
+            )
+
+        def support(stem, *names):
+            return [f"ev:contrib:{target}:1", f"ev:date:{stem}", f"ev:ref:{stem}:1", *(f"ev:body:{stem}:{n}" for n in names)]
+
+        from agent.contracts import CitationSemantics, Claim
+
+        formal_stem, discovered_stem = f"{target}<-{formal}", f"{target}<-{discovered}"
+        parent, other = f"ev:body:{formal_stem}:parent", f"ev:body:{formal_stem}:other"
+        mention = CitationSemantics(object="The target method", operation="discuss", purpose="literature_context", modification="not_applicable")
+        formal_claims = [
+            Claim.model_validate(claim(f"edge:{formal_stem}", n, mention, support(formal_stem, name)))
+            for n, name in ((1, "parent"), (2, "other"))
+        ]
+        primary = [
+            ev(f"ev:date:{discovered_stem}", "date", discovered, discovered_version, f"version={discovered_version} date_range=2024-01-01..2024-01-01"),
+            ev(f"ev:ref:{discovered_stem}:1", "reference_entry", discovered, discovered_version, "[3] A. Author. The target method, 2020.", page=9),
+            ev(f"ev:body:{discovered_stem}:1", "body", discovered, discovered_version, "The target method [3] is discussed as related work."),
+        ]
+        discovered_claim = claim(f"edge:{discovered_stem}", 1, mention, support(discovered_stem, "1"))
+        bundle = EvidenceBundleExport(
+            study_id="synthetic", snapshot_id="snap",
+            works=[Work(work_id=target, title="Target", role="target"), Work(work_id=formal, title="Formal", role="citing")],
+            versions=[WorkVersion(version_id=formal_version, work_id=formal)],
+            edges=[edge(formal, formal_version)],
+            evidence=[
+                ev(f"ev:contrib:{target}:1", "work_contribution", target, "ver:W1:2020", "The target method is introduced."),
+                ev(f"ev:date:{formal_stem}", "date", formal, formal_version, f"version={formal_version} date_range=2024-01-01..2024-01-01"),
+                ev(f"ev:ref:{formal_stem}:1", "reference_entry", formal, formal_version, "[3] A. Author. The target method, 2020.", page=9),
+                ev(parent, "body", formal, formal_version, "The target method [3] is the backbone of our system."),
+                ev(other, "body", formal, formal_version, "The target method [3] was evaluated on benchmark B."),
+            ],
+            claims=formal_claims,
+        )
+        exploration = dict(
+            cohort="exploratory", included_in_metrics=False, cap_per_target=3, leads=[],
+            results=[
+                dict(target_id=target, citing_work_id=discovered, source="reserve", parent_evidence_id=None, stop="submitted_grounded_findings",
+                     edge=edge(discovered, discovered_version).model_dump(mode="json"), claims=[discovered_claim], attributions=[],
+                     evidence=[e.model_dump(mode="json") for e in primary], version=WorkVersion(version_id=discovered_version, work_id=discovered).model_dump(mode="json")),
+                dict(target_id=target, citing_work_id="W7", source="reserve", parent_evidence_id=None, stop="budget_exhausted", claims=[], attributions=[]),
+            ],
+        )
+        folder = Path(root) / "synthetic" / "agent" / "snap"
+        folder.mkdir(parents=True)
+        (folder / "manifest.json").write_text(json.dumps({"architecture": "clean_tool_calling", "experiment_mode": "full_agent", "honor_source_policy": "independent_v1"}))
+        (folder / "evidence.json").write_text(bundle.model_dump_json())
+        (folder / "exploration.json").write_text(json.dumps(exploration))
+        return folder, exploration, parent
+
+    def test_triggers_report_what_actually_depends_on_each_evidence(self):
+        from agent.__main__ import main as cli_main
+
+        with TemporaryDirectory() as tmp:
+            folder, exploration, parent = self._snapshot(tmp)
+
+            # Reserve-pool results have no parent evidence: only the first-hand trigger can withdraw.
+            report = run_exploration_retraction_experiment(folder, output_path=Path(tmp) / "reserve.json")
+            self.assertEqual((report.results_tested, report.triggers_fired), (1, 1), "a budget stop without findings is not a result")
+            (result,) = report.results
+            triggers = {t.trigger: t for t in result.triggers}
+            self.assertIs(triggers["parent_evidence_retraction"].lead_source_valid, None)
+            self.assertIs(triggers["bibliographic_mismatch"].lead_source_valid, None)
+            first_hand = triggers["first_hand_evidence_retraction"]
+            self.assertEqual((first_hand.lead_source_valid, first_hand.exploration_claims_before, first_hand.exploration_claims_after), (True, 1, 0))
+            self.assertEqual(first_hand.withdrawn_claim_ids, ["claim:edge:W1<-W5:1"])
+            self.assertEqual(first_hand.removed_evidence_ids, [e["evidence_id"] for e in exploration["results"][0]["evidence"]])
+            self.assertTrue((Path(tmp) / "reserve.json").is_file())
+
+            # Re-source the result through a formal body slice: its lead is now a real dependency.
+            exploration["results"][0].update(source="reference", parent_evidence_id=parent)
+            (folder / "exploration.json").write_text(json.dumps(exploration))
+            expected_formal = run_deterministic_retraction_experiment(folder, evidence_ids_to_test=[parent]).transitions[0]
+            self.assertEqual((expected_formal.published_claims_before, expected_formal.withdrawn_claim_ids), (2, ["claim:edge:W1<-W9:1"]))
+
+            report = run_exploration_retraction_experiment(folder)
+            self.assertEqual(report.triggers_fired, 3)
+            triggers = {t.trigger: t for t in report.results[0].triggers}
+            parent_trigger = triggers["parent_evidence_retraction"]
+            self.assertIs(parent_trigger.lead_source_valid, False)
+            self.assertEqual(parent_trigger.formal_claims_withdrawn, expected_formal.withdrawn_claim_ids)
+            self.assertEqual((parent_trigger.exploration_claims_before, parent_trigger.exploration_claims_after), (1, 1))
+            self.assertEqual(parent_trigger.withdrawn_claim_ids, [])
+            self.assertIs(triggers["bibliographic_mismatch"].lead_source_valid, False)
+            self.assertEqual(triggers["bibliographic_mismatch"].exploration_claims_after, 1)
+            self.assertEqual(triggers["first_hand_evidence_retraction"].withdrawn_claim_ids, ["claim:edge:W1<-W5:1"])
+
+            # The formal experiment and its output are untouched, and the CLI writes its own file.
+            formal_before = run_deterministic_retraction_experiment(folder).model_dump(mode="json")
+            formal_before.pop("created_at")
+            cli_out = Path(tmp) / "cli.json"
+            code = cli_main(["run-retraction", "--study", "synthetic", "--snapshot", "snap", "--output-root", tmp, "--exploration", "--out-file", str(cli_out)])
+            self.assertEqual(code, 0)
+            self.assertEqual(set(json.loads(cli_out.read_text())), {"study_id", "snapshot_id", "created_at", "results_tested", "triggers_fired", "results"})
+            formal_after = run_deterministic_retraction_experiment(folder).model_dump(mode="json")
+            formal_after.pop("created_at")
+            self.assertEqual(formal_after, formal_before)
+            self.assertEqual(
+                cli_main(["run-retraction", "--study", "synthetic", "--snapshot", "snap", "--output-root", tmp, "--exploration", "--evidence-ids", "[E001]"]),
+                2,
+            )
+            experiments = Path(tmp) / "experiments"
+            with patch("agent.__main__.DEFAULT_OUTPUTS_DIR", Path(tmp)):
+                cli_main(["run-retraction", "--study", "synthetic", "--snapshot", "snap", "--output-root", tmp, "--exploration"])
+            self.assertEqual([p.name for p in experiments.iterdir()], ["exploration_retraction_synthetic_snap.json"])

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import os
 import tempfile
+from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
@@ -13,12 +14,20 @@ import pymupdf
 
 from backend.storage import ROOT as REPO_ROOT
 
-from agent.acquisition import ingest_pdf_with_strict_identity, verify_document_identity
+from agent import http_clients
+from agent.acquisition import (
+    acquire_and_register_work_material,
+    ingest_pdf_with_strict_identity,
+    verify_document_identity,
+)
 from agent.audit_norm import normalize_document_pages
 from agent.contracts import BudgetConfig, CitationEdge, Claim, Contribution, Work
 from agent.ecosystem import analyze_open_source_ecosystem_async
 from agent.http_clients import (
     download_authorized_open_pdf,
+    fetch_bibliographic_open_urls,
+    fetch_s2_open_pdf_by_doi,
+    infer_stage_from_url,
     map_doi_to_authorized_open_urls,
     normalize_doi,
     resolve_authorized_open_pdf_url,
@@ -360,3 +369,139 @@ class TestHttpAcquisitionAndSources(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAcquisitionHardening(unittest.TestCase):
+    """V3.2 acquisition fixes: cap, pacing, challenge pages, new open hosts, truthful failure reasons."""
+
+    LONG_TITLE = "Reliable control for a flexible robot arm"
+
+    @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
+    def test_pdf_cap_comes_from_config(self) -> None:
+        # 26 MiB: above the old hard-coded cap, below the one V3.1's largest open PDF asked for.
+        pdf = b"%PDF-1.4\n" + b"0" * (26 * 1024 * 1024)
+        with tempfile.TemporaryDirectory() as tmp:
+            for mib, expected in ((48, "ok"), (25, "payload_too_large")):
+                with patch.dict(http_clients.DEFAULTS, {"acquisition": {"max_pdf_mib": mib}}):
+                    self.assertEqual(http_clients.max_pdf_bytes(), mib * 1024 * 1024)
+                    path, meta = download_authorized_open_pdf(
+                        "https://arxiv.org/pdf/2507.09862",
+                        cache_dir=Path(tmp),
+                        allow_network=True,
+                        http_get=lambda *_a, **_kw: NS(status_code=200, content=pdf),
+                    )
+                self.assertEqual((meta["outcome"], path is not None), (expected, expected == "ok"))
+        with patch.dict(http_clients.DEFAULTS, {"acquisition": {}}):
+            self.assertEqual(http_clients.max_pdf_bytes(), http_clients.MAX_PDF_BYTES)
+
+    @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
+    def test_s2_rate_limit_is_retried_once_honouring_retry_after(self) -> None:
+        responses = [
+            NS(status_code=429, headers={"retry-after": "1"}, json=lambda: {}),
+            NS(status_code=200, headers={}, json=lambda: {"openAccessPdf": {"url": "https://arxiv.org/pdf/2401.00001"}, "externalIds": {}}),
+        ]
+        calls: list[str] = []
+
+        def get(url, **_kw):
+            calls.append(url)
+            return responses[len(calls) - 1]
+
+        try:
+            with patch.object(http_clients.time, "sleep", side_effect=AssertionError("an injected getter is never slept")):
+                urls, code, detail = fetch_s2_open_pdf_by_doi("10.1/abc", allow_network=True, http_get=get)
+                self.assertEqual((len(calls), code, detail), (2, 200, "Found 1 S2 candidate(s)"))
+                self.assertEqual(urls[0][0], "https://arxiv.org/pdf/2401.00001")
+
+                # A long Retry-After is respected rather than waited out: one request, the host is deferred.
+                calls.clear()
+                def long_wait(url, **_kw):
+                    calls.append(url)
+                    return NS(status_code=429, headers={"retry-after": "3600"}, json=lambda: {})
+
+                urls, code, detail = fetch_s2_open_pdf_by_doi("10.1/abc", allow_network=True, http_get=long_wait)
+            self.assertEqual((len(calls), urls, code, detail), (1, [], 429, "rate_limited"))
+            self.assertGreater(http_clients._PACER._ready_at["api.semanticscholar.org"], http_clients.time.monotonic())
+        finally:
+            http_clients._PACER._ready_at.clear()
+
+    @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
+    def test_dblp_bot_challenge_is_reported_and_never_retried(self) -> None:
+        calls: list[str] = []
+
+        def challenge(status):
+            def get(url, **_kw):
+                calls.append(url)
+                return NS(status_code=status, headers={}, json=lambda: (_ for _ in ()).throw(ValueError("not json")))
+
+            return get
+
+        # DBLP answers automated traffic with a 202 challenge page; it is neither retried nor worked around.
+        self.assertEqual(
+            fetch_bibliographic_open_urls(self.LONG_TITLE, 2020, allow_network=True, http_get=challenge(202)),
+            ([], 202, "challenge_page"),
+        )
+        self.assertEqual(
+            fetch_bibliographic_open_urls(self.LONG_TITLE, 2020, allow_network=True, http_get=challenge(200)),
+            ([], 200, "challenge_page"),
+        )
+        self.assertEqual(
+            fetch_bibliographic_open_urls(self.LONG_TITLE, 2020, allow_network=True, http_get=challenge(500)),
+            ([], 500, "bibliographic_query_failed"),
+        )
+        self.assertEqual(len(calls), 3)
+
+    def test_v31_refused_open_hosts_are_now_authorized(self) -> None:
+        # ICLR proceedings and the institutional repositories that V3.1 rows pointed at as `unsupported_source`.
+        bitstream = "70f2e93a-731a-4c93-926c-2c9782b73c4c"
+        apollo = f"https://api.repository.cam.ac.uk/server/api/core/bitstreams/{bitstream}/content"
+        iclr = "https://proceedings.iclr.cc/paper_files/paper/2026/file/a473664dcd474b42147dd35a76311631-Paper-Conference.pdf"
+        gla = "https://eprints.gla.ac.uk/135666/7/135666.pdf"
+        # Apollo's legacy bitstream path is the one OpenAlex records; its content is served by the API host.
+        self.assertEqual(resolve_authorized_open_pdf_url(f"https://www.repository.cam.ac.uk/bitstreams/{bitstream}/download"), apollo)
+        self.assertEqual(resolve_authorized_open_pdf_url(f"http://repository.cam.ac.uk/bitstreams/{bitstream}/download/"), apollo)
+        self.assertEqual(resolve_authorized_open_pdf_url(apollo), apollo)
+        self.assertEqual(resolve_authorized_open_pdf_url(iclr), iclr)
+        self.assertEqual(infer_stage_from_url(iclr), "published")
+        self.assertEqual(resolve_authorized_open_pdf_url(gla), gla)
+        # Look-alike hosts, commercial publishers and journals.uic.edu (TLS handshake failed when checked) stay out.
+        for url in (
+            "https://api.repository.cam.ac.uk.example.org/server/api/core/bitstreams/x/content",
+            "https://repository.cam.ac.uk/bitstreams/not-a-uuid/download",
+            "https://proceedings.iclr.cc.example.org/x.pdf",
+            "https://eprints.gla.ac.uk.example.org/1/1.pdf",
+            "https://dl.acm.org/doi/pdf/10.1145/x",
+            "https://www.mdpi.com/x/pdf",
+            "https://journals.uic.edu/ojs/index.php/dad/article/download/10729/9497",
+        ):
+            self.assertIsNone(resolve_authorized_open_pdf_url(url), url)
+
+    @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
+    def test_download_failure_names_the_download_not_a_later_provider(self) -> None:
+        from agent.report import classify_access_failure
+
+        work = Work(work_id="W4414699858", title="SpeakerVid-5M: A Large-Scale High-Quality Dataset", role="citing",
+                    source_ids={"doi": "10.48550/arxiv.2507.09862"})
+        with tempfile.TemporaryDirectory() as tmp, patch(
+            "agent.acquisition.download_authorized_open_pdf", return_value=(None, {"outcome": "payload_too_large", "detail": "Exceeded 50331648 bytes"})
+        ), patch(
+            "agent.acquisition.fetch_openalex_work_locations", return_value=([], 200, "Found 0 open candidate(s)")
+        ), patch(
+            "agent.acquisition.fetch_s2_open_pdf_by_doi", return_value=([], 429, "rate_limited")
+        ), patch(
+            "agent.acquisition.fetch_bibliographic_open_urls", return_value=([], 202, "challenge_page")
+        ):
+            result = acquire_and_register_work_material(work, cache_dir=Path(tmp), allow_network=True)
+        self.assertEqual(result.access_status, "download_failed")
+        self.assertEqual(result.stop_reason, "Exceeded 50331648 bytes")
+        queries = {a.url: (a.outcome, a.detail, a.http_status) for a in result.attempts if a.stage == "controlled_open_query"}
+        self.assertEqual(queries["dblp:title"], ("query_failed", "provider_failed:challenge_page", 202))
+        self.assertEqual(queries["s2:DOI:10.48550/arxiv.2507.09862"], ("query_failed", "provider_failed:rate_limited", 429))
+        self.assertEqual(classify_access_failure(result.access_status, result.stop_reason), "payload_too_large")
+        # V3.1 recorded only the masking provider failure for this edge; it is reported as unclassified.
+        self.assertEqual(classify_access_failure("download_failed", "provider_failed"), "other")
+        self.assertEqual(
+            [classify_access_failure(s, r) for s, r in (("no_link", "no_authorized_open_pdf_link"), ("unsupported_source", None),
+                                                        ("download_failed", "HTTP 403"), ("download_failed", "identity_ambiguous:two authors"),
+                                                        ("download_failed", "HTTP 202: challenge page, not retried"), ("ok", None))],
+            ["no_authorized_open_pdf_link", "non_open_or_paywalled_source_url", "http_error", "identity_not_confirmed", "challenge_page", "none"],
+        )

@@ -538,5 +538,122 @@ class TestReportAndAudit(unittest.TestCase):
             self.assertEqual(rc_strict, 2)
 
 
+    def test_exploration_report_views_and_disclosure(self) -> None:
+        """V3.2 report fixes: the disclosure count, the exploration summary, X evidence anchors, a repeated title."""
+        from agent.contracts import CitationSemantics, Claim, Evidence, EvidenceBundleExport, EvidenceLocator, project_semantics_to_legacy
+        from agent.report import (
+            _ACTION_ZH,
+            _OVERLAP_ZH,
+            build_exploration_view,
+            check_html_and_json_consistency,
+            display_title,
+            exploration_anchors,
+            load_report_view_from_snapshot,
+            render_report_view_html,
+        )
+
+        # 1. The disclosure names the audited prefix. V3.1 froze "前 50 条" next to a count of 64.
+        stale = RepresentativeSelectionPlan.model_validate(
+            {"index_total": 487, "evaluated_prefix_count": 64, "confirmed_count": 25, "held_ambiguous_count": 39, "excluded_count": 0,
+             "exploratory_disclosure": "候选池取自 OpenAlex 作者索引按被引量降序前 50 条前缀快照，按探索性代表作选文披露，不外推被截断的年度分位。"}
+        )
+        self.assertIn("前 64 条", stale.disclosure())
+        fresh = RepresentativeSelectionPlan(index_total=1, evaluated_prefix_count=37, confirmed_count=1, held_ambiguous_count=0, excluded_count=0)
+        self.assertIn("前 37 条", fresh.disclosure())
+        self.assertEqual(fresh.model_copy(update={"exploratory_disclosure": "自定义披露"}).disclosure(), "自定义披露")
+
+        # 2. A title that repeats an earlier colon segment keeps the later, longer one of the pair.
+        fixed = "G3R: A Graph-Guided Generate-and-Rerank Framework for Complex and Cross-domain Text-to-SQL Generation"
+        truncated = fixed[: fixed.index("Text-to-") + len("Text-to-")]
+        self.assertEqual(display_title(f"G3R: {truncated[len('G3R: '):]}: {fixed[len('G3R: '):]}"), fixed)
+        self.assertEqual(display_title("LGESQL: Line Graph Enhanced Text-to-SQL Model"), "LGESQL: Line Graph Enhanced Text-to-SQL Model")
+        self.assertEqual(display_title("Attention Is All You Need"), "Attention Is All You Need")
+
+        # 3. The exploration view numbers page evidence X001..., ties a result to its parent, and counts separately.
+        def ev(eid, kind, page, quote):
+            locator = EvidenceLocator(kind="metadata_record", note="test") if page is None else EvidenceLocator(kind="pdf_char_range", page=page, char_start=1, char_end=9)
+            return Evidence(evidence_id=eid, kind=kind, work_id="W5", version_id="v5", locator=locator, quote=quote)
+
+        def claim(number, operation):
+            semantics = CitationSemantics(object="the target method", operation=operation, purpose="proposed_system_backbone" if operation == "use" else "literature_context", modification="none" if operation == "use" else "not_applicable")
+            action, sentiment, sentiment_target = project_semantics_to_legacy(semantics)
+            return Claim.model_validate(dict(
+                claim_id=f"claim:e:{number}", edge_id="edge:W1<-W5", subject="Citing work", action=action, object=semantics.object, scope=semantics.scope,
+                sentiment=sentiment, sentiment_target=sentiment_target, text="该论文采用目标方法。", support_sets=[["ev:date:1", "ev:ref:1", f"ev:body:{number}"]],
+                limiting_evidence_ids=["ev:body:3"] if number == 1 else [],
+                semantics=semantics.model_dump(mode="json"), status="published", reason="supported_by_set_0",
+            )).model_dump(mode="json")
+
+        parent = Evidence(evidence_id="ev:body:p", kind="body", work_id="W9", version_id="v9", display_id="[E012]",
+                          locator=EvidenceLocator(kind="pdf_char_range", page=3, char_start=1, char_end=9), quote="The target method [3] is our baseline.")
+        exploration = dict(
+            cap_per_target=3,
+            results=[
+                dict(citing_work_id="W5", source="reference", parent_evidence_id="ev:body:p", stop="submitted_grounded_findings", edge={"overlap": "no_overlap_found"},
+                     work={"title": "G3R: A Graph-Guided Generate-and-Rerank Framework: A Graph-Guided Generate-and-Rerank Framework for Complex Text-to-SQL"},
+                     claims=[claim(1, "use"), claim(2, "discuss")],
+                     evidence=[e.model_dump(mode="json") for e in (
+                         ev("ev:date:1", "date", None, "v5 2024"), ev("ev:ref:1", "reference_entry", 9, "[3] Target method."),
+                         ev("ev:body:1", "body", 3, "We build on the target method."), ev("ev:body:2", "body", 5, "The target method is related work."),
+                         ev("ev:body:3", "body", 6, "However, this holds only for English."), ev("ev:byline:1", "byline", 1, "A. Author, B. Author"),
+                     )]),
+                dict(citing_work_id="W7", source="reserve", parent_evidence_id=None, stop="budget_exhausted", claims=[], attributions=[], evidence=[]),
+            ],
+        )
+        view = build_exploration_view(exploration, [parent], action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH)
+        # Numbered: the page slices a published finding stands on or is qualified by. Not a metadata date record, not an unused byline.
+        self.assertEqual([r["anchor"] for r in view["evidence"]], ["X001", "X002", "X003", "X004"])
+        self.assertEqual((view["evidence"][1]["page"], view["evidence"][1]["parent_anchor"]), (3, "E012"))
+        self.assertEqual((view["evidence"][3]["quote"], view["evidence"][3]["kind_zh"]), ("However, this holds only for English.", "正文摘录"))
+        first, stopped = view["results"]
+        self.assertEqual((first["title"], first["parent_anchor"], first["source_label"], first["overlap_label"]),
+                         ("G3R: A Graph-Guided Generate-and-Rerank Framework for Complex Text-to-SQL", "E012", "引文回查", "未见作者重合"))
+        self.assertEqual([f["anchors"] for f in first["findings"]], [["X001", "X002"], ["X001", "X003"]], "each finding cites its reference entry and body slice")
+        self.assertEqual([f["limiting_anchors"] for f in first["findings"]], [["X004"], []])
+        self.assertEqual((stopped["findings"], stopped["stop"]), ([], "budget_exhausted"))
+        self.assertEqual(view["summary"]["works"], 1)
+        self.assertEqual([f["anchors"] for f in view["summary"]["key_findings"]], [["X001", "X002"]], "only the adoption is a tier-1/2 finding")
+        self.assertEqual(exploration_anchors(exploration), {"X001", "X002", "X003", "X004"})
+        self.assertIsNone(build_exploration_view(None, [], action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH))
+
+        # 4. A linked X anchor must have its row, and an anchor outside both evidence files is rejected.
+        bundle = EvidenceBundleExport(study_id="s", snapshot_id="n", evidence=[parent])
+        coverage = {"global_summary": {"total_citation_edges": 0, "published_claims_total": 0, "published_attributions_total": 0}}
+        rows = '<tr id="ev-E012"></tr>'
+        check_html_and_json_consistency(ev_bundle=bundle, coverage_obj=coverage, html_text=rows + '<a href="#ev-X001">x</a><tr id="ev-X001"></tr>', extra_anchors={"X001"})
+        for html_text, extra in ((rows + '<a href="#ev-X001">x</a>', {"X001"}), (rows + '<a href="#ev-X001">x</a>', None), (rows + '<a href="#ev-X999">x</a>', {"X001"})):
+            with self.assertRaises(SnapshotValidationError):
+                check_html_and_json_consistency(ev_bundle=bundle, coverage_obj=coverage, html_text=html_text, extra_anchors=extra)
+
+        # 5. The V3.1 snapshot, when present, renders whole with the fixes and stays self-consistent.
+        snap = REPO_ROOT / "outputs" / "study_20261219T172348Z" / "agent" / "snap_20261219T174420Z"
+        if not snap.is_dir():
+            self.skipTest("V3.1 snapshot not present")
+        report_view, _manifest = load_report_view_from_snapshot(snap)
+        html = render_report_view_html(report_view)
+        self.assertNotIn("Text-to-: A Graph-Guided", html)
+        self.assertIn("按被引量降序前 64 条前缀快照", html)
+        self.assertIn("审计前 64 篇候选文献", html)
+        exploration = json.loads((snap / "exploration.json").read_text(encoding="utf-8"))
+        anchors = exploration_anchors(exploration)
+        self.assertTrue(anchors)
+        for anchor in anchors:
+            self.assertEqual(html.count(f'id="ev-{anchor}"'), 1, anchor)
+        self.assertEqual(set(re.findall(r'href="#ev-(X\d+)"', html)), anchors)
+        # The homepage table quotes the formal figures from coverage.json and impact.json beside the exploration ones.
+        start = html.index("表 2 乙")
+        table = html[start : html.index("</table>", start)]
+        formal = json.loads((snap / "coverage.json").read_text(encoding="utf-8"))["global_summary"]
+        tier12 = json.loads((snap / "impact.json").read_text(encoding="utf-8"))["counts"]["all"]["tier12"]
+        self.assertIn(f"正式抽样（表 1）</td><td>{formal['independent_citing_works_total']}</td><td>{formal['independent_fulltext_accessible_works']}</td><td>{tier12}</td><td>{formal['published_claims_total']}</td>", table)
+        xview = build_exploration_view(exploration, report_view.evidences, action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH)
+        summary = xview["summary"]
+        self.assertIn(f"独立探索</td><td>{summary['works']}</td><td>{summary['readable']}</td><td>{summary['tier12']}</td><td>{summary['claims']}</td>", table)
+        # V3.1 explored 9 works, 3 of them with a tier-1/2 claim; those figures never enter the formal row above.
+        self.assertEqual((summary["works"], summary["readable"], summary["tier12"], summary["claims"]), (9, 9, 3, 14))
+        self.assertLessEqual(summary["tier12"], len(summary["key_findings"]))
+        self.assertEqual(formal["independent_citing_works_total"], 45)
+
+
 if __name__ == "__main__":
     unittest.main()

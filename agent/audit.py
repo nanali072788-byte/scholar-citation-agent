@@ -623,6 +623,112 @@ def verify_snapshot_pdf_slices(
 # ---------------------------------------------------------------------------
 
 
+def write_handoff_stats(snapshot_dir: Path | str, out_path: Path | str) -> str:
+    """Write `handoff_stats.md`: the handover numbers of one frozen snapshot, each with its source file.
+
+    Reads only `manifest.json`, `coverage.json` and `exploration.json` and changes nothing in the snapshot.
+    Returns the Markdown text it wrote.
+    """
+    from .report import _ACTION_ZH, _OVERLAP_ZH, build_exploration_view
+
+    sdir = Path(snapshot_dir)
+    load = lambda name: json.loads((sdir / name).read_text(encoding="utf-8"))
+    manifest, coverage = load("manifest.json"), load("coverage.json")
+    exploration = load("exploration.json") if (sdir / "exploration.json").is_file() else None
+
+    def fmt(value: Any) -> str:
+        if isinstance(value, dict):
+            return ", ".join(f"{k}={v}" for k, v in value.items()) or "—"
+        return "—" if value in (None, "", [], {}) else str(value)
+
+    def table(rows: Sequence[tuple[str, Any, str]]) -> list[str]:
+        return ["| 项 | 值 | 来源 |", "|---|---|---|", *[f"| {name} | {fmt(value)} | `{source}` |" for name, value, source in rows]]
+
+    def short(value: Any) -> str:
+        return str(value or "")[:12] or "—"
+
+    g = coverage.get("global_summary") or {}
+    lines = [
+        f"# 交接统计 · {manifest.get('study_id')} / {manifest.get('snapshot_id')}",
+        "",
+        "由 `python -m agent handoff-stats` 从冻结快照生成；每个数字后的「来源」是快照内的文件与字段。"
+        "只读 `manifest.json`、`coverage.json`、`exploration.json`，不改动快照。",
+        "",
+        "## 快照（`manifest.json`）",
+        "",
+        *table([
+            ("研究 / 快照", f"{manifest.get('study_id')} / {manifest.get('snapshot_id')}", "manifest.json: study_id, snapshot_id"),
+            ("状态", manifest.get("status"), "manifest.json: status"),
+            ("创建时间（UTC）", manifest.get("created_at"), "manifest.json: created_at"),
+            ("架构 / 实验模式", f"{manifest.get('architecture')} / {manifest.get('experiment_mode')}", "manifest.json: architecture, experiment_mode"),
+            ("统计口径", manifest.get("metrics_schema_version"), "manifest.json: metrics_schema_version"),
+            ("正式报告可用 / 隔离实验", f"{manifest.get('formal_report_eligible')} / {manifest.get('experimental_isolated')}", "manifest.json: formal_report_eligible, experimental_isolated"),
+            ("源码指纹（前 12 位）", short(manifest.get("agent_source_sha256")), "manifest.json: agent_source_sha256"),
+            ("提示词指纹（前 12 位）", short(manifest.get("prompt_sha256")), "manifest.json: prompt_sha256"),
+            ("Git 提交 / 是否带未提交改动", f"{manifest.get('git_commit')} / {manifest.get('git_dirty')}", "manifest.json: git_commit, git_dirty"),
+            ("核心文件 / 附加文件数", f"{len(manifest.get('files') or {})} / {len(manifest.get('sidecar_files') or {})}", "manifest.json: files, sidecar_files"),
+        ]),
+        "",
+        "## 正式样本（`coverage.json`）",
+        "",
+        *table([
+            ("代表作数", g.get("representative_works_count"), "coverage.json: global_summary.representative_works_count"),
+            ("抽样引用边", g.get("total_citation_edges"), "global_summary.total_citation_edges"),
+            ("去重施引文", g.get("independent_citing_works_total"), "global_summary.independent_citing_works_total"),
+            ("其中初抽 / 增补", f"{g.get('independent_initial_citing_works')} / {g.get('independent_supplement_citing_works')}", "global_summary.independent_initial_citing_works, independent_supplement_citing_works"),
+            ("全文可读", g.get("independent_fulltext_accessible_works"), "global_summary.independent_fulltext_accessible_works"),
+            ("发布主张", g.get("published_claims_total"), "global_summary.published_claims_total"),
+            ("知名学者署名归因", g.get("published_attributions_total"), "global_summary.published_attributions_total"),
+            ("报告条目", g.get("published_report_items_total"), "global_summary.published_report_items_total"),
+            ("第一、二档去重施引文", g.get("independent_substantive_positive_citing_works"), "global_summary.independent_substantive_positive_citing_works"),
+            ("当期知名学者正向施引文", g.get("independent_notable_scholar_positive_citing_works"), "global_summary.independent_notable_scholar_positive_citing_works"),
+            ("获取状态分布", g.get("edge_access_breakdown"), "global_summary.edge_access_breakdown"),
+            ("时序分布", g.get("edge_chronology_breakdown"), "global_summary.edge_chronology_breakdown"),
+            ("作者关系分布", g.get("edge_overlap_breakdown"), "global_summary.edge_overlap_breakdown"),
+        ]),
+        "",
+        "### 分代表作漏斗（`coverage.json: per_representative_work[]`）",
+        "",
+        "| 代表作 | 上游索引总量 | 召回候选 | 去重池 | 初抽 | 增补 | 全文可读 | 书目绑定 | 形成主张 | 正向 | 知名学者正向 | 获取失败原因 | 文献类型 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|",
+    ]
+    for row in coverage.get("per_representative_work") or []:
+        f = row.get("funnel") or {}
+        lines.append(
+            f"| {row.get('target_work_id')} | {f.get('upstream_index_total')} | {f.get('recalled_candidates')} | {f.get('deduplicated_pool')} | "
+            f"{f.get('selected_initial')} | {f.get('selected_supplement')} | {f.get('fulltext_accessible')} | {f.get('reference_bound')} | "
+            f"{f.get('adjudicable_with_claims')} | {f.get('substantive_positive_citing_works')} | {f.get('notable_scholar_positive_citing_works')} | "
+            f"{fmt(row.get('access_failure_reasons'))} | {fmt(row.get('literature_type_breakdown'))} |"
+        )
+    lines += ["", "来源：`per_representative_work[].funnel.*`、`access_failure_reasons`、`literature_type_breakdown`。", ""]
+    if exploration is None:
+        lines += ["## 独立探索", "", "快照没有 `exploration.json`，本轮未启用独立探索。", ""]
+    else:
+        view = build_exploration_view(exploration, [], action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH)
+        summary = view["summary"]
+        lines += [
+            "## 独立探索（`exploration.json`，不计入正式统计）",
+            "",
+            *table([
+                ("每篇代表作上限", exploration.get("cap_per_target"), "exploration.json: cap_per_target"),
+                ("是否计入正式指标", exploration.get("included_in_metrics"), "exploration.json: included_in_metrics"),
+                ("引文线索数", len(exploration.get("leads") or []), "exploration.json: leads"),
+                ("探索结果数", len(exploration.get("results") or []), "exploration.json: results"),
+                ("来源分布", dict(Counter(r.get("source") for r in exploration.get("results") or [])), "exploration.json: results[].source"),
+                ("形成主张的结果", summary["works"], "results[].claims（status=published）"),
+                ("探索主张总数", summary["claims"], "results[].claims（status=published）"),
+                ("含第一、二档主张的探索文献", summary["tier12"], "results[].claims，按 agent.impact.tier 计算"),
+                ("列出的探索证据（X 编号）", len(view["evidence"]), "results[].evidence，仅正式主张的支持或限定证据"),
+            ]),
+            "",
+        ]
+    text = "\n".join(lines)
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    return text
+
+
 def _compact_title(title: str | None) -> str:
     return re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", (title or "").lower())
 

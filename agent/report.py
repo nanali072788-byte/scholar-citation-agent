@@ -29,7 +29,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from typing import Any, Literal, Sequence
+from typing import Any, Literal, Mapping, Sequence
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape as markup_escape
@@ -81,6 +81,39 @@ class SnapshotValidationError(ValueError):
 # ---------------------------------------------------------------------------
 
 
+def classify_access_failure(status: str, stop_reason: str | None) -> str:
+    """Bucket a failed acquisition by its cause, read only from the edge's own status and stop reason."""
+    text = (stop_reason or "").strip()
+    low = text.lower()
+    if status in {"ok", "", None}:
+        return "none"
+    fixed = {
+        "no_link": "no_authorized_open_pdf_link",
+        "unsupported_source": "non_open_or_paywalled_source_url",
+        "not_cached": "offline_pdf_not_cached",
+        "outside_budget": "budget_exhausted",
+    }
+    if status in fixed:
+        return fixed[status]
+    if low.startswith("identity_"):
+        return "identity_not_confirmed"
+    if "exceeded" in low and "bytes" in low:
+        return "payload_too_large"
+    if "challenge page" in low:
+        return "challenge_page"
+    if "429" in text or "rate limit" in low:
+        return "rate_limited"
+    if "timed out" in low or "timeout" in low:
+        return "timeout"
+    if "magic=" in low:
+        return "invalid_pdf_response"
+    if "redirect" in low:
+        return "redirect_out_of_scope"
+    if re.search(r"http \d{3}", low):
+        return "http_error"
+    return "other"
+
+
 def compute_coverage_summary(
     *,
     study_id: str,
@@ -102,6 +135,9 @@ def compute_coverage_summary(
     metrics_schema_version: MetricsSchemaVersion = CURRENT_METRICS_SCHEMA_VERSION,
 ) -> dict[str, Any]:
     """Compute per-target and global coverage strictly from canonical `StudyFactTable`."""
+    # Local import: `selection` imports `audit`, which imports this module.
+    from .selection import row_literature_type
+
     ft = fact_table or build_study_fact_table(
         study_id=study_id,
         snapshot_id=snapshot_id,
@@ -177,6 +213,22 @@ def compute_coverage_summary(
             "strata_fallback_disclosure": s_plan.strata_fallback_disclosure if s_plan else None,
             "dev_contact_disclosed_citing_works": dev_disclosed_works,
             "access_and_failure_breakdown": dict(Counter(r.access.status for r in t_rows)),
+            # Survey and monograph citations report a third party's use of the target; disclosed, not removed.
+            "literature_type_breakdown": dict(
+                Counter(
+                    row_literature_type(row)
+                    for key in ("initial_sample", "supplement_sample")
+                    if s_plan is not None
+                    for row in getattr(s_plan, key, [])
+                )
+            ),            # Cause of each failed acquisition. A disclosure, not a metric: `global_summary` is what replay compares.
+            "access_failure_reasons": dict(
+                Counter(
+                    classify_access_failure(r.access.status, r.unresolved_gaps.stop_reason)
+                    for r in t_rows
+                    if r.access.status != "ok"
+                )
+            ),
             "review_status_breakdown": dict(Counter(r.unresolved_gaps.review_status for r in t_rows)),
             "chronology_breakdown": dict(Counter(r.chronology for r in t_rows)),
             "author_overlap_breakdown": dict(Counter(r.author_overlap for r in t_rows)),
@@ -512,6 +564,100 @@ _EVENT_ACTION_ZH: dict[str, str] = {
     "online_honor_verification": "在线身份核验",
     "acquire_unavailable": "获取受阻止损",
 }
+
+
+def display_title(title: Any) -> str:
+    """A title that repeats an earlier colon segment keeps only the later, longer one of the pair.
+
+    Some upstream records read `<truncated name>: <full title>`; the full title wins.
+    """
+    kept: list[str] = []
+    for part in (p.strip() for p in " ".join(_clean_ctrl(title).split()).split(":")):
+        if kept and part and kept[-1] and (part.casefold().startswith(kept[-1].casefold()) or kept[-1].casefold() in part.casefold()):
+            kept[-1] = part
+        else:
+            kept.append(part)
+    return ": ".join(p for p in kept if p)
+
+
+_EXPLORATION_PAGE_KINDS = frozenset({"body", "caption", "table", "footnote", "visual_region", "reference_entry", "byline"})
+
+
+def build_exploration_view(
+    discovery: dict[str, Any] | None,
+    evidences: Sequence[Evidence],
+    *,
+    action_labels: Mapping[str, str],
+    overlap_labels: Mapping[str, str],
+) -> dict[str, Any] | None:
+    """Views of the exploratory cohort for the homepage and section six, built only from `exploration.json`.
+
+    Its evidence is numbered `X001…` at render time and listed in appendix three; no snapshot file changes.
+    The counts are disclosures and never enter the formal statistics.
+    """
+    if not discovery:
+        return None
+    parent_anchors = {ev.evidence_id: ev.display_id.strip("[]") for ev in evidences if ev.display_id}
+    results: list[dict[str, Any]] = []
+    evidence_rows: list[dict[str, Any]] = []
+    key_findings: list[dict[str, Any]] = []
+    numbered: dict[str, str] = {}
+    readable = tier12 = claims_total = 0
+    for item in discovery.get("results") or []:
+        title = display_title((item.get("work") or {}).get("title") or item.get("citing_work_id"))
+        parent = parent_anchors.get(item.get("parent_evidence_id") or "")
+        claims = [c for c in (item.get("claims") or []) if c.get("status") == "published"]
+        # Only evidence a published finding stands on or is qualified by is numbered and listed.
+        cited = {eid for c in claims for eid in [*(e for g in c.get("support_sets") or [] for e in g), *(c.get("limiting_evidence_ids") or [])]}
+        for ev in item.get("evidence") or []:
+            if ev["evidence_id"] in numbered or ev.get("kind") not in _EXPLORATION_PAGE_KINDS or ev["evidence_id"] not in cited:
+                continue
+            numbered[ev["evidence_id"]] = anchor = f"X{len(numbered) + 1:03d}"
+            evidence_rows.append(
+                {
+                    "anchor": anchor,
+                    "display_id": f"[{anchor}]",
+                    "kind_zh": _EVIDENCE_KIND_ZH.get(ev.get("kind"), ev.get("kind")),
+                    "citing_title": title,
+                    "page": ((ev.get("locator") or {}).get("page")),
+                    "quote": " ".join(str(ev.get("quote") or "").split())[:160],
+                    "parent_anchor": parent,
+                }
+            )
+        findings: list[dict[str, Any]] = []
+        for raw in claims:
+            claim = Claim.model_validate(raw)
+            finding = {
+                "action_label": action_labels.get(raw.get("action"), "提及"),
+                "text": _clean_ctrl(raw.get("text") or ""),
+                "anchors": list(dict.fromkeys(numbered[eid] for group in raw.get("support_sets") or [] for eid in group if eid in numbered)),
+                "limiting_anchors": [numbered[eid] for eid in raw.get("limiting_evidence_ids") or [] if eid in numbered],
+            }
+            findings.append(finding)
+            if tier(claim) <= 2:
+                key_findings.append({**finding, "title": title, "parent_anchor": parent})
+        if claims:
+            readable += 1
+            tier12 += any(tier(Claim.model_validate(c)) <= 2 for c in claims)
+            claims_total += len(claims)
+        edge = item.get("edge") or {}
+        results.append(
+            {
+                "source": item.get("source"),
+                "source_label": "引文回查" if item.get("source") == "reference" else "候补探索",
+                "title": title,
+                "parent_anchor": parent,
+                "overlap_label": overlap_labels.get(edge.get("overlap"), "关系待核"),
+                "stop": item.get("stop"),
+                "findings": findings,
+            }
+        )
+    return {
+        "cap_per_target": discovery.get("cap_per_target"),
+        "results": results,
+        "evidence": evidence_rows,
+        "summary": {"works": readable, "readable": readable, "tier12": tier12, "claims": claims_total, "key_findings": key_findings},
+    }
 
 
 def _short_work_title(title: str, *, max_len: int = 44) -> str:
@@ -1013,6 +1159,7 @@ def _summary_links(text: str) -> Markup:
 
 
 _JINJA_ENV.filters["summary_links"] = _summary_links
+_JINJA_ENV.filters["display_title"] = display_title
 
 
 def _build_grouped_evidence_appendix(
@@ -2106,7 +2253,9 @@ def render_report_view_html(view: StudyReportView) -> str:
         "confirmed_count": int(getattr(view.selection_plan, "confirmed_count", 0) or 0),
         "held_ambiguous_count": int(getattr(view.selection_plan, "held_ambiguous_count", 0) or 0),
         "excluded_count": int(getattr(view.selection_plan, "excluded_count", 0) or 0),
-        "exploratory_disclosure": _clean_ctrl(getattr(view.selection_plan, "exploratory_disclosure", "") or ""),
+        "exploratory_disclosure": _clean_ctrl(
+            view.selection_plan.disclosure() if hasattr(view.selection_plan, "disclosure") else (getattr(view.selection_plan, "exploratory_disclosure", None) or "")
+        ),
         "ambiguous_works": ambiguous_works_vm,
         "has_citation_count_diff": any(
             r["cited_by_count"] and r["funnel"]["upstream_index_total"] and r["cited_by_count"] != r["funnel"]["upstream_index_total"]
@@ -2286,7 +2435,9 @@ def render_report_view_html(view: StudyReportView) -> str:
         evidence_total_count=len(view.evidences),
         ecosystem=ecosystem_vm,
         blind_set_isolation=view.blind_set_isolation,
-        discovery=view.discovery_data, action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH,
+        exploration=build_exploration_view(
+            view.discovery_data, view.evidences, action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH
+        ),
     )
 
 
@@ -2378,13 +2529,24 @@ def collect_dependency_versions() -> dict[str, str]:
     return versions
 
 
+def exploration_anchors(discovery: dict[str, Any] | None) -> set[str]:
+    """Display anchors of the exploratory cohort's own evidence (`X001…`), independent of `evidence.json`."""
+    view = build_exploration_view(discovery, [], action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH)
+    return {row["anchor"] for row in view["evidence"]} if view else set()
+
+
 def check_html_and_json_consistency(
     *,
     ev_bundle: EvidenceBundleExport,
     coverage_obj: dict[str, Any],
     html_text: str,
+    extra_anchors: set[str] | None = None,
 ) -> None:
-    """Verify final HTML<->JSON reference, display-ID anchor, claim text, and summary consistency."""
+    """Verify final HTML<->JSON reference, display-ID anchor, claim text, and summary consistency.
+
+    `extra_anchors` are the exploratory cohort's `X…` anchors. A report frozen before they existed links
+    none of them; wherever one is linked it must also have its row.
+    """
     known_anchors: set[str] = set()
     for ev in ev_bundle.evidence:
         if not ev.display_id:
@@ -2395,9 +2557,11 @@ def check_html_and_json_consistency(
             raise SnapshotValidationError(
                 f"Display ID {ev.display_id} missing from report.html evidence table"
             )
-
     for href_anchor in re.findall(r'href="#ev-([A-Za-z0-9_\-]+)"', html_text):
-        if href_anchor not in known_anchors:
+        if href_anchor in (extra_anchors or ()):
+            if f'id="ev-{href_anchor}"' not in html_text:
+                raise SnapshotValidationError(f"Exploration evidence {href_anchor} is linked but has no appendix row")
+        elif href_anchor not in known_anchors:
             raise SnapshotValidationError(
                 f"Dangling HTML evidence badge link #ev-{href_anchor} not present in evidence.json"
             )
@@ -2737,10 +2901,12 @@ def validate_snapshot_directory(
             )
 
     html_text = (sdir / "report.html").read_text(encoding="utf-8")
+    exploration_path = sdir / "exploration.json"
     check_html_and_json_consistency(
         ev_bundle=ev_bundle,
         coverage_obj=loaded_json["coverage.json"],
         html_text=html_text,
+        extra_anchors=exploration_anchors(json.loads(exploration_path.read_text(encoding="utf-8"))) if exploration_path.is_file() else None,
     )
 
     sidecar_meta = manifest.get("sidecar_files") or {}
@@ -3248,6 +3414,7 @@ def rerender_snapshot_report(
         ev_bundle=ev_bundle,
         coverage_obj=view.coverage,
         html_text=html_str,
+        extra_anchors=exploration_anchors(view.discovery_data),
     )
 
     in_place = output_html_path is None and output_pdf_path is None
