@@ -15,12 +15,11 @@ function investigation(r, events) {
   const options = studies.filter((x) => x.k === r.k);
   const choose = (x, label) =>
     `<a href="#agent/${x.wid}" ${x.wid === r.wid ? 'aria-current="true"' : ''}>${esc(label)}</a>`;
+  const steps = selected ? activitySteps(r, selected) : [];
   const log = events
-    .map(
-      (
-        ev,
-      ) => `<li><b>操作 #${ev.sequence} · ${esc(acts[ev.action]?.[0] || ev.action)}</b>　${ev.source === 'model' ? '模型' : '规则'}<p>${esc(acts[ev.action]?.[1])}</p>
- <code>${esc(ev.action)}　${esc(ev.reason)}</code>${ev.gap ? `<p>${esc(ev.gap)}</p>` : ''}
+    .map((ev,i) => `<li><b>操作 #${ev.sequence} · ${esc(acts[ev.action]?.[0] || '核查材料')}</b>　${ev.source === 'model' ? '模型' : '规则'}
+ <p>${esc(steps[i]?.[3] || acts[ev.action]?.[1] || '核对原始材料。')}</p>
+ ${(steps[i]?.[4] || []).map(evidenceLink).join(' ')}
  ${ev.cost?.prompt_tokens ? `<small>输入 ${ev.cost.prompt_tokens.toLocaleString()} · 输出 ${ev.cost.completion_tokens.toLocaleString()} tokens</small>` : ''}</li>`,
     )
     .join('');
@@ -53,7 +52,7 @@ function investigation(r, events) {
  </div>
  <div id="walk-panel" aria-live="polite"></div>
  </div>
- <details class="operation-log"><summary>原始操作记录 · ${events.length} 条</summary>
+ <details class="operation-log"><summary>逐步核查记录 · ${events.length} 条</summary>
  <p># 表示本次调研中所有论文共用的操作序号。E 开头的编号对应证据表中的一条材料。</p>
  <ol>${log}</ol></details></section>`;
 }
@@ -98,7 +97,7 @@ function bindInvestigation(r) {
    <p>${r.extra ? '这篇论文来自补查样本。' : '这篇论文来自初次抽样。'}Agent 核对参考文献，确认文中引用指向 ${esc(r.target)}。</p>
    ${ref ? `<blockquote>${esc(records[ref].quote)}</blockquote>` : ''}
    <div class="proof-actions">${ref ? evidenceLink(ref) : ''}${link(groups[r.k].seed.pdf_url, r.target + ' 原论文')}${next()}</div>
-   ${r.extra ? `<details><summary>为什么补查？</summary><p>${esc(stats.works[r.k].reason)}</p></details>` : ''}`;
+   ${r.extra ? `<details><summary>为什么补查？</summary><p>${supplementReason(stats.works[r.k])}</p></details>` : ''}`;
     }
     const rec = records[key],
       code = codeOf(key);

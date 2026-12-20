@@ -408,9 +408,9 @@ function card(r, row) {
  ${findings(r, items)}
  ${
    events.length
-     ? `<details><summary>Agent 核查过程</summary><p>${events.map((v) => esc(eventNames[v.action] || v.action)).join(' → ')}</p>
- <details><summary>原始操作记录</summary><small># 表示本次调研中操作的先后顺序。E 开头的编号对应证据表中的原文。</small>
- ${events.map((v) => `<p><b>操作 #${v.sequence}　${esc(eventNames[v.action] || v.action)}</b> · ${v.source === 'model' ? '模型' : '规则'}<br>${[v.gap, v.reason, v.judgment_delta, v.stop_reason].filter(Boolean).map(esc).join(' · ')}</p>`).join('')}</details></details>`
+     ? `<details><summary>Agent 核查过程</summary><p>${events.map((v) => esc(eventNames[v.action] || '核查材料')).join(' → ')}</p>
+ <details><summary>逐步核查记录</summary><small># 表示本次调研中操作的先后顺序。E 开头的编号对应证据表中的原文。</small>
+ ${events.map((v) => `<p><b>操作 #${v.sequence}　${esc(eventNames[v.action] || '核查材料')}</b> · ${v.source === 'model' ? '模型' : '规则'}</p>`).join('')}</details></details>`
      : ''
  }
  </details>`;
@@ -430,7 +430,7 @@ function oneHopSection(oh) {
     )
     .join('');
   return `<section class="panel"><details><summary>独立探索发现（${s.works} 篇 / ${s.tier12} 篇一、二档，不计入正式统计）</summary>
- <p class="sub">本批次来自候补池独立探索（included_in_metrics = false），可读 ${s.readable} 篇、绑定 ${s.bound} 篇、主张 ${s.claims} 条、证据 ${s.evidence_count} 条（X 编号），严格隔离于上方正式 45 篇统计。</p>
+ <p class="sub">本批次来自候补池独立探索，可读 ${s.readable} 篇、绑定 ${s.bound} 篇、主张 ${s.claims} 条、证据 ${s.evidence_count} 条（X 编号），严格隔离于上方正式 45 篇统计。</p>
  ${rows}</details></section>`;
 }
 

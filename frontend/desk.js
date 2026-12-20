@@ -78,12 +78,31 @@ function sourceURL(e) {
     url = 'https://arxiv.org/pdf/' + e.version_id.slice(6);
   return e.page ? url.split('#')[0] + '#page=' + e.page : url;
 }
-function pagePreview(v, loading = 'lazy') {
+// Fit the highlighted text column. A first line may contain only the end of a sentence.
+function centerCitation(box) {
+  const marks = [...box.querySelectorAll('.sheet i')];
+  if (!marks.length) return;
+  const start = Math.min(...marks.map(m => parseFloat(m.style.left)));
+  const end = Math.max(...marks.map(m => parseFloat(m.style.left) + parseFloat(m.style.width)));
+  box.style.setProperty('--citation-scale', Math.min(232, 9250 / (end - start)) + '%');
+  const left = Math.min(...marks.map(m => m.offsetLeft));
+  const right = Math.max(...marks.map(m => m.offsetLeft + m.offsetWidth));
+  const top = marks[0].offsetTop;
+  const bottom = marks.at(-1).offsetTop + marks.at(-1).offsetHeight;
+  box.scrollLeft = Math.max(0, (left + right - box.clientWidth) / 2);
+  box.scrollTop = Math.max(0, top - Math.max(24, (box.clientHeight - (bottom - top)) / 2));
+}
+window.addEventListener('resize', () => {
+  const box = $('.ca-proof .focused-page');
+  if (box) centerCitation(box);
+});
+
+function pagePreview(v, loading = 'lazy', focus = false) {
   const overlay = v.rects
     .map(([x, y, w, h]) => `<i style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></i>`)
     .join('');
-  return `<div class="pair paper-tools"><b>PDF 第 ${v.page} 页</b>${v.pdf ? localLink(v.pdf + '#page=' + v.page, '本机 PDF') : ''}<button class="quiet" data-magnify aria-pressed="false">${icon('plus', 15)}放大</button></div>
- <div class="page-window"><div class="sheet"><img src="${esc(v.image)}" loading="${loading}" alt="引用原页 · 第 ${v.page} 页">${overlay}</div></div>
+  return `<div class="pair paper-tools"><b>PDF 第 ${v.page} 页</b>${v.pdf ? localLink(v.pdf + '#page=' + v.page, '本机 PDF') : ''}<button class="quiet" data-magnify aria-pressed="${focus}">${focus ? '查看整页' : icon('plus', 15) + '放大'}</button></div>
+ <div class="page-window${focus ? ' focused-page' : ''}"><div class="sheet"><img src="${esc(v.image)}" loading="${loading}" alt="引用原页 · 第 ${v.page} 页">${overlay}</div></div>
 `;
 }
 document.addEventListener(
@@ -93,6 +112,11 @@ document.addEventListener(
     if (!img.matches?.('.sheet img')) return;
     const box = img.closest('.page-window'),
       first = img.parentElement.querySelector('i');
+    if (box.closest('.ca-proof')) {
+      box.style.setProperty('--page-ratio', img.naturalWidth / img.naturalHeight);
+      if (box.classList.contains('focused-page')) centerCitation(box);
+      return;
+    }
     if (first && box.clientHeight)
       box.scrollTop = Math.max(0, first.offsetTop - box.clientHeight * 0.28);
   },
@@ -375,8 +399,16 @@ document.addEventListener('click', (e) => {
     }
   }
   if ('magnify' in d) {
-    const box = t.parentElement.nextElementSibling,
-      zoomed = box.classList.toggle('enlarged');
+    const box = t.parentElement.nextElementSibling;
+    if (box.closest('.ca-proof')) {
+      const focused = box.classList.toggle('focused-page');
+      t.textContent = focused ? '查看整页' : '定位原句';
+      t.setAttribute('aria-pressed', String(focused));
+      if (focused) centerCitation(box);
+      else box.scrollTo(0, 0);
+      return;
+    }
+    const zoomed = box.classList.toggle('enlarged');
     t.innerHTML = icon(zoomed ? 'minus' : 'plus', 15) + (zoomed ? '缩小' : '放大');
     t.setAttribute('aria-pressed', String(zoomed));
     const mark = box.querySelector('i');

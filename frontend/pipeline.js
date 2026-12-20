@@ -49,7 +49,8 @@ function paperActivity(r) {
   const bound = r.binding === 'bound';
   const events = run.events.filter((e) => e.edge_id === r.edge_id);
   const steps = bound ? activitySteps(r, activeKey) : [];
-  const check = steps.find((s) => s[0] === 'audit');
+  const check = steps.find(s => s[0] === 'audit' && s[4].includes(activeKey))
+    || steps.find(s => s[0] === 'audit');
   const honor = steps.find((s) => s[0] === 'scholars');
   const more = events.some((e) => e.action === 'read_pages');
   const sample = sampleFor(r.k);
@@ -64,7 +65,7 @@ function eventStream() {
   const count = sample.filter((p) => p.binding === 'bound').length;
   const title =
     (bound && highlights.find((x) => x.code === codeOf(activeKey))?.name) || r.title.split(':')[0];
-  const start = bound ? (check ? 'review' : 'excerpt') : 'read';
+  const start = bound ? (check?.[4].includes(activeKey) ? 'review' : 'excerpt') : 'read';
   const work = stats.works[r.k];
   return `<div class="now-running" role="status" hidden></div>
  <div class="diagram ${flowPaused ? 'paused' : ''}">
@@ -78,7 +79,7 @@ function eventStream() {
          .join('')}</optgroup>`,
    )
    .join('')}</select></label>
- <div class="pipe-tools"><span>运行记录 · ${r.extra ? '补查' : '初查'}</span><button data-motion>${flowPaused ? '开启动效' : '暂停动效'}</button></div>
+ <div class="pipe-tools"><span>抽样记录 · ${r.extra ? '补查' : '初查'}</span><button data-motion>${flowPaused ? '开启动效' : '暂停动效'}</button></div>
  </div>
  <div class="pipe-board">
  ${pipeRoutes(info)}
@@ -93,7 +94,7 @@ function eventStream() {
  <div class="instruments">
  ${pipeNode(start, 'read', '全文精读', bound ? '核对书目' : missing[r.access], 'read')}
  <span class="forward">定位</span><button data-node="reread" class="backtrack ${more ? '' : 'skipped'}" aria-pressed="false">补读</button>
- ${pipeNode(start, 'excerpt', '原文区间', bound ? bodyKeys(r).length + ' 处正文' : '用途未知', 'excerpt', !bound)}
+ ${pipeNode(start, 'excerpt', '原文定位', bound ? bodyKeys(r).length + ' 处正文' : '用途未知', 'excerpt', !bound)}
  </div>
  <div class="matrix-panel">
  <div class="paper-pixels" role="group" aria-label="切换施引论文，每格一篇，虚框表示未获全文">${sample.map((x, i) => `<button data-pixel="${x.wid}" class="${x.binding === 'bound' ? 'matched' : 'absent'} ${x.extra ? 'extra' : ''}" aria-label="${esc(x.title)} · ${x.extra ? '补查' : '初查'} · ${x.binding === 'bound' ? '已核实' : '未获全文'}" title="${esc(x.title)}" aria-pressed="${x === r}" style="--i:${i}"><i></i></button>`).join('')}</div>
@@ -101,24 +102,24 @@ function eventStream() {
  </div>
  <div class="pc verification">
  <h3>独立复核与身份核验</h3>
- ${pipeNode(start, 'review', '盲审复核', check?.[2] || '未触发', 'review', !check)}
- ${pipeNode(start, 'person', '作者身份', honor ? '核实荣誉' : '未触发在线核验', 'person', !honor)}
+ ${pipeNode(start, 'review', '独立复核', check?.[2] || '未单独复核', 'review', !check)}
+ ${pipeNode(start, 'person', '作者身份', honor ? '核实荣誉' : '无核验记录', 'person', !honor)}
  </div>
  <div class="pc publication">
- <h3>规则发布</h3>
+ <h3>形成结论</h3>
  <div class="instrument">
- <button class="gate ${bound ? '' : 'skipped'}" data-node="rule" aria-pressed="false"><b>校验</b><small>证据链门控</small></button>
+ <button class="gate ${bound ? '' : 'skipped'}" data-node="rule" aria-pressed="false"><b>校验</b><small>证据是否齐全</small></button>
  <span class="mini-arrow">↓</span>
- ${pipeNode(start, 'report', '调研报告', bound ? r.claims.length + ' 条判断' : '仅计入覆盖', 'output')}
+ ${pipeNode(start, 'report', '调研报告', bound ? r.claims.length + ' 条判断' : '用途未知', 'output')}
  </div></div>
  </div>
  <div class="pipe-details" aria-live="polite">${decisionDetail(info, start)}</div>
- <div class="flow-foot"><div class="pipe-legend"><span>检索定位</span><span>补读与补查</span><span>复核与核验</span></div><a href="#agent/${r.wid}${bound ? '/decision/' + codeOf(activeKey) : ''}">完整决策 ${icon('right', 14)}</a></div>
+ <div class="flow-foot"><div class="pipe-legend"><span>检索定位</span><span>补读与补查</span><span>复核与核验</span></div><a href="#agent/${r.wid}${bound ? '/decision/' + codeOf(activeKey) : ''}">完整记录 ${icon('right', 14)}</a></div>
  </div>`;
 }
 
 function decisionDetail(info, stage) {
-  const { r, bound, events, steps, check, honor, more } = info;
+  const { r, bound, steps, check, honor, more } = info;
   const claim = bound ? r.claims.find((c) => supports(c).includes(activeKey)) : null;
   const note = bound ? highlights.find((x) => x.code === codeOf(activeKey)) : null;
   const text = note?.why || (claim ? readingText(claim) : '');
@@ -130,10 +131,11 @@ function decisionDetail(info, stage) {
   const report = runFile('report.html', '阅读报告');
   const linkToEvidence = bound ? evidence([activeKey]) : '';
   const quote = bound ? quoteText(activeKey) : '';
-  const loss = bound ? btn('模拟撤证', 'withdraw', codeOf(activeKey), 'quiet') : '';
+  const loss = bound ? ($('#demo-stage') ? '<button data-verify>去原文核验台 →</button>' :
+    btn('模拟撤证', 'withdraw', codeOf(activeKey), 'quiet')) : '';
   if (stage === 'source')
     return detail(
-      '学者消歧与选文',
+      '核对学者身份与代表作',
       `核对了 ${run.selection.evaluated_prefix_count} 条候选记录，确认 ${run.selection.confirmed_count} 篇属于俞凯。从三个研究方向各选一篇代表作。`,
       btn('查看筛选依据', 'selectplan', '', 'quiet') +
         link(groups[r.k].seed.pdf_url, r.target + ' 原文'),
@@ -154,7 +156,7 @@ function decisionDetail(info, stage) {
     case 'read':
       return detail(
         '核对引用对象',
-        `参考文献与 ${r.target} 匹配。记录中有 ${events.filter((e) => e.action === 'search_paper').length} 次文内检索、${events.filter((e) => e.action === 'read_pages').length} 次扩读。`,
+        `参考文献与 ${r.target} 匹配。在正文中找到 ${bodyKeys(r).length} 处相关段落。`,
         evidence(ref) + link(groups[r.k].seed.pdf_url, r.target + ' 原文'),
       );
     case 'reread':
@@ -168,7 +170,7 @@ function decisionDetail(info, stage) {
     case 'excerpt':
       return detail('定位正文', '点击页码查看原页高亮和版本信息。', evidence(bodyKeys(r)), quote);
     case 'review': {
-      if (!check) return detail('本篇未触发独立复核', text, linkToEvidence, quote);
+      if (!check) return detail('本篇未单独复核', text, linkToEvidence, quote);
       const k = check[4][0];
       const phrase = check[5];
       const raw = records[k].quote;
@@ -208,38 +210,25 @@ function decisionDetail(info, stage) {
 
 function switchSample(r, selector) {
   if (!r) return;
-  if (r.binding === 'bound') displayExample(paperKey(r));
+  if ($('#demo-stage')) {
+    resetStoryReplay();
+    chooseDemoPaper(r);
+  } else if (r.binding === 'bound') displayExample(paperKey(r));
   else {
     unavailablePaper = r;
-    if ($('#stage-pipeline')) $('#stage-pipeline').innerHTML = eventStream();
-    else if ($('#flow')) $('#flow').innerHTML = flowChart();
+    if ($('#flow')) $('#flow').innerHTML = flowChart();
   }
-  if (typeof syncPipeDemoPills === 'function') syncPipeDemoPills(r.wid);
   $(selector)?.focus({ preventScroll: true });
 }
-function selectPipelineDemo(wid, focusNode) {
-  const r = studies.find((x) => x.wid === wid);
-  if (!r) return;
-  if (r.binding === 'bound') {
-    unavailablePaper = null;
-    activeKey = paperKey(r);
-  } else {
-    unavailablePaper = r;
-  }
-  const host = $('#stage-pipeline');
-  if (host) {
-    host.innerHTML = eventStream();
-    if (focusNode) {
-      const targetBtn = host.querySelector(`[data-node="${focusNode}"]`);
-      if (targetBtn) {
-        host.querySelectorAll('[data-node]').forEach((b) => b.setAttribute('aria-pressed', b === targetBtn));
-        const det = host.querySelector('.pipe-details');
-        if (det) det.innerHTML = decisionDetail(paperActivity(specimen()), focusNode);
-      }
-    }
-  }
-  if (typeof syncPipeDemoPills === 'function') syncPipeDemoPills(wid);
+
+function focusPipelineNode(stage) {
+  const diagram = $('.diagram');
+  if (!diagram) return;
+  diagram.querySelectorAll('[data-node]').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.node === stage)));
+  diagram.querySelector('.pipe-details').innerHTML = decisionDetail(paperActivity(specimen()), stage);
 }
+
 document.addEventListener('change', (e) => {
   if (e.target.id === 'feed-paper')
     switchSample(
@@ -264,9 +253,7 @@ document.addEventListener('click', (e) => {
     button.textContent = flowPaused ? '开启动效' : '暂停动效';
   }
   if (d.node) {
-    document
-      .querySelectorAll('.diagram [data-node]')
-      .forEach((b) => b.setAttribute('aria-pressed', b === button));
-    $('.pipe-details').innerHTML = decisionDetail(paperActivity(specimen()), d.node);
+    if ($('#demo-stage')) resetStoryReplay();
+    focusPipelineNode(d.node);
   }
 });

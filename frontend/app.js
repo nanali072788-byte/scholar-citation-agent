@@ -460,6 +460,7 @@ function render() {
   }
 }
 function route() {
+  stopReplayTimer();
   if (detail.open) detail.close();
   if (location.hash === '#lab/ecosystem') history.replaceState(null, '', '#formal/ecosystem');
   const [to, focus, drill] = location.hash.slice(1).split('/');
@@ -480,20 +481,7 @@ function route() {
   render();
   window.scrollTo(0, 0);
   if (tab === 'formal' && ['claims', 'papers', 'network', 'stream'].includes(focus)) {
-    if (focus === 'stream' && $('#pipe-collapse')) $('#pipe-collapse').open = true;
-    if ((focus === 'claims' || focus === 'network') && $('#macro-drawer')) {
-      storyState.macroMode = focus === 'network' ? 'network' : 'claims';
-      $('#macro-drawer').open = true;
-      const host = $('#ca-macro-host');
-      if (host) host.innerHTML = renderMacroInner();
-    }
-    const target =
-      focus === 'stream'
-        ? $('#pipe-collapse') || $('#demo-mechanism')
-        : focus === 'papers'
-          ? $('#demo-audit')
-          : $('#macro-drawer') || $('#demo-mechanism');
-    target?.scrollIntoView({ block: 'start' });
+    $('#demo-stage')?.scrollIntoView({ block: 'start' });
   }
   $('#main').focus({ preventScroll: true });
   if (tab === 'formal' && drill && discovery.actual.ids.includes(focus))

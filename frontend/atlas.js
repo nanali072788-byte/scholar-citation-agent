@@ -99,7 +99,7 @@ function openReportModal() {
 }
 $('#export').onclick = openReportModal;
 // A strand per sampled paper. Hollow endpoints mark papers without a verified citation.
-function originalLinks() {
+function originalLinks(interactive = false) {
   const bundles = groups.map((g, k) => {
     const rows = studies.filter((r) => r.k === k);
     const start = 58 + k * 112;
@@ -109,7 +109,8 @@ function originalLinks() {
         const end = start + 92 * n;
         const bend = [203, -187, -153][k] + n * 158;
         const d = `M 10 ${start} C 172 ${start} 166 ${start + bend} 291 ${start + bend * 0.53} S 376 ${end} 464 ${end}`;
-        return `<path class="strand" d="${d}"><title>${esc(r.title)} · ${r.binding === 'bound' ? '已核实引用' : '未核实引用'}</title></path>
+        const control = interactive ? `role="button" tabindex="0" data-demo-paper="${r.wid}" aria-label="${esc(r.title)}"` : '';
+        return `<path class="strand" ${control} d="${d}"><title>${esc(r.title)} · ${r.binding === 'bound' ? '已核实引用' : '未核实引用'}</title></path>
         ${i % 3 === 1 ? `<path class="pulse" pathLength="100" style="--delay:-${(i * 0.32 + k).toFixed(2)}s" d="${d}"/>` : ''}
         <rect class="${r.binding === 'bound' ? 'solid' : ''}" x="462" y="${end - 2}" width="4" height="4"/>`;
       })
@@ -118,7 +119,7 @@ function originalLinks() {
   });
   return `<div class="originals" aria-label="代表作原文">
     <div class="work-links">${groups.map((g) => link(g.seed.pdf_url, g.name, 'original-link')).join('')}</div>
-    <svg viewBox="0 0 474 340" role="img" aria-label="每条线代表一篇抽样论文，实心方块表示已核实引用，空心方块表示未核实">
+    <svg viewBox="0 0 474 340" role="${interactive ? 'group' : 'img'}" aria-label="每条线代表一篇抽样论文，实心方块表示已核实引用，空心方块表示未核实">
       ${bundles.join('')}
     </svg>
   </div>`;
@@ -158,7 +159,7 @@ const flowLabels = {
     background: '背景介绍',
     mention: '一般提及',
   },
-  papers: { tier12: '一、二档正向', otherBound: '其他已核实', unknown: '未获全文' },
+  papers: { tier12: '实质正向', otherBound: '其他已核实', unknown: '未获全文' },
 };
 function distribution(mode) {
   const labels = flowLabels[mode],
@@ -227,7 +228,7 @@ function network() {
     .join('');
   return `<div class="relations"><div class="net-labels"><span>代表作</span><span>施引论文</span><span>共同作者</span></div>
   <div class="net"><svg aria-hidden="true" viewBox="0 0 100 ${n}" preserveAspectRatio="none">${edges}</svg>${origins}${articles}${people}</div></div>
-  <div class="flow-foot"><span>${authors.size} 位 Fellow · ${qualifiedPapers.length} 篇论文 · ${qualifiedPapers.filter((r) => r.tier12).length} 篇一、二档正向</span><button data-stat="notable">查看论文 ${icon('right', 14)}</button></div>`;
+  <div class="flow-foot"><span>${authors.size} 位 Fellow · ${qualifiedPapers.length} 篇论文 · ${qualifiedPapers.filter((r) => r.tier12).length} 篇实质正向</span><button data-stat="notable">查看论文 ${icon('right', 14)}</button></div>`;
 }
 function personEvidence(index) {
   const name = creditRows[index].person.person_name;
@@ -260,10 +261,10 @@ for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout'])
   document.addEventListener(event, traceNetwork);
 function chartHeader() {
   const options = {
+    stream: 'Agent 运行流',
     claims: '引用用途',
     papers: '全文覆盖',
     network: '学者关系',
-    stream: 'Agent 运行流',
   };
   return `<div class="pair flow-head"><h2>${flowMode === 'network' ? '引用关系' : flowMode === 'stream' ? 'Agent 调研路径' : '引用分布'}</h2><div class="flow-controls">${Object.entries(
     options,
@@ -335,7 +336,7 @@ function flowChart() {
  ${keys.map((key, i) => `<tr><th scope="row">${labels[key]}</th>${grid.map((counts, k) => `<td>${counts[key] ? `<button data-from="${k}" data-to="${key}" aria-label="${groups[k].name} ${labels[key]} ${counts[key]} ${unit}">${counts[key]}</button>` : '0'}</td>`).join('')}<td>${right[i]}</td></tr>`).join('')}</tbody></table>`;
   return `${chartHeader()}
  ${asTable ? matrix : chart}
- <div class="flow-foot"><span id="flow-hint" aria-live="polite">${flowMode === 'claims' ? '按主张统计，同一论文可有多种用途。' : `按论文去重。一、二档正向 ${stats.tier12_works} 篇（含实质使用/复用 ${stats.used_works} 篇，严格独立 ${stats.strict_tier12} 篇）。`}</span>
+ <div class="flow-foot"><span id="flow-hint" aria-live="polite">${flowMode === 'claims' ? '按主张统计，同一论文可有多种用途。' : `按论文去重。实质正向 ${stats.tier12_works} 篇（含实质使用/复用 ${stats.used_works} 篇，严格独立 ${stats.strict_tier12} 篇）。`}</span>
  <button data-plan>抽样过程 ${icon('right', 14)}</button></div>`;
 }
 function setFlowFocus(node) {
@@ -449,8 +450,7 @@ function displayExample(key, focus) {
   unavailablePaper = null;
   activeKey = key;
   if ($('#case')) $('#case').innerHTML = feature();
-  if ($('#stage-pipeline')) $('#stage-pipeline').innerHTML = eventStream();
-  else if (flowMode === 'stream' && $('#flow')) $('#flow').innerHTML = flowChart();
+  if (flowMode === 'stream' && $('#flow')) $('#flow').innerHTML = flowChart();
   if (focus) $('#case ' + focus)?.focus({ preventScroll: true });
 }
 document.addEventListener('change', (e) => {
@@ -521,7 +521,7 @@ function peoplePage(wid) {
   $('#main').innerHTML =
     `<div class="desk-head"><h1>知名学者署名</h1><p>${distinctPeople} 位学者　·　${qualifiedPapers.length} 篇施引论文</p></div>
  <section class="card credit-panel"><h2>署名与引用依据</h2>
- <p>仅计入非自引论文，且学者在该论文版本发表时已具备相应荣誉。${qualifiedPapers.filter((r) => r.used).length} 篇涉及实质使用/复用，${qualifiedPapers.filter((r) => r.tier12).length} 篇进入一、二档正向，${notablePositive} 篇有明确正面评价，各项可重叠。引用和评价归于论文，不能据此认定某位合著者本人的态度。</p>
+ <p>仅计入非自引论文，且学者在该论文版本发表时已具备相应荣誉。${qualifiedPapers.filter((r) => r.used).length} 篇涉及实质使用/复用，${qualifiedPapers.filter((r) => r.tier12).length} 篇进入实质正向，${notablePositive} 篇有明确正面评价，各项可重叠。引用和评价归于论文，不能据此认定某位合著者本人的态度。</p>
  ${order.map(entry).join('')}</section>
  <details class="card credit-panel excluded-credits"><summary>未计入的 ${rejected.length} 条署名记录</summary>${rejected.map(entry).join('')}</details>`;
 }
@@ -604,7 +604,7 @@ function showOneHop() {
   modal(
     '独立候补探索（不计入正式统计）',
     `<p><strong>统计隔离声明</strong>：本批次来自候补池的独立探索（每代表作上限 ${oh.cap_per_target ?? 3} 篇），严格独立于正式 45 篇抽样统计，不得相加。</p>
- <p>共探索 ${s.works} 篇，可读 ${s.readable} 篇，绑定 ${s.bound} 篇，产出 ${s.claims} 条主张，其中 <b>${s.tier12} 篇一、二档正向发现</b>（<code>X001–X${String(s.evidence_count).padStart(3, '0')}</code> 共 ${s.evidence_count} 条证据${ret}）。</p>
+ <p>共探索 ${s.works} 篇，可读 ${s.readable} 篇，绑定 ${s.bound} 篇，产出 ${s.claims} 条主张，其中 <b>${s.tier12} 篇实质正向发现</b>（<code>X001–X${String(s.evidence_count).padStart(3, '0')}</code> 共 ${s.evidence_count} 条证据${ret}）。</p>
  ${items}
  <details><summary>查看独立探索 X 编号证据表（${s.evidence_count} 条）</summary>${evList}</details>`,
   );
@@ -628,7 +628,7 @@ function opening() {
    [studies.length, '抽样论文', ''],
    [bound, '核实引用', 'bound'],
    [stats.used_works, '实质使用/复用', 'used'],
-   [stats.tier12_works, '一、二档正向', 'tier12'],
+   [stats.tier12_works, '实质正向', 'tier12'],
  ]
    .map(
      ([value, name, filter]) =>
@@ -685,11 +685,12 @@ document.addEventListener('click', (e) => {
   if (d.distribution || 'matrix' in d) {
     if ('matrix' in d) asTable = !asTable;
     else {
-      if (flowMode !== d.distribution) unavailablePaper = null;
+      if (!$('#demo-stage') && flowMode !== d.distribution) unavailablePaper = null;
       flowMode = d.distribution;
       history.replaceState(null, '', '#formal/' + flowMode);
     }
     $('#flow').innerHTML = flowChart();
+    if ($('#demo-stage')) resetStoryReplay();
     setFlowFocus();
     $('matrix' in d ? '[data-matrix]' : '[data-distribution="' + flowMode + '"]').focus({
       preventScroll: true,

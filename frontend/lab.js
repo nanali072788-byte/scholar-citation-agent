@@ -6,7 +6,6 @@ const labTotal = Object.values(bench.actions).reduce((a, b) => a + b, 0);
 const labScore = (n) => (typeof n === 'number' ? (n * 100).toFixed(2) + '%' : '—');
 const labNum = (n) => n.toLocaleString('en-US');
 const labCount = (code, p) => bench.groups[code].counts[p.index - 1];
-const labName = (code) => `<span class="lab-code">${code}</span>${labGroups[code]}`;
 const labMethods = {
   action: '引用用途',
   evidence: '用途与证据',
@@ -100,7 +99,7 @@ function scoreOverview() {
         E1: '元数据与首页前 1,200 个字符',
         E2: '检索排名前 5 的段落，不绑定书目',
       }[c];
-      return `<div><b>${labName(c)}</b><span>${text}</span><span>${g.calls} 次请求</span><strong>${labNum(g.tokens)} Token</strong><span>整篇漏报 ${g.missed} / 18</span></div>`;
+      return `<div><b>${labGroups[c]}</b><span>${text}</span><span>${g.calls} 次请求</span><strong>${labNum(g.tokens)} Token</strong><span>整篇漏报 ${g.missed} / 18</span></div>`;
     })
     .join('')}</div>
   <p>三组使用同一模型，但阅读范围、工具、复核流程和预算不同。差异反映整套配置的表现。整篇漏报指有共识主张却未输出任何主张。</p>
@@ -139,8 +138,8 @@ function scoreOverview() {
   <details><summary>核验指纹与复验记录 ⓘ</summary>
   <p>2026 年 12 月 20 日冻结批次（温度 ${bench.temperature}），三组预测锁定后才与小组共识配对。原始指标与额外回放复验分列。</p>
   ${table(
-    ['组别', '运行记录', '预测校验指纹'],
-    labCodes.map((c) => [c, bench.groups[c].study, bench.groups[c].frozen.slice(0, 12)]),
+    ['系统', '预测校验指纹'],
+    labCodes.map((c) => [labGroups[c], bench.groups[c].frozen.slice(0, 12)]),
   )}
   <a class="lab-jump" href="#lab/loss">查看回放复验 ${icon('right', 15)}</a></details>`;
 }
@@ -163,7 +162,7 @@ function labChart() {
   return `<div class="lab-scale" aria-hidden="true"><div>${[0, 25, 50, 75, 100].map((v) => `<span>${v}%</span>`).join('')}</div></div>
   ${labCodes
     .map(
-      (c) => `<div class="lab-track"><div><b>${labGroups[c]}</b><small>${c}</small></div>
+      (c) => `<div class="lab-track"><div><b>${labGroups[c]}</b></div>
     <div class="lab-bars">${['action', 'evidence']
       .map((key) => {
         const v = bench.groups[c][key][labMetric];
@@ -305,7 +304,7 @@ function casePanel(paper) {
         missed && '漏报 ' + missed,
         hit - evidence && '证据偏差 ' + (hit - evidence),
       ].filter(Boolean);
-      return `<article><b>${labName(c)}</b>
+      return `<article><b>${labGroups[c]}</b>
       <div class="lab-status ${flags.length ? 'flagged' : ''}">${flags.join(' · ') || (total ? '全部对齐' : '均无主张')}</div>
       <small>预测 ${count}　用途命中 ${hit}　证据命中 ${evidence}</small>
       ${example?.[i + 1] ? `<p>${example[i + 1]}</p>` : ''}

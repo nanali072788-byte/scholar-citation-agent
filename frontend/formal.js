@@ -36,30 +36,33 @@ function readingText(c) {
 const idsOf = (r) => [
   ...new Set([...r.dates, ...r.claims.flatMap(supports), ...r.people.flatMap((a) => a.evidence_ids)]),
 ];
+function matchesPaperKind(r, kind) {
+  if (!kind) return true;
+  return ({
+    used: r.used,
+    tier12: r.tier12,
+    otherBound: r.binding === 'bound' && !r.tier12,
+    bound: r.binding === 'bound',
+    strictUse:
+      r.tier12 && r.chronology === 'strict_post_publication' && r.overlap === 'no_overlap_found',
+    notedUse: r.tier12 && r.notable,
+    downgraded: r.claims.some((a) =>
+      a.review.some((v) => v.gate_action === 'l4_evaluation_gate_downgrade'),
+    ),
+    unknown: r.access !== 'ok',
+    ...Object.fromEntries(Object.keys(missing).map((k) => [k, r.access === k])),
+    notable: r.notable,
+    extra: r.extra,
+    positive: r.positive,
+  }[kind] ??
+    r.claims.some((a) => a.action === kind));
+}
 const papersMatching = () =>
   studies.filter((r) => {
     const q = state.query.trim().toLowerCase();
     return (
       (!state.target || state.target === r.target) &&
-      (!state.kind ||
-        ({
-          used: r.used,
-          tier12: r.tier12,
-          otherBound: r.binding === 'bound' && !r.tier12,
-          bound: r.binding === 'bound',
-          strictUse:
-            r.tier12 && r.chronology === 'strict_post_publication' && r.overlap === 'no_overlap_found',
-          notedUse: r.tier12 && r.notable,
-          downgraded: r.claims.some((a) =>
-            a.review.some((v) => v.gate_action === 'l4_evaluation_gate_downgrade'),
-          ),
-          unknown: r.access !== 'ok',
-          ...Object.fromEntries(Object.keys(missing).map((k) => [k, r.access === k])),
-          notable: r.notable,
-          extra: r.extra,
-          positive: r.positive,
-        }[state.kind] ??
-          r.claims.some((a) => a.action === state.kind))) &&
+      matchesPaperKind(r, state.kind) &&
       (!q ||
         [
           r.title,
@@ -151,14 +154,14 @@ function showStudy(wid) {
     `<div class="meta">${label(r.k)} ${esc(wid)} · ${r.extra ? '补查' : '初选'}</div><h3>${esc(r.title)}</h3><p>${esc(r.authors.join(', '))}</p>
  <p>${esc(r.versions.join(', '))} · ${r.chronology === 'strict_post_publication' ? '晚于正式发表' : '仅确认晚于预印本'} · ${overlap[r.overlap]}</p>
  <div class="links">${link(groups[r.k].seed.pdf_url, r.target + ' 原论文')}${bodyKeys(r).length ? readLink(bodyKeys(r)[0], '施引原文 · ' + bodyKeys(r).length + ' 处', 'primary') : ''}<a href="#agent/${wid}">Agent 过程</a>${link('https://openalex.org/' + wid, '书目来源')}${r.dates.map((k) => readLink(k, '版本依据 ' + codeOf(k))).join('')}</div>
- <details class="f-trace" ><summary>运行记录 · ${r.trace.length} 步</summary>${r.trace.map((ev) => `<p><b>#${ev.sequence}　${ev.source === 'model' ? '模型' : '规则'} · ${esc(ev.action)}</b><br>${esc(ev.reason)}</p>`).join('') || '本条没有独立事件记录。'}</details>
+ <details class="f-trace" ><summary>运行记录 · ${r.trace.length} 步</summary>${r.trace.map((ev) => `<p><b>#${ev.sequence}　${ev.source === 'model' ? '模型' : '规则'} · ${esc(acts[ev.action]?.[0] || "核查材料")}</b><br>${esc(acts[ev.action]?.[1] || "对照原始材料核查判断。")}</p>`).join('') || '本条没有独立事件记录。'}</details>
  ${accessNote(r)}
  ${r.claims
    .map(
      (
        a,
        i,
-     ) => `<h4>主张 ${i + 1}　${purpose[a.action]} · ${a.sentiment === 'positive' ? '正面评价' : '中性'}</h4><p>${esc(readingText(a))}</p><small>${esc(a.claim_id)}</small>${reviewNote(a)}
+     ) => `<h4>主张 ${i + 1}　${purpose[a.action]} · ${a.sentiment === 'positive' ? '正面评价' : '中性'}</h4><p>${esc(readingText(a))}</p>${reviewNote(a)}
  ${supports(a)
    .sort((x, y) => Number(records[y].kind === 'body') - Number(records[x].kind === 'body'))
    .map((k) => evCard(k, a.limiting_evidence_ids.includes(k)))
@@ -180,12 +183,17 @@ function simulate(key) {
  <div class="f-loss"><b>${n} 条主张</b><b>${m} 条署名归因</b><b>${items.length} 条报告内容</b></div>
  <p>以上为撤回数量。每次从完整快照独立移除一条证据，复用已验证的撤证记录。原始文件保持不变。</p>
  ${activeStudy === cap ? `<div class="f-buttons">${btn('移除正文 E113', 'simulate', '[E113]', 'outline')}${btn('移除荣誉 E187', 'simulate', '[E187]', 'outline')}</div>` : ''}
- <h4>受影响的报告内容</h4>${items.map((id) => `<article><small>${esc(id)}</small><p>${esc(result.items[id])}</p></article>`).join('')}
+ <h4>受影响的报告内容</h4>${items.map((id) => `<article><p>${esc(result.items[id])}</p></article>`).join('')}
  ${btn('恢复并返回论文', 'study', activeStudy.wid, 'primary')}`,
   );
 }
 function table(head, rows) {
   return `<div class="f-scroll"><table><thead><tr>${head.map((v) => '<th>' + esc(v) + '</th>').join('')}</tr></thead><tbody>${rows.map((row) => '<tr>' + row.map((v) => '<td>' + esc(v) + '</td>').join('') + '</tr>').join('')}</tbody></table></div>`;
+}
+function supplementReason(work) {
+  return work.reason.includes('honor_leads')
+    ? '仍有论文可能采用了该研究，也有作者的学术荣誉需要核实。'
+    : '仍有论文可能采用了该研究，需要查阅更多原文。';
 }
 function plan() {
   const extraTotal = studies.filter((r) => r.extra).length;
@@ -208,7 +216,7 @@ function plan() {
  ${stats.works
    .map(
      (w, k) =>
-       `<article><b>${w.name}</b><p>${esc(w.reason)}</p>${studies
+       `<article><b>${w.name}</b><p>${supplementReason(w)}</p>${studies
          .filter((r) => r.extra && r.k === k)
          .map((r) =>
            btn(
@@ -221,7 +229,7 @@ function plan() {
          .join('')}</article>`,
    )
    .join('')}
- <p>记录来源为 selection.json 中的 sampling_plans。补查是一项规则决策，模型逐篇阅读的动作另见运行记录。</p>`,
+ <p>补查根据剩余线索和预算决定。逐篇阅读过程可在核查记录中查看。</p>`,
   );
 }
 function moduleExperiment(current) {
@@ -296,7 +304,7 @@ function moduleExperiment(current) {
 }
 
 function exportFormal() {
-  const list = papersMatching();
+  const list = $('#demo-audit') ? storyFilteredRows() : papersMatching();
   modal(
     tab === 'lab' ? '导出评测数据' : '导出正式数据',
     tab === 'lab'
@@ -305,7 +313,7 @@ function exportFormal() {
   );
 }
 function downloadFormal(kind) {
-  const list = papersMatching(),
+  const list = $('#demo-audit') ? storyFilteredRows() : papersMatching(),
     csv = kind === 'csv';
   const cell = (v) =>
     '"' +
