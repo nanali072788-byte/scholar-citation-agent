@@ -58,6 +58,7 @@ class PublicationPolicy(StrictModel):
     exclude_self_citations_from_notable_positive: bool = True
     enforce_semantics_projection_consistency: bool = False
     require_authoritative_semantics: bool = False
+    require_independent_honor_source: bool = False
 
 
 class SupportSetDiagnostic(StrictModel):
@@ -267,6 +268,11 @@ def _validate_support_set_compatibility(
 
     if require_byline and "byline" not in kinds_present:
         failures.append("missing_byline_evidence")
+    if require_honor and policy.require_independent_honor_source:
+        paper_urls = {(e.source_url or "").split("#")[0] for e in evidences if e.kind == "byline"}
+        if not any(e.kind == "honor" and e.locator.kind == "web_snapshot" and e.source_url
+                   and e.source_url.split("#")[0] not in paper_urls for e in evidences):
+            failures.append("missing_independent_honor_source")
     if require_honor and "honor" not in kinds_present:
         failures.append("missing_honor_evidence")
 
@@ -658,6 +664,10 @@ def _evaluate_attribution(
             item.version_id, versions_map, win_evidences
         )
 
+        if policy.require_independent_honor_source and version_year is None and item.temporal_relation == "prior_or_concurrent":
+            item.status = "abstained"
+            item.reason = "missing_version_date_for_honor"
+            return item
         if award_year is None and item.temporal_relation == "prior_or_concurrent":
             item.status = "rejected"
             item.reason = "missing_award_date_cannot_infer_contemporaneous_honor"

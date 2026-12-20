@@ -1108,6 +1108,12 @@ async def verify_investigation_findings(
         else:
             final_stmt = stmt_zh
 
+        if final_eval and final_eval.target in {"joint_cited_works", "general_paradigm", "citing_own_system"}:
+            scope_note = {"joint_cited_works": "多项共同引述的工作",
+                          "general_paradigm": "该类方法整体",
+                          "citing_own_system": "施引方自己的系统"}[final_eval.target]
+            final_stmt = f"原文评价针对{scope_note}，不能归为对目标工作的单独评价。" + final_stmt
+            revision_applied = True
         final_stmt = _sanitize_internal_placeholders(
             final_stmt,
             target_label=final_sem.object or target.title[:60],

@@ -474,13 +474,18 @@ def verify_snapshot_pdf_slices(
         raise FileNotFoundError(f"Snapshot directory not found: {snap_dir}")
 
     with offline_network_guard(offline, message="Network access is strictly prohibited during PDF slice audit"):
-        validate_snapshot_directory(snap_dir)
+        manifest = validate_snapshot_directory(snap_dir)
         ev_raw = json.loads((snap_dir / "evidence.json").read_text(encoding="utf-8"))
         bundle = EvidenceBundleExport.model_validate(ev_raw)
 
+        all_evidence = list(bundle.evidence)
+        if "exploration.json" in manifest.get("sidecar_files", {}):
+            extra = json.loads((snap_dir / "exploration.json").read_text(encoding="utf-8"))
+            all_evidence.extend(Evidence.model_validate(ev) for item in extra["results"]
+                                for ev in item.get("evidence", []))
         pdf_evidences = [
             ev
-            for ev in bundle.evidence
+            for ev in all_evidence
             if ev.locator.kind in {"pdf_char_range", "pdf_visual_region"}
         ]
         sha_map = (

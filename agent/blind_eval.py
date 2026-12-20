@@ -13,6 +13,8 @@ Strict isolation & integrity invariants:
 """
 from __future__ import annotations
 
+from .defaults import DEFAULT_STUDY_CONFIG_PATH
+
 import asyncio
 from datetime import datetime, timezone
 import difflib
@@ -249,7 +251,7 @@ async def predict_locked_blind_set_async(
     *,
     lock_path: Path | str,
     study_id: str,
-    config_path: Path | str = Path("agent/config/sjtu.json"),
+    config_path: Path | str = DEFAULT_STUDY_CONFIG_PATH,
     output_dir: Path | str | None = None,
     cache_dir: Path | str = CACHE,
     shared_dir: Path | str = REPO_ROOT / "data" / "shared",

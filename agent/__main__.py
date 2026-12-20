@@ -1,7 +1,7 @@
 """CLI entrypoint for the scholarly citation investigation agent (`python -m agent ...`).
 
 Supported commands:
-- `python -m agent run --config agent/config/sjtu.json`
+- `python -m agent run --config STUDY.json`
 - `python -m agent resume --study STUDY_ID`
 - `python -m agent replay --study STUDY_ID --snapshot SNAPSHOT_ID --offline`
 - `python -m agent audit-snapshot --study STUDY_ID --snapshot SNAPSHOT_ID`
@@ -12,6 +12,8 @@ Supported commands:
 - `python -m agent render-report --study STUDY_ID --snapshot SNAPSHOT_ID`
 """
 from __future__ import annotations
+
+from .defaults import DEFAULT_STUDY_CONFIG_PATH
 
 import argparse
 import asyncio
@@ -47,7 +49,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     run_p = sub.add_parser("run", help="从学者配置、预设或零配置姓名/机构启动一次调研运行")
-    run_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件或零配置预设路径")
+    run_p.add_argument("--config", type=Path, default=DEFAULT_STUDY_CONFIG_PATH, help="调查配置文件或零配置预设路径")
     run_p.add_argument("--name", default=None, help="零配置模式：目标学者姓名（与 --affiliation 配合触发 LLM 编译）")
     run_p.add_argument("--english-name", default=None, help="零配置模式：可选目标学者英文名")
     run_p.add_argument("--affiliation", default=None, help="零配置模式：目标学者当前或代表性所属机构")
@@ -55,6 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
     run_p.add_argument("--orcid", default=None, help="零配置模式：可选 ORCID 标识")
     run_p.add_argument("--author-id", default=None, help="零配置模式：可选已知 OpenAlex Author ID (A...)")
     run_p.add_argument("--study", default=None, help="可选自定义 study_id（默认按 UTC 时间戳自动生成）")
+    run_p.add_argument("--explore-per-target", type=int, choices=range(6), default=0,
+                       help="独立探索每篇代表作额外阅读上限，单跳追踪与候补合计，不并入正式样本")
     run_p.add_argument("--offline", action="store_true", help="仅使用本地已缓存/共享材料，不发起在线检索或下载")
     run_p.add_argument("--validate-input-only", action="store_true", help="仅校验并输出输入契约摘要（纯离线自检）")
     run_p.add_argument(
@@ -106,14 +110,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=list(EXPERIMENT_MODE_SPECS.keys()),
         help="待比较的实验组（默认 A/B/C/D 全四组）",
     )
-    abl_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    abl_p.add_argument("--config", type=Path, default=DEFAULT_STUDY_CONFIG_PATH, help="调查配置文件路径")
     abl_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
     abl_p.add_argument("--out-dir", type=Path, default=None, help="消融实验输出目录")
 
     pred_p = sub.add_parser("predict-locked", help="对独立锁定的盲测材料清单执行一次性冻结预测")
     pred_p.add_argument("--lock", type=Path, required=True, help="物理锁定清单路径（如 outputs/p2_semantics/blind_material_lock_27.json）")
     pred_p.add_argument("--study", required=True, help="独立盲测预测运行 study_id")
-    pred_p.add_argument("--config", type=Path, default=Path("agent/config/sjtu.json"), help="调查配置文件路径")
+    pred_p.add_argument("--config", type=Path, default=DEFAULT_STUDY_CONFIG_PATH, help="调查配置文件路径")
     pred_p.add_argument(
         "--experiment-mode",
         choices=list(EXPERIMENT_MODE_SPECS.keys()),
@@ -140,11 +144,21 @@ def build_parser() -> argparse.ArgumentParser:
     rerender_p.add_argument("--out-html", type=Path, default=None, help="可选另存 HTML 路径（设置时不修改原快照目录）")
     rerender_p.add_argument("--out-pdf", type=Path, default=None, help="可选另存 PDF 路径")
 
+    preview = sub.add_parser("preview", help="从快照生成独立离线预览、影响路径及候选线索")
+    preview.add_argument("--source", type=Path, required=True)
+    preview.add_argument("--out", type=Path, required=True)
+    preview.add_argument("--cache-dir", type=Path, default=CACHE)
+    preview.add_argument("--no-pdf", action="store_true")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+
+    if args.command == "preview":
+        from .preview import build_preview
+        print(build_preview(args.source, args.out, cache_dir=args.cache_dir, pdf=not args.no_pdf))
+        return 0
 
     if args.command == "run":
         zero_seed: ZeroConfigScholarSeed | None = None
@@ -184,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
             experiment_mode=args.experiment_mode,
             equal_budget_tokens=args.equal_budget_tokens,
             zero_config_seed=zero_seed,
+            explore_per_target=args.explore_per_target,
         )
         print(
             f"study_id={summary.study_id} snapshot_id={summary.snapshot_id} "

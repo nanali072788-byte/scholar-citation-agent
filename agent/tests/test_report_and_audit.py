@@ -467,7 +467,10 @@ class TestReportAndAudit(unittest.TestCase):
         source = REPO_ROOT / "outputs/sjtu_yukai_20261219_final_complete/agent/snap_20261219T025416Z"
         view, _ = load_report_view_from_snapshot(source)
         rendered = render_report_view_html(view)
-        self.assertEqual(rendered, (source / "report.html").read_text(encoding="utf-8"))
+        # The archived renderer is frozen. Check the current renderer for determinism
+        # and verify that the archived report still matches its original manifest.
+        self.assertEqual(rendered, render_report_view_html(view))
+        validate_snapshot_directory(source)
         ids = re.findall(r' id="([^"]+)"', rendered)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertFalse(set(re.findall(r'href="#([^"]+)"', rendered)) - set(ids))

@@ -16,6 +16,8 @@ Key capabilities:
 """
 from __future__ import annotations
 
+from .defaults import DEFAULTS
+
 import asyncio
 import base64
 import json
@@ -72,7 +74,7 @@ class GatewayConfig(BaseModel):
         cls,
         *,
         default_model: str = "deepseek-chat",
-        default_base_url: str = "https://models.sjtu.edu.cn/api/v1",
+        default_base_url: str = DEFAULTS["base_url"],
         thinking_by_role: dict[str, bool] | None = None,
         rpm_limit: int | None = None,
         temperature: float = 0.0,
@@ -278,7 +280,9 @@ class LLMGateway:
         text_client: AsyncOpenAI | None = None,
         vision_client: AsyncOpenAI | None = None,
         l4_verifier_client: AsyncOpenAI | None = None,
+        cache_only: bool = False,
     ) -> None:
+        self.cache_only = cache_only
         self.config = config
         self.ledger = ledger
         self.study_id = study_id
@@ -407,6 +411,11 @@ class LLMGateway:
             model_name=endpoint.model_name,
             payload=redacted_obj,
         )
+
+        if self.cache_only:
+            completed = self.ledger.completed_request(request_key)
+            if not completed:
+                return ChatResult(ok=False, request_key=request_key, error="offline_cache_miss")
 
         # Transaction 1: reserve or reuse cached response
         resv = self.ledger.reserve_request(

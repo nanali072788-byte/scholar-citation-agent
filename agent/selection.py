@@ -61,7 +61,7 @@ def _norm_author_name(name: str) -> str:
 
 
 def text_mentions_any_alias(text: str, aliases: Sequence[str]) -> bool:
-    """Word-boundary alias check (case-sensitive for short all-caps acronyms <=4 chars to avoid English word collisions like HIS/his)."""
+    """Word-boundary alias check (case-sensitive for short all-caps acronyms <=4 chars to avoid English word collisions)."""
     if not text or not aliases:
         return False
     folded = fold_ascii(text)
@@ -724,7 +724,7 @@ def extract_work_contributions_deterministic(
         if 2 <= len(prefix) <= 40 and len(prefix.split()) <= 5:
             name = prefix
             aliases.append(prefix)
-    # Detect explicit parenthesized acronyms in title (e.g. "Hidden Information State (HIS)")
+    # Detect explicit parenthesized acronyms in title
     for acr in re.findall(r"\(([A-Za-z][A-Za-z0-9\-]{1,14})\)", title):
         if acr not in aliases:
             aliases.append(acr)
@@ -812,7 +812,7 @@ def classify_author_overlap(
     citing_work: Work,
     scholar_names: Sequence[str],
 ) -> Literal["self_citation", "coauthor_overlap", "no_overlap_found", "unknown"]:
-    if not citing_work.authors or not target_work.authors:
+    if not any(x.strip() for x in citing_work.authors) or not any(x.strip() for x in target_work.authors):
         return "unknown"
     scholar_norm = {_norm_author_name(n) for n in scholar_names if n.strip()}
     citing_norm = {_norm_author_name(a) for a in citing_work.authors if a.strip()}
@@ -821,6 +821,13 @@ def classify_author_overlap(
         return "self_citation"
     if citing_norm & (target_norm - scholar_norm):
         return "coauthor_overlap"
+    # Initials may hide overlap. Do not assert either identity or independence.
+    for citing in citing_norm:
+        for original in target_norm | scholar_norm:
+            a, b = citing.split(), original.split()
+            if (len(a) > 1 and len(b) > 1 and a[-1] == b[-1] and
+                    min(len(a[0]), len(b[0])) == 1 and a[0][0] == b[0][0]):
+                return "unknown"
     return "no_overlap_found"
 
 
@@ -841,8 +848,11 @@ def classify_chronology(
         if c_low > t_pub_high:
             return "strict_post_publication"
         if c_high < t_pub_low:
-            if target_preprint_range and target_preprint_range.date_to and c_low >= target_preprint_range.date_to:
-                return "post_preprint_only"
+            if target_preprint_range and target_preprint_range.date_to:
+                if c_low > target_preprint_range.date_to:
+                    return "post_preprint_only"
+                if not target_preprint_range.date_from or c_high >= target_preprint_range.date_from:
+                    return "undetermined"
             return "invalid_order"
         if target_preprint_range and target_preprint_range.date_to and c_low > target_preprint_range.date_to:
             return "post_preprint_only"

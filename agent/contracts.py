@@ -196,7 +196,7 @@ class ModelGatewayConfig(StrictModel):
 
 
 class StudyConfigFile(StrictModel):
-    """Schema of `agent/config/sjtu.json` (and custom scholar study configs)."""
+    """Schema for an explicit scholar study configuration."""
 
     schema_version: Literal[1] = 1
     study_label: str = Field(min_length=1)

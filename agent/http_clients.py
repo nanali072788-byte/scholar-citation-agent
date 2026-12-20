@@ -931,6 +931,32 @@ def fetch_author_honor_evidence_bundle(
     except Exception:
         pass
 
+    # Fetch actual society pages located by discovery providers. Wikidata
+    # reference labels and search-engine snippets are not page text.
+    society_domains = ("ieee.org", "computer.org", "acm.org", "isca-speech.org", "aclweb.org", "aaai.org")
+    tried = 0
+    for item in list(sources):
+        if tried >= 2:
+            break
+        try:
+            url = item["source_url"]
+            parts = urlsplit(url)
+            if parts.scheme != "https" or not any(
+                    parts.netloc.lower() == d or parts.netloc.lower().endswith("." + d)
+                    for d in society_domains):
+                continue
+            tried += 1
+            response = (http_get or httpx.get)(url, timeout=timeout_seconds, headers={"User-Agent": USER_AGENT})
+            if response.status_code != 200:
+                continue
+            page = _strip_html_to_text(response.text, max_chars=250000)
+            pos = page.casefold().find(author_name.casefold())
+            if pos >= 0:
+                sources.insert(0, {"provider": "society_directory", "source_url": url,
+                                   "title": "Primary directory", "text": page[max(0,pos-700):pos+700]})
+        except (ValueError, KeyError, AttributeError, httpx.HTTPError, OSError):
+            continue
+
     # Append OpenAlex author profile ONLY as disambiguation context when at least one honor-capable source exists
     if sources and oa_author_profiles:
         for prof in oa_author_profiles:
@@ -964,6 +990,7 @@ def _openalex_work_to_paper_dict(
         "doi": row.get("doi"),
         "title": str(row.get("title") or ""),
         "year": row.get("publication_year"),
+        "publication_date": row.get("publication_date"),
         "authors": [str((a.get("author") or {}).get("display_name") or "") for a in authorships],
         "cited_by_count": int(row.get("cited_by_count") or 0),
         "pdf_url": urls[0] if urls else raw_url,
@@ -1513,3 +1540,36 @@ def fetch_openalex_scholar_candidates_and_works(
     except Exception:
         pass
     return bundle
+
+
+def fetch_bibliographic_open_urls(title: str, year: int | None, *, allow_network: bool = False,
+                                  http_get: Callable[..., Any] | None = None):
+    """Resolve missing proceedings links via exact title. PDF identity checks still apply."""
+    if not allow_network or is_offline_enforced() or len(title.strip()) < 12:
+        return [], None, "blocked_or_short_title"
+    def compact(s: str) -> str:
+        return "".join(c for c in s.casefold() if c.isalnum())
+
+    try:
+        resp = (http_get or httpx.get)("https://dblp.org/search/publ/api",
+            params={"q": title[:220], "format": "json", "h": 6},
+            headers={"User-Agent": USER_AGENT}, timeout=12)
+        if resp.status_code != 200:
+            return [], resp.status_code, "bibliographic_query_failed"
+        hits = resp.json()["result"]["hits"].get("hit", [])
+        seen = {}
+        for hit in hits[:6]:
+            info = hit["info"]
+            if compact(str(info["title"])) != compact(title):
+                continue
+            if year and info.get("year") and abs(int(info["year"]) - year) > 1:
+                continue
+            urls = info.get("ee") or []
+            for url in (urls if isinstance(urls, list) else [urls]):
+                if isinstance(url, str) and (u := resolve_authorized_open_pdf_url(url)):
+                    seen[u] = (u, infer_stage_from_url(u), "bibliographic_title_match")
+            for u, stage, note in map_doi_to_authorized_open_urls(info.get("doi")):
+                seen[u] = (u, stage, note)
+        return list(seen.values())[:3], 200, f"authorized_matches={len(seen)}"
+    except Exception as exc:
+        return [], None, type(exc).__name__

@@ -598,6 +598,14 @@
         text-decoration: none;
       }
     }
+    .sensitivity { break-inside: avoid; }
+    .path-note { margin: 4pt 0; text-indent: 0; break-inside: avoid; }
+    .path-note strong { font-family: var(--font-sans); font-weight: 600; }
+    .role-table { break-inside: avoid; }
+    .record-index .booktabs td { font-size: 8.5pt; line-height: 1.48; padding: 4pt 4pt; }
+    .record-index .cell-subnote { font-size: 7.8pt; line-height: 1.4; }
+    .record-index h3 { break-after: avoid; }
+    .record-index { break-before: page; }
   </style>
 </head>
 <body>
@@ -660,8 +668,11 @@
         </tr>
       </tbody>
     </table>
+    {% if pending_honors %}
+    <p class="footnote"><strong>署名来源说明</strong>　表中保留原快照统计。其中 {% for a in pending_honors %}{{ a.name }}{% if not loop.last %}、{% endif %}{% endfor %} 的头衔仅见论文署名，缺少独立核源。实读版本年份不能据此认作当选年份。</p>
+    {% endif %}
     {% if honor_temporal_summary.subsequent_or_undated_disclosures_total %}
-    <p class="footnote">注：当期知名学者署名严格要求头衔授予年份早于或等于施引论文实读版本年份；另有撰文后当选头衔的历史披露记录 {{ honor_temporal_summary.subsequent_or_undated_disclosures_total }} 条（涉及 {{ honor_temporal_summary.subsequent_or_undated_unique_scholars }} 位学者），已单独隔离附注而未混入当期统计。</p>
+    <p class="footnote">注：同年仅表示按年可比，不能确定月日先后。另有后续当选或时间未明的记录 {{ honor_temporal_summary.subsequent_or_undated_disclosures_total }} 条（涉及 {{ honor_temporal_summary.subsequent_or_undated_unique_scholars }} 位学者），已单独隔离附注而未混入当期统计。</p>
     {% endif %}
 
     {% if global_exclusive and global_exclusive.total_edges %}
@@ -684,7 +695,18 @@
     <p class="footnote">第一档包括方法采用、扩展或明确正面评价，其中团队自引 {{ rep_sections | sum(attribute='tier1_self_works') }} 条。仅第二档指资源或评测协议复用。表 1 按施引论文去重。第四档包括缺全文 {{ g.tier4_inaccessible_edges }} 条、书目未绑定 {{ g.tier4_unbound_edges }} 条、已读未见引用或弃权 {{ g.tier4_readable_abstained_edges }} 条。</p>
     {% endif %}
 
+    <div class="sensitivity">
+    <div class="table-caption">表 2 附表　按施引论文去重的作者关系与时间敏感性分析</div>
+    <table class="booktabs compact">
+      <thead><tr><th>纳入条件</th><th>采用或扩展</th><th>资源复用</th><th>明确正评</th><th>第一、二档并集</th></tr></thead>
+      <tbody>{% for key, label in [('all','全体样本'),('non_self','排除团队自引'),('no_overlap','未见作者重合'),('strict','未见作者重合且严格晚于正式发表')] %}
+      {% set row = impact.counts[key] %}<tr><td>{{ label }}</td><td>{{ row.method }}</td><td>{{ row.reuse }}</td><td>{{ row.explicit_target_positive }}</td><td>{{ row.tier12 }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    <p class="footnote">各列可重叠。未见作者重合仅依据当前作者元数据。明确正评包括创新性描述，措辞强度可由原文短引判断。</p>
+    </div>
     {% if stratified %}
+    <div class="role-table">
     <div class="table-caption">表 3：按引用角色统计（可重叠：单篇施引论文可同时具备多种角色）</div>
     <table class="booktabs compact">
       <colgroup>
@@ -724,22 +746,22 @@
           <td>实验基线对比</td>
           <td class="num">{{ stratified.baseline_comparison_works }}</td>
           <td class="num">{{ stratified.baseline_comparison_edges }}</td>
-          <td>在实验表格或案例中将目标方法作为对比基线（按规则归入第三档过滤）</td>
+          <td>在实验表格或案例中将目标方法作为对比基线</td>
         </tr>
         <tr>
-          <td>批判性与局限性讨论</td>
+          <td>限定证据、批评或混合评价</td>
           <td class="num">{{ stratified.critique_or_limitation_works }}</td>
           <td class="num">{{ stratified.critique_or_limitation_edges }}</td>
-          <td>指出目标方法或同类范式的局限、弱点或适用边界（归入第三档过滤）</td>
+          <td>包含限定证据、批评动作或负向与混合判断，可能仅说明实验条件</td>
         </tr>
         <tr>
           <td>背景综述与一般提及</td>
           <td class="num">{{ stratified.background_or_mention_only_works }}</td>
           <td class="num">{{ stratified.background_or_mention_only_edges }}</td>
-          <td>引言或相关工作中的范式定位、背景引证或概念启发（归入第三档过滤）</td>
+          <td>引言或相关工作中的范式定位、背景引证或概念启发</td>
         </tr>
         <tr>
-          <td>当期核实知名学者共著（非自引）</td>
+          <td>快照当期学者共著（非自引）</td>
           <td class="num">{{ stratified.verified_notable_coauthor_works }}</td>
           <td class="num">{{ stratified.verified_notable_coauthor_edges }}</td>
           <td>仅计入授予年份不晚于论文版本且非团队自引之记录；仅记署名参与</td>
@@ -748,8 +770,10 @@
     </table>
     <p class="footnote">
       时间先后分布：严格晚于正式发表 {{ stratified.strict_post_publication_edges }} 边、仅晚于预印本 {{ stratified.post_preprint_only_edges }} 边、时序未定 {{ stratified.undetermined_chronology_edges }} 边、逆序拦截 {{ stratified.invalid_order_edges }} 边；
-      作者重叠分布：外部独立研究 {{ stratified.no_overlap_found_edges }} 边、合作者重叠 {{ stratified.coauthor_overlap_edges }} 边、团队自引 {{ stratified.self_citation_edges }} 边、未知 {{ stratified.unknown_overlap_edges }} 边。
+      作者重叠分布：未见作者重合 {{ stratified.no_overlap_found_edges }} 边、合作者重叠 {{ stratified.coauthor_overlap_edges }} 边、团队自引 {{ stratified.self_citation_edges }} 边、未知 {{ stratified.unknown_overlap_edges }} 边。
     </p>
+    <p class="footnote">限定或批评标记共涉及 {{ impact.counts.all.limitation_flag }} 篇，其中语义评价含负向判断的全文共 {{ impact.counts.all.semantic_negative }} 篇。评价可能指向多项工作。附录甲按主张列出对象与限定证据。</p>
+    </div>
     {% endif %}
   </section>
 
@@ -826,7 +850,7 @@
           <span>研究方向：{{ rep.direction_name }}</span>
           <span>截点内上游引文索引：{{ rep.funnel.upstream_index_total }} 篇</span>
           <span>分层抽样分母：{{ rep.funnel.selected_total_denominator }} 篇（初抽 {{ rep.funnel.selected_initial }} + 增补 {{ rep.funnel.selected_supplement }}）</span>
-          <span>可读全文与书目绑定：{{ rep.funnel.fulltext_accessible }} 篇</span>
+          <span>可读全文 {{ rep.funnel.fulltext_accessible }} 篇，书目绑定 {{ rep.funnel.reference_bound }} 篇</span>
           <span>形成获准主张：{{ rep.funnel.adjudicable_with_claims }} 篇（{{ rep.claims | length }} 条）</span>
         </div>
 
@@ -840,11 +864,12 @@
         </div>
       </div>
 
+      {% if rep.tier1_claims or rep.tier2_claims %}
       <!-- 第一档 -->
       <h4>（一）第一档 · 核心正向影响：实质方法采用、架构扩展与显式正面评价（{{ rep.tier1_claims | length }} 条）</h4>
       {% if rep.tier1_claims %}
         {% if rep.tier1_self_works > 0 %}
-        <div class="claim-group-note">其中外部独立研究 {{ rep.tier1_external_works }} 篇（{{ rep.tier1_external_claims | length }} 条主张），团队自引 {{ rep.tier1_self_works }} 篇（{{ rep.tier1_self_claims | length }} 条主张，已在下方明确区分标示）。</div>
+        <div class="claim-group-note">其中非自引研究 {{ rep.tier1_external_works }} 篇（{{ rep.tier1_external_claims | length }} 条主张），团队自引 {{ rep.tier1_self_works }} 篇（{{ rep.tier1_self_claims | length }} 条主张，已在下方明确区分标示）。</div>
         {% endif %}
         {% for cl in rep.tier1_claims %}
         <div class="claim-entry{% if loop.last %} claim-entry-last{% endif %}">
@@ -861,6 +886,7 @@
             ｜ {{ cl.semantics_zh }} ｜ {{ cl.overlap_zh }} ｜ {{ cl.chronology_zh }} ｜ 来源：{{ cl.sample_group_zh }}{% if cl.read_version %} ｜ 实读：{{ cl.read_version }}{% endif %}
           </div>
           <p class="claim-body">{{ cl.text }}</p>
+          {% if cl.annotation.attribution_note %}<p class="footnote">{{ cl.annotation.attribution_note }} {% for b in cl.limit_badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</p>{% endif %}
           {% if cl.is_explicit_positive and cl.evaluation_basis %}
           <div class="claim-eval-phrase"><strong>原文显式正面评价短语：</strong>“{{ cl.evaluation_basis }}”</div>
           {% endif %}
@@ -877,7 +903,7 @@
           {% if cl.inline_honors_dedup %}
           {% for h in cl.inline_honors_dedup %}
           <div class="inline-honor-line">
-            <strong>当期核实知名学者署名：</strong>{{ h.person_name }}（{{ h.honor }}{% if h.awarded_at %}，{{ h.awarded_at }} 年入选{% endif %}；{{ h.role_zh }}，仅记署名参与，不推断为个人背书{% if cl.is_self_citation %}；注：该文属团队自引，不计入外部知名学者正向统计{% endif %}）{% for b in h.badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
+            <strong>当期学者署名：</strong>{{ h.person_name }}（{{ h.honor }}{% if h.needs_source %}，仅见署名，授予年待核{% elif h.awarded_at %}，{{ h.awarded_at }} 年入选{% endif %}；{{ h.role_zh }}，仅记署名参与，不推断为个人背书{% if cl.is_self_citation %}；注：该文属团队自引，不计入外部知名学者正向统计{% endif %}）{% for b in h.badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
           </div>
           {% endfor %}
           {% endif %}
@@ -905,6 +931,7 @@
             ｜ {{ cl.semantics_zh }} ｜ {{ cl.overlap_zh }} ｜ {{ cl.chronology_zh }} ｜ 来源：{{ cl.sample_group_zh }}{% if cl.read_version %} ｜ 实读：{{ cl.read_version }}{% endif %}
           </div>
           <p class="claim-body">{{ cl.text }}</p>
+          {% if cl.annotation.attribution_note %}<p class="footnote">{{ cl.annotation.attribution_note }} {% for b in cl.limit_badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</p>{% endif %}
           <div class="claim-scope">限定语境：{{ cl.scope }}</div>
           {% if cl.inline_quotes %}
           <div class="inline-quote-block">
@@ -918,7 +945,7 @@
           {% if cl.inline_honors_dedup %}
           {% for h in cl.inline_honors_dedup %}
           <div class="inline-honor-line">
-            <strong>当期核实知名学者署名：</strong>{{ h.person_name }}（{{ h.honor }}{% if h.awarded_at %}，{{ h.awarded_at }} 年入选{% endif %}；{{ h.role_zh }}，仅记署名参与，不推断为个人背书）{% for b in h.badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
+            <strong>当期学者署名：</strong>{{ h.person_name }}（{{ h.honor }}{% if h.needs_source %}，仅见署名，授予年待核{% elif h.awarded_at %}，{{ h.awarded_at }} 年入选{% endif %}；{{ h.role_zh }}，仅记署名参与，不推断为个人背书）{% for b in h.badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}
           </div>
           {% endfor %}
           {% endif %}
@@ -928,70 +955,27 @@
         <p class="meta-note">在本次实际核查的可读全文样本范围内，未检出单独的配套数据、预训练权重或评测协议复用记录。</p>
       {% endif %}
 
+      {% endif %}
       <!-- 知名学者当期核实精炼总览（避免与条目重复刷屏） -->
       <p class="meta-note">
-        <strong>当期核实知名学者署名总览：</strong>
+        <strong>当期学者署名总览：</strong>
         {% if rep.contemp_attributions %}
-          按实读版本年份核实，本代表作的可读施引文献中有知名学者共同署名 {{ rep.contemp_attributions | length }} 篇次（涉及 {{ rep.contemp_unique_scholars }} 位独立学者）：{{ rep.contemp_digest_text }}。对应署名与官方核源编号已融合标注于各施引文献条目中，均严格遵循“仅记署名参与，不推断为个人显性背书”原则。
+          原快照按实读版本记录知名学者共同署名 {{ rep.contemp_attributions | length }} 篇次（涉及 {{ rep.contemp_unique_scholars }} 位独立学者）：{{ rep.contemp_digest_text }}。署名仅说明参与写作。来源状态见逐篇记录。
         {% else %}
           在已核查的可读全文与核验名录覆盖范围内，未发现符合时间条件的知名学者头衔署名（未命中名录不代表非知名学者）。
         {% endif %}
       </p>
 
-      <!-- 第三档（完整展开紧凑三线表，彻底消除 PDF 折叠死区） -->
-      <h4>（三）第三档 · 按规则过滤文献汇总：实验基线对比、概念启发与背景提及（{{ rep.tier3_claims | length }} 条 / {{ rep.tier3_unique_works }} 篇）</h4>
-      {% if rep.tier3_claims %}
-      <table class="booktabs compact">
-        <colgroup>
-          <col style="width: 26%;" />
-          <col style="width: 13%;" />
-          <col style="width: 50%;" />
-          <col style="width: 11%;" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th>施引文献与关系</th>
-            <th>引用角色</th>
-            <th>核查陈述与限定语境</th>
-            <th>正文锚点</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for cl in rep.tier3_claims %}
-          <tr>
-            <td>
-              <strong>{{ cl.citing_title }}</strong>（{{ cl.citing_year or "—" }}）
-              <div class="cell-subnote">{{ cl.overlap_zh }} · {{ cl.chronology_zh }}</div>
-              {% for h in cl.inline_honors_dedup %}
-              <div class="cell-honor-note">当期知名学者：{{ h.person_name }}（{{ h.honor }}{% if h.awarded_at %}，{{ h.awarded_at }}{% endif %}；仅记署名）{% for b in h.badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</div>
-              {% endfor %}
-              {% for sh in cl.inline_subseq_honors_dedup %}
-              <div class="cell-subnote">事后当选附注：{{ sh.person_name }}（{{ sh.awarded_at or "—" }} 年当选 {{ sh.honor }}，不计当期）</div>
-              {% endfor %}
-            </td>
-            <td>
-              <strong>{{ cl.action_zh }}</strong>
-              <div class="cell-subnote">{{ cl.semantics_zh }}</div>
-            </td>
-            <td>
-              <div>{{ cl.text }}</div>
-              <div class="cell-subnote">语境：{{ cl.scope }}</div>
-            </td>
-            <td>
-              {% for b in cl.primary_badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% if not loop.last %} {% endif %}{% endfor %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      <p class="footnote">注：以上文献经正文核查属于实验基线对比、设计概念启发、局限性讨论或文献背景提及，按调研规则过滤，未计入正向实质影响力主统计。</p>
-      {% else %}
-      <p class="meta-note">无第三档被过滤记录。</p>
-      {% endif %}
+      <h4>后续研究如何引用该工作</h4>
+      {% for cl in rep.highlights %}
+      <p class="path-note"><strong>{{ cl.annotation.label }}</strong>　{{ cl.citing_short_title }}（{{ cl.citing_year or "年份未定" }}）　{{ cl.text | replace("♥，", "") }}
+        {% for b in cl.primary_badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</p>
+      {% endfor %}
+      <p class="footnote">第三档有 {{ rep.tier3_claims | length }} 条主张，涉及 {{ rep.tier3_unique_works }} 篇，其中 {{ rep.multi_role }} 篇也有第一或第二档主张。按最高档归类后，仅第三档有 {{ rep.exclusive_disposition.tier3_only_works }} 篇。<a href="#records-{{ rep.index }}">查阅逐条判断</a></p>
 
       <!-- 事后当选头衔历史披露（完整可见） -->
       {% if rep.subseq_attributions %}
-      <div class="table-caption">附注表：撰文后当选头衔的历史披露记录（共 {{ rep.subseq_attributions | length }} 条，严禁前推计入撰文当期统计）</div>
+      <div class="table-caption">附注表：后续获授或年份未明的头衔记录（共 {{ rep.subseq_attributions | length }} 条，严禁前推计入撰文当期统计）</div>
       <table class="booktabs compact">
         <colgroup>
           <col style="width: 34%;" />
@@ -1002,7 +986,7 @@
         <thead>
           <tr>
             <th>施引文献（发文年份）</th>
-            <th>学者与事后获授头衔</th>
+            <th>署名学者与头衔</th>
             <th>时序隔离说明</th>
             <th>核源锚点</th>
           </tr>
@@ -1022,7 +1006,7 @@
 
       <!-- 第四档（完整展开紧凑三线表） -->
       {% if rep.gaps %}
-      <h4>（四）第四档 · 覆盖缺口与未形成已发布判断文献（共 {{ rep.gaps | length }} 篇，保留于抽样分母）</h4>
+      <h4>第四档 · 尚待核验的施引文献（共 {{ rep.gaps | length }} 篇，保留于抽样分母）</h4>
       <table class="booktabs compact">
         <colgroup>
           <col style="width: 36%;" />
@@ -1065,7 +1049,7 @@
   <section class="report-section">
     <h2>四、开源代码与模型社区生态影响（扩展维度）</h2>
     <p class="indent">
-      系统从代表作及实质性正向施引论文正文中自动提取开源链接共 {{ ecosystem.total_links_extracted }} 项，结合采集时的仓库元数据与语义归属判读，自动剔除通用深度学习框架、分词/音素工具及独立对比基线等上游依赖 {{ ecosystem.excluded_upstream_count }} 项，最终保留官方开源成果 {{ ecosystem.official_artifacts_count }} 项与社区衍生/关联项目 {{ ecosystem.community_derivatives_count }} 项（见表 5）。
+      共提取 {{ ecosystem.total_links_extracted }} 条链接，排除 {{ ecosystem.excluded_upstream_count }} 项。保留记录中有官方成果 {{ impact.direction_counts.get("official",0) }} 项、下游衍生 {{ impact.direction_counts.get("downstream",0) }} 项、上游基准 {{ impact.direction_counts.get("upstream",0) }} 项、方向待核 {{ impact.direction_counts.get("uncertain",0) }} 项。上游基准不计作下游影响。
     </p>
     <div class="table-caption">表 5：代表作相关开源代码与社区生态核验清单</div>
     <table class="booktabs compact">
@@ -1254,6 +1238,19 @@
         面对出版源付费墙、缺少公开授权链接或瞬时限流时，系统自动执行止损弃权而不依据标题/摘要臆测正文用途。本次运行共触发 {{ decision_highlights.unavailable_total }} 次获取止损（{{ decision_highlights.stop_summary_text }}），相关文献均如实披露于各篇第四档缺口清单并完整保留于抽样分母中。
       </p>
     </div>
+    {% if discovery %}
+    <h4>6. 独立探索与跨论文回查</h4>
+    <p>每篇代表作最多额外核查 {{ discovery.cap_per_target }} 篇。只追踪一跳，优先核验引文中指向其他系统的书目线索，再按方法信号、年代覆盖和可得性检查候补。下列记录单独保存，不改变正式样本、分档或覆盖率。</p>
+    <table class="booktabs compact"><thead><tr><th>线索来源</th><th>原始施引论文</th><th>核验结果</th></tr></thead><tbody>
+    {% for item in discovery.results %}<tr>
+      <td>{{ "引文回查" if item.source == "reference" else "候补探索" }}</td>
+      <td>{{ item.work.title if item.work else item.citing_work_id }}</td>
+      <td>{% if item.claims %}{{ overlap_labels.get(item.edge.overlap,"关系待核") }}。{% for c in item.claims %}{{ action_labels.get(c.action,"提及") }}，{{ c.text }}{% endfor %}
+          {% elif item.stop == "budget_exhausted" %}预算已用尽{% else %}未形成可发布判断{% endif %}</td>
+    </tr>{% endfor %}
+    </tbody></table>
+    <p class="footnote">独立探索的主张、证据、版本及决策记录见 exploration.json。未核实的转述仅保留为线索。</p>
+    {% endif %}
   </section>
 
   <!-- ==================== 六、调研口径、方法局限与可复验审计信息 ==================== -->
@@ -1292,7 +1289,7 @@
       <strong>四档分级与反幻觉纪律：</strong>本报告严格区分“引用边”与“去重独立施引论文”，按四档结构区分（一）方法采用/扩展与显式正面评价、（二）配套数据/资源/评测协议复用、（三）按规则过滤的基线对比与背景提及，以及（四）缺可读全文或未绑定的用途未知项。所有已发布正文主张均经原文字符区间坐标回钉（<span class="mono">norm-v2</span> 页哈希与半开字符区间）与 L5 确定性发布裁决；其中实质性采用/扩展/复用与显式评价主张（本次 <strong>{{ l4_coverage.checked }} / {{ l4_coverage.total }}</strong> 条，占 {{ l4_coverage.pct }}%）另经独立上下文 L4 去偏语义复核。
     </p>
     <p>
-      <strong>知名学者核验范围与局限：</strong>{{ identity_policy_note }}受限于部分学会官方名录的访问限制与实时更新延迟，未命中核验名录的作者绝不推断或标注为“不知名学者”；同理，抽样覆盖比例及早期文献付费墙受限属于客观数据边界，未核查文献不作外推。
+      <strong>知名学者核验范围与局限：</strong>{{ identity_policy_note }}受限于部分学会官方名录的访问限制与实时更新延迟，未命中核验名录的作者绝不推断或标注为“不知名学者”；同理，抽样覆盖比例及本轮可获得的全文范围属于客观数据边界，未核查文献不作外推。
     </p>
     {% if checked_catalogs %}
     <table class="booktabs compact">
@@ -1386,11 +1383,71 @@
     {% endif %}
   </section>
 
+  <section class="record-index">
+    <h2>附录甲　引用语境与逐条核查记录</h2>
+    {% for rep in rep_sections %}
+    <h3 id="records-{{ rep.index }}">甲.{{ rep.index }}　{{ rep.short_title }}</h3>
+      <!-- 第三档（完整展开紧凑三线表，彻底消除 PDF 折叠死区） -->
+      <h4>第三档主张与证据（{{ rep.tier3_claims | length }} 条 / {{ rep.tier3_unique_works }} 篇）</h4>
+      {% if rep.tier3_claims %}
+      <table class="booktabs compact">
+        <colgroup>
+          <col style="width: 26%;" />
+          <col style="width: 13%;" />
+          <col style="width: 50%;" />
+          <col style="width: 11%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>施引文献与关系</th>
+            <th>引用角色</th>
+            <th>核查陈述与限定语境</th>
+            <th>正文锚点</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cl in rep.tier3_claims %}
+          <tr>
+            <td>
+              <strong>{{ cl.citing_title }}</strong>（{{ cl.citing_year or "—" }}）
+              <div class="cell-subnote">{{ cl.overlap_zh }} · {{ cl.chronology_zh }}{% if cl.read_version %} · 实读 {{ cl.read_version }}{% endif %}</div>
+              {% for h in cl.inline_honors_dedup %}
+              <div class="cell-honor-note">署名：{{ h.person_name }}（{{ h.honor }}{% if h.needs_source %}，仅见署名，授予年待核{% elif h.awarded_at %}，{{ h.awarded_at }}{% endif %}；仅记署名）{% for b in h.badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</div>
+              {% endfor %}
+              {% for sh in cl.inline_subseq_honors_dedup %}
+              <div class="cell-subnote">历史附注：{{ sh.person_name }}（{{ sh.honor }}，{{ sh.awarded_at or "时间未明" }}，不计当期）</div>
+              {% endfor %}
+            </td>
+            <td>
+              <strong>{{ cl.annotation.label }}</strong>
+              <div class="cell-subnote">{{ cl.semantics_zh }}</div>
+            </td>
+            <td>
+              {% if cl.annotation.attribution_note %}<div><strong>{{ cl.annotation.attribution_note }}</strong></div>{% endif %}
+              <div>{{ cl.text }}</div>
+              {% if cl.limit_badges %}<div>限定证据 {% for b in cl.limit_badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% endfor %}</div>{% endif %}
+              <div class="cell-subnote">语境：{{ cl.scope }}</div>
+            </td>
+            <td>
+              {% for b in cl.primary_badges %}<a class="ev-ref" href="#ev-{{ b.anchor }}">{{ b.display_id }}</a>{% if not loop.last %} {% endif %}{% endfor %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="footnote">注：本表逐条保留原始判断，归因范围见各条说明。第三档主张不贡献第一、二档计数，同篇论文可另有采用主张。</p>
+      {% else %}
+      <p class="meta-note">无第三档被过滤记录。</p>
+      {% endif %}
+
+    {% endfor %}
+  </section>
+
   <!-- ==================== 附录：分组紧凑全量可复验原子证据索引 ==================== -->
   <section class="appendix-section">
-    <h2>附录：全量可复验原子证据索引（共 {{ evidence_total_count }} 条）</h2>
+    <h2>附录乙　全量可复验原子证据索引（共 {{ evidence_total_count }} 条）</h2>
     <p class="meta-note">
-      以下编号与快照目录中的 <span class="mono">evidence.json</span> 及 <span class="mono">evidence_table.csv</span> 一一对应，按所属代表作及证据类型（正文摘录 / 学者署名与头衔核源 / 书目日期与目标元锚点）分组紧凑编排，供逐条回溯原始文献与哈希指纹。
+      以下编号与快照目录中的 <span class="mono">evidence.json</span> 及 <span class="mono">evidence_table.csv</span> 一一对应，按所属代表作及证据类型（正文摘录 / 学者署名与头衔核源 / 书目日期与目标元锚点）分组紧凑编排，供逐条回溯原始文献与哈希指纹。原始切片保留跨栏断词、脚注与截断，精读请按页码回查。
     </p>
 
     {% for grp in evidence_groups %}
@@ -1431,7 +1488,7 @@
       {% endif %}
 
       {% if grp.honor_items %}
-      <div class="appendix-subhead">（2）知名学者首页署名与头衔官方核验（{{ grp.honor_items | length }} 条）</div>
+      <div class="appendix-subhead">（2）学者首页署名与头衔来源（{{ grp.honor_items | length }} 条）</div>
       <table class="ev-table">
         <colgroup>
           <col style="width: 9%;" />
@@ -1442,7 +1499,7 @@
           <tr>
             <th>编号</th>
             <th>核验类型与对象</th>
-            <th>摘录与官方核源链接</th>
+            <th>摘录与来源链接</th>
           </tr>
         </thead>
         <tbody>

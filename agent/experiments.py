@@ -16,6 +16,8 @@ Keeps strictly the two CLI-wired experimental protocols:
 """
 from __future__ import annotations
 
+from .defaults import DEFAULTS
+
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -505,18 +507,7 @@ class _ExternalBaselineClaimItem(BaseModel):
 
 
 _COMMON_ENGLISH_SHORT_WORDS: frozenset[str] = frozenset(
-    {
-        "HIS", "HER", "ITS", "OUR", "ALL", "FOR", "USE", "SET", "THE", "AND", "NOT",
-        "ARE", "WAS", "HAS", "HAD", "CAN", "MAY", "ONE", "TWO", "NEW", "OLD", "OUT",
-        "WHO", "HOW", "WHY", "WAY", "DAY", "MAN", "OWN", "RUN", "TRY", "SEE", "NOW",
-        "TOP", "END", "ART", "ACT", "AGE", "AIM", "AIR", "BIG", "BIT", "BOX", "BUT",
-        "DID", "DUE", "FAR", "FEW", "FIT", "GET", "GOT", "HIM", "KEY", "LAW", "LED",
-        "LET", "LOW", "MAP", "MET", "MIX", "NET", "NOR", "OFF", "OPT", "PAY", "PER",
-        "PUT", "RAN", "RAW", "RED", "ROW", "SAY", "SHE", "SUM", "TEN", "TOO", "VIA",
-        "WAR", "YES", "YET", "YOU", "WITH", "THIS", "THAT", "FROM", "HAVE", "WERE",
-        "BEEN", "THEY", "THEM", "ALSO", "INTO", "MORE", "MOST", "SUCH", "THAN", "THEN",
-        "VERY", "WHEN", "WILL", "EACH", "BOTH", "ONLY", "OVER", "SOME", "USED", "USES",
-    }
+    DEFAULTS["short_words"]
 )
 _GENERIC_TITLE_STOPWORDS: frozenset[str] = frozenset(
     {

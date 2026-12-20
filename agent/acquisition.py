@@ -44,6 +44,7 @@ from .http_clients import (
     download_authorized_open_pdf,
     fetch_openalex_work_locations,
     fetch_s2_open_pdf_by_doi,
+    fetch_bibliographic_open_urls,
     infer_stage_from_url,
     is_offline_enforced,
     map_doi_to_authorized_open_urls,
@@ -696,34 +697,38 @@ def acquire_and_register_work_material(
     # Controlled Stage 4/5 online open-version discovery (OpenAlex + S2) if still unresolved
     if net_allowed and enable_open_version_discovery:
         seen_urls = {c.url for c in candidates if c.url}
-        extra_cands: list[CandidateMaterialSource] = []
-
-        if work.work_id.startswith("W"):
-            if ledger is None or study_id is None or ledger.record_external_usage(study_id, external_queries=1):
-                queries_used += 1
-                oa_urls, code, detail = fetch_openalex_work_locations(work.work_id, allow_network=True, http_get=http_get)
-                attempts.append(AcquisitionAttemptLog(stage="controlled_open_query", url=f"https://api.openalex.org/works/{work.work_id}", outcome="ok" if code == 200 else "query_failed", detail=detail, http_status=code))
-                for u, stg, note in oa_urls:
-                    if u not in seen_urls:
-                        seen_urls.add(u)
-                        extra_cands.append(CandidateMaterialSource(stage="public_preprint_fallback" if stg == "preprint" else "controlled_open_query", url=u, expected_stage=stg, provenance_note=note))
-
+        # Try each provider only after all previous URLs failed identity or
+        # download. A broken metadata URL must not suppress later fallbacks.
         doi = normalize_doi((raw_row or {}).get("doi") or work.source_ids.get("doi"))
-        if not extra_cands and doi:
-            if ledger is None or study_id is None or ledger.record_external_usage(study_id, external_queries=1):
-                queries_used += 1
-                s2_urls, code, detail = fetch_s2_open_pdf_by_doi(doi, allow_network=True, http_get=http_get)
-                attempts.append(AcquisitionAttemptLog(stage="public_preprint_fallback", url=f"s2:DOI:{doi}", outcome="ok" if code == 200 else "query_failed", detail=detail, http_status=code))
-                for u, stg, note in s2_urls:
-                    if u not in seen_urls:
-                        seen_urls.add(u)
-                        extra_cands.append(CandidateMaterialSource(stage="public_preprint_fallback", url=u, expected_stage=stg, provenance_note=note))
-
-        candidates.extend(extra_cands)
-        for cand in extra_cands:
-            res = _try_candidate(cand)
-            if res is not None:
-                return res
+        queries = []
+        if re.fullmatch(r"W\d+", work.work_id):
+            queries.append(("openalex:" + work.work_id, fetch_openalex_work_locations, (work.work_id,)))
+        if doi:
+            queries.append(("s2:DOI:" + doi, fetch_s2_open_pdf_by_doi, (doi,)))
+        if len(work.title.strip()) >= 12:
+            queries.append(("dblp:title", fetch_bibliographic_open_urls, (work.title, work.year)))
+        for provider, lookup, args in queries:
+            if ledger is not None and study_id is not None and not ledger.record_external_usage(
+                    study_id, external_queries=1):
+                attempts.append(AcquisitionAttemptLog(stage="controlled_open_query", url=provider,
+                                                     outcome="outside_budget", detail="external_query_limit"))
+                break
+            queries_used += 1
+            urls, code, detail = lookup(*args, allow_network=True, http_get=http_get)
+            attempts.append(AcquisitionAttemptLog(stage="controlled_open_query", url=provider,
+                outcome="ok" if code == 200 else "query_failed", detail=detail if code == 200 else "provider_failed",
+                http_status=code))
+            for u, stg, note in urls:
+                if u in seen_urls or not resolve_authorized_open_pdf_url(u):
+                    continue
+                seen_urls.add(u)
+                cand = CandidateMaterialSource(
+                    stage="public_preprint_fallback" if stg == "preprint" else "controlled_open_query",
+                    url=u, expected_stage=stg, provenance_note=note)
+                candidates.append(cand)
+                res = _try_candidate(cand)
+                if res is not None:
+                    return res
 
     # Determine truthful terminal access status
     if any(a.outcome == "outside_budget" for a in attempts):
