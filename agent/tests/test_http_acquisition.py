@@ -425,6 +425,102 @@ class TestAcquisitionHardening(unittest.TestCase):
             http_clients._PACER._ready_at.clear()
 
     @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
+    def test_paced_get_waits_for_retry_after_before_retrying(self) -> None:
+        clock = [100.0]
+        sleeps: list[float] = []
+        call_times: list[float] = []
+        responses = [
+            NS(status_code=429, headers={"Retry-After": "8"}, json=lambda: {}),
+            NS(status_code=200, headers={}, json=lambda: {"openAccessPdf": {"url": "https://arxiv.org/pdf/2401.00002"}, "externalIds": {}}),
+        ]
+
+        def fake_monotonic() -> float:
+            return clock[0]
+
+        def fake_sleep(seconds: float) -> None:
+            sleeps.append(seconds)
+            clock[0] += seconds
+
+        def fake_httpx_get(url, **_kw):
+            call_times.append(clock[0])
+            return responses[len(call_times) - 1]
+
+        http_clients._PACER._ready_at.clear()
+        try:
+            with patch.object(http_clients.time, "monotonic", side_effect=fake_monotonic), patch.object(
+                http_clients.time, "sleep", side_effect=fake_sleep
+            ), patch.object(http_clients.httpx, "get", side_effect=fake_httpx_get):
+                urls, code, _detail = fetch_s2_open_pdf_by_doi("10.1/retry8", allow_network=True)
+            self.assertEqual((len(call_times), code, urls[0][0]), (2, 200, "https://arxiv.org/pdf/2401.00002"))
+            self.assertGreaterEqual(call_times[1] - call_times[0], 8.0)
+            self.assertTrue(any(s >= 8.0 for s in sleeps), f"expected sleep >= 8s before retry, got {sleeps}")
+        finally:
+            http_clients._PACER._ready_at.clear()
+
+    @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
+    def test_openalex_citing_cache_backfills_missing_literature_metadata(self) -> None:
+        from agent.http_clients import fetch_openalex_citing_works
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_dir = Path(tmp)
+            cfile = cache_dir / "openalex_scholars" / "citing_W100_10.json"
+            cfile.parent.mkdir(parents=True)
+            legacy_payload = {
+                "status": "ok",
+                "source": "openalex_direct",
+                "index_total": 1,
+                "citing": [{"id": "W200", "title": "User Simulation for Evaluating Information Access Systems", "year": 2024, "authors": ["A. Author"]}],
+            }
+            cfile.write_text(json.dumps(legacy_payload), encoding="utf-8")
+
+            # Offline reads legacy cache cleanly without network.
+            off = fetch_openalex_citing_works("W100", limit=10, allow_network=False, cache_dir=cache_dir)
+            self.assertEqual(off["citing"][0]["id"], "W200")
+            self.assertNotIn("source_name", off["citing"][0])
+
+            # Online failure gracefully falls back to legacy cache.
+            fallback = fetch_openalex_citing_works(
+                "W100",
+                limit=10,
+                allow_network=True,
+                cache_dir=cache_dir,
+                http_get=lambda *_a, **_kw: NS(status_code=500, json=lambda: {}),
+            )
+            self.assertEqual(fallback["citing"][0]["id"], "W200")
+
+            # Online success refreshes legacy cache with `work_type` and `source_name`; subsequent calls reuse cache.
+            calls: list[str] = []
+
+            def fake_get(url, **_kw):
+                calls.append(url)
+                return NS(
+                    status_code=200,
+                    json=lambda: {
+                        "meta": {"count": 1},
+                        "results": [
+                            {
+                                "id": "https://openalex.org/W200",
+                                "type": "article",
+                                "title": "User Simulation for Evaluating Information Access Systems",
+                                "publication_year": 2024,
+                                "primary_location": {"source": {"display_name": "Foundations and Trends in Information Retrieval"}},
+                                "locations": [],
+                                "authorships": [{"author": {"display_name": "A. Author"}}],
+                            }
+                        ],
+                    },
+                )
+
+            refreshed = fetch_openalex_citing_works("W100", limit=10, allow_network=True, cache_dir=cache_dir, http_get=fake_get)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(refreshed["citing"][0]["work_type"], "article")
+            self.assertEqual(refreshed["citing"][0]["source_name"], "Foundations and Trends in Information Retrieval")
+
+            reused = fetch_openalex_citing_works("W100", limit=10, allow_network=True, cache_dir=cache_dir, http_get=fake_get)
+            self.assertEqual(len(calls), 1, "complete cache must be reused without extra network calls")
+            self.assertEqual(reused["citing"][0]["source_name"], "Foundations and Trends in Information Retrieval")
+
+    @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
     def test_dblp_bot_challenge_is_reported_and_never_retried(self) -> None:
         calls: list[str] = []
 

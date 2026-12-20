@@ -602,9 +602,14 @@ def build_exploration_view(
     evidence_rows: list[dict[str, Any]] = []
     key_findings: list[dict[str, Any]] = []
     numbered: dict[str, str] = {}
-    readable = tier12 = claims_total = 0
+    works_ids: set[str] = set()
+    readable_ids: set[str] = set()
+    bound_ids: set[str] = set()
+    with_claims_ids: set[str] = set()
+    tier12 = claims_total = 0
     for item in discovery.get("results") or []:
         title = display_title((item.get("work") or {}).get("title") or item.get("citing_work_id"))
+        cid = str(item.get("citing_work_id") or title)
         parent = parent_anchors.get(item.get("parent_evidence_id") or "")
         claims = [c for c in (item.get("claims") or []) if c.get("status") == "published"]
         # Only evidence a published finding stands on or is qualified by is numbered and listed.
@@ -636,11 +641,17 @@ def build_exploration_view(
             findings.append(finding)
             if tier(claim) <= 2:
                 key_findings.append({**finding, "title": title, "parent_anchor": parent})
+        edge = item.get("edge") or {}
+        if edge:
+            works_ids.add(cid)
+            if edge.get("access") == "ok":
+                readable_ids.add(cid)
+            if edge.get("binding") == "bound":
+                bound_ids.add(cid)
         if claims:
-            readable += 1
+            with_claims_ids.add(cid)
             tier12 += any(tier(Claim.model_validate(c)) <= 2 for c in claims)
             claims_total += len(claims)
-        edge = item.get("edge") or {}
         results.append(
             {
                 "source": item.get("source"),
@@ -656,7 +667,15 @@ def build_exploration_view(
         "cap_per_target": discovery.get("cap_per_target"),
         "results": results,
         "evidence": evidence_rows,
-        "summary": {"works": readable, "readable": readable, "tier12": tier12, "claims": claims_total, "key_findings": key_findings},
+        "summary": {
+            "works": len(works_ids),
+            "readable": len(readable_ids),
+            "bound": len(bound_ids),
+            "with_claims": len(with_claims_ids),
+            "tier12": tier12,
+            "claims": claims_total,
+            "key_findings": key_findings,
+        },
     }
 
 

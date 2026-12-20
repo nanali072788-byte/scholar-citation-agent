@@ -154,24 +154,62 @@ def _first_author_surname(name) -> str:
     return fold_ascii(re.sub(r"[^A-Za-zÀ-ÖØ-öø-ÿ'’\-]", "", parts[-1])).casefold()
 
 
-def _title_segments(title) -> set[str]:
-    """Normalized `: `-delimited segments long enough to identify a work."""
-    return {key for key in (title_key(part) for part in str(title or "").split(": ")) if len(key) >= 12}
+def _quote_contains_marker(quote: str | None, marker) -> bool:
+    """True when `quote` contains the literal citation marker recorded for a traced lead."""
+    text = str(quote or "")
+    if not text or not marker:
+        return False
+    if len(marker) == 1:
+        token = str(marker[0]).strip()
+        return bool(token and re.search(rf"\[\s*{re.escape(token)}\s*\]", text))
+    surname, year = str(marker[0]).strip(), str(marker[1]).strip()
+    if not surname or not year:
+        return False
+    return bool(re.search(rf"\b{re.escape(surname)}\s+et\s+al\.?\s*\(\s*{re.escape(year)}\s*\)", text, re.I))
+
+
+def _title_segments(title) -> list[str]:
+    """Normalized `: `-delimited segments with consecutive duplicate or truncated-prefix copies collapsed."""
+    kept: list[str] = []
+    for part in str(title or "").split(": "):
+        key = title_key(part)
+        if not key:
+            continue
+        if kept and (
+            key == kept[-1]
+            or (len(kept[-1]) >= 12 and key.startswith(kept[-1]))
+            or (len(key) >= 12 and kept[-1].startswith(key))
+        ):
+            if len(key) > len(kept[-1]):
+                kept[-1] = key
+        else:
+            kept.append(key)
+    return kept
 
 
 def _titles_match_segments(lead_title, row_title) -> bool:
-    """True when a `: `-delimited segment of one title equals a segment of the other after normalization.
+    """True when deduplicated titles agree as a whole (main title through full final segment).
 
-    Upstream titles sometimes repeat a colon-delimited subtitle, so segments are compared, not whole
-    strings. There is no token-overlap fallback.
+    Upstream titles sometimes repeat a colon-delimited subtitle (with the earlier copy truncated);
+    collapsing consecutive duplicate/prefix segments absorbs that without letting distinct works
+    that merely share a main title (e.g. `Part I` vs `Part II`) match on one segment.
     """
-    return bool(_title_segments(lead_title) & _title_segments(row_title))
+    lead_segs = _title_segments(lead_title)
+    row_segs = _title_segments(row_title)
+    if not lead_segs or not row_segs:
+        return False
+    lead_full, row_full = "".join(lead_segs), "".join(row_segs)
+    if len(lead_full) < 12 or len(row_full) < 12 or lead_full != row_full:
+        return False
+    if len(lead_segs) > 1 and len(row_segs) > 1:
+        return lead_segs[0] == row_segs[0] and lead_segs[-1] == row_segs[-1]
+    return True
 
 
 def reference_match(lead, row) -> tuple[bool, dict]:
     """Three-field validation of a candidate against a traced reference entry. All three must hold:
 
-    first-author surnames are equal, the years differ by at most one, and a title segment is equal.
+    first-author surnames are equal, the years differ by at most one, and the canonical title matches.
     """
     lead_author = str(lead.get("first_author") or "").strip().casefold()
     row_author = _first_author_surname((row.get("authors") or [""])[0])
@@ -179,9 +217,10 @@ def reference_match(lead, row) -> tuple[bool, dict]:
         year_ok = lead.get("year") is not None and row.get("year") is not None and abs(int(lead["year"]) - int(row["year"])) <= 1
     except (TypeError, ValueError):
         year_ok = False
-    shared = sorted(_title_segments(lead.get("title")) & _title_segments(row.get("title")))
+    title_ok = _titles_match_segments(lead.get("title"), row.get("title"))
+    shared = _title_segments(lead.get("title")) if title_ok else []
     author_ok = bool(lead_author) and lead_author == row_author
-    return author_ok and year_ok and bool(shared), dict(
+    return author_ok and year_ok and title_ok, dict(
         first_author=row_author, author_ok=author_ok, year=row.get("year"), year_ok=year_ok, shared_title_segments=shared
     )
 
@@ -385,6 +424,7 @@ def validate_exploration(data, bundle, *, paths_by_sha=None):
             or ev.work_id != edge.citing_work_id
             or lead["target_id"] != edge.target_work_id
             or ev.content_sha256 != lead["source_sha256"]
+            or not _quote_contains_marker(ev.quote, lead.get("marker"))
         ):
             raise ValueError("Invalid parent for cross-paper trace")
         sources.add((edge.target_work_id, ev.evidence_id))
@@ -449,6 +489,12 @@ def verify_reference_links(data, parents, paths_by_sha) -> dict[str, dict]:
             if not tied:
                 raise ValueError(f"Exploration result {cid} cites parent marker {item['parent_marker']} that no lead holds")
             candidates = tied
+        marker_held = [lead for lead in candidates if _quote_contains_marker(parent.quote, lead.get("marker"))]
+        if not marker_held:
+            raise ValueError(
+                f"Exploration parent evidence {item['parent_evidence_id']} does not contain marker for {cid}"
+            )
+        candidates = marker_held
         record = links[cid] = dict(status="verified", error_kind=None, detail="")
         if paths_by_sha is None:
             record.update(status="not_reverified", error_kind="cache_missing", detail="no PDF cache index; link not re-verified")

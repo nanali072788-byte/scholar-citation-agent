@@ -973,6 +973,10 @@ def enrich_citing_candidates_abstracts(
                 r["alternate_pdf_urls"] = alt_list
             if not r.get("authorships_detail") and payload.get("authorships"):
                 r["authorships_detail"] = payload["authorships"]
+            if "work_type" in payload and not r.get("work_type") and payload.get("work_type"):
+                r["work_type"] = payload["work_type"]
+            if "source_name" in payload and not r.get("source_name") and payload.get("source_name"):
+                r["source_name"] = payload["source_name"]
 
     for row in raw_citing_rows:
         cid = str(row.get("id") or "").strip()
@@ -993,14 +997,20 @@ def enrich_citing_candidates_abstracts(
                     _apply_row_enrichment(cid, cached)
             except Exception:
                 cached = None
+        has_lit_fields = ("work_type" in row and "source_name" in row) or (
+            cached is not None and "work_type" in cached and "source_name" in cached
+        )
         if up_abs:
             abstracts[cid] = up_abs
             upstream_cnt += 1
-            if not allow_network or (cached is not None and "authorships" in cached) or row.get("authorships_detail"):
+            if not allow_network or (
+                ((cached is not None and "authorships" in cached) or row.get("authorships_detail"))
+                and has_lit_fields
+            ):
                 continue
         elif cached is not None:
             c_abs = str(cached.get("abstract") or "").strip()
-            has_enrichment_fields = "authorships" in cached and "alternate_pdf_urls" in cached
+            has_enrichment_fields = "authorships" in cached and "alternate_pdf_urls" in cached and has_lit_fields
             if not allow_network or has_enrichment_fields:
                 if c_abs:
                     abstracts[cid] = c_abs
@@ -1061,6 +1071,8 @@ def enrich_citing_candidates_abstracts(
                 "arxiv_id": enr.get("arxiv_id"),
                 "alternate_pdf_urls": enr.get("alternate_pdf_urls") or [],
                 "authorships": enr.get("authorships") or [],
+                "work_type": enr.get("work_type"),
+                "source_name": enr.get("source_name"),
                 "checked_empty": not bool(abs_txt),
                 "source": "openalex_batch",
                 "retrieved_at": now_iso,

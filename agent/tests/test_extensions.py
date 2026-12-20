@@ -281,6 +281,29 @@ class TestDiscovery(TestCase):
         self.assertEqual(lead["lookup"]["candidates"][0]["id"], "W6")
         self.assertFalse(lead["lookup"]["candidates"][0]["three_fields_ok"])
 
+        # Same author, same year, same main title, different subtitle (`Part I` vs `Part II` / distinct subtitles) MUST be rejected.
+        part1 = dict(
+            id="W7",
+            publication_year=2022,
+            title="Neural Dialog State Tracking: Part I - Representation Learning",
+            authorships=[{"author": {"display_name": "A Baevski"}}],
+        )
+        part2 = {**part1, "id": "W8", "title": "Neural Dialog State Tracking: Part II - Policy Optimization"}
+        alt_sub = {**part1, "id": "W9", "title": "Neural Dialog State Tracking: A Large-Scale Benchmark"}
+        lead_p1 = dict(title="Neural Dialog State Tracking: Part I - Representation Learning", year=2022, first_author="baevski")
+        self.assertEqual(
+            lookup_reference(lead_p1, allow_network=True, http_get=lambda *a, **kw: NS(status_code=200, json=lambda: {"results": [part2]})),
+            (None, "ambiguous_or_missing_metadata"),
+        )
+        self.assertEqual(
+            lookup_reference(lead_p1, allow_network=True, http_get=lambda *a, **kw: NS(status_code=200, json=lambda: {"results": [alt_sub]})),
+            (None, "ambiguous_or_missing_metadata"),
+        )
+        self.assertEqual(
+            lookup_reference(lead_p1, allow_network=True, http_get=lambda *a, **kw: NS(status_code=200, json=lambda: {"results": [part1, part2]}))[0]["id"],
+            "W7",
+        )
+
     def test_reference_link_is_re_resolved_in_the_parent_pdf(self):
         entry = NS(
             raw_text="[73] Y. Xiang, Q.-W. Zhang, X. Zhang, and et al., “G3r: A graph-guided generate-and-rerank "
@@ -351,6 +374,38 @@ class TestDiscovery(TestCase):
             # A result naming a parent marker that no lead holds is unlinked.
             with self.assertRaises(ValueError):
                 check({**data, "results": [{**record, "parent_marker": ["42"]}]}, {digest: f})
+
+            # Swapping parent evidence from E047 (contains `[73]`) to another body quote E048 in the same PDF
+            # that lacks `[73]` MUST be rejected even though work_id, edge_id, and content_sha256 match.
+            unrelated_parent = Evidence(
+                evidence_id="ev:body:e048",
+                kind="body",
+                work_id="W9",
+                version_id="v9",
+                verified=True,
+                quote="This unrelated sentence from the same PDF mentions only [12] and never cites the traced work.",
+                content_sha256=digest,
+                locator=EvidenceLocator(kind="pdf_char_range", page=4),
+            )
+            bundle_two = NS(edges=[edge], evidence=[parent, unrelated_parent], works=[NS(work_id="W1", role="target")])
+            swapped_data = dict(
+                data,
+                leads=[{**lead, "evidence_id": "ev:body:e048"}],
+                results=[{**record, "parent_evidence_id": "ev:body:e048", "parent_marker": ["73"]}],
+            )
+            with patch("agent.discovery.parse_pdf_document"), patch("agent.discovery.parse_references", return_value=[entry]):
+                with self.assertRaises(ValueError):
+                    validate_exploration(swapped_data, bundle_two, paths_by_sha={digest: f})
+                with self.assertRaises(ValueError):
+                    validate_exploration(swapped_data, bundle_two, paths_by_sha=None)
+                from agent.discovery import verify_reference_links
+
+                with self.assertRaises(ValueError):
+                    verify_reference_links(
+                        swapped_data,
+                        {"ev:body:p": parent, "ev:body:e048": unrelated_parent},
+                        {digest: f},
+                    )
 
     @patch.dict(os.environ, {"AGENT_OFFLINE_ONLY": "0"})
     def test_isolation_time_budget_and_order(self):

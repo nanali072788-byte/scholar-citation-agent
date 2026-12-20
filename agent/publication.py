@@ -133,12 +133,78 @@ def _shares_phrase(first: str, second: str) -> bool:
     return first == second or (min(len(first), len(second)) >= 12 and (first in second or second in first))
 
 
-def gate_joint_attribution(claims: Sequence[Claim]) -> dict[str, tuple[Claim, VerificationRecord]]:
-    """Same edge, same evaluation wording: one evaluation target for the group.
+_EVALUATION_BODY_KINDS: frozenset[str] = frozenset({"body", "caption", "table", "footnote", "visual_region"})
 
-    Two claims on one edge that rest on the same evaluation wording cannot disagree about whether
-    it evaluates the target alone or several cited works jointly. Only a `target_work` claim is
-    rewritten; it takes the target its sibling already has.
+
+def _evidence_overlaps(first: Evidence, second: Evidence) -> bool:
+    """True when two citing-paper body/text evidences are identical or overlap in page/span location."""
+    if first.evidence_id == second.evidence_id:
+        return True
+    if first.work_id and second.work_id and first.work_id != second.work_id:
+        return False
+    if first.version_id and second.version_id and first.version_id != second.version_id:
+        return False
+    loc_a, loc_b = first.locator, second.locator
+    if loc_a.page is None or loc_b.page is None or loc_a.page != loc_b.page:
+        return False
+    if (
+        loc_a.char_start is not None
+        and loc_a.char_end is not None
+        and loc_b.char_start is not None
+        and loc_b.char_end is not None
+    ):
+        return loc_a.char_start < loc_b.char_end and loc_b.char_start < loc_a.char_end
+    return True
+
+
+def _evaluation_body_evidences(
+    claim: Claim,
+    shared_key: str,
+    active_evidence: Mapping[str, Evidence],
+) -> list[Evidence]:
+    """Citing-paper body evidences supporting a claim's evaluation (never date/reference/contribution)."""
+    seen: set[str] = set()
+    body_evs: list[Evidence] = []
+    for group in claim.support_sets:
+        for eid in group:
+            if eid in seen:
+                continue
+            seen.add(eid)
+            ev = active_evidence.get(eid)
+            if ev is not None and ev.kind in _EVALUATION_BODY_KINDS:
+                body_evs.append(ev)
+    if shared_key:
+        matched = [ev for ev in body_evs if shared_key in _norm(ev.quote)]
+        if matched:
+            return matched
+    return body_evs
+
+
+def _shares_evaluation_evidence(
+    first: Claim,
+    second: Claim,
+    first_phrase: str,
+    second_phrase: str,
+    active_evidence: Mapping[str, Evidence] | None,
+) -> bool:
+    if active_evidence is None:
+        return True
+    shared_key = first_phrase if len(first_phrase) <= len(second_phrase) else second_phrase
+    evs_a = _evaluation_body_evidences(first, shared_key, active_evidence)
+    evs_b = _evaluation_body_evidences(second, shared_key, active_evidence)
+    return any(_evidence_overlaps(a, b) for a in evs_a for b in evs_b)
+
+
+def gate_joint_attribution(
+    claims: Sequence[Claim],
+    active_evidence: Mapping[str, Evidence] | None = None,
+) -> dict[str, tuple[Claim, VerificationRecord]]:
+    """Same edge, same evaluation wording, overlapping evaluation body evidence: one target for the group.
+
+    Two claims on one edge that rest on the same evaluation wording and overlapping body evidence
+    cannot disagree about whether it evaluates the target alone or several cited works jointly.
+    Independent evaluations on different pages or disjoint spans do not interfere. Only a
+    `target_work` claim is rewritten; it takes the target its sibling already has.
     """
     evaluated = [c for c in claims if c.semantics is not None and c.semantics.evaluation is not None]
     phrases = {c.claim_id: _norm(_evaluation_phrase(c) or c.semantics.evaluation.basis) for c in evaluated}
@@ -151,6 +217,7 @@ def gate_joint_attribution(claims: Sequence[Claim]) -> dict[str, tuple[Claim, Ve
             if s.claim_id != claim.claim_id
             and s.semantics.evaluation.target != evaluation.target
             and _shares_phrase(phrases[claim.claim_id], phrases[s.claim_id])
+            and _shares_evaluation_evidence(claim, s, phrases[claim.claim_id], phrases[s.claim_id], active_evidence)
         ]
         if evaluation.target != "target_work" or not siblings:
             continue
@@ -185,6 +252,7 @@ def gate_joint_attribution(claims: Sequence[Claim]) -> dict[str, tuple[Claim, Ve
 def _apply_semantic_gate(
     claims: Sequence[Claim],
     edges_map: Mapping[str, CitationEdge],
+    active_evidence: Mapping[str, Evidence],
     policy: PublicationPolicy,
 ) -> tuple[dict[str, Claim], dict[str, list[VerificationRecord]]]:
     """Run the enabled gate per edge. Returns gated copies and the records earned in this pass.
@@ -200,7 +268,7 @@ def _apply_semantic_gate(
     gated: dict[str, Claim] = {}
     records: dict[str, list[VerificationRecord]] = {}
     for group in by_edge.values():
-        for claim_id, (restricted, record) in gate_joint_attribution(group).items():
+        for claim_id, (restricted, record) in gate_joint_attribution(group, active_evidence).items():
             gated[claim_id] = restricted
             records[claim_id] = [record]
     return gated, records
@@ -1006,7 +1074,7 @@ def evaluate(
     }
     edges_map: dict[str, CitationEdge] = {e.edge_id: e for e in edges}
     versions_map: dict[str, WorkVersion] = {v.version_id: v for v in versions}
-    gated_claims, gate_records = _apply_semantic_gate(claims, edges_map, active_policy)
+    gated_claims, gate_records = _apply_semantic_gate(claims, edges_map, active_evidence, active_policy)
 
     evaluated_claims: list[Claim] = []
     claim_winning_versions: dict[str, str | None] = {}

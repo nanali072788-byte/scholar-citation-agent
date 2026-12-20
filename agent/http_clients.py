@@ -144,7 +144,8 @@ def _paced_get(
     max_wait = float(config.get("retry_after_max_wait_seconds") or 0.0)
     if wait is not None and wait <= max_wait:
         if http_get is None:
-            _PACER.claim(host, max(wait, interval))
+            _PACER.defer(host, wait)
+            _PACER.claim(host, interval)
         return get(url, params=params, headers=headers, timeout=timeout)
     _PACER.defer(host, max(wait or 0.0, interval))
     return resp
@@ -542,11 +543,17 @@ def _extract_openalex_work_enrichment(item: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
+    primary = item.get("primary_location") if isinstance(item.get("primary_location"), dict) else {}
+    oa = item.get("best_oa_location") if isinstance(item.get("best_oa_location"), dict) else {}
+    venue = primary.get("source") or oa.get("source") or {}
+
     return {
         "abstract": abs_txt,
         "arxiv_id": arxiv_val,
         "alternate_pdf_urls": alt_urls,
         "authorships": authorships_out,
+        "work_type": item.get("type"),
+        "source_name": venue.get("display_name") if isinstance(venue, dict) else None,
     }
 
 
@@ -565,7 +572,7 @@ def fetch_openalex_works_enrichment_batch(
     params: dict[str, Any] = {
         "filter": "openalex:" + "|".join(work_ids),
         "per-page": len(work_ids),
-        "select": "id,title,abstract_inverted_index,authorships,locations,ids,best_oa_location,primary_location,doi",
+        "select": "id,title,type,abstract_inverted_index,authorships,locations,ids,best_oa_location,primary_location,doi",
     }
     oa_key = os.environ.get("OPENALEX_API_KEY", "").strip()
     if oa_key:
@@ -1302,11 +1309,18 @@ def fetch_openalex_citing_works(
     """Fetch OpenAlex citing works (+ optional Semantic Scholar contexts/intents) for any `W...` work."""
     cdir = cache_dir / "openalex_scholars"
     cfile = cdir / f"citing_{target_work_id}_{limit}.json"
+    legacy_cached: dict[str, Any] | None = None
     if cfile.is_file():
         try:
             cached = json.loads(cfile.read_text(encoding="utf-8"))
             if isinstance(cached, dict) and isinstance(cached.get("citing"), list):
-                return cached
+                rows = cached["citing"]
+                has_lit_meta = not rows or all(
+                    isinstance(r, dict) and "work_type" in r and "source_name" in r for r in rows
+                )
+                if has_lit_meta or not allow_network or is_offline_enforced():
+                    return cached
+                legacy_cached = cached
         except Exception:
             pass
 
@@ -1331,9 +1345,13 @@ def fetch_openalex_citing_works(
     try:
         resp = _get("https://api.openalex.org/works", params=params)
         if getattr(resp, "status_code", 0) != 200:
+            if legacy_cached is not None:
+                return legacy_cached
             return {"status": "unavailable", "error": f"HTTP {getattr(resp, 'status_code', 'err')}", "citing": [], "index_total": 0}
         data = resp.json()
     except Exception as exc:
+        if legacy_cached is not None:
+            return legacy_cached
         return {"status": "unavailable", "error": f"{type(exc).__name__}: {exc}", "citing": [], "index_total": 0}
 
     total = int((data.get("meta") or {}).get("count") or 0)

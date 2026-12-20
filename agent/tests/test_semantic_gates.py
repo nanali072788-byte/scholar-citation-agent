@@ -299,6 +299,120 @@ class TestJointAttribution(unittest.TestCase):
         self.assertEqual(extension.semantics.evaluation.target, "target_work")
         self.assertEqual(decisions[extension.claim_id][0].semantics.evaluation.target, "joint_cited_works")
 
+    def test_cross_page_or_disjoint_span_evaluations_do_not_interfere(self):
+        # Same edge, same evaluative phrase ("state-of-the-art baseline models"), sharing date/ref/contrib
+        # and even a non-evaluative body slice, but the two evaluations live on different pages or disjoint spans.
+        case = _ar_spider()
+        stem = case.edge.edge_id
+        ver = case.versions[0].version_id
+        ev_joint_p1 = Evidence(
+            evidence_id=f"ev:body:{stem}:p1_joint",
+            kind="body",
+            work_id=case.citing,
+            version_id=ver,
+            locator=EvidenceLocator(kind="pdf_char_range", page=1, char_start=100, char_end=210),
+            quote="We compare two state-of-the-art baseline models, LGESQL [4] and S2SQL [12].",
+        )
+        ev_target_p6 = Evidence(
+            evidence_id=f"ev:body:{stem}:p6_target",
+            kind="body",
+            work_id=case.citing,
+            version_id=ver,
+            locator=EvidenceLocator(kind="pdf_char_range", page=6, char_start=300, char_end=390),
+            quote="Alone among prior architectures, LGESQL remains one of the state-of-the-art baseline models.",
+        )
+        ev_target_p1_far = Evidence(
+            evidence_id=f"ev:body:{stem}:p1_far",
+            kind="body",
+            work_id=case.citing,
+            version_id=ver,
+            locator=EvidenceLocator(kind="pdf_char_range", page=1, char_start=2500, char_end=2590),
+            quote="In our ablation, LGESQL is clearly one of the state-of-the-art baseline models.",
+        )
+        ev_target_p1_overlap = Evidence(
+            evidence_id=f"ev:body:{stem}:p1_overlap",
+            kind="body",
+            work_id=case.citing,
+            version_id=ver,
+            locator=EvidenceLocator(kind="pdf_char_range", page=1, char_start=115, char_end=147),
+            quote=ARSPIDER_PHRASE,
+        )
+        ev_shared_non_eval = Evidence(
+            evidence_id=f"ev:body:{stem}:shared_neutral",
+            kind="body",
+            work_id=case.citing,
+            version_id=ver,
+            locator=EvidenceLocator(kind="pdf_char_range", page=4, char_start=50, char_end=120),
+            quote="We run LGESQL on the Arabic benchmark split.",
+        )
+        case.evidence.extend([ev_joint_p1, ev_target_p6, ev_target_p1_far, ev_target_p1_overlap, ev_shared_non_eval])
+
+        joint_claim = case.claim(
+            10,
+            CitationSemantics(
+                object="LGESQL baseline",
+                operation="compare",
+                purpose="experimental_baseline",
+                modification="none",
+                evaluation=CitationEvaluation(polarity="positive", target="joint_cited_works", basis=JOINT_BASIS),
+            ),
+            case.support("p1_joint", "shared_neutral"),
+        )
+        # 1. Cross-page independent praise (page 6 vs page 1) -> MUST NOT be downgraded even with shared neutral body slice.
+        cross_page_claim = case.claim(
+            11,
+            CitationSemantics(
+                object="LGESQL extended backbone",
+                operation="adapt",
+                purpose="module_or_inference",
+                modification="partial_component",
+                evaluation=CitationEvaluation(polarity="positive", target="target_work", basis=ARSPIDER_PHRASE),
+            ),
+            case.support("p6_target", "shared_neutral"),
+            l4=dict(evaluation_phrase_verbatim=ARSPIDER_PHRASE, evaluation_subject_alignment="target_only"),
+        )
+        out_cross = _evaluate((case, joint_claim), (case, cross_page_claim))
+        got_cross = _published(out_cross, cross_page_claim)
+        self.assertEqual(got_cross.semantics.evaluation.target, "target_work")
+        self.assertEqual(got_cross.sentiment, "positive")
+        self.assertEqual(_gate_events(got_cross), [])
+
+        # 2. Same page but disjoint span (char [2500, 2590) vs [100, 210)) -> MUST NOT be downgraded.
+        disjoint_span_claim = case.claim(
+            12,
+            CitationSemantics(
+                object="LGESQL extended backbone",
+                operation="adapt",
+                purpose="module_or_inference",
+                modification="partial_component",
+                evaluation=CitationEvaluation(polarity="positive", target="target_work", basis=ARSPIDER_PHRASE),
+            ),
+            case.support("p1_far"),
+            l4=dict(evaluation_phrase_verbatim=ARSPIDER_PHRASE, evaluation_subject_alignment="target_only"),
+        )
+        out_disjoint = _evaluate((case, joint_claim), (case, disjoint_span_claim))
+        got_disjoint = _published(out_disjoint, disjoint_span_claim)
+        self.assertEqual(got_disjoint.semantics.evaluation.target, "target_work")
+        self.assertEqual(_gate_events(got_disjoint), [])
+
+        # 3. Same page AND overlapping evaluation span ([115, 147) inside [100, 210)) -> MUST unify to joint_cited_works.
+        overlap_claim = case.claim(
+            13,
+            CitationSemantics(
+                object="LGESQL extended backbone",
+                operation="adapt",
+                purpose="module_or_inference",
+                modification="partial_component",
+                evaluation=CitationEvaluation(polarity="positive", target="target_work", basis=ARSPIDER_PHRASE),
+            ),
+            case.support("p1_overlap", "shared_neutral"),
+            l4=dict(evaluation_phrase_verbatim=ARSPIDER_PHRASE, evaluation_subject_alignment="target_only"),
+        )
+        out_overlap = _evaluate((case, joint_claim), (case, overlap_claim))
+        got_overlap = _published(out_overlap, overlap_claim)
+        self.assertEqual(got_overlap.semantics.evaluation.target, "joint_cited_works")
+        self.assertEqual(len(_gate_events(got_overlap)), 1)
+
 
 class TestGateSwitch(unittest.TestCase):
     def test_the_switch_defaults_on_and_the_archival_policy_turns_it_off(self):

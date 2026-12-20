@@ -589,7 +589,8 @@ class TestReportAndAudit(unittest.TestCase):
         exploration = dict(
             cap_per_target=3,
             results=[
-                dict(citing_work_id="W5", source="reference", parent_evidence_id="ev:body:p", stop="submitted_grounded_findings", edge={"overlap": "no_overlap_found"},
+                dict(citing_work_id="W5", source="reference", parent_evidence_id="ev:body:p", stop="submitted_grounded_findings",
+                     edge={"access": "ok", "binding": "bound", "overlap": "no_overlap_found"},
                      work={"title": "G3R: A Graph-Guided Generate-and-Rerank Framework: A Graph-Guided Generate-and-Rerank Framework for Complex Text-to-SQL"},
                      claims=[claim(1, "use"), claim(2, "discuss")],
                      evidence=[e.model_dump(mode="json") for e in (
@@ -597,6 +598,10 @@ class TestReportAndAudit(unittest.TestCase):
                          ev("ev:body:1", "body", 3, "We build on the target method."), ev("ev:body:2", "body", 5, "The target method is related work."),
                          ev("ev:body:3", "body", 6, "However, this holds only for English."), ev("ev:byline:1", "byline", 1, "A. Author, B. Author"),
                      )]),
+                dict(citing_work_id="W6", source="reserve", parent_evidence_id=None, stop="no_grounded_claims",
+                     edge={"access": "ok", "binding": "unverified", "overlap": "no_overlap_found"},
+                     work={"title": "Readable Paper Without Published Claims"},
+                     claims=[], attributions=[], evidence=[]),
                 dict(citing_work_id="W7", source="reserve", parent_evidence_id=None, stop="budget_exhausted", claims=[], attributions=[], evidence=[]),
             ],
         )
@@ -605,13 +610,18 @@ class TestReportAndAudit(unittest.TestCase):
         self.assertEqual([r["anchor"] for r in view["evidence"]], ["X001", "X002", "X003", "X004"])
         self.assertEqual((view["evidence"][1]["page"], view["evidence"][1]["parent_anchor"]), (3, "E012"))
         self.assertEqual((view["evidence"][3]["quote"], view["evidence"][3]["kind_zh"]), ("However, this holds only for English.", "正文摘录"))
-        first, stopped = view["results"]
+        first, readable_zero, stopped = view["results"]
         self.assertEqual((first["title"], first["parent_anchor"], first["source_label"], first["overlap_label"]),
                          ("G3R: A Graph-Guided Generate-and-Rerank Framework for Complex Text-to-SQL", "E012", "引文回查", "未见作者重合"))
         self.assertEqual([f["anchors"] for f in first["findings"]], [["X001", "X002"], ["X001", "X003"]], "each finding cites its reference entry and body slice")
         self.assertEqual([f["limiting_anchors"] for f in first["findings"]], [["X004"], []])
+        self.assertEqual((readable_zero["findings"], readable_zero["stop"]), ([], "no_grounded_claims"))
         self.assertEqual((stopped["findings"], stopped["stop"]), ([], "budget_exhausted"))
-        self.assertEqual(view["summary"]["works"], 1)
+        # Readable fulltext counts `edge.access == "ok"` (W5 + W6 = 2), distinct from bound (W5 = 1) and with_claims (W5 = 1).
+        self.assertEqual(view["summary"]["works"], 2)
+        self.assertEqual(view["summary"]["readable"], 2)
+        self.assertEqual(view["summary"]["bound"], 1)
+        self.assertEqual(view["summary"]["with_claims"], 1)
         self.assertEqual([f["anchors"] for f in view["summary"]["key_findings"]], [["X001", "X002"]], "only the adoption is a tier-1/2 finding")
         self.assertEqual(exploration_anchors(exploration), {"X001", "X002", "X003", "X004"})
         self.assertIsNone(build_exploration_view(None, [], action_labels=_ACTION_ZH, overlap_labels=_OVERLAP_ZH))
