@@ -1,42 +1,37 @@
 <div align="center">
   <h1>CiteAtlas · 学者引用调研与证据审计智能体</h1>
-  <p>从目标学者出发，精读后续施引论文全文，将每条学术影响结论回钉至原文页码与字符区间，输出可逐条撤证复验的调研报告与离线交互看板。</p>
+  <p>从目标学者出发，精读后续施引论文全文，将每条学术影响结论回钉至锁定 PDF 的页码与字符区间，输出可逐条撤证复验的学术调研报告与离线交互看板。</p>
   <p>
     <img src="https://img.shields.io/badge/Python-3.9%2B%20%2F%203.12-3776AB?logo=python&logoColor=white" alt="Python">
+    <img src="https://img.shields.io/badge/License-MIT-2ea44f" alt="License: MIT">
+    <img src="https://img.shields.io/badge/Offline%20Replay-SHA--256%20Verified-1b365d" alt="Offline Replay Verified">
   </p>
   <p>
-    <a href="#一篇论文被引用之后发生了什么">核心案例</a> ·
-    <a href="#核心特性">核心特性</a> ·
+    <a href="#项目概览">项目概览</a> ·
     <a href="#系统架构">系统架构</a> ·
-    <a href="#实测结果与盲测对照">实测与评测</a> ·
+    <a href="#实验结果与可靠性验证">实验与验证</a> ·
     <a href="#快速开始">快速开始</a> ·
-    <a href="#交付物与文档导航">交付物与文档</a> ·
-    <a href="#团队成员">团队与致谢</a>
+    <a href="#交付物与目录结构">交付物</a> ·
+    <a href="#团队成员与致谢">团队与致谢</a>
   </p>
 </div>
 
 ---
 
-## 一篇论文被引用之后，发生了什么？
+## 项目概览
 
-高被引数字本身无法说明后续研究究竟如何使用了一项工作。某篇论文引用了 `F5-TTS` 或 `LGESQL`，它可能是直接采用了核心架构，可能只是复用了评测脚本，也可能只是在相关工作或对比表格里顺带提及。
+单纯的被引次数难以区分泛泛的背景提及、实验基线对比与实质性的方法采用或架构扩展。CiteAtlas 面向学者学术影响力调研任务，将**大模型多轮精读推理**与**确定性程序核验外壳**结合：先通过多源学术数据完成作者消歧与跨方向代表作遴选，再通过分层线索抽样与动态补查定位高价值施引论文，进入全文逐句核查引用语境，经隐藏初判的异构盲审与无模型逻辑规则裁决后，输出结构化证据表、学术调研报告与离线交互看板。
 
-CiteAtlas 沿着代表作的后续施引文献获取公开全文，在精读正文并核对参考文献条目后，将每条判断绑定到锁定 PDF 版本的具体页码与字符位置，再交由独立复核模型和确定性逻辑规则完成裁决。读者可以从调研报告或交互看板中的任意一条结论，直接追溯到原文句子、书目条目与学者名录来源。
+可直接打开本仓库内置的调研成品与审计看板：
 
-- **正向采用与撤证联动**：在 [上海交大俞凯调研报告](outputs/v5-final/report.pdf) 中，施引论文 *CapSpeech* 第 7 页（`E113`）明确采用并扩展了 `F5-TTS` 架构，参考文献条目 `E231` 核验了引文指向，首页署名 `E132` 与官方名录 `E187` 分别支持知名学者身份归因。在看板或离线脚本中单独撤除其中任意一条证据，对应的主张或署名归因都会确定性回退。
-- **独立复核抑制误判**：施引论文 *S2SQL* 第 4 页（`E020`）提及 `LGESQL + ELECTRA` 在隐藏测试集上的既往最优成绩。经隐藏初判结果的异构复核模型核查后，系统将其判定为既往榜单性能陈述而非独立正面评价，最终仅归入中性基线对比，避免虚增正向结论。
+- **最终学术调研报告**（俞凯教授案例，含内联 `[E###]` 证据徽章与核心证据速查附录）：[PDF 版](outputs/v5-final/report.pdf) · [HTML 版](outputs/v5-final/report.html)
+- **底层冻结证据与审计包**（全部 233 条原子证据、过程事件流与 SHA-256 清单）：[证据索引 CSV](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence_table.csv) · [完整快照目录](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/)
+- **交互审计看板**：零第三方依赖，在仓库根目录运行 `python3 frontend/build.py && python3 frontend/serve.py` 即可在浏览器体验原文溯源、运行轨迹回放与单项模拟撤证。
 
-完整数据见 [证据索引表](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence_table.csv) 与 [V5 HTML 报告](outputs/v5-final/report.html)。
+### 两个端到端真实案例
 
----
-
-## 核心特性
-
-- **多源采集与书目消歧**：联合 OpenAlex、Semantic Scholar、DBLP 与公开预印本/会议库获取代表作及施引文献，通过同姓年份竞争检测与参考文献条目绑定排除误配引文；无法取得公开全文的样本保留在统计分母中，不静默丢弃或私下替换。
-- **全文精读与原文坐标回钉**：智能体按需调用全文检索、翻页阅读与视觉区域查看工具阅读 PDF，所有引文摘录回钉至锁定文件的精确字符区间 `[s, e)` 并写入 SHA-256 校验清单，支持断网逐字节复验。
-- **异构盲审复核与无模型裁决**：由探索模型（`aispeech-qwen3.8-27b`）与异构独立复核模型（`deepseek-chat`）分离初读与复核职责，复核阶段隐藏初判结论；最终发布交由析取范式（DNF）逻辑规则与跨主张一致性门禁执行，不依赖模型临场打分。
-- **学者荣誉核源与开源生态过滤**：仅依据同期或更早的官方名录（如 ACL / ISCA / IEEE Fellow 公开名单）与论文首页署名完成身份归因，且明确区分“作者署名”与“个人背书”；从正文中提取的代码仓库经实时元数据核验，自动区分官方成果、社区衍生与通用框架上游依赖。
-- **离线单文件看板与本机工作台**：内置 CiteAtlas 交互审计看板，仅需 Python 标准库即可离线构建并查看，支持原地模拟撤证、敏感度口径切换、本机 PDF 原页高亮以及历史快照对比与新建调研。
+- **实质改造与多维撤证（*CapSpeech* → `F5-TTS`）**：*CapSpeech* 在候选池中按施引被引量仅排第 51 位且技术线索为空，经学者线索层进入精读。系统绑定参考文献 `[8]`（`E231`）后，在第 7 页回钉到精确字符区间（`E113`），确认其移除原有音频提示掩码、改用交叉注意力引入风格条件；再独立核验首页署名（`E132`）、ISCA Fellow 官方名录（`E187`，2016 年）与版本日期（`E171`，2025 年），完成时序一致性确认。单独撤回任意一条证据，对应技术主张或学者归因都会确定性回退。
+- **盲审纠偏抑制误判（*S2SQL* → `LGESQL`）**：*S2SQL* 第 4 页（`E020`）称 `LGESQL + ELECTRA` 为 `"SOTA model"` 并列出其历史准确率 `72.0% / 75.1%`。系统隐藏初判标签后交由异构复核模型重新辨认评价对象，并触发确定性排名规则门禁，将其收束为中性基线对比而非主观正面评价，避免虚增正向结论。
 
 ---
 
@@ -46,122 +41,141 @@ CiteAtlas 沿着代表作的后续施引文献获取公开全文，在精读正�
   <img src="docs/assets/fig1_architecture.png" alt="CiteAtlas 系统架构图" width="880">
 </p>
 <p align="center">
-  <sub>CiteAtlas 双层架构：上层大模型负责线索初筛、多轮自主精读与隐藏初判的盲审复核；下层确定性代码负责消歧抽样、原文字符级定位、身份与规则校验以及无模型 DNF 裁决。</sub>
+  <sub>CiteAtlas 双层协同架构：上层大模型负责线索初筛、多轮自主精读与隐藏初判的独立盲审；下层确定性代码负责作者消歧与分层抽样、PDF 字符级坐标回钉、荣誉时序核验以及无模型析取范式（DNF）裁决。</sub>
 </p>
 
-系统将数据采集、智能体调研、离线评测与可视化审计解耦为独立目录，各模块通过冻结 JSON / CSV 快照与 SHA-256 清单衔接：
+### 核心设计原则
 
-| 目录 | 解决的问题 | 关键入口与文档 |
-| --- | --- | --- |
-| [backend/](backend/) | 如何查询学者候选作品、采集施引元数据，并在存在同名同年份干扰时完成正文引文与参考文献消歧？ | `backend.discover` / `backend.collect` / `backend.audit` · [数据核查脚本](backend/audit.py) |
-| [agent/](agent/) | 如何在预算与盲测隔离约束下获取公开全文、自主精读、执行异构盲审复核与确定性发布，并导出可离线审计的快照？ | `python -m agent` · [调研智能体文档](agent/README.md) |
-| [evaluation/](evaluation/) | 如何在无密钥环境下复算覆盖率、分层敏感度与单证据撤回依赖，并保证样本口径不混淆？ | `evaluation/analyze.py` · [离线评测文档](evaluation/README.md) |
-| [frontend/](frontend/) | 如何把冻结快照与对照评测组装为单文件交互看板，支持原地撤证推演、本机 PDF 原页高亮与多轮结果对比？ | `frontend/build.py` / `frontend/serve.py` · [CiteAtlas 看板文档](frontend/README.md) |
-| [config/](config/) · [data/shared/](data/shared/) · `outputs/` | 存放目标学者配置、共享样本数据以及按时间戳冻结的调研快照、报告成品与离线实验记录。 | [输出说明](outputs/README.md) · [数据接口](backend/main.py) |
+1. **多源消歧与分层线索抽样**：联合 OpenAlex、Semantic Scholar、DBLP 与公开预印本/会议库完成学者身份确权与跨方向代表作遴选；施引候选经去重与盲测隔离后，按**学者线索层、技术线索层、剩余随机层**分层抽样，再依据中间证据缺口执行一轮动态补查，无法取得全文的论文保留在覆盖率分母中。
+2. **自主全文精读与原文坐标回钉**：智能体按需调用全文检索（`search_paper`）、翻页阅读（`read_pages`）与视觉区域核查（`inspect_visual_region`）阅读 PDF；每次提交的原句由程序回钉至规范化页文本（`norm-v2`）的精确字符区间 `[s, e)` 并锁定文件 SHA-256，无法定位时由程序打回重摘。
+3. **异构盲审与无模型 DNF 裁决**：主分析模型（`qwen3.8-27b`）与独立复核模型（`deepseek-chat`）分离初读与复核职责，复核阶段隐藏初判标签与中文总结；最终发布由确定性析取范式（DNF）规则与排名/一致性门禁执行，支持断网撤证重算，无需再次调用模型。
+4. **独立学者荣誉核源与时序防前推**：学者身份独立于引用语义判定，必须同时满足**论文首页署名、独立权威名录原句、授予年份不晚于施引版本日期**三项条件；论文发表后获授的荣誉严格单列披露、不向前追溯，且明确区分“共同署名”与“个人背书”。
+5. **写审分离的学术报告渲染与离线看板**：最终报告基于冻结快照由写审分离流水线生成（`deepseek-chat` 撰写、`qwen3.8-27b` 逐节审计），每条判断绑定合法 `[E###]` 编号；离线单文件看板与本机工作台支持交互式证据核查、原地模拟撤证与开源生态去噪分析。
 
 ---
 
-## 实测结果与盲测对照
+## 实验结果与可靠性验证
 
-### 1. 上海交通大学俞凯教授跨方向正式调研
+### 1. 跨方向正式调研与筛选机制成效（俞凯教授案例）
 
-当前冻结快照（`outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z`）围绕俞凯教授跨语音合成、口语对话系统与语义解析三个方向的代表作展开：在 271 篇去重候选施引论文中，按固定随机种子分层初抽 36 篇并动态补查 9 篇，共形成 **45 篇**正式样本（其中研究论文 41 篇、综述 3 篇、专著 1 篇；36 篇取得可读全文并完成书目绑定，9 篇缺公开全文保留在分母中）。
+以公开索引 484 条记录为起点，核查被引量前 50 篇并经任职时间窗与高频合作者消歧确认 47 篇（暂存待核 3 篇）。按官方主页的三个研究方向各选被引最高的一篇代表作，相较“直接取全局被引前三”（累计被引 1,712，仅覆盖 2 个方向），累计被引仅下降 5.8%（1,612），实现了全部 3 个方向的完整覆盖。
 
-| 代表作（方向） | 去重候选池 | 正式抽样（初抽+补查） | 全文可读并绑定 | 一二档正向施引 | 知名学者正向施引 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| **F5-TTS**（语音合成，ACL 2025） | 92 | 15（12+3） | 15 | 8 | 2 |
-| **HIS**（口语对话状态跟踪，CSL 2010） | 87 | 15（12+3） | 9 | 0 | 0 |
-| **LGESQL**（文本到 SQL 语义解析，ACL 2021） | 92 | 15（12+3） | 12 | 2 | 0 |
-| **合计** | **271** | **45（36+9）** | **36** | **10** | **2** |
+围绕 3 篇代表作从去重后的 **271 篇**候选施引文献中初抽 36 篇、动态补查 9 篇，共形成 **45 篇**正式样本（研究论文 41 篇、综述 3 篇、专著 1 篇；36 篇取得全文并绑定书目，9 篇缺公开全文保留在分母中）：
 
-关键核验与敏感度统计（均由离线脚本从冻结快照复算）：
+| 代表作（研究方向，年份） | 同源被引 | 去重候选 | 正式抽样（初抽+补查） | 全文可读 | 正向纳入（排除自引） | 知名学者正向（非自引） |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **F5-TTS**（语音处理，2025） | 768 | 92 | 15（12+3） | 15 | 8（7） | 2 |
+| **HIS**（口语对话系统，2009） | 567 | 87 | 15（12+3） | 9 | 0（0） | 0 |
+| **LGESQL**（自然语言理解，2021） | 277 | 92 | 15（12+3） | 12 | 2（2） | 0 |
+| **合计** | **1,612** | **271** | **45（36+9）** | **36** | **10（9）** | **2** |
 
-- **分层正向口径**：按施引论文去重，实质方法采用或资源复用共 **9 篇**（方法采用/扩展 6 篇、资源复用 3 篇），计入独立明确正面评价后的一二档正向并集为 **10 篇**；进一步限定为发表后且未发现作者重合的严格独立子集为 **7 篇**。
-- **知名学者参与**：核实 6 位 Fellow 参与 10 篇非自引施引论文（其中 2 篇进入一二档正向，共形成 16 条署名归因）。系统仅记录公开名录与首页署名，不推断合著者个人态度。
-- **逐条撤证实验**：正式样本共发布 **56 条主张**、绑定 **233 条原子证据**；离线逐条移除单条证据时，**233 / 233** 全部触发预期主张或署名回撤，不存在游离证据。
-- **独立候补探索与开源生态**：独立探索队列（[exploration.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/exploration.json)）另核查 9 篇全文可读文献，发现 2 篇一二档线索并记录 `X001–X028` 共 28 条隔离证据，撤证 9/9 通过，**严格不计入正式统计**；开源生态（[ecosystem.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/ecosystem.json)）从 22 个提取链接中确认 2 项官方仓库与 1 项社区衍生项目，自动剔除 19 项通用上游依赖。
+<sub>注：“正向纳入”指存在方法采用/扩展（6 篇）、资源复用（3 篇）或明确正面评价（3 篇）的去重施引论文并集（9 + 3 − 2 = 10 篇）；HIS 在 OpenAlex 索引中在线发表年份为 2009，期刊正式卷期为 *Computer Speech & Language* 2010。</sub>
 
-### 2. 27 篇锁定盲测集三组对照评测
+#### 筛选分层产出与多口径稳健性
 
-为检验多轮精读与原文回钉机制的实际收益，我们在独立锁定、与正式 45 篇完全零重叠的 **27 篇盲测样本**（19 篇公开全文可读，经人工核对形成 **37 条共识主张**）上进行了三组对照实验，使用同一核验模型（`deepseek-chat`，`temperature = 0.0`），冻结聚合指标保存在 [frontend/assets/benchmark.json](frontend/assets/benchmark.json)：
+| 抽样途径 | 抽样篇数 | 可读全文 | 正向纳入 | 未见署名重合正向 | 筛选价值观察 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 学者线索层 | 10 | 9 | 2 | 2 | 发现全部 2 篇当期 Fellow 非自引正向（*CapSpeech* #51、*SpeechLLM-as-Judges* #38），二者技术线索均为空 |
+| 技术线索层 | 12 | 9 | **6** | **6** | 可读全文正向命中率达 **66.7%**（6/9），集中捕获方法改造与资源复用 |
+| 剩余随机层 | 14 | 11 | 0 | 0 | 保留弱信号论文的探索机会，降低定向选择偏差 |
+| 动态补查 | 9 | 7 | 2 | 1 | 从高价值双线索队列捞回施引被引排第 89 位的 *JoyVoice*（采用 DiT 架构） |
+| **合计** | **45** | **36** | **10** | **9** | **全部 10 篇正向论文在各自 92 篇候选池中施引被引均位于第 16–89 位（无一篇在纯被引 Top-15 内）** |
 
-| 对照系统 | 用途 Precision | 用途 Recall | 用途 F1 | 证据对齐 F1 | 原页回放复验 F1 | 正文可定位 | 模型调用数 | Token 消耗 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **完整智能体**（全文工具精读 + 坐标回钉 + 盲审复核） | **0.9000** | **0.7297** | **0.8060** | **0.7463** | **0.7463** | **30 / 30** | 68 | 1,350,500 |
-| **BM25 检索 + 大模型**（片段检索后单次判读） | 0.6250 | 0.4054 | 0.4918 | 0.3934 | 0.3606 | 23 / 24 | 19 | 26,153 |
-| **单轮大模型**（单轮直接判读，无正文检索） | 0.3684 | 0.1892 | 0.2500 | 0.0000 | 0.0000 | 19 / 19 | 19 | 15,895 |
+- **四档口径敏感度**：全体抽样正向 **10 篇** → 排除团队自引 **9 篇** → 未见作者重合 **9 篇** → 未见作者重合且严格晚于代表作正式发表 **7 篇**。
+- **统计隔离的独立候补探索与开源生态**：正式样本之外，系统按“公开全文优先 → 原始研究优先 → 方法信号 → 年份缺口”独立探索 9 篇候补论文（9/9 可读绑定，发现 2 篇额外正向线索并记录 28 条隔离证据 `X001–X028`，撤证 9/9 通过），严格不混入正式统计；另从 22 个开源链接中核实 2 项官方仓库与 1 项社区衍生项目（`frontierlabs/F5R`），自动剔除 19 项通用框架上游依赖。
+
+### 2. 27 篇锁定盲测集评测（零泄漏共识验证）
+
+在独立锁定、与正式样本零重叠的 **27 篇盲测论文**（19 篇公开全文可读，人工双人独立标注并仲裁形成 **37 条共识主张**）上，统一使用 `deepseek-chat`（`temperature = 0.0`）评测完整智能体，并列出传统单轮与静态检索配置作为参考下界（聚合指标见 [frontend/assets/benchmark.json](frontend/assets/benchmark.json)）：
+
+| 系统配置 | 阅读条件与机制 | 仅用途 P | 仅用途 R | 仅用途 F1 | 联合精确率 | 联合召回率 | 用途与证据 F1 | 连续原文复验 F1 | 原文可定位 | 请求 / Token |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **完整智能体（D）** | 书目绑定 + 多轮全文工具 + 坐标回钉 + 独立复核 | **90.00%** | **72.97%** | **80.60%** | **83.33%** | **67.57%** | **74.63%** | **74.63%** | **30 / 30** | 68 / 1,350,500 |
+| **BM25 固定检索（E2）** | BM25 前 5 片段（每段 ≤ 900 字符），单轮判读 | 62.50% | 40.54% | 49.18% | 50.00% | 32.43% | 39.34% | 36.06% | 23 / 24 | 19 / 26,153 |
+| **单轮首页直判（E1）** | 元数据与首页开头（≤ 1,200 字符），单轮判读 | 36.84% | 18.92% | 25.00% | 0.00% | 0.00% | 0.00% | 0.00% | 19 / 19 | 19 / 15,895 |
+
+- **高价值用途零漏检 & 严格拒答**：完整智能体在用途判定上达到 **90.00% 精确率**；在实质使用三类（`方法采用`、`方法扩展`、`资源复用`，共 3 条个案）上实现 **3/3 全部命中、0 误报**（BM25 漏掉了全部方法采用与扩展）；全部 10 条漏报均位于背景介绍（5）、基线对比（3）与一般提及（2），其中包括因 PDF 缺少参考文献表而主动停止判读的 *DIN-SQL*。
+- **连续原文回放无衰减**：完整智能体 **30 / 30** 条预测均可在锁定 PDF 连续字符区间精确复验（连续原文复验 F1 保持 **74.63%**）；固定检索 `E2` 存在以省略号拼接非连续片段的现象（复验 F1 由 `39.34%` 降至 `36.06%`）；仅读首页的 `E1` 与正文证据对齐率为 `0.00%`。
+- **下界对照定位与成本权衡**：`E1` 与 `E2` 仅用于刻画传统首页单轮与静态片段检索的下界表现，三组配置同时改变了上下文范围、工具权限与核验流程；完整智能体在将用途与证据联合 F1 提升至 `74.63%` 的同时带来更高的 Token 消耗。代码层亦内置等预算静态窗口与去复核控制组消融协议（见 [agent/experiments.py](agent/experiments.py)）。
+
+### 3. 全量确定性撤证审计与独立盲审防误判
+
+- **全量无模型析取范式（DNF）单项撤证**：离线撤证程序在不调用任何大模型的前提下，逐条移除冻结快照中的单条原子证据并重新计算结论依赖（[正式样本撤证日志](outputs/experiments/retraction_sjtu_yukai_v32_showcase_snap_20261220T064442Z.json) · [独立探索撤证日志](outputs/experiments/exploration_retraction_sjtu_yukai_v32_showcase_snap_20261220T064442Z.json)）：正式样本 **233 / 233** 条原子证据与独立候补探索 **9 / 9** 篇记录均触发预期回撤，无游离证据。
+- **正式调研中的去偏盲审纠偏**：在 45 篇正式调研全流程中，系统对全部 **16 条**高风险关键主张触发了隐藏初判标签的异构盲审与排名规则门禁，共校正 **6 条**（典型如将 *S2SQL* 对 `LGESQL` 历史榜单准确率的描述由正面评价降级为中性对比），有效抑制夸大正向影响。
+
+以 *CapSpeech* 为例的单证据撤回依赖验证：
+
+| 移除的单项证据 | 全局剩余主张数 | 全局剩余署名归因数 | 对 *CapSpeech* 结论的影响 |
+| --- | ---: | ---: | --- |
+| 无（完整冻结快照） | 56 | 16 | 保留架构扩展判断与当期 Fellow 参与归因 |
+| 移除改造原文 `[E113]` | 55 | 16 | 撤销架构扩展主张，仍保留学者署名归因 |
+| 移除首页署名 `[E132]` 或荣誉名录 `[E187]` | 56 | 15 | 撤销当期 Fellow 参与归因，仍保留架构扩展主张 |
+| 移除施引版本日期 `[E171]` | 55 | 15 | 两项判断均失去时序依据，同步撤销 |
 
 > [!NOTE]
-> **口径与隔离说明**
-> 1. 仓库内四套样本——正式抽样（45 篇）、独立候补探索（9 篇）、锁定盲测（27 篇）与共享候选核查（75 篇）——彼此独立统计，不得相加混算。
-> 2. 正式抽样包含学者/技术线索层与动态补查，用于高效发现高价值证据，不可将正向篇数直接外推为全量被引的正向比例。
-> 3. 三组对照使用同一模型，但阅读范围、工具权限、复核流程与预算不同：单轮大模型不检索施引正文，因而证据对齐与原页回放复验 F1 均为 `0.0000`；完整智能体在显著提升用途与证据 F1 的同时，也带来了更高的 Token 与调用开销。共识标签为组内裁决结果，盲测原始标注稿与逐条预测不随仓库公开。
+> **统计口径与边界说明**
+> 1. 本仓库中的四套样本——正式抽样（45 篇）、独立候补探索（9 篇）、锁定盲测（27 篇）与共享候选核查（75 篇）——彼此独立建档与统计，不得跨口径相加。
+> 2. 正式抽样包含学者与技术线索层，旨在有限预算下高效发现高价值证据，不可将正向纳入篇数直接外推为全量被引的正向比例；筛选分层产出统计为本轮运行的事后描述分析，不等同于同预算随机对照消融。
+> 3. 开发阶段的局部诊断对照（如截断页自主检索与冻结高风险回归记录）归档于 [outputs/experiments/](outputs/experiments/)，详见 [输出结果索引](outputs/README.md)。
 
 ---
 
 ## 快速开始
 
-### 1. 零依赖离线查看报告与看板（推荐）
+### 1. 零依赖离线浏览报告与看板（推荐）
 
-无需安装第三方依赖，也无需配置模型密钥或联网：
+只需 Python 3.9+ 标准库，无需安装依赖、配置密钥或联网：
 
-- **直接阅读学术报告**：打开仓库内置的 [PDF 调研报告](outputs/v5-final/report.pdf) 或 [静态 HTML 报告](outputs/v5-final/report.html)。
-- **启动 CiteAtlas 交互看板**：在仓库根目录使用 Python 3.9+ 标准库运行以下两条命令：
+- **直接阅读调研报告**：打开 [学术调研报告（PDF）](outputs/v5-final/report.pdf) 或 [学术调研报告（HTML）](outputs/v5-final/report.html)。
+- **启动 CiteAtlas 交互看板**：
 
 ```bash
 python3 frontend/build.py
 python3 frontend/serve.py
 ```
 
-Windows PowerShell 将 `python3` 替换为 `python` 即可。启动后浏览器打开 `http://127.0.0.1:8765/`（也可直接双击生成的 `outputs/CiteAtlas.html` 离线浏览）：
+Windows PowerShell 将 `python3` 替换为 `python`。打开 `http://127.0.0.1:8765/`（或直接双击生成的 `outputs/CiteAtlas.html`）即可浏览：
+- **俞凯案例演示（`#formal`）**：查看代表作筛选、Agent 调研流回放、四档敏感度切换、独立候补探索与开源生态；
+- **证据阅读器与模拟撤证（`#reader/E113`）**：对照 *CapSpeech* 原文、参考文献、署名与荣誉证据，原地模拟撤证；
+- **单篇决策轨迹（`#agent/W4221161254`）**：追踪 *S2SQL* 从多轮阅读到异构盲审降级的完整事件链；
+- **实验与基准评测（`#lab`）**：查看三组盲测对照、逐篇误差分析、模块消融与撤证审计。
 
-- **调研总览**（`#formal`）：查看 45 篇正式样本、敏感度口径切换、独立探索入口与开源生态。
-- **证据阅读与原地撤证**（`#reader/E113`）：对比 CapSpeech 的正文、参考文献、署名与荣誉证据，点击“模拟撤证”观察主张与归因实时变化。
-- **智能体决策过程**（`#agent/W4221161254`）：回溯 S2SQL 的检索、阅读与异构盲审复核全过程。
-- **实验评测**（`#lab`）：查看三组盲测对照、逐篇误差分析、233 条正式撤证与 9 篇探索撤证验证。
+### 2. 安装完整依赖（本机 PDF 原页高亮与新学者调研）
 
-### 2. 本机 PDF 原页高亮与调研工作台
-
-如需在看板中直接查看 **本机 PDF 原页高亮**，或通过 `/studio` 页面对比多次历史调研与发起新任务，请准备 Python 3.12 环境并安装项目依赖：
+如需在看板中查看**本机 PDF 原页高亮**、运行冻结快照字节级审计，或通过工作台发起联网新调研，请准备 Python 3.12 环境：
 
 ```bash
-# macOS / Linux（Windows 请将 .venv/bin/python 替换为 .\.venv\Scripts\python.exe）
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt -r agent/requirements.txt
 
 # 可选：按冻结清单拉取校验通过的公开 PDF 缓存（需 curl）
 .venv/bin/python frontend/cache_sources.py --candidates
 
-# 构建带 PDF 原页高亮的看板并启动本地服务
+# 构建带 PDF 原页高亮的交互看板并启动本地服务
 .venv/bin/python frontend/build.py --pages
 .venv/bin/python frontend/serve.py
 ```
 
-默认服务只开放离线浏览与历史快照对比（访问 `http://127.0.0.1:8765/studio`）。如需从工作台发起联网新调研，请先复制 [.env.example](.env.example) 为根目录本机 `.env` 并填写 OpenAI 兼容模型配置（`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`，可选配置独立复核模型），切勿将 `.env` 提交到版本库，随后显式开启联网模式启动：
+默认服务仅开放离线浏览与历史快照对比（`/studio`）。如需联网运行新调研，请先复制 [.env.example](.env.example) 为根目录本机 `.env` 并填写 OpenAI 兼容模型配置（切勿提交 `.env`），再以联网模式启动：
 
 ```bash
 .venv/bin/python frontend/serve.py --allow-live
 ```
 
-更多参数（如本机答辩对比模式与自定义学者配置）见 [CiteAtlas 看板文档](frontend/README.md)。
+### 3. 断网离线复验与全仓单元测试
 
-### 3. 离线复验与全仓回归测试
-
-以下全部命令均支持严格断网执行，不消耗模型额度：
+以下命令均支持完全断网运行，不消耗模型额度：
 
 ```bash
-# 无密钥复算覆盖率、分层口径与撤证依赖（Python 3.9+ 标准库）
+# 无密钥复算覆盖率、分层敏感度与撤证依赖（Python 3.9+ 标准库）
 python3 evaluation/analyze.py
 
-# 冻结快照离线回放、逐条撤证复算与报告重渲染（需 Python 3.12 依赖；PDF 打印需本机 Chrome/Edge）
+# 冻结快照离线回放、逐条撤证复算与报告重渲染（需 Python 3.12 依赖）
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent replay \
   --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --offline
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent run-retraction \
   --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z \
   --out-file outputs/evaluation/retraction-local.json
-AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent render-report \
-  --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z \
-  --out-html outputs/preview/report.html
 
 # 全仓 195 项离线单元测试（evaluation 11 + frontend 23 + agent 127 + backend 34）
 .venv/bin/python -m unittest discover -s evaluation -v
@@ -170,73 +184,58 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-> Windows PowerShell 设置离线环境变量请先执行 `$env:AGENT_OFFLINE_ONLY = "1"`。若本机已备齐对应版本的 PDF 缓存，还可运行 `python -m agent audit-snapshot --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --strict-current-metrics` 完成逐字节原文切片复验。
+> Windows PowerShell 离线变量写法为 `$env:AGENT_OFFLINE_ONLY = "1"`。若本机已缓存对应版本的 PDF，还可运行 `python -m agent audit-snapshot --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --strict-current-metrics` 逐字节核验全部原文字符区间。
 
 ---
 
-## 交付物与文档导航
+## 交付物与目录结构
 
-### 正式调研交付物（当前冻结快照）
+### 调研成品与审计数据
 
-| 交付文件 | 内容说明 |
-| --- | --- |
-| [report.pdf](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.pdf) · [report.html](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.html) | 俞凯教授跨方向学术影响调研正式报告（同源 A4 PDF 与离线 HTML） |
-| [V5 学术版 PDF](outputs/v5-final/report.pdf) · [HTML](outputs/v5-final/report.html) · [统计核验](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/coverage.json) | 基于同一冻结快照排版的学术报告与逐项来源统计汇总 |
-| [evidence_table.csv](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence_table.csv) · [evidence.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence.json) | 56 条已发布主张、16 条署名归因与 233 条原子证据明细 |
-| [impact.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/impact.json) · [coverage.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/coverage.json) | 四档敏感度去重统计、漏斗覆盖率、文献类型与失败原因汇总 |
-| [exploration.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/exploration.json) · [ecosystem.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/ecosystem.json) · [acquisition.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/acquisition.json) | 独立候补探索隔离结果、开源仓库归属分类与逐篇全文获取日志 |
-| [manifest.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/manifest.json) | 源码指纹、模型用量、提示词哈希与全部文件 SHA-256 校验清单 |
+| 类别 | 文件入口 | 说明 |
+| --- | --- | --- |
+| **最终调研报告** | [report.pdf](outputs/v5-final/report.pdf) · [report.html](outputs/v5-final/report.html) | 面向读者的最终学术报告（与看板阅读入口及课程报告附录一致），附可点击 `[E###]` 徽章与核心证据速查附录 |
+| **结构化证据表** | [evidence_table.csv](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence_table.csv) · [evidence.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/evidence.json) | 56 条已发布主张、16 条署名归因与 233 条原子证据明细（含页码、字符区间与文件哈希） |
+| **抽样与覆盖统计** | [selection.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/selection.json) · [coverage.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/coverage.json) · [impact.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/impact.json) | 代表作消歧依据、271 篇候选池分层抽样计划、全文覆盖率与四档敏感度统计 |
+| **过程轨迹与隔离拓展** | [events.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/events.json) · [exploration.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/exploration.json) · [ecosystem.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/ecosystem.json) | 156 条智能体执行事件、9 篇独立候补探索记录与开源仓库去噪分类 |
+| **离线审计与实验记录** | [manifest.json](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/manifest.json) · [experiments/](outputs/experiments/) · [benchmark.json](frontend/assets/benchmark.json) | 源码/提示词/文件 SHA-256 清单、撤证日志、模块消融记录与 27 篇锁定盲测聚合指标 |
 
-### 模块与专题文档
+### 工程目录导航
 
-- **子模块文档**：[调研智能体使用与复现](agent/README.md) · [离线评测与扩样配置](evaluation/README.md) · [CiteAtlas 看板与工作台](frontend/README.md)
-- **专题记录**：[书目消歧与数据核查](backend/audit.py) · [共享数据](data/shared/) · [数据接口](backend/main.py) · [报告与证据索引](outputs/README.md)
+| 目录 | 职责说明 | 详细文档 |
+| --- | --- | --- |
+| [agent/](agent/) | 核心调研智能体：代表作筛选、多源 PDF 获取、多轮工具精读、原文回钉、异构盲审、荣誉核源、DNF 裁决与学术报告生成 | [调研智能体文档](agent/README.md) |
+| [backend/](backend/) | 数据采集与书目核查：学者作品发现、施引元数据采集、正文引文与参考文献消歧及本机查询服务 | [书目核查](backend/audit.py) · [接口入口](backend/main.py) |
+| [evaluation/](evaluation/) | 零依赖离线评测：覆盖率、四档敏感度与单条撤证依赖复算，以及扩样参考配置 | [离线评测文档](evaluation/README.md) |
+| [frontend/](frontend/) | CiteAtlas 离线单文件看板与本机调研工作台：运行流回放、原文高亮、模拟撤证与实验误差分析 | [交互看板文档](frontend/README.md) |
+| [outputs/](outputs/) · [config/](config/) · [data/shared/](data/shared/) | 最终报告、冻结证据快照、实验记录、目标学者配置与共享样本数据 | [输出结果索引](outputs/README.md) |
 
 <details>
-<summary>数据采集服务、最小开发样例与冻结快照入口（点击展开）</summary>
+<summary>更多开发入口：独立采集服务、最小零依赖样例与快照原生报告（点击展开）</summary>
 
-#### 1. 独立数据采集命令与本机查询接口
-
-采集工具可独立运行并输出 `outputs/<运行编号>/` 目录；本机 FastAPI 服务只读取本地快照：
-
-```bash
-# 安装基础采集依赖并启动本机查询服务（接口文档：http://127.0.0.1:8000/docs）
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
-
-# 发现候选作品与采集单篇代表作施引元数据/PDF（可选在 .env 中配置 OPENALEX_API_KEY / S2_API_KEY）
-.venv/bin/python -m backend.discover --limit 20
-.venv/bin/python -m backend.collect --limit 10 --pdf-limit 6
-.venv/bin/python -m backend.collect --work W2243491634 --limit 10 --pdf-limit 0
-
-# 对单篇本地合法 PDF 手动核查引文上下文
-.venv/bin/python -m backend.extract outputs/<运行编号>/metadata.json P17-1163.pdf W2432549722 "Sun et al., 2016" https://aclanthology.org/P17-1163.pdf
-```
-
-#### 2. 最小离线样例与共享数据
-
-- 共享候选数据：[50 条候选作品](data/shared/candidates.json) · [三篇代表作与两组开发样例](data/shared/)
-- 最小零依赖样例：[20 条候选作品](examples/candidates.json) · [单条可回查引用样例](examples/input.json) · [早期离线演示](examples/reference/)（`python -m examples.reference.demo`）
-
-#### 3. 冻结快照（仅作过程追溯）
-
-- [V3.2 原始运行快照](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/)（45 篇抽样 / 36 篇可读 / 56 条主张 / 233 条证据）
+- **独立采集与本机查询接口**：
+  ```bash
+  .venv/bin/python -m pip install -r requirements.txt
+  .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+  .venv/bin/python -m backend.discover --limit 20
+  .venv/bin/python -m backend.collect --limit 10 --pdf-limit 6
+  ```
+- **最小离线样例与共享数据**：[共享候选作品](data/shared/candidates.json) · [最小单条样例](examples/input.json) · [零依赖演示入口](examples/reference/)（`python -m examples.reference.demo`）。
+- **冻结快照附带原生报告**（仅用于离线回放对照）：[快照原生 HTML](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.html) · [快照原生 PDF](outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.pdf)。
 
 </details>
 
 ---
 
-## 团队成员
+## 团队成员与致谢
 
-| 成员 | 负责模块与分工 |
+| 成员 | 分工模块 |
 | --- | --- |
-| `[农雯心]` | 数据采集与工程基础：学者作品发现、施引文献采集、正文引文与参考文献书目消歧及本机数据接口（`backend/`） |
-| `[曾晓谦]` | 调研智能体与证据核验：多源全文获取、多轮精读与原文坐标回钉、异构盲审复核、无模型逻辑裁决与学术报告渲染（`agent/`） |
-| `[韩采奕]` | 离线评测与交互审计：覆盖与撤证依赖复算、盲测对照基准整理、CiteAtlas 交互看板与本机调研工作台（`evaluation/`、`frontend/`） |
+| 农雯心 | 数据采集、作者消歧、书目定位与数据接口（`backend/`），课堂汇报幻灯片 |
+| 曾晓谦 | 智能体全文精读、异构盲审复核、规则裁决与学术调研报告生成（`agent/`） |
+| 韩采奕 | 交互式可视化审计看板、离线评测、实验对照与误差分析（`frontend/`、`evaluation/`），课程设计报告 |
 
----
+### 致谢
 
-## 致谢
-
-- **开放学术数据源**：感谢 [OpenAlex](https://openalex.org/)、[Semantic Scholar](https://www.semanticscholar.org/)、[arXiv](https://arxiv.org/)、[ACL Anthology](https://aclanthology.org/)、[DBLP](https://dblp.org/)、[Crossref](https://www.crossref.org/)、[ORCID](https://orcid.org/) 以及 [ACL Fellows](https://www.aclweb.org/aclwiki/ACL_Fellows)、[ISCA Fellows](https://isca-speech.org/ISCA-Fellow-Program) 等公开学术名录提供元数据与核源支持。
-- **开源工具与字体**：感谢 [PyMuPDF](https://pymupdf.readthedocs.io/) / `pymupdf4llm`、[pypdf](https://pypdf.readthedocs.io/)、[FastAPI](https://fastapi.tiangolo.com/)、[Jinja2](https://jinja.palletsprojects.com/) 等开源项目；看板英文字体 Instrument Sans 随附 [SIL Open Font License](frontend/assets/OFL.txt)。
+- **开放学术数据源**：[OpenAlex](https://openalex.org/)、[Semantic Scholar](https://www.semanticscholar.org/)、[arXiv](https://arxiv.org/)、[ACL Anthology](https://aclanthology.org/)、[DBLP](https://dblp.org/)、[Crossref](https://www.crossref.org/)、[ORCID](https://orcid.org/)，以及 [ACL Fellows](https://www.aclweb.org/aclwiki/ACL_Fellows)、[ISCA Fellows](https://isca-speech.org/ISCA-Fellow-Program) 等公开官方名录。
+- **开源软件与字体**：[PyMuPDF](https://pymupdf.readthedocs.io/) / `pymupdf4llm`、[pypdf](https://pypdf.readthedocs.io/)、[FastAPI](https://fastapi.tiangolo.com/)、[Jinja2](https://jinja.palletsprojects.com/)；英文字体 Instrument Sans 遵循 [SIL Open Font License](frontend/assets/OFL.txt)。

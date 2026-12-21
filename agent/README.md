@@ -1,15 +1,15 @@
-# 学者引用调研智能体
+# 学者引用调研智能体（`agent/`）
 
-基于学者配置自动完成代表作筛选、多源 PDF 获取与身份核验、原生 Tool Calling 全文精读、PDF 原文坐标回钉（`norm-v2`）、盲审 L4 复核、知名学者署名核源及 L5 确定性发布，输出同源静态 HTML 与 A4 PDF 调研报告与可离线复验的七文件冻结快照。全部代码位于 `agent/`，只读复用 `backend/`。
+基于学者配置自动完成代表作筛选、多源开放 PDF 获取与版本身份核验、原生 Tool Calling 全文精读、PDF 原文字符级坐标回钉（`norm-v2`）、隐藏初判的独立盲审复核、知名学者署名核源及无模型析取范式（DNF）裁决，输出学术调研报告（HTML / PDF）与可离线逐字节复验的冻结证据快照。核心实现位于 `agent/`，只读复用 `backend/` 的元数据采集与存储层。
 
-独立探索与各项统计的来源见[报告与证据索引](../outputs/README.md)。
+调研成品与证据文件索引见 [输出结果说明](../outputs/README.md)。
 
 ## 核心流程
 
-1. **代表作与引文抽样**：按 `agent/config/sjtu.json` 筛选 3 方向代表作，在 OpenAlex 候选池中按固定种子分层抽样，强制剔除 `agent/config/blind_set_exclusion_manifest.json` 中的 27 篇盲测样本。
-2. **多源 PDF 获取与精读**：通过 `httpx` 获取开放 PDF 并核验版本身份，由 `pymupdf4llm` 转为连贯 Markdown，支持 `search_paper`（全页检索）/ `read_pages` / `inspect_visual_region` / `submit_findings` 自主探索。
-3. **证据回钉与去偏复核**：将引文回钉至冻结 `norm-v2` 字符区间 `[char_start, char_end)`；高价值/评价类主张经独立盲审 L4（必填 7 字段）与确定性门禁校验；头衔需独立核源，首页印刷字样仅触发补查。
-4. **确定性发布与审计**：L5 DNF 规则决定发布与单证据撤回，导出七文件契约、`report.html`、`evidence_table.csv` 与 `ecosystem.json`。
+1. **代表作遴选与分层抽样**：按 `agent/config/sjtu.json` 完成作者消歧与跨方向代表作选文，在去重后的 OpenAlex 候选池中按固定随机种子分层抽样（学者线索层、技术线索层、剩余随机层），并物理剔除 `agent/config/blind_set_exclusion_manifest.json` 中的 27 篇锁定盲测样本。
+2. **多源 PDF 获取与自主精读**：通过 `httpx` 获取公开 PDF 并完成版本身份核验，由 `pymupdf4llm` 解析为连贯 Markdown；智能体按需调用 `search_paper`（全页检索）、`read_pages`（按页补读）、`inspect_visual_region`（图表视觉核查）与 `submit_findings` 完成自主探索。
+3. **原文回钉与去偏盲审复核**：每条引文由确定性程序回钉至锁定 PDF 的规范化字符区间 `[char_start, char_end)`；高价值及含评价主张隐藏初判结果后交由异构复核模型重新判别评价对象，再经客观排名与一致性规则门禁裁决；学者头衔须经独立官方名录与时序核验。
+4. **无模型确定性发布与审计**：依据析取范式（DNF）逻辑规则决定主张发布与单条撤证回退，原子导出冻结快照、`evidence_table.csv`、`ecosystem.json` 与 `exploration.json`，并支持基于冻结快照以写审分离流水线渲染最终学术报告。
 
 ## 环境配置
 
@@ -17,48 +17,42 @@
 .venv/bin/python -m pip install -r requirements.txt -r agent/requirements.txt
 ```
 
-在仓库根目录 `.env` 配置 OpenAI 兼容端点（`.env` 不入库）：
+如需联网执行新调研，在仓库根目录 `.env` 配置 OpenAI 兼容端点（`.env` 不入库）：
 
 - **必填**：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`（可选 `LLM_RPM_LIMIT`）
-- **可选**：`VISION_LLM_BASE_URL` / `VISION_LLM_API_KEY` / `VISION_LLM_MODEL`（视觉端点）、`L4_VERIFIER_MODEL`（独立 L4 核验模型）
+- **可选**：`VISION_LLM_BASE_URL` / `VISION_LLM_API_KEY` / `VISION_LLM_MODEL`（视觉核查端点）、`L4_VERIFIER_BASE_URL` / `L4_VERIFIER_API_KEY` / `L4_VERIFIER_MODEL`（独立复核模型端点）
 
-## 从冻结结果重渲染
+## 离线回放与重渲染
 
-当前看板使用 [V5 学术版报告](../outputs/v5-final/report.pdf)，[V3.2 原始报告](../outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/report.pdf) 随快照保留。安装依赖后，在仓库根目录执行以下命令即可把任一冻结快照重新渲染到新目录，原快照不变。PDF 需要本地 Chrome 或 Edge，无需在线模型。
-
-```bash
-AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent render-report --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --out-html outputs/preview-v32/report.html
-```
-
-预览会并排生成 PDF。只需 HTML 时加 `--no-pdf`。移除 `--out-html ...` 会就地更新报告与清单中的两个摘要。浏览器版本、字体及打印时间可能改变 PDF 字节，原运行的模型、源码指纹和七份核心文件保持不变。
+最终阅读版学术报告位于 [学术调研报告（PDF）](../outputs/v5-final/report.pdf)，底层冻结快照内同时保留快照原生报告与校验清单。安装依赖后，可在完全断网环境下执行回放、审计、撤证与预览渲染（PDF 导出需本机 Chrome 或 Edge，不调用在线模型）：
 
 ```bash
-AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent replay --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --offline --strict-current-metrics
-AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent audit-snapshot --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --strict-current-metrics
-```
+# 离线回放与归档口径审计（校验清单哈希、统计一致性与引文回查链接）
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent replay \
+  --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --offline --strict-current-metrics
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent audit-snapshot \
+  --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --strict-current-metrics
 
-冻结快照始终按归档口径校验：回放、审计与撤证关闭 L5 语义门禁。`audit-snapshot` 同时在父 PDF 中重新解析每条引文回查结果的书目条目，并打印 `exploration_reference_links=<已核验>/<总数>`。
+# 将冻结快照重新渲染为预览 HTML/PDF（不修改原快照，仅导出 HTML 可加 --no-pdf）
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent render-report \
+  --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z --out-html outputs/preview/report.html
+```
 
 ## 常用命令
 
 ```bash
-# 校验配置（纯离线）
+# 离线校验输入配置
 .venv/bin/python -m agent run --config agent/config/sjtu.json --validate-input-only
 
-# 正式运行 / 断点续跑
+# 发起正式调研 / 断点续跑
 .venv/bin/python -m agent run --config agent/config/sjtu.json --study <STUDY_ID>
 .venv/bin/python -m agent resume --study <STUDY_ID>
 
-# 离线回放 / 逐字节 PDF 切片复验 / 零网络撤证实验（失配返回退出码 2）
-AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent replay --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --offline
-AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent audit-snapshot --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --strict-current-metrics
-.venv/bin/python -m agent run-retraction --study <STUDY_ID> --snapshot <SNAPSHOT_ID>
+# 零网络单证撤回审计（正式样本与独立候补探索队列）
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent run-retraction --study <STUDY_ID> --snapshot <SNAPSHOT_ID>
+AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent run-retraction --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --exploration
 
-# 探索队列撤证审计（三种触发，结果写入独立文件，不改动正式撤证输出）与运行统计
-.venv/bin/python -B -m agent run-retraction --study <STUDY_ID> --snapshot <SNAPSHOT_ID> --exploration
-.venv/bin/python -B -m agent handoff-stats --study <STUDY_ID> --snapshot <SNAPSHOT_ID>
-
-# 盲测预测、离线盲标工作台生成与金标评测
+# 锁定盲测集：生成本地标注工作台、冻结预测与金标评分
 .venv/bin/python scripts/render_blind_annotator.py
 .venv/bin/python -m agent predict-locked --lock outputs/p2_semantics/blind_material_lock_27.json --study <BLIND_STUDY_ID>
 .venv/bin/python -m agent evaluate-locked \
@@ -66,29 +60,27 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent audit-snapshot --study <STUDY_ID>
   --gold outputs/p2_semantics/blind_adjudicated_gold_27.json \
   --out-file outputs/blind_predictions/<BLIND_STUDY_ID>/locked_blind_evaluation_report.json
 
-# 单元测试（基础模块 34 项，智能体 127 项）
+# 离线单元测试（基础数据层 34 项 + 智能体核心 127 项）
 .venv/bin/python -m unittest discover -s tests -v
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -v
 ```
 
-> 离线冷启动：`tiktoken` 按需惰性加载，`replay` / `audit-snapshot` / `run-retraction` / `evaluate-locked` 不接触网络；完整 PDF 切片复验仍需要本机具备对应的原文缓存。
+> 离线冷启动说明：`tiktoken` 采用按需惰性加载，`replay` / `audit-snapshot` / `run-retraction` / `evaluate-locked` 均不访问网络；完整的逐字节 PDF 切片复验需本机具备对应哈希的 PDF 缓存。
 
-## 目录结构
+## 模块结构
 
-| 模块 | 职责 |
+| 模块 | 职责说明 |
 | --- | --- |
 | `__main__.py` / `run.py` | CLI 入口、四阶段并发编排、断点续跑与离线回放 |
-| `contracts.py` / `prompts.py` / `llm.py` / `ledger.py` | 领域契约与语义投影、提示词注册表、双端点网关、SQLite 请求账本 |
-| `sources.py` / `http_clients.py` / `acquisition.py` / `selection.py` | 数据层只读适配、PDF 获取与身份核验、代表作筛选与分层抽样 |
-| `parser.py` / `audit_norm.py` / `grounding.py` / `bibliography.py` | PDF 解析与全页检索、`norm-v2` 规范化、坐标回钉、参考文献绑定 |
-| `investigator.py` / `verifier.py` / `honors.py` / `ecosystem.py` | 全文精读循环、盲审 L4 与确定性门禁、知名学者核源、开源生态分析 |
-| `publication.py` / `metrics.py` / `report.py` / `audit.py` | L5 确定性发布与撤证、统计汇总、HTML 报告渲染与快照字节审计 |
-| `experiments.py` / `blind_eval.py` | 撤证与对照消融运行器、锁定盲测集冻结预测与评测 |
-| `config/` / `templates/` / `tests/` | 学者配置、荣誉名录、盲测隔离清单、Jinja2 报告模板、离线单测 |
+| `contracts.py` / `prompts.py` / `llm.py` / `ledger.py` | 领域数据契约、提示词注册与哈希指纹、双端点网关、SQLite 请求账本 |
+| `sources.py` / `http_clients.py` / `acquisition.py` / `selection.py` | 数据层适配、多源 PDF 获取与身份核验、代表作消歧与分层抽样 |
+| `parser.py` / `audit_norm.py` / `grounding.py` / `bibliography.py` | PDF 解析与全页检索、`norm-v2` 规范化、坐标回钉与参考文献绑定 |
+| `investigator.py` / `verifier.py` / `honors.py` / `ecosystem.py` | 多轮自主精读循环、隐藏初判盲审与规则门禁、荣誉核源与开源生态分类 |
+| `publication.py` / `metrics.py` / `report.py` / `academic.py` / `audit.py` | 无模型 DNF 发布与撤证、统计汇总、报告渲染、写审分离学术报告与字节审计 |
+| `discovery.py` / `experiments.py` / `blind_eval.py` | 独立候补探索调度、消融与撤证实验运行器、锁定盲测评测 |
+| `config/` / `templates/` / `tests/` | 学者配置、官方荣誉名录、盲测隔离清单、Jinja2 模板与离线单测 |
 
-## 正式运行与核验
+## 冻结结果速览
 
-以下数字由 `python -m agent handoff-stats` 与 `audit-snapshot` 读出，逐项来源见该命令生成的 `handoff_stats.md`。
-
-- **当前正式快照 V3.2** [sjtu_yukai_v32_showcase / snap_20261220T064442Z](../outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/) 共 45 篇施引文献，36 篇完成正文核查，发布 56 条主张和 16 条署名归因。第一、二档共 10 篇。详见[覆盖统计](../outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/coverage.json)。
-- **锁定评测材料**：[27 篇文献清单](../outputs/p2_semantics/blind_material_lock_27.json)。运行 `python scripts/render_blind_annotator.py` 可生成本地标注工作台。
+- **正式调研快照**（[sjtu_yukai_v32_showcase / snap_20261220T064442Z](../outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/)）：共抽查 45 篇施引文献，36 篇完成全文核查，发布 56 条主张、16 条署名归因与 233 条原子证据，正向纳入 10 篇（排除自引 9 篇、严格独立 7 篇）。明细见 [覆盖统计](../outputs/sjtu_yukai_v32_showcase/agent/snap_20261220T064442Z/coverage.json)。
+- **锁定盲测清单**：[27 篇评测文献清单](../outputs/p2_semantics/blind_material_lock_27.json)。
