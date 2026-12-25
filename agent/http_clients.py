@@ -6,8 +6,10 @@ host whitelisting, streaming size caps, and `%PDF-` magic byte verification.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import hashlib
 import html
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -1137,6 +1139,18 @@ def _openalex_work_to_paper_dict(
         "work_type": row.get("type"),
         "source_name": venue.get("display_name") if isinstance(venue, dict) else None,
     }
+    raw_topics = [
+        str(t.get("display_name") or "").strip()
+        for t in (row.get("topics") or row.get("concepts") or [])[:5]
+        if isinstance(t, dict) and str(t.get("display_name") or "").strip()
+    ]
+    if raw_topics:
+        result["topics"] = raw_topics
+    inv_abs = row.get("abstract_inverted_index")
+    if isinstance(inv_abs, dict) and inv_abs:
+        abs_txt = reconstruct_openalex_abstract(inv_abs)
+        if abs_txt:
+            result["abstract_snippet"] = abs_txt[:320]
     if len(urls) > 1:
         result["alternate_pdf_urls"] = urls[1:]
 
@@ -1196,11 +1210,13 @@ def fetch_openalex_author_works(
     iids = [i.strip() for i in institution_ids if i and i.strip().startswith("I")]
     cache_key = "_".join(sorted(aids)) + ("_" + "_".join(sorted(iids)) if iids else "") + f"_{limit}"
     cdir = cache_dir / "openalex_scholars"
-    cfile = cdir / f"author_works_v3_{cache_key}.json"
+    cfile = cdir / f"author_works_v4_{cache_key}.json"
     if cfile.is_file():
         try:
             cached = json.loads(cfile.read_text(encoding="utf-8"))
             if isinstance(cached, dict) and isinstance(cached.get("works"), list):
+                if len(cached["works"]) > limit:
+                    cached = {**cached, "works": list(cached["works"][:limit])}
                 return cached
         except Exception:
             pass
@@ -1233,23 +1249,21 @@ def fetch_openalex_author_works(
         total = 0
         # If institution IDs are known (or discoverable from affiliation), fetch institution-affiliated works first so common-name merged buckets never evict target institution papers
         eff_iids = list(iids)
+        resolved_aff_aliases: list[str] = [scholar_affiliation.strip()] if scholar_affiliation.strip() else []
         if not eff_iids and scholar_affiliation.strip():
-            i_params: dict[str, Any] = {"search": scholar_affiliation.strip(), "per-page": 1}
-            if oa_key:
-                i_params["api_key"] = oa_key
-            try:
-                ir = (
-                    http_get("https://api.openalex.org/institutions", params=i_params, timeout=timeout_seconds, headers={"User-Agent": USER_AGENT})
-                    if http_get is not None
-                    else httpx.get("https://api.openalex.org/institutions", params=i_params, timeout=timeout_seconds, headers={"User-Agent": USER_AGENT})
-                )
-                if getattr(ir, "status_code", 0) == 200:
-                    for inst in (ir.json().get("results") or [])[:1]:
-                        cand_iid = str(inst.get("id") or "").rstrip("/").rsplit("/", 1)[-1]
-                        if cand_iid.startswith("I"):
-                            eff_iids.append(cand_iid)
-            except Exception:
-                pass
+            def _inst_get(u: str, p: dict[str, Any] | None = None) -> Any:
+                params_q = dict(p or {})
+                if oa_key:
+                    params_q["api_key"] = oa_key
+                if http_get is not None:
+                    return http_get(u, params=params_q, timeout=timeout_seconds, headers={"User-Agent": USER_AGENT})
+                return httpx.get(u, params=params_q, timeout=timeout_seconds, headers={"User-Agent": USER_AGENT})
+
+            r_iids, r_aliases, _ = _resolve_openalex_institutions(scholar_affiliation, _get=_inst_get)
+            eff_iids.extend(r_iids[:1])
+            for al in r_aliases:
+                if al not in resolved_aff_aliases:
+                    resolved_aff_aliases.append(al)
         if eff_iids:
             inst_tot, inst_rows = _query_works(
                 f"author.id:{'|'.join(aids)},institutions.id:{'|'.join(eff_iids)}",
@@ -1263,12 +1277,17 @@ def fetch_openalex_author_works(
     except Exception as exc:
         return {"status": "unavailable", "error": f"{type(exc).__name__}: {exc}", "works": [], "index_total": 0}
 
+    aff_match_needles = [s.casefold() for s in resolved_aff_aliases if len(s.strip()) >= 3]
     seen_ids: set[str] = set()
     inst_works: list[dict[str, Any]] = []
     for raw in inst_raw_items:
         if not isinstance(raw, dict) or not raw.get("id"):
             continue
         p = _openalex_work_to_paper_dict(raw, scholar_author_ids=aid_set, scholar_affiliation=scholar_affiliation)
+        if aff_match_needles and isinstance(p.get("identity"), dict) and not p["identity"].get("affiliation_match"):
+            p_affs = [str(x).casefold() for x in (p["identity"].get("affiliations") or [])]
+            if any(nd in pa for nd in aff_match_needles for pa in p_affs):
+                p["identity"]["affiliation_match"] = True
         if p["id"] in seen_ids:
             continue
         seen_ids.add(p["id"])
@@ -1280,6 +1299,10 @@ def fetch_openalex_author_works(
         if not isinstance(raw, dict) or not raw.get("id"):
             continue
         p = _openalex_work_to_paper_dict(raw, scholar_author_ids=aid_set, scholar_affiliation=scholar_affiliation)
+        if aff_match_needles and isinstance(p.get("identity"), dict) and not p["identity"].get("affiliation_match"):
+            p_affs = [str(x).casefold() for x in (p["identity"].get("affiliations") or [])]
+            if any(nd in pa for nd in aff_match_needles for pa in p_affs):
+                p["identity"]["affiliation_match"] = True
         if p["id"] in seen_ids:
             continue
         seen_ids.add(p["id"])
@@ -1287,16 +1310,25 @@ def fetch_openalex_author_works(
     career_only_works.sort(key=lambda w: (-int(w.get("cited_by_count") or 0), str(w.get("id") or "")))
 
     # Guarantee target-institution works are never evicted by high-citation homonyms in `career_only_works`,
-    # while still keeping top prior-career works (e.g. PhD/postdoc classics before joining current institution).
+    # while still keeping top prior-career works (e.g. PhD/postdoc classics before joining current institution)
+    # and strictly honoring `len(works_out) <= limit`.
     if inst_works:
-        kept_inst = inst_works[: max(limit, min(len(inst_works), 40))]
-        career_quota = max(15, limit - len(kept_inst))
-        works_out = [*kept_inst, *career_only_works[:career_quota]]
+        prior_reserve = min(len(career_only_works), max(10, limit // 4)) if limit >= 20 else min(len(career_only_works), max(0, limit // 3))
+        inst_quota = min(len(inst_works), max(1, limit - prior_reserve))
+        career_quota = max(0, limit - inst_quota)
+        works_out = [*inst_works[:inst_quota], *career_only_works[:career_quota]]
     else:
         works_out = career_only_works[:limit]
     works_out.sort(key=lambda w: (-int(w.get("cited_by_count") or 0), str(w.get("id") or "")))
+    works_out = works_out[:limit]
 
-    payload = {"status": "ok", "source": "openalex_direct", "index_total": total or len(works_out), "works": works_out}
+    payload = {
+        "status": "ok",
+        "source": "openalex_direct",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "index_total": total or len(works_out),
+        "works": works_out,
+    }
     try:
         cdir.mkdir(parents=True, exist_ok=True)
         cfile.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1452,6 +1484,74 @@ def fetch_openalex_citing_works(
     return payload
 
 
+def _candidate_institution_search_queries(affiliation_hint: str) -> list[str]:
+    """Generate progressive parent-institution search queries when a sub-department suffix misses exact lookup."""
+    raw = affiliation_hint.strip()
+    if not raw:
+        return []
+    queries: list[str] = [raw]
+    for seg in re.split(r"[,，;；/|]+", raw):
+        s = seg.strip()
+        if len(s) >= 3 and s not in queries:
+            queries.append(s)
+        for m in re.finditer(r"\bat\s+(.+)$", s, flags=re.IGNORECASE):
+            tail = m.group(1).strip()
+            if len(tail) >= 3 and tail not in queries:
+                queries.append(tail)
+        for m in re.finditer(r"^(.+?(?:大学|学院|研究院|研究所|科学院|医院))(?=.{2,})", s):
+            root_cjk = m.group(1).strip()
+            if len(root_cjk) >= 3 and root_cjk not in queries:
+                queries.append(root_cjk)
+    return queries[:5]
+
+
+def _resolve_openalex_institutions(
+    affiliation_hint: str,
+    *,
+    _get: Callable[[str, dict[str, Any] | None], Any],
+) -> tuple[list[str], list[str], str | None]:
+    """Resolve OpenAlex institution ID(s) and harvest official multilingual display names & acronyms."""
+    inst_ids: list[str] = []
+    aliases: list[str] = [affiliation_hint.strip()] if affiliation_hint.strip() else []
+    canonical_name: str | None = None
+
+    for q in _candidate_institution_search_queries(affiliation_hint):
+        try:
+            inst_resp = _get("https://api.openalex.org/institutions", {"search": q, "per-page": 2})
+            if getattr(inst_resp, "status_code", 0) != 200:
+                continue
+            results = list((inst_resp.json() or {}).get("results") or [])
+            if not results:
+                continue
+            primary = results[0]
+            iid = str(primary.get("id") or "").rstrip("/").rsplit("/", 1)[-1]
+            if iid.startswith("I"):
+                inst_ids.append(iid)
+                disp = str(primary.get("display_name") or "").strip()
+                if disp:
+                    canonical_name = disp
+                    aliases.append(disp)
+                for alt in (primary.get("display_name_alternatives") or []):
+                    if isinstance(alt, str) and alt.strip():
+                        aliases.append(alt.strip())
+                for acr in (primary.get("display_name_acronyms") or []):
+                    if isinstance(acr, str) and acr.strip():
+                        aliases.append(acr.strip())
+                intl_disp = ((primary.get("international") or {}).get("display_name")) or {}
+                if isinstance(intl_disp, dict):
+                    for val in intl_disp.values():
+                        if isinstance(val, str) and val.strip():
+                            aliases.append(val.strip())
+                if q not in aliases:
+                    aliases.append(q)
+                break
+        except Exception:
+            continue
+
+    dedup_aliases = list(dict.fromkeys(a for a in aliases if a and len(a.strip()) >= 2))
+    return inst_ids, dedup_aliases, canonical_name
+
+
 def fetch_openalex_scholar_candidates_and_works(
     search_name: str,
     *,
@@ -1468,7 +1568,7 @@ def fetch_openalex_scholar_candidates_and_works(
 ) -> dict[str, Any]:
     """Fetch OpenAlex candidate author profiles (+ works for selected `fetch_works_for_ids` or top candidates)."""
     f_tag = ",".join(sorted(fetch_works_for_ids)) if fetch_works_for_ids is not None else "auto"
-    key_raw = f"v7|{search_name.strip().lower()}|{affiliation_hint.strip().lower()}|{orcid or ''}|{explicit_author_id or ''}|{max_authors}|{f_tag}"
+    key_raw = f"v9|{search_name.strip().lower()}|{affiliation_hint.strip().lower()}|{orcid or ''}|{explicit_author_id or ''}|{max_authors}|{f_tag}"
     ckey = hashlib.sha256(key_raw.encode("utf-8")).hexdigest()[:20]
     cdir = cache_dir / "openalex_scholars"
     cfile = cdir / f"compiler_bundle_{ckey}.json"
@@ -1481,7 +1581,13 @@ def fetch_openalex_scholar_candidates_and_works(
             pass
 
     if not allow_network or is_offline_enforced():
-        return {"authors": [], "works_by_author": {}, "institution_ids": []}
+        return {
+            "authors": [],
+            "works_by_author": {},
+            "institution_ids": [],
+            "resolved_institution_aliases": [],
+            "canonical_institution_name": None,
+        }
 
     oa_key = os.environ.get("OPENALEX_API_KEY", "").strip()
 
@@ -1496,6 +1602,8 @@ def fetch_openalex_scholar_candidates_and_works(
     raw_authors: list[dict[str, Any]] = []
     pinned_aids: set[str] = set()
     inst_ids: list[str] = []
+    resolved_inst_aliases: list[str] = [affiliation_hint.strip()] if affiliation_hint.strip() else []
+    canonical_inst_name: str | None = None
     if explicit_author_id and re.fullmatch(r"A\d+", explicit_author_id.strip()):
         resp = _get(f"https://api.openalex.org/authors/{explicit_author_id.strip()}")
         if getattr(resp, "status_code", 0) == 200:
@@ -1513,28 +1621,26 @@ def fetch_openalex_scholar_candidates_and_works(
                     pinned_aids.add(aid_p)
 
     if affiliation_hint.strip():
-        try:
-            inst_resp = _get("https://api.openalex.org/institutions", {"search": affiliation_hint.strip(), "per-page": 2})
-            if getattr(inst_resp, "status_code", 0) == 200:
-                for inst in (inst_resp.json().get("results") or [])[:1]:
-                    iid = str(inst.get("id") or "").rstrip("/").rsplit("/", 1)[-1]
-                    if iid.startswith("I") and iid not in inst_ids:
-                        inst_ids.append(iid)
-                        # Sort by cited_by_count:desc across larger prefix so split common-name profiles are never truncated by substring matches
-                        for flt_key, pp in ((f"affiliations.institution.id:{iid}", 50), (f"last_known_institutions.id:{iid}", 25)):
-                            af_resp = _get(
-                                "https://api.openalex.org/authors",
-                                {
-                                    "search": search_name.strip(),
-                                    "filter": flt_key,
-                                    "sort": "cited_by_count:desc",
-                                    "per-page": pp,
-                                },
-                            )
-                            if getattr(af_resp, "status_code", 0) == 200:
-                                raw_authors.extend(af_resp.json().get("results") or [])
-        except Exception:
-            pass
+        r_iids, r_aliases, c_name = _resolve_openalex_institutions(affiliation_hint, _get=_get)
+        inst_ids.extend(i for i in r_iids if i not in inst_ids)
+        resolved_inst_aliases = r_aliases
+        canonical_inst_name = c_name
+        for iid in inst_ids[:2]:
+            try:
+                for flt_key, pp in ((f"affiliations.institution.id:{iid}", 50), (f"last_known_institutions.id:{iid}", 25)):
+                    af_resp = _get(
+                        "https://api.openalex.org/authors",
+                        {
+                            "search": search_name.strip(),
+                            "filter": flt_key,
+                            "sort": "cited_by_count:desc",
+                            "per-page": pp,
+                        },
+                    )
+                    if getattr(af_resp, "status_code", 0) == 200:
+                        raw_authors.extend(af_resp.json().get("results") or [])
+            except Exception:
+                pass
 
     if len(raw_authors) < 6:
         gen_resp = _get(
@@ -1583,11 +1689,20 @@ def fetch_openalex_scholar_candidates_and_works(
             continue
         seen_aids.add(aid)
         affs_formatted: list[dict[str, Any]] = []
-        hint_low = affiliation_hint.strip().lower()
+        hint_lows = [al.strip().lower() for al in resolved_inst_aliases if len(al.strip()) >= 3]
         raw_aff_list = [af for af in (a.get("affiliations") or []) if isinstance(af, dict)]
         raw_aff_list.sort(
             key=lambda af: (
-                0 if (hint_low and hint_low in str((af.get("institution") or {}).get("display_name") or "").lower()) else 1,
+                0
+                if (
+                    hint_lows
+                    and any(
+                        hl in str((af.get("institution") or {}).get("display_name") or "").lower()
+                        for hl in hint_lows
+                    )
+                )
+                else 1,
+                -len([int(y) for y in (af.get("years") or []) if isinstance(y, int)]),
                 -max([int(y) for y in (af.get("years") or []) if isinstance(y, int)] or [0]),
             )
         )
@@ -1602,6 +1717,7 @@ def fetch_openalex_scholar_candidates_and_works(
                         "institution": inst_name,
                         "year_from": yrs[0] if yrs else None,
                         "year_to": yrs[-1] if yrs else None,
+                        "years_count": len(yrs),
                     }
                 )
         topics = [
@@ -1613,7 +1729,7 @@ def fetch_openalex_scholar_candidates_and_works(
             {
                 "author_id": aid,
                 "display_name": str(a.get("display_name") or ""),
-                "display_name_alternatives": list(a.get("display_name_alternatives") or [])[:8],
+                "display_name_alternatives": list(a.get("display_name_alternatives") or [])[:25],
                 "orcid": a.get("orcid"),
                 "works_count": int(a.get("works_count") or 0),
                 "cited_by_count": int(a.get("cited_by_count") or 0),
@@ -1685,13 +1801,524 @@ def fetch_openalex_scholar_candidates_and_works(
         )
         works_by_author[aid] = list(w_res.get("works") or [])
 
-    bundle = {"authors": authors_out, "works_by_author": works_by_author, "institution_ids": inst_ids}
+    bundle = {
+        "authors": authors_out,
+        "works_by_author": works_by_author,
+        "institution_ids": inst_ids,
+        "resolved_institution_aliases": resolved_inst_aliases,
+        "canonical_institution_name": canonical_inst_name,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+    }
     try:
         cdir.mkdir(parents=True, exist_ok=True)
         cfile.write_text(json.dumps(bundle, ensure_ascii=False, indent=2), encoding="utf-8")
     except Exception:
         pass
     return bundle
+
+
+_ORCID_ID_RE = re.compile(r"(\d{4}-\d{4}-\d{4}-\d{3}[0-9X])", re.IGNORECASE)
+_PLACEHOLDER_HOMEPAGE_HOSTS = frozenset(
+    {
+        "openalex.org",
+        "www.openalex.org",
+        "api.openalex.org",
+        "orcid.org",
+        "pub.orcid.org",
+        "scholar.google.com",
+        "scholar.google.com.hk",
+        "www.researchgate.net",
+        "researchgate.net",
+        "www.linkedin.com",
+        "linkedin.com",
+        "twitter.com",
+        "x.com",
+        "dblp.org",
+        "dblp.uni-trier.de",
+        "www.semanticscholar.org",
+        "semanticscholar.org",
+        "en.wikipedia.org",
+        "zh.wikipedia.org",
+        "baike.baidu.com",
+    }
+)
+
+
+def normalize_orcid_id(raw_orcid: str | None) -> str | None:
+    """Extract canonical `XXXX-XXXX-XXXX-XXXX` ORCID identifier from raw ID or URL."""
+    if not raw_orcid or not str(raw_orcid).strip():
+        return None
+    m = _ORCID_ID_RE.search(str(raw_orcid).strip())
+    if not m:
+        return None
+    return m.group(1).upper()
+
+
+def is_safe_public_homepage_url(raw_url: str | None, *, reject_aggregators: bool = True) -> bool:
+    """Validate an academic homepage URL (`http` or `https`) while blocking local/private SSRF targets."""
+    if not raw_url or not isinstance(raw_url, str):
+        return False
+    u = raw_url.strip()
+    if not u or len(u) > 400 or u.lower().endswith(".pdf"):
+        return False
+    try:
+        parts = urlsplit(u)
+    except ValueError:
+        return False
+    if parts.scheme not in {"https", "http"} or not parts.hostname:
+        return False
+    if parts.username or parts.password:
+        return False
+    if parts.port not in {None, 80, 443}:
+        return False
+    host = parts.hostname.lower().rstrip(".")
+    if host in {"localhost"} or host.endswith((".local", ".internal", ".localhost")):
+        return False
+    if reject_aggregators and host in _PLACEHOLDER_HOMEPAGE_HOSTS:
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return False
+    except ValueError:
+        pass
+    return True
+
+
+def _is_menu_like_short_line(line: str) -> bool:
+    """Language-neutral structural check for short navigation/menu labels (no sentence punctuation or years)."""
+    return len(line) <= 16 and not re.search(r"[.?!。？！；;:：,，]|\b(?:19|20)\d{2}\b", line)
+
+
+def _extract_structured_homepage_text(raw_html: str, *, max_chars: int = 12000) -> tuple[str, str, list[str]]:
+    """Convert raw faculty homepage HTML into clean line-structured text + `<a href>` ORCID links."""
+    title_m = re.search(r"<title[^>]*>(.*?)</title>", raw_html, flags=re.IGNORECASE | re.DOTALL)
+    title_txt = html.unescape(re.sub(r"<[^>]+>", " ", title_m.group(1))).strip() if title_m else ""
+    title_txt = re.sub(r"\s+", " ", title_txt)[:240]
+
+    # Harvest icon/badge ORCID links from `<a href="...">` before stripping HTML tags
+    orcid_links: list[str] = []
+    for href_m in re.finditer(r"""<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']""", raw_html, flags=re.IGNORECASE):
+        href_val = html.unescape(href_m.group(1)).strip()
+        if "orcid.org" in href_val.lower():
+            oid = normalize_orcid_id(href_val)
+            if oid and oid not in orcid_links:
+                orcid_links.append(oid)
+
+    cleaned = re.sub(r"<!--.*?-->", " ", raw_html, flags=re.DOTALL)
+    cleaned = re.sub(
+        r"<(script|style|noscript|svg|canvas|iframe|footer|nav)[^>]*>.*?</\1>",
+        " ",
+        cleaned,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    cleaned = re.sub(r"<(?:br|hr)\s*/?>", "\n", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(
+        r"</?(?:h[1-6]|p|div|li|ul|ol|tr|section|article|header|dt|dd|blockquote|table)[^>]*>",
+        "\n",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"</?(?:td|th)[^>]*>", " | ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    cleaned = html.unescape(cleaned)
+
+    raw_lines: list[str] = []
+    for raw_line in cleaned.splitlines():
+        ln = re.sub(r"[ \t\r\f\v]+", " ", raw_line).strip(" |")
+        if not ln:
+            continue
+        if raw_lines and raw_lines[-1] == ln:
+            continue
+        raw_lines.append(ln)
+
+    # Collapse runs of >= 4 consecutive short menu/navigation items so public site menus do not consume token budget
+    lines_out: list[str] = []
+    seen_collapsed_menus: set[str] = set()
+    idx = 0
+    while idx < len(raw_lines):
+        if _is_menu_like_short_line(raw_lines[idx]):
+            run_end = idx + 1
+            while run_end < len(raw_lines) and _is_menu_like_short_line(raw_lines[run_end]):
+                run_end += 1
+            if run_end - idx >= 4:
+                collapsed = " | ".join(raw_lines[idx : min(run_end, idx + 8)])
+                if run_end - idx > 8:
+                    collapsed += " | ..."
+                if collapsed not in seen_collapsed_menus:
+                    seen_collapsed_menus.add(collapsed)
+                    lines_out.append(collapsed)
+                idx = run_end
+                continue
+        lines_out.append(raw_lines[idx])
+        idx += 1
+
+    joined = "\n".join(lines_out)
+    return title_txt, joined[:max_chars], orcid_links
+
+
+def _decode_http_html_bytes(raw_bytes: bytes, declared_encoding: str | None = None) -> str:
+    """Decode HTML bytes robustly across UTF-8 and Chinese GB18030/GBK university web servers."""
+    candidates: list[str] = []
+    head_ascii = raw_bytes[:2048].decode("ascii", errors="ignore")
+    m_meta = re.search(r"charset\s*=\s*['\"]?([A-Za-z0-9_\-]+)", head_ascii, flags=re.IGNORECASE)
+    if m_meta:
+        candidates.append(m_meta.group(1).strip())
+    if declared_encoding:
+        candidates.append(declared_encoding.strip())
+    candidates.extend(["utf-8", "gb18030", "latin-1"])
+    for enc in dict.fromkeys(c for c in candidates if c):
+        try:
+            return raw_bytes.decode(enc)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return raw_bytes.decode("utf-8", errors="replace")
+
+
+def fetch_orcid_public_profile(
+    raw_orcid: str | None,
+    *,
+    allow_network: bool = True,
+    cache_dir: Path = CACHE,
+    timeout_seconds: float = 15.0,
+    http_get: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Fetch public biography, researcher URLs, employments, and educations via keyless ORCID Public API v3.0."""
+    orcid_id = normalize_orcid_id(raw_orcid)
+    if not orcid_id:
+        return {"status": "invalid_orcid", "orcid_id": None}
+
+    cdir = cache_dir / "scholar_identity"
+    cfile = cdir / f"orcid_v1_{orcid_id}.json"
+    if cfile.is_file():
+        try:
+            cached = json.loads(cfile.read_text(encoding="utf-8"))
+            if isinstance(cached, dict) and cached.get("orcid_id") == orcid_id:
+                return cached
+        except Exception:
+            pass
+
+    if not allow_network or is_offline_enforced():
+        return {"status": "not_cached", "orcid_id": orcid_id, "source_url": f"https://orcid.org/{orcid_id}"}
+
+    api_url = f"https://pub.orcid.org/v3.0/{orcid_id}/record"
+    hdrs = {"Accept": "application/json", "User-Agent": USER_AGENT}
+    try:
+        resp = (
+            http_get(api_url, timeout=timeout_seconds, headers=hdrs)
+            if http_get is not None
+            else httpx.get(api_url, timeout=timeout_seconds, headers=hdrs, follow_redirects=True)
+        )
+        code = int(getattr(resp, "status_code", 0) or 0)
+        if code != 200:
+            return {
+                "status": f"http_{code}",
+                "orcid_id": orcid_id,
+                "source_url": f"https://orcid.org/{orcid_id}",
+            }
+        raw_bytes = getattr(resp, "content", None)
+        if not isinstance(raw_bytes, (bytes, bytearray)):
+            raw_bytes = json.dumps(resp.json(), ensure_ascii=False).encode("utf-8")
+        content_sha256 = hashlib.sha256(bytes(raw_bytes)).hexdigest()
+        rec = resp.json()
+    except Exception as exc:
+        return {
+            "status": "unavailable",
+            "orcid_id": orcid_id,
+            "source_url": f"https://orcid.org/{orcid_id}",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+    person = rec.get("person") or {}
+    name_obj = person.get("name") or {}
+    given = str(((name_obj.get("given-names") or {}).get("value")) or "").strip()
+    family = str(((name_obj.get("family-name") or {}).get("value")) or "").strip()
+    credit = str(((name_obj.get("credit-name") or {}).get("value")) or "").strip()
+    display_name = credit or " ".join(p for p in (given, family) if p).strip()
+
+    other_names = [
+        str(item.get("content") or "").strip()
+        for item in ((person.get("other-names") or {}).get("other-name") or [])[:10]
+        if isinstance(item, dict) and str(item.get("content") or "").strip()
+    ]
+    bio_text = str(((person.get("biography") or {}).get("content")) or "").strip()[:3000]
+    keywords = [
+        str(kw.get("content") or "").strip()
+        for kw in ((person.get("keywords") or {}).get("keyword") or [])[:15]
+        if isinstance(kw, dict) and str(kw.get("content") or "").strip()
+    ]
+    researcher_urls: list[dict[str, str]] = []
+    for uitem in ((person.get("researcher-urls") or {}).get("researcher-url") or [])[:10]:
+        if not isinstance(uitem, dict):
+            continue
+        raw_url_field = uitem.get("url")
+        u_val = str(
+            (raw_url_field.get("value") if isinstance(raw_url_field, dict) else raw_url_field) or ""
+        ).strip()
+        u_name = str(uitem.get("url-name") or "").strip()
+        if u_val:
+            researcher_urls.append({"name": u_name, "url": u_val})
+
+    def _parse_affiliations(section_obj: Any, summary_key: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        if not isinstance(section_obj, dict):
+            return out
+        for ag in (section_obj.get("affiliation-group") or [])[:15]:
+            if not isinstance(ag, dict):
+                continue
+            for sw in (ag.get("summaries") or [])[:3]:
+                s = (sw or {}).get(summary_key) or {}
+                org = str(((s.get("organization") or {}).get("name")) or "").strip()
+                dept = str(s.get("department-name") or "").strip()
+                role = str(s.get("role-title") or "").strip()
+                sy_raw = (((s.get("start-date") or {}).get("year") or {}).get("value"))
+                ey_raw = (((s.get("end-date") or {}).get("year") or {}).get("value"))
+                yf = int(sy_raw) if (sy_raw and str(sy_raw).isdigit()) else None
+                yt = int(ey_raw) if (ey_raw and str(ey_raw).isdigit()) else None
+                if org:
+                    out.append(
+                        {
+                            "institution": org,
+                            "department": dept or None,
+                            "role": role or None,
+                            "year_from": yf,
+                            "year_to": yt,
+                        }
+                    )
+        return out
+
+    activities = rec.get("activities-summary") or {}
+    employments = _parse_affiliations(activities.get("employments"), "employment-summary")
+    educations = _parse_affiliations(activities.get("educations"), "education-summary")
+
+    payload = {
+        "status": "ok",
+        "orcid_id": orcid_id,
+        "source_url": f"https://orcid.org/{orcid_id}",
+        "api_url": api_url,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "content_sha256": content_sha256,
+        "display_name": display_name,
+        "given_names": given,
+        "family_name": family,
+        "other_names": other_names,
+        "biography": bio_text,
+        "keywords": keywords,
+        "researcher_urls": researcher_urls,
+        "employments": employments,
+        "educations": educations,
+    }
+    try:
+        cdir.mkdir(parents=True, exist_ok=True)
+        cfile.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    return payload
+
+
+def fetch_scholar_homepage_snapshot(
+    raw_url: str | None,
+    *,
+    allow_network: bool = True,
+    cache_dir: Path = CACHE,
+    timeout_seconds: float = 15.0,
+    http_get: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    """Fetch and sanitize an official faculty homepage HTML with SHA-256 provenance caching."""
+    if not raw_url or not str(raw_url).strip():
+        return {"status": "not_provided", "source_url": None}
+    url = str(raw_url).strip()
+    if not is_safe_public_homepage_url(url, reject_aggregators=True):
+        return {"status": "placeholder_or_unsafe_url", "source_url": url}
+
+    url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()[:20]
+    cdir = cache_dir / "scholar_identity"
+    cfile = cdir / f"homepage_v2_{url_hash}.json"
+    if cfile.is_file():
+        try:
+            cached = json.loads(cfile.read_text(encoding="utf-8"))
+            if isinstance(cached, dict) and cached.get("status") == "ok" and cached.get("clean_text"):
+                cached.setdefault("orcid_links", [])
+                return cached
+        except Exception:
+            pass
+
+    if not allow_network or is_offline_enforced():
+        return {"status": "not_cached", "source_url": url}
+
+    hdrs = {
+        "User-Agent": USER_AGENT,
+        "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+    }
+    try:
+        if http_get is not None:
+            resp = http_get(url, timeout=timeout_seconds, headers=hdrs)
+        else:
+            resp = httpx.get(url, timeout=timeout_seconds, headers=hdrs, follow_redirects=True)
+        code = int(getattr(resp, "status_code", 0) or 0)
+        final_url = str(getattr(resp, "url", url) or url)
+        if not is_safe_public_homepage_url(final_url, reject_aggregators=True):
+            return {"status": "redirected_to_unsafe_url", "source_url": url, "final_url": final_url}
+        if code != 200:
+            return {"status": f"http_{code}", "source_url": url, "final_url": final_url}
+
+        raw_bytes = getattr(resp, "content", None)
+        if isinstance(raw_bytes, (bytes, bytearray)):
+            b_data = bytes(raw_bytes)[: 2 * 1024 * 1024]
+            html_str = _decode_http_html_bytes(b_data, getattr(resp, "encoding", None))
+        else:
+            html_str = str(getattr(resp, "text", "") or "")[: 2 * 1024 * 1024]
+            b_data = html_str.encode("utf-8")
+
+        ctype = str((getattr(resp, "headers", None) or {}).get("content-type", "")).lower()
+        if "pdf" in ctype or b_data[:5] == b"%PDF-":
+            return {"status": "unsupported_pdf", "source_url": url}
+        if "html" not in ctype and "<html" not in html_str[:600].lower() and "<body" not in html_str[:600].lower():
+            return {"status": "non_html_content", "source_url": url}
+
+        content_sha256 = hashlib.sha256(b_data).hexdigest()
+        page_title, clean_text, orcid_links = _extract_structured_homepage_text(html_str, max_chars=12000)
+        if len(clean_text) < 40:
+            return {"status": "empty_html_text", "source_url": url, "content_sha256": content_sha256}
+    except Exception as exc:
+        return {"status": "unavailable", "source_url": url, "error": f"{type(exc).__name__}: {exc}"}
+
+    payload = {
+        "status": "ok",
+        "source_url": url,
+        "final_url": final_url,
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "content_sha256": content_sha256,
+        "title": page_title,
+        "clean_text": clean_text,
+        "orcid_links": orcid_links,
+    }
+    try:
+        cdir.mkdir(parents=True, exist_ok=True)
+        cfile.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    return payload
+
+
+def discover_scholar_homepage_candidates(
+    scholar_name: str | Sequence[str],
+    *,
+    affiliation_hint: str = "",
+    institution_aliases: Sequence[str] = (),
+    orcid_profiles: Sequence[dict[str, Any]] | None = None,
+    orcid_profile: dict[str, Any] | None = None,
+    allow_network: bool = True,
+    timeout_seconds: float = 12.0,
+    http_get: Callable[..., Any] | None = None,
+) -> list[dict[str, str]]:
+    """Controlled discovery of candidate academic homepages from ORCID `researcher_urls`, Semantic Scholar, and Wikidata."""
+    candidates: list[dict[str, str]] = []
+    seen: set[str] = set()
+    query_names = (
+        [scholar_name.strip()]
+        if isinstance(scholar_name, str)
+        else [str(n).strip() for n in scholar_name if str(n).strip()]
+    )
+    query_names = list(dict.fromkeys(n for n in query_names if n))
+
+    all_orc_profiles = list(orcid_profiles or [])
+    if isinstance(orcid_profile, dict):
+        all_orc_profiles.insert(0, orcid_profile)
+    for prof in all_orc_profiles:
+        if isinstance(prof, dict) and prof.get("status") == "ok":
+            for item in prof.get("researcher_urls") or []:
+                u = str((item or {}).get("url") or "").strip()
+                if is_safe_public_homepage_url(u, reject_aggregators=True) and u not in seen:
+                    seen.add(u)
+                    candidates.append({"url": u, "discovered_via": "orcid_researcher_urls"})
+
+    if not allow_network or is_offline_enforced() or not query_names:
+        return candidates[:5]
+
+    aff_needles = [
+        s.strip().lower()
+        for s in [affiliation_hint, *institution_aliases]
+        if s and len(s.strip()) >= 3
+    ]
+
+    for q_name in query_names[:2]:
+        try:
+            s2_hdrs: dict[str, str] = {"User-Agent": USER_AGENT}
+            s2_key = os.environ.get("S2_API_KEY", "").strip()
+            if s2_key:
+                s2_hdrs["x-api-key"] = s2_key
+            params = {
+                "query": q_name,
+                "fields": "name,affiliations,homepage,paperCount,citationCount",
+                "limit": 5,
+            }
+            resp = (
+                http_get("https://api.semanticscholar.org/graph/v1/author/search", params=params, timeout=timeout_seconds, headers=s2_hdrs)
+                if http_get is not None
+                else httpx.get("https://api.semanticscholar.org/graph/v1/author/search", params=params, timeout=timeout_seconds, headers=s2_hdrs)
+            )
+            if getattr(resp, "status_code", 0) == 200:
+                rows = list((resp.json() or {}).get("data") or [])
+                if aff_needles:
+                    rows.sort(
+                        key=lambda a: (
+                            0
+                            if any(
+                                nd in str(af).lower()
+                                for nd in aff_needles
+                                for af in (a.get("affiliations") or [])
+                            )
+                            else 1,
+                            -int(a.get("citationCount") or 0),
+                        )
+                    )
+                for row in rows[:3]:
+                    hp = str(row.get("homepage") or "").strip()
+                    if is_safe_public_homepage_url(hp, reject_aggregators=True) and hp not in seen:
+                        seen.add(hp)
+                        candidates.append({"url": hp, "discovered_via": "semantic_scholar_author_homepage"})
+        except Exception:
+            pass
+
+    if len(candidates) < 3:
+        for q_name in query_names[:2]:
+            try:
+                wd_hdrs = {"User-Agent": USER_AGENT}
+                wd_lang = "zh" if re.search(r"[\u4e00-\u9fff]", q_name) else "en"
+                wd_params = {
+                    "action": "wbsearchentities",
+                    "search": q_name,
+                    "language": wd_lang,
+                    "format": "json",
+                    "limit": 4,
+                }
+                wd_s = (
+                    http_get("https://www.wikidata.org/w/api.php", params=wd_params, timeout=timeout_seconds, headers=wd_hdrs)
+                    if http_get is not None
+                    else httpx.get("https://www.wikidata.org/w/api.php", params=wd_params, timeout=timeout_seconds, headers=wd_hdrs)
+                )
+                if getattr(wd_s, "status_code", 0) == 200:
+                    qids = [str(it.get("id") or "") for it in (wd_s.json().get("search") or [])[:4] if it.get("id")]
+                    if qids:
+                        ent_p = {"action": "wbgetentities", "ids": "|".join(qids), "props": "claims|descriptions", "languages": "en|zh", "format": "json"}
+                        wd_e = (
+                            http_get("https://www.wikidata.org/w/api.php", params=ent_p, timeout=timeout_seconds, headers=wd_hdrs)
+                            if http_get is not None
+                            else httpx.get("https://www.wikidata.org/w/api.php", params=ent_p, timeout=timeout_seconds, headers=wd_hdrs)
+                        )
+                        if getattr(wd_e, "status_code", 0) == 200:
+                            for qid in qids:
+                                ent = (wd_e.json().get("entities") or {}).get(qid) or {}
+                                for st in ((ent.get("claims") or {}).get("P856") or [])[:2]:
+                                    hp_w = str((((st.get("mainsnak") or {}).get("datavalue") or {}).get("value")) or "").strip()
+                                    if is_safe_public_homepage_url(hp_w, reject_aggregators=True) and hp_w not in seen:
+                                        seen.add(hp_w)
+                                        candidates.append({"url": hp_w, "discovered_via": f"wikidata_p856:{qid}"})
+            except Exception:
+                pass
+
+    return candidates[:5]
 
 
 def fetch_bibliographic_open_urls(title: str, year: int | None, *, allow_network: bool = False,

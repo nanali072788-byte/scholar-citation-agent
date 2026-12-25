@@ -199,8 +199,10 @@ function workspacePage() {
             <label>学者姓名<input name="name" required maxlength="80" placeholder="例如：俞凯"></label>
             <label>英文名（选填）<input name="english" maxlength="100" placeholder="例如：Kai Yu"></label>
             <label class="wide">所属机构<input name="affiliation" required maxlength="180" placeholder="例如：上海交通大学"></label>
-            <label class="wide">官方学者主页<input type="url" name="homepage" required pattern="https://.+" maxlength="250" placeholder="https://..."></label>
-            <label class="wide">研究方向提示（选填）<input name="focus" maxlength="200" placeholder="例如：语音合成、口语对话、自然语言理解"></label>
+            <label class="wide">官方学者主页（选填）<input type="url" name="homepage" pattern="https?://.+" maxlength="250" placeholder="https:// 或 http:// 高校主页（留空可自动发现）"></label>
+            <label>ORCID（选填）<input name="orcid" maxlength="60" placeholder="例如：0000-0002-7102-9826"></label>
+            <label>OpenAlex ID（选填）<input name="author_id" maxlength="30" placeholder="例如：A5043098653"></label>
+            <label class="wide">研究领域提示（选填）<input name="focus" maxlength="200" placeholder="重名学者院系/学科消歧线索（选填）"></label>
           </div>
           ${
             wb.online

@@ -835,15 +835,19 @@ async def investigate_paper(
         )
     elif doc.body_tokens <= full_body_token_limit:
         tier = "full_body"
+        has_vis = bool(gateway.config.has_vision_capability)
+        vis_tools = [_TOOL_INSPECT_VISUAL_REGION] if has_vis else []
         tools = (
-            [_TOOL_INSPECT_VISUAL_REGION, _TOOL_SUBMIT_FINDINGS]
+            [*vis_tools, _TOOL_SUBMIT_FINDINGS]
             if restrict_tier1_tools
-            else [_TOOL_SEARCH_PAPER, _TOOL_READ_PAGES, _TOOL_INSPECT_VISUAL_REGION, _TOOL_SUBMIT_FINDINGS]
+            else [_TOOL_SEARCH_PAPER, _TOOL_READ_PAGES, *vis_tools, _TOOL_SUBMIT_FINDINGS]
         )
         max_turns = max_turns_tier1
         initial_included_pages = _extract_pages_in_markdown(doc.body_markdown)
         initial_omitted_pages = sorted(all_pages_set - set(initial_included_pages))
         partial_ref_pages = sorted(set(initial_included_pages) & ref_pages_set)
+        vis_tool_clause = "`inspect_visual_region` (figures/tables), " if has_vis else ""
+        vis_catalog_block = f"## Visual Regions Catalog\n{visual_catalog}\n\n" if has_vis else ""
 
         if enable_env_observability_feedback:
             partial_note = (
@@ -857,14 +861,13 @@ async def investigate_paper(
                 f"- Pages included in initial context: {_format_page_ranges(initial_included_pages)}{partial_note}\n"
                 f"- Pages omitted (classified as references / post-references): {_format_page_ranges(initial_omitted_pages)}\n"
                 f"- Available tools: `search_paper` (full-document search across all {doc.page_count} pages including omitted/appendix pages), "
-                f"`read_pages` (raw Markdown of any page 1–{doc.page_count}), `inspect_visual_region` (figures/tables), `submit_findings`\n"
+                f"`read_pages` (raw Markdown of any page 1–{doc.page_count}), {vis_tool_clause}`submit_findings`\n"
                 f"- Remaining turns (including this turn): {max_turns}"
             )
             initial_user = (
                 f"{header}\n\n"
                 f"{env_block}\n\n"
-                f"## Visual Regions Catalog\n"
-                f"{visual_catalog}\n\n"
+                f"{vis_catalog_block}"
                 f"## Initial Extracted Body Context\n\n"
                 f"{doc.body_markdown}\n\n"
                 "Investigate how Paper Y cites or uses Target X. If the initial context is already sufficient, call `submit_findings`; "
@@ -873,15 +876,20 @@ async def investigate_paper(
         else:
             initial_user = (
                 f"{header}\n\n"
-                f"## Visual Regions Catalog (ONLY call `inspect_visual_region` if a figure/plot depicts Target X or a Target-X table is broken in Markdown)\n"
-                f"{visual_catalog}\n\n"
-                f"## Full Citing Paper Body (Pages 1–{doc.page_count}, unrelated bibliography omitted)\n\n"
+                + (
+                    f"## Visual Regions Catalog (ONLY call `inspect_visual_region` if a figure/plot depicts Target X or a Target-X table is broken in Markdown)\n{visual_catalog}\n\n"
+                    if has_vis
+                    else ""
+                )
+                + f"## Full Citing Paper Body (Pages 1–{doc.page_count}, unrelated bibliography omitted)\n\n"
                 f"{doc.body_markdown}\n\n"
-                "Analyze how Paper Y cites or uses Target X across the entire paper above, then call `submit_findings` directly (use `inspect_visual_region` only if needed for a Target-X figure/chart)."
+                "Analyze how Paper Y cites or uses Target X across the entire paper above, then call `submit_findings` directly."
             )
     else:
         tier = "long_doc"
-        tools = [_TOOL_SEARCH_PAPER, _TOOL_READ_PAGES, _TOOL_INSPECT_VISUAL_REGION, _TOOL_SUBMIT_FINDINGS]
+        has_vis = bool(gateway.config.has_vision_capability)
+        vis_tools = [_TOOL_INSPECT_VISUAL_REGION] if has_vis else []
+        tools = [_TOOL_SEARCH_PAPER, _TOOL_READ_PAGES, *vis_tools, _TOOL_SUBMIT_FINDINGS]
         max_turns = max_turns_tier2
         anchors = find_target_anchor_windows(doc, binding, target, aliases=eff_aliases)
         inc_set: set[int] = set()
@@ -894,6 +902,8 @@ async def investigate_paper(
             f"### Anchor Window (pages {w['page_start']}–{w['page_end']}, markers={w['anchors']})\n{w['markdown']}"
             for w in anchors
         ) or "(No explicit anchor windows matched automatically; use `search_paper` to locate Target X.)"
+        vis_tool_clause = "`inspect_visual_region` (figures/tables), " if has_vis else ""
+        vis_catalog_block = f"## Visual Regions Catalog\n{visual_catalog}\n\n" if has_vis else ""
         if enable_env_observability_feedback:
             env_block = (
                 "## Document Environment & Initial Context State\n"
@@ -901,14 +911,14 @@ async def investigate_paper(
                 f"- Pages included in initial context (anchor windows): {_format_page_ranges(initial_included_pages)}\n"
                 f"- Pages omitted (not yet loaded, incl. references/appendices): {_format_page_ranges(initial_omitted_pages)}\n"
                 f"- Available tools: `search_paper` (full-document search across all {doc.page_count} pages), "
-                f"`read_pages` (raw Markdown of any page 1–{doc.page_count}), `inspect_visual_region` (figures/tables), `submit_findings`\n"
+                f"`read_pages` (raw Markdown of any page 1–{doc.page_count}), {vis_tool_clause}`submit_findings`\n"
                 f"- Remaining turns (including this turn): {max_turns}"
             )
             initial_user = (
                 f"{header}\n\n"
                 f"{env_block}\n\n"
                 f"## Document Outline ({doc.page_count} pages — long document mode)\n{doc.render_outline()}\n\n"
-                f"## Visual Regions Catalog\n{visual_catalog}\n\n"
+                f"{vis_catalog_block}"
                 f"## Initial Citation Anchor Windows\n{anchor_text}\n\n"
                 "Use the available tools as needed to verify full usage/limitations across the paper, then call `submit_findings`."
             )
@@ -916,7 +926,7 @@ async def investigate_paper(
             initial_user = (
                 f"{header}\n\n"
                 f"## Document Outline ({doc.page_count} pages — long document mode)\n{doc.render_outline()}\n\n"
-                f"## Visual Regions Catalog\n{visual_catalog}\n\n"
+                f"{vis_catalog_block}"
                 f"## Initial Citation Anchor Windows\n{anchor_text}\n\n"
                 "Use `search_paper` or `read_pages` if needed to verify full usage/limitations, then call `submit_findings`."
             )

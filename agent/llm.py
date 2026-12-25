@@ -69,6 +69,26 @@ class GatewayConfig(BaseModel):
     def effective_l4_verifier(self) -> EndpointConfig:
         return self.l4_verifier if self.l4_verifier is not None else self.text
 
+    @property
+    def is_heterogeneous_l4(self) -> bool:
+        eff = self.effective_l4_verifier
+        return eff.model_name != self.text.model_name or eff.base_url.rstrip("/") != self.text.base_url.rstrip("/")
+
+    @property
+    def has_vision_capability(self) -> bool:
+        if self.vision is not None:
+            return True
+        env_vis = os.getenv("LLM_SUPPORTS_VISION", "").strip().lower()
+        if env_vis in {"1", "true", "yes", "on"}:
+            return True
+        if env_vis in {"0", "false", "no", "off"}:
+            return False
+        m_low = self.text.model_name.lower()
+        return any(
+            tok in m_low
+            for tok in ("vl", "vision", "multimodal", "omni", "gpt-4o", "gpt-4.1", "gemini", "claude-3", "claude-sonnet", "pixtral")
+        )
+
     @classmethod
     def from_env(
         cls,

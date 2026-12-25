@@ -160,7 +160,12 @@ python3.12 -m venv .venv
 
 ```bash
 .venv/bin/python frontend/serve.py --allow-live
+
+# 或通过命令行对任意学者执行三源身份消歧与自适应方向核验（无需手写配置；跨学科通用）
+.venv/bin/python -m agent verify-scholar --name "俞凯" --affiliation "上海交通大学"
 ```
+
+> 仓库内置的 `agent/config/sjtu.json` 为锁定 `outputs/` 正式报告与双人盲测基准的**冻结研究契约**；新发起任意学者调研时，系统在运行期自动联合 OpenAlex、ORCID 公开记录与官方主页完成身份确权与 2–5 个研究方向的自适应编译。
 
 ### 3. 断网离线复验与全仓单元测试
 
@@ -177,7 +182,7 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m agent run-retraction \
   --study sjtu_yukai_v32_showcase --snapshot snap_20261220T064442Z \
   --out-file outputs/evaluation/retraction-local.json
 
-# 全仓 195 项离线单元测试（evaluation 11 + frontend 23 + agent 127 + backend 34）
+# 全仓 201 项离线单元测试（evaluation 11 + frontend 23 + agent 133 + backend 34）
 .venv/bin/python -m unittest discover -s evaluation -v
 .venv/bin/python -m unittest discover -s frontend -v
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -v

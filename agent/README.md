@@ -6,7 +6,7 @@
 
 ## 核心流程
 
-1. **代表作遴选与分层抽样**：按 `agent/config/sjtu.json` 完成作者消歧与跨方向代表作选文，在去重后的 OpenAlex 候选池中按固定随机种子分层抽样（学者线索层、技术线索层、剩余随机层），并物理剔除 `agent/config/blind_set_exclusion_manifest.json` 中的 27 篇锁定盲测样本。
+1. **三源学者消歧、代表作遴选与分层抽样**：支持从最小学者线索（姓名 + 机构，可选主页/ORCID）出发，运行期联合 OpenAlex、ORCID Public API v3.0 与官方主页原文回钉完成身份确权与 2–5 个研究方向的自适应编译（`agent/scholar_identity.py`），亦支持直接加载冻结研究契约（如 `agent/config/sjtu.json`）复现正式评测基准；在去重后的 OpenAlex 候选池中按固定随机种子分层抽样（学者线索层、技术线索层、剩余随机层），并物理剔除 `agent/config/blind_set_exclusion_manifest.json` 中的 27 篇锁定盲测样本。
 2. **多源 PDF 获取与自主精读**：通过 `httpx` 获取公开 PDF 并完成版本身份核验，由 `pymupdf4llm` 解析为连贯 Markdown；智能体按需调用 `search_paper`（全页检索）、`read_pages`（按页补读）、`inspect_visual_region`（图表视觉核查）与 `submit_findings` 完成自主探索。
 3. **原文回钉与去偏盲审复核**：每条引文由确定性程序回钉至锁定 PDF 的规范化字符区间 `[char_start, char_end)`；高价值及含评价主张隐藏初判结果后交由异构复核模型重新判别评价对象，再经客观排名与一致性规则门禁裁决；学者头衔须经独立官方名录与时序核验。
 4. **无模型确定性发布与审计**：依据析取范式（DNF）逻辑规则决定主张发布与单条撤证回退，原子导出冻结快照、`evidence_table.csv`、`ecosystem.json` 与 `exploration.json`，并支持基于冻结快照以写审分离流水线渲染最终学术报告。
@@ -41,10 +41,14 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent render-report \
 ## 常用命令
 
 ```bash
-# 离线校验输入配置
-.venv/bin/python -m agent run --config agent/config/sjtu.json --validate-input-only
+# 任意学者零配置三源身份消歧与自适应方向核验（支持跨语种机构桥接及冻结候选池同口径回归对照）
+.venv/bin/python -m agent verify-scholar --name "俞凯" --affiliation "上海交通大学"
+.venv/bin/python -m agent verify-scholar --config agent/config/presets/kai_yu.json \
+  --frozen-candidates data/shared/candidates.json --out-dir outputs/identity_verification/kai_yu_check
 
-# 发起正式调研 / 断点续跑
+# 离线校验冻结研究契约 / 发起新调研或断点续跑（支持 --name/--affiliation 零配置或 --config 冻结契约）
+.venv/bin/python -m agent run --config agent/config/sjtu.json --validate-input-only
+.venv/bin/python -m agent run --name "<SCHOLAR_NAME>" --affiliation "<INSTITUTION>" --study <STUDY_ID>
 .venv/bin/python -m agent run --config agent/config/sjtu.json --study <STUDY_ID>
 .venv/bin/python -m agent resume --study <STUDY_ID>
 
@@ -60,7 +64,7 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -B -m agent run-retraction --study <STUDY_
   --gold outputs/p2_semantics/blind_adjudicated_gold_27.json \
   --out-file outputs/blind_predictions/<BLIND_STUDY_ID>/locked_blind_evaluation_report.json
 
-# 离线单元测试（基础数据层 34 项 + 智能体核心 127 项）
+# 离线单元测试（基础数据层 34 项 + 智能体核心 133 项）
 .venv/bin/python -m unittest discover -s tests -v
 AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -v
 ```
@@ -73,7 +77,7 @@ AGENT_OFFLINE_ONLY=1 .venv/bin/python -m unittest discover -s agent/tests -t . -
 | --- | --- |
 | `__main__.py` / `run.py` | CLI 入口、四阶段并发编排、断点续跑与离线回放 |
 | `contracts.py` / `prompts.py` / `llm.py` / `ledger.py` | 领域数据契约、提示词注册与哈希指纹、双端点网关、SQLite 请求账本 |
-| `sources.py` / `http_clients.py` / `acquisition.py` / `selection.py` | 数据层适配、多源 PDF 获取与身份核验、代表作消歧与分层抽样 |
+| `scholar_identity.py` / `sources.py` / `http_clients.py` / `acquisition.py` / `selection.py` | 运行期三源学者消歧与自适应方向编译、数据层适配、多源 PDF 获取、代表作审计与分层抽样 |
 | `parser.py` / `audit_norm.py` / `grounding.py` / `bibliography.py` | PDF 解析与全页检索、`norm-v2` 规范化、坐标回钉与参考文献绑定 |
 | `investigator.py` / `verifier.py` / `honors.py` / `ecosystem.py` | 多轮自主精读循环、隐藏初判盲审与规则门禁、荣誉核源与开源生态分类 |
 | `publication.py` / `metrics.py` / `report.py` / `academic.py` / `audit.py` | 无模型 DNF 发布与撤证、统计汇总、报告渲染、写审分离学术报告与字节审计 |
