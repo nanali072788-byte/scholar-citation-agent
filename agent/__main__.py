@@ -166,6 +166,27 @@ def build_parser() -> argparse.ArgumentParser:
     stats_p.add_argument("--snapshot", required=True, help="Snapshot ID")
     stats_p.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUTS_DIR, help="快照所在根目录（默认 outputs/）")
     stats_p.add_argument("--out-file", type=Path, default=None, help="输出路径（默认 outputs/handoff/handoff_stats_<study>_<snapshot>.md）")
+
+    ver_p = sub.add_parser(
+        "verify-scholar",
+        help="独立执行三源学者身份实时核验（OpenAlex + ORCID v3.0 + 官方主页）、自适应研究方向提取与 Top-50 代表作遴选",
+    )
+    ver_p.add_argument("--config", type=Path, default=None, help="可选零配置学者预设 JSON 路径")
+    ver_p.add_argument("--name", default=None, help="目标学者姓名")
+    ver_p.add_argument("--english-name", default=None, help="可选目标学者英文名")
+    ver_p.add_argument("--affiliation", default=None, help="目标学者所属机构")
+    ver_p.add_argument("--homepage", default=None, help="可选官方学者主页 URL（支持 https:// 或 http://，留空则自动受控发现）")
+    ver_p.add_argument("--orcid", default=None, help="可选 ORCID 标识")
+    ver_p.add_argument("--author-id", default=None, help="可选已知 OpenAlex Author ID (A...)")
+    ver_p.add_argument("--field-hint", default=None, help="可选宽泛学科消歧线索（用于重名学者院系区分）")
+    ver_p.add_argument("--offline", action="store_true", help="仅使用本地缓存核验，不发起外部网络请求")
+    ver_p.add_argument(
+        "--frozen-candidates",
+        type=Path,
+        default=None,
+        help="可选传入冻结候选集 JSON（如 data/shared/candidates.json），同口径回归对比实时编译契约在冻结池上的归属与选文",
+    )
+    ver_p.add_argument("--out-dir", type=Path, default=None, help="核验产物输出目录（默认 outputs/identity_verification/<slug>_<timestamp>）")
     return parser
 
 
@@ -481,6 +502,82 @@ def main(argv: list[str] | None = None) -> int:
             print(f"HANDOFF_STATS_FAILED: {exc}", file=sys.stderr)
             return 2
         print(f"study_id={args.study} snapshot_id={args.snapshot} out_file={out_file}")
+        return 0
+
+    if args.command == "verify-scholar":
+        import json
+        import re
+        from .scholar_identity import ScholarDisambiguationPendingError, run_standalone_scholar_verification_async
+
+        if args.name:
+            if not args.affiliation:
+                print("VERIFY_SCHOLAR_FAILED: --affiliation is required when --name is specified", file=sys.stderr)
+                return 2
+            v_seed = ZeroConfigScholarSeed(
+                name=args.name,
+                english_name=args.english_name,
+                affiliation=args.affiliation,
+                official_homepage=args.homepage or "https://openalex.org",
+                orcid=args.orcid,
+                candidate_author_id=args.author_id,
+                research_field_hint=args.field_hint,
+            )
+        elif args.config is not None and is_zero_config_preset_file(args.config):
+            v_seed = load_zero_config_seed_from_file(args.config)
+        else:
+            print("VERIFY_SCHOLAR_FAILED: provide --name + --affiliation or a zero-config --config preset JSON", file=sys.stderr)
+            return 2
+
+        slug = re.sub(r"[^a-z0-9]+", "_", (v_seed.english_name or v_seed.name).lower()).strip("_") or "scholar"
+        ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        out_dir = args.out_dir or (DEFAULT_OUTPUTS_DIR / "identity_verification" / f"{slug}_{ts}")
+        try:
+            res_vs = asyncio.run(
+                run_standalone_scholar_verification_async(
+                    v_seed,
+                    output_dir=out_dir,
+                    allow_network=not bool(args.offline),
+                    frozen_candidates_path=args.frozen_candidates,
+                )
+            )
+        except ScholarDisambiguationPendingError as exc:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / "identity_verification.json").write_text(
+                json.dumps(exc.report.model_dump(mode="json"), ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            print(
+                f"identity_status=pending_confirmation reason={exc} out_dir={out_dir}",
+                file=sys.stderr,
+            )
+            return 3
+        except Exception as exc:
+            print(f"VERIFY_SCHOLAR_FAILED: {exc}", file=sys.stderr)
+            return 2
+
+        frozen_sfx = ""
+        if isinstance(res_vs.get("frozen_regression"), dict):
+            fr = res_vs["frozen_regression"]
+            frozen_sfx = (
+                f" frozen_prefix={fr['evaluated_prefix_count']}"
+                f" frozen_confirmed={fr['confirmed_count']}"
+                f" frozen_held={fr['held_ambiguous_count']}"
+                f" frozen_selected={','.join(fr['selected_work_ids'])}"
+            )
+        print(
+            f"identity_status={res_vs['identity_status']} "
+            f"sources={','.join(res_vs['verified_sources'])} "
+            f"author_ids={'+'.join(res_vs['chosen_author_ids'])} "
+            f"orcid={res_vs['verified_orcid'] or '-'} "
+            f"direction_mode={res_vs['direction_source_mode']} "
+            f"directions={len(res_vs['directions'])} "
+            f"prefix={res_vs['evaluated_prefix_count']} "
+            f"confirmed={res_vs['confirmed_count']} "
+            f"held_ambiguous={res_vs['held_ambiguous_count']} "
+            f"selected={','.join(res_vs['selected_work_ids'])}"
+            f"{frozen_sfx} "
+            f"out_dir={res_vs['output_dir']}"
+        )
         return 0
 
     return 1

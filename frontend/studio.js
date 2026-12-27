@@ -246,7 +246,7 @@ function formView() {
  <label>引用截止日期<input name="cutoff" type="date" required value="${d.cutoff}"></label>
  ${number('模型调用上限（次）', 'requests', 47, d.requests)}</div>
  <div class="fields" id="custom" hidden><label>姓名<input name="name" required maxlength="80"></label><label>英文名（选填）<input name="english" maxlength="100"></label>
- <label class="wide">所属机构<input name="affiliation" required maxlength="180"></label><label class="wide">学者主页<input type="url" name="homepage" required pattern="https://.+" placeholder="https://" maxlength="250"></label><label class="wide">研究方向（选填）<input name="focus" maxlength="200"></label></div>
+ <label class="wide">所属机构<input name="affiliation" required maxlength="180"></label><label class="wide">学者主页（选填）<input type="url" name="homepage" pattern="https?://.+" placeholder="https:// 或 http://（留空自动发现）" maxlength="250"></label><label>ORCID（选填）<input name="orcid" maxlength="60" placeholder="0000-0000-0000-0000"></label><label>OpenAlex ID（选填）<input name="author_id" maxlength="30" placeholder="A..."></label><label class="wide">研究领域（选填）<input name="focus" maxlength="200"></label></div>
  <div class="tools"><button type="submit" data-task="validate">校验输入</button><button type="submit" data-task="live" class="primary">启动调研 →</button></div></section>
  <aside class="panel"><h2>调研方案</h2><div id="plan"></div>
  <p class="sub">校验输入和离线复验均不调用模型。${status.live ? '启动后将联网并消耗模型额度。' : '联网调研未启用。配置模型后，用以下命令启动本机服务。'}</p>

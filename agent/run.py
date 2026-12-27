@@ -525,6 +525,8 @@ async def investigate_edge_clean(
     http_post: Callable[..., Any] | None = None,
     on_event: Callable[[AgentEvent], None] | None = None,
     event_seq_start: int = 1,
+    max_turns_tier1: int = 4,
+    max_turns_tier2: int = 6,
 ) -> EdgeRunOutcome:
     """Run bibliography binding (+ 1-step fallback PDF switch) -> Append-Only investigation -> L4 -> honors -> L5."""
     out_edge = edge.model_copy(deep=True)
@@ -797,6 +799,8 @@ async def investigate_edge_clean(
         study_id=study_id,
         aliases=aliases,
         generic_mechanisms=generics,
+        max_turns_tier1=max_turns_tier1,
+        max_turns_tier2=max_turns_tier2,
         allow_exploration_tools=allow_exploration_tools,
         static_window_token_budget=static_window_token_budget,
     )
@@ -1015,10 +1019,11 @@ async def investigate_edge_clean(
                         gate_action=vc.evaluation_gate_action,
                     )
                 )
+            l4_mode_tag = "heterogeneous" if gateway.config.is_heterogeneous_l4 else "homogeneous_fallback"
             _add_event(
                 "model",
                 "l4_falsification",
-                f"claim={claim_id} verdict={vc.l4_verdict} approved={vc.approved} gate={vc.evaluation_gate_action or 'none'}",
+                f"claim={claim_id} verdict={vc.l4_verdict} approved={vc.approved} gate={vc.evaluation_gate_action or 'none'} mode={l4_mode_tag}",
                 result_ids=[claim_id],
                 cost={
                     "prompt_tokens": vc.l4_prompt_tokens,
@@ -1285,7 +1290,27 @@ async def run_study_async(
                 update={"records": [rec for rec in honor_registry.records if rec.honor in recognized]})
         scholar_names = [contract.disambiguation.primary_name, *contract.disambiguation.english_names]
         sha_cache_idx = index_pdf_cache_by_sha256(cache_dir)
-        secrets_to_scrub = [s for s in (gw_cfg.text.api_key, gw_cfg.effective_vision.api_key) if s and s != "EMPTY"]
+        secrets_to_scrub = [
+            s
+            for s in (
+                gw_cfg.text.api_key,
+                gw_cfg.effective_vision.api_key,
+                gw_cfg.effective_l4_verifier.api_key,
+            )
+            if s and s != "EMPTY"
+        ]
+        l4_review_mode = (
+            "disabled"
+            if not exp_cfg["enable_l4_verifier"]
+            else ("heterogeneous" if gw_cfg.is_heterogeneous_l4 else "homogeneous_fallback")
+        )
+        if l4_review_mode == "homogeneous_fallback" and eff_allow_net:
+            import logging as _logging
+
+            _logging.getLogger(__name__).warning(
+                "L4_VERIFIER_* endpoint not separately configured; L4 blind review falling back to homogeneous model %r.",
+                gw_cfg.text.model_name,
+            )
 
         works_map: dict[str, Work] = {}
         versions_map: dict[str, WorkVersion] = {}
@@ -1698,6 +1723,8 @@ async def run_study_async(
                         recognized_honors=contract.notable_scholar_policy.recognized_honors,
                         online_honor_cache=online_honor_cache,
                         on_event=on_event,
+                        max_turns_tier1=min(4, contract.budget.hard_max_rounds_per_edge),
+                        max_turns_tier2=contract.budget.hard_max_rounds_per_edge,
                     )
                     eff_ver = out.citing_version or acq.version
                     versions_map[eff_ver.version_id] = eff_ver
@@ -1763,7 +1790,14 @@ async def run_study_async(
             events=all_events,
         )
         b_snap = ledger.get_budget_snapshot(eff_study_id)
-        rem_reqs = max(0, contract.budget.max_llm_requests - b_snap.used_requests - contract.budget.reserved_report_synthesis_requests)
+        l4_headroom = max(4, contract.budget.reserved_l4_review_requests // 4) if exp_cfg["enable_l4_verifier"] else 0
+        rem_reqs = max(
+            0,
+            contract.budget.max_llm_requests
+            - b_snap.used_requests
+            - contract.budget.reserved_report_synthesis_requests
+            - l4_headroom,
+        )
         rem_fetches = max(0, contract.budget.max_fulltext_fetches - b_snap.used_fulltext_fetches)
 
         supp_tasks = []
@@ -1960,7 +1994,12 @@ async def run_study_async(
             identity_audits_by_edge=identity_audits,
             git_dirty=current_git_dirty(),
             agent_source_sha256=src_sha,
-            extra_manifest_meta={**exp_cfg["extra_manifest_meta"], "honor_source_policy": "independent_v1"},
+            extra_manifest_meta={
+                **exp_cfg["extra_manifest_meta"],
+                "honor_source_policy": "independent_v1",
+                "l4_review_mode": l4_review_mode,
+                "vision_tool_enabled": bool(gw_cfg.has_vision_capability),
+            },
             ecosystem_data=ecosystem_data,
             effective_model_name=gw_cfg.text.model_name,
             effective_vision_model_name=gw_cfg.effective_vision.model_name,

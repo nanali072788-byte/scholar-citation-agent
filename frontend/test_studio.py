@@ -31,7 +31,16 @@ class StudioTests(unittest.TestCase):
         cfg = studio.configuration(seed)
         self.assertEqual(cfg["preset_kind"], "zero_config_scholar_seed")
         self.assertEqual(cfg["research_field_hint"], "语音")
-        for change in (dict(name=" "), dict(homepage="file:///tmp"), dict(output_root="/tmp")):
+        # Optional homepage, http:// university homepage, and optional ORCID / author_id
+        minimal_cfg = studio.configuration(dict(mode="custom", name="陈露", affiliation="上海交通大学",
+                                                orcid="https://orcid.org/0000-0002-7102-9826", author_id="A12345"))
+        self.assertEqual(minimal_cfg["official_homepage"], "https://openalex.org")
+        self.assertEqual(minimal_cfg["orcid"], "0000-0002-7102-9826")
+        self.assertEqual(minimal_cfg["candidate_author_id"], "A12345")
+        http_cfg = studio.configuration({**seed, "homepage": "http://faculty.example.edu.cn/profile.html"})
+        self.assertEqual(http_cfg["official_homepage"], "http://faculty.example.edu.cn/profile.html")
+        for change in (dict(name=" "), dict(homepage="file:///tmp"), dict(homepage="http://localhost:8000"),
+                       dict(orcid="invalid-orcid"), dict(author_id="W12345"), dict(output_root="/tmp")):
             with self.assertRaises(ValueError):
                 studio.configuration({**seed, **change})
 

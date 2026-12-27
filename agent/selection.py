@@ -124,7 +124,7 @@ def _match_configured_institution(
                 continue
         for needle in (tenure.institution, *tenure.aliases):
             c_needle = _compact_alnum(needle)
-            if len(c_needle) >= 4 and any(c_needle in ca for ca in compact_affs):
+            if len(c_needle) >= 3 and any(c_needle in ca for ca in compact_affs):
                 return (
                     tenure.institution,
                     f"Matched configured institution/alias {needle!r} within tenure window "
@@ -133,9 +133,45 @@ def _match_configured_institution(
     return None, None
 
 
+def _match_historical_institution_before_seed(
+    affiliations: Sequence[str],
+    year: int | None,
+    seed_min_year: int | None,
+    contract: StudyInputContract,
+) -> tuple[str | None, str | None]:
+    """Check if a pre-seed work (`year <= seed_min_year`) belongs to a verified prior institution in `known_institutions`."""
+    if not affiliations or year is None or seed_min_year is None or int(year) > seed_min_year:
+        return None, None
+    compact_affs = [_compact_alnum(a) for a in affiliations if a.strip()]
+    for tenure in contract.disambiguation.known_institutions:
+        if tenure.year_from is not None and int(year) < tenure.year_from - 1:
+            continue
+        for needle in (tenure.institution, *tenure.aliases):
+            c_needle = _compact_alnum(needle)
+            if len(c_needle) >= 3 and any(c_needle in ca for ca in compact_affs):
+                return (
+                    tenure.institution,
+                    f"Prior verified institution {tenure.institution!r} along continuous pre-seed timeline (year {year} <= seed entry {seed_min_year}).",
+                )
+    return None, None
+
+
+def _work_extra_direction_text(row: dict[str, Any]) -> str:
+    parts: list[str] = []
+    topics = row.get("topics")
+    if isinstance(topics, list):
+        parts.extend(str(t) for t in topics if t)
+    abs_snip = row.get("abstract_snippet") or row.get("abstract")
+    if isinstance(abs_snip, str) and abs_snip.strip():
+        parts.append(abs_snip.strip()[:320])
+    return " ".join(parts)
+
+
 def classify_primary_direction(
     title: str,
     contract: StudyInputContract,
+    *,
+    extra_text: str = "",
 ) -> tuple[str | None, str | None, str]:
     """Assign a work to its primary configured research direction purely from `contract` keywords."""
     t_low = title.lower()
@@ -158,6 +194,18 @@ def classify_primary_direction(
         return None, None, "No directions configured"
 
     best_id = max(scores.keys(), key=lambda k: (scores[k], priorities[k], k))
+    if scores[best_id] <= 0 and extra_text.strip():
+        ext_low = extra_text.lower()
+        for d in dirs:
+            term_weights = dict(d.keyword_weights)
+            for kw in d.keywords:
+                term_weights.setdefault(kw, 5)
+            for phrase, weight in term_weights.items():
+                if phrase.lower() in ext_low:
+                    scores[d.direction_id] += max(1, int(weight) // 2)
+                    matched_terms[d.direction_id].append(f"topic/abstract:{phrase}")
+        best_id = max(scores.keys(), key=lambda k: (scores[k], priorities[k], k))
+
     if scores[best_id] <= 0:
         return None, None, "No clear primary research direction signal in title"
     return (
@@ -185,20 +233,18 @@ def verify_compiled_works_graph_consistency(
     }
     dir_name_by_id = {d.direction_id: d.name for d in contract.representative_selection.directions}
     seed_aff_raw = contract.scholar_seed.affiliation.strip()
-    seed_needles = [_compact_alnum(seed_aff_raw)]
+    seed_compact = _compact_alnum(seed_aff_raw)
+    seed_needles = [seed_compact] if seed_compact else []
     for t in contract.disambiguation.known_institutions:
-        if _compact_alnum(seed_aff_raw) and (
-            _compact_alnum(seed_aff_raw) in _compact_alnum(t.institution)
-            or _compact_alnum(t.institution) in _compact_alnum(seed_aff_raw)
-        ):
-            for al in (t.institution, *t.aliases):
-                cal = _compact_alnum(al)
-                if len(cal) >= 4 and cal not in seed_needles:
+        t_norms = [_compact_alnum(x) for x in (t.institution, *t.aliases) if _compact_alnum(x)]
+        if seed_compact and any(seed_compact in tn or tn in seed_compact for tn in t_norms):
+            for cal in t_norms:
+                if len(cal) >= 3 and cal not in seed_needles:
                     seed_needles.append(cal)
 
     def _matches_seed_inst(affs: Sequence[str]) -> bool:
         c_affs = [_compact_alnum(a) for a in affs if a and a.strip()]
-        return any(len(sn) >= 4 and any(sn in ca for ca in c_affs) for sn in seed_needles)
+        return any(len(sn) >= 3 and any(sn in ca for ca in c_affs) for sn in seed_needles)
 
     seed_work_ids: set[str] = set()
     seed_coauthors: set[str] = set()
@@ -278,7 +324,7 @@ def verify_compiled_works_graph_consistency(
                 shared_seed_co,
                 f"External tenure {inst!r} bridge-connected to seed co-author network + LLM confirmation.",
             )
-        elif inst is not None and seed_min_year is not None and year is not None and int(year) <= seed_min_year:
+        elif inst is not None and not _matches_seed_inst(affs) and seed_min_year is not None and year is not None and int(year) <= seed_min_year:
             verdicts[wid] = (
                 True,
                 inst,
@@ -286,16 +332,39 @@ def verify_compiled_works_graph_consistency(
                 f"Prior academic tenure {inst!r} (year {year} <= seed start {seed_min_year}) + LLM confirmation.",
             )
         else:
-            verdicts[wid] = (
-                False,
-                None,
-                shared_seed_co,
-                (
-                    f"Held disconnected non-seed work in common-name bucket "
-                    f"(affiliations={affs!r}, year={year}, seed_start={seed_min_year}, 0 shared seed co-authors)."
-                ),
+            hist_inst, hist_basis = (
+                _match_historical_institution_before_seed(affs, year, seed_min_year, contract)
+                if not _matches_seed_inst(affs)
+                else (None, None)
             )
+            if hist_inst is not None and hist_basis is not None:
+                verdicts[wid] = (True, hist_inst, shared_seed_co, hist_basis)
+            else:
+                verdicts[wid] = (
+                    False,
+                    None,
+                    shared_seed_co,
+                    (
+                        f"Held disconnected non-seed work in common-name bucket "
+                        f"(affiliations={affs!r}, year={year}, seed_start={seed_min_year}, 0 shared seed co-authors)."
+                    ),
+                )
     return verdicts
+
+
+def _matches_seed_inst_for_audit(affs: Sequence[str], contract: StudyInputContract) -> bool:
+    seed_compact = _compact_alnum(contract.scholar_seed.affiliation.strip())
+    if not seed_compact:
+        return False
+    seed_needles = [seed_compact]
+    for t in contract.disambiguation.known_institutions:
+        t_norms = [_compact_alnum(x) for x in (t.institution, *t.aliases) if _compact_alnum(x)]
+        if any(seed_compact in tn or tn in seed_compact for tn in t_norms):
+            for cal in t_norms:
+                if len(cal) >= 3 and cal not in seed_needles:
+                    seed_needles.append(cal)
+    c_affs = [_compact_alnum(a) for a in affs if a and a.strip()]
+    return any(len(sn) >= 3 and any(sn in ca for ca in c_affs) for sn in seed_needles)
 
 
 def audit_author_candidates(
@@ -305,6 +374,7 @@ def audit_author_candidates(
     """Two-pass institution + recurring lab co-author attribution audit (or LLM-compiled + graph-verified audit)."""
     extra_seed = contract.scholar_seed.model_extra or {}
     compiled_dirs = extra_seed.get("compiled_work_directions")
+    inspected_set = {str(x) for x in (extra_seed.get("compiled_inspected_work_ids") or []) if x}
     if isinstance(compiled_dirs, dict) and compiled_dirs:
         dir_name_by_id = {d.direction_id: d.name for d in contract.representative_selection.directions}
         graph_verdicts = verify_compiled_works_graph_consistency(raw_works, compiled_dirs, contract)
@@ -370,14 +440,47 @@ def audit_author_candidates(
                         )
                     )
             else:
-                audited_llm.append(
-                    CandidateAuditRecord(
-                        work_id=wid, title=title, year=year, cited_by_count=cited, authors=authors,
-                        raw_affiliations=affs, upstream_author_id_match=True, upstream_affiliation_match=up_aff_ok,
-                        audit_status="held_ambiguous",
-                        audit_basis="Not assigned to primary confirmed works by LLM scholar compiler.",
-                    )
+                graph_ok, matched_inst, shared_co, graph_basis = graph_verdicts.get(
+                    wid, (False, None, [], "Missing graph verdict.")
                 )
+                dir_id, dir_name, dir_why = classify_primary_direction(
+                    title, contract, extra_text=_work_extra_direction_text(row)
+                )
+                uninspected_inst_match = bool(inspected_set and wid not in inspected_set and matched_inst is not None)
+                is_prior_verified_inst = bool(matched_inst is not None and not _matches_seed_inst_for_audit(affs, contract))
+                if graph_ok and (
+                    (dir_id is not None and (len(shared_co) >= 1 or uninspected_inst_match or is_prior_verified_inst))
+                    or (len(shared_co) >= 1 and (matched_inst is not None or uninspected_inst_match))
+                ):
+                    audited_llm.append(
+                        CandidateAuditRecord(
+                            work_id=wid, title=title, year=year, cited_by_count=cited, authors=authors,
+                            raw_affiliations=affs, upstream_author_id_match=True, upstream_affiliation_match=up_aff_ok,
+                            audit_status="confirmed", matched_institution=matched_inst,
+                            corroborating_coauthors=shared_co,
+                            audit_basis=f"Deterministic institution/co-author graph corroboration: {graph_basis}",
+                            assigned_direction_id=dir_id,
+                            assigned_direction_name=dir_name,
+                            direction_rationale=dir_why,
+                        )
+                    )
+                else:
+                    audited_llm.append(
+                        CandidateAuditRecord(
+                            work_id=wid, title=title, year=year, cited_by_count=cited, authors=authors,
+                            raw_affiliations=affs, upstream_author_id_match=True, upstream_affiliation_match=up_aff_ok,
+                            audit_status="held_ambiguous",
+                            corroborating_coauthors=shared_co,
+                            audit_basis=(
+                                graph_basis
+                                if not graph_ok
+                                else "Not assigned by scholar compiler and lacked recurring lab co-author + direction match."
+                            ),
+                            assigned_direction_id=dir_id,
+                            assigned_direction_name=dir_name,
+                            direction_rationale=dir_why,
+                        )
+                    )
         return audited_llm
 
     target_names_norm = {
@@ -418,7 +521,9 @@ def audit_author_candidates(
         up_aff_ok = bool(ident.get("affiliation_match", False))
 
         corroborating = [a for a in authors if _norm_author_name(a) in recurring_lab_coauthors]
-        dir_id, dir_name, dir_why = classify_primary_direction(title, contract)
+        dir_id, dir_name, dir_why = classify_primary_direction(
+            title, contract, extra_text=_work_extra_direction_text(row)
+        )
 
         if not author_ok:
             audited.append(

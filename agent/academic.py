@@ -872,6 +872,25 @@ def build_dossier(ctx: dict[str, Any], view: Any) -> dict[str, Any]:
         sources_display.append("官方教师主页")
     recognized_honors = list(getattr(honor_pol, "recognized_honors", None) or [])
 
+    # Keep `dossier["scholar"]["sources"]` stable for frozen V5 cache SHA-256 validation,
+    # while computing exact identity-disambiguation sources in `_identity_sources` for new runs.
+    seed_extra = getattr(view.contract.scholar_seed, "model_extra", None) or {}
+    id_ver_meta = seed_extra.get("identity_verification")
+    if isinstance(id_ver_meta, dict) and isinstance(id_ver_meta.get("verified_sources"), list) and id_ver_meta["verified_sources"]:
+        identity_sources_display = [str(s) for s in id_ver_meta["verified_sources"] if str(s).strip()]
+    else:
+        identity_sources_display = []
+        if scope_obj and getattr(scope_obj, "discovery_provider", None):
+            identity_sources_display.append(source_labels.get(scope_obj.discovery_provider, scope_obj.discovery_provider))
+        else:
+            identity_sources_display.append("OpenAlex")
+        if getattr(view.contract.scholar_seed, "identity_evidence", None):
+            identity_sources_display.append("ORCID")
+        hp_val = str(getattr(view.contract.disambiguation, "official_homepage", "") or "").strip()
+        if hp_val and "openalex.org" not in hp_val.lower():
+            identity_sources_display.append("官方教师主页")
+    identity_sources_display = list(dict.fromkeys(identity_sources_display))
+
     dossier = dict(
         schema_version=SCHEMA_VERSION,
         scholar=dict(
@@ -927,6 +946,7 @@ def build_dossier(ctx: dict[str, Any], view: Any) -> dict[str, Any]:
         ),
         ecosystem=ecosystem_out,
         verification_cases=_build_verification_cases(ctx),
+        _identity_sources=identity_sources_display,
         _claims_index=all_claims_index,
     )
     return dossier
@@ -1889,8 +1909,12 @@ async def generate_v5_cache(
             strict_post_pub_no_overlap_tier12=ic["strict"]["tier12"],
             by_caliber=ic,
         )
+        exec_scholar = {
+            **dossier["scholar"],
+            "sources": dossier.get("_identity_sources") or dossier["scholar"]["sources"],
+        }
         exec_payload = dict(
-            scholar=dossier["scholar"],
+            scholar=exec_scholar,
             global_summary=dossier["global_summary"],
             caliber_counts=labeled_calibers,
             works_overview=[

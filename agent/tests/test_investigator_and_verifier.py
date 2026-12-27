@@ -1469,10 +1469,14 @@ class TestInvestigatorAndVerifier(unittest.IsolatedAsyncioTestCase):
             ledger_a = StudyLedger(Path(tmp) / "led_mh_a.sqlite3")
             ledger_a.init_ephemeral_study("smha", BudgetConfig(max_llm_requests=20, reserved_l4_review_requests=0, reserved_report_synthesis_requests=0))
             gw_a = LLMGateway(
-                GatewayConfig(text=EndpointConfig(base_url="http://mock/v1", api_key="EMPTY", model_name="m1")),
+                GatewayConfig(
+                    text=EndpointConfig(base_url="http://mock/v1", api_key="EMPTY", model_name="m1"),
+                    vision=EndpointConfig(base_url="http://mock/v1", api_key="EMPTY", model_name="m1-vision"),
+                ),
                 ledger_a,
                 study_id="smha",
                 text_client=client_a,  # type: ignore[arg-type]
+                vision_client=client_a,  # type: ignore[arg-type]
             )
             inv_a = await investigate_paper(
                 edge_id="edge:W1<-W2:mha",

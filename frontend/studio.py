@@ -38,7 +38,7 @@ def configuration(data):
     if not isinstance(data, dict):
         raise ValueError
     if data.get("mode") == "custom":
-        if data.keys() - {"mode", "homepage", "name", "english", "affiliation", "focus"}:
+        if data.keys() - {"mode", "homepage", "name", "english", "affiliation", "focus", "orcid", "author_id"}:
             raise ValueError
 
         def field(k, required=False):
@@ -47,13 +47,45 @@ def configuration(data):
                 raise ValueError
             return v or None
 
-        url = field("homepage", True)
-        parts = urlsplit(url)
-        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        url = field("homepage", False)
+        if url is not None:
+            parts = urlsplit(url)
+            host = (parts.hostname or "").lower().rstrip(".")
+            if (
+                parts.scheme not in ("https", "http")
+                or not host
+                or host in ("localhost", "127.0.0.1", "::1")
+                or host.endswith((".local", ".internal"))
+                or parts.username
+                or parts.password
+            ):
+                raise ValueError
+
+        raw_orcid = field("orcid", False)
+        clean_orcid = None
+        if raw_orcid is not None:
+            cand_orc = raw_orcid.removeprefix("https://orcid.org/").removeprefix("http://orcid.org/").strip().upper()
+            if not re.fullmatch(r"\d{4}-\d{4}-\d{4}-\d{3}[0-9X]", cand_orc):
+                raise ValueError
+            clean_orcid = cand_orc
+
+        raw_aid = field("author_id", False)
+        if raw_aid is not None and not re.fullmatch(r"A[0-9]+", raw_aid):
             raise ValueError
-        return dict(preset_kind="zero_config_scholar_seed", name=field("name", True),
-                    affiliation=field("affiliation", True), official_homepage=url,
-                    english_name=field("english"), research_field_hint=field("focus"))
+
+        out = dict(
+            preset_kind="zero_config_scholar_seed",
+            name=field("name", True),
+            affiliation=field("affiliation", True),
+            official_homepage=url or "https://openalex.org",
+            english_name=field("english"),
+            research_field_hint=field("focus"),
+        )
+        if clean_orcid:
+            out["orcid"] = clean_orcid
+        if raw_aid:
+            out["candidate_author_id"] = raw_aid
+        return out
     if set(data) != set(defaults()) or data["mode"] != "preset":
         raise ValueError
     cfg = read(CONFIG)
